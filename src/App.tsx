@@ -51,6 +51,11 @@ import {
 } from "./lib/finder";
 import { buildInsights } from "./lib/insights";
 import { filterCatalogueOffers } from "./lib/offerFilters";
+import {
+  RESEARCH_CAPABILITIES, SOURCE_DIRECTORY, candidateToAdminOffer, emptyResearchState,
+  nextRunISO, normaliseCandidate, normaliseResearchState, qualityAudit, researchStats,
+  transition, validateCandidate, type OfferCandidate, type ResearchJob, type ResearchState,
+} from "./lib/research";
 import { savingsJourney } from "./lib/savingsJourney";
 import { buildSearchIndex, searchIndex, searchSuggestions } from "./lib/searchIndex";
 import {
@@ -225,6 +230,15 @@ const STR: Record<string, Record<string, string>> = {
     brandActive: "Active", brandPreview: "Sticker preview",
     showMore: "Show more", showLess: "Show less",
     brandLicenceNote: "Only add a logo URL for an officially licensed asset. Otherwise the text wordmark sticker is used — never a copied logo.",
+    researchCentre: "AI Research Centre", researchStartNow: "Start research now",
+    researchPause: "Pause scheduled research", researchResume: "Resume research",
+    researchReverifyAll: "Reverify all active offers", researchBank: "Research a bank",
+    researchMerchant: "Research a merchant", researchQueue: "Queue",
+    researchAwaiting: "Awaiting verification", researchVerifiedLive: "Verified live offers",
+    researchDuplicates: "Duplicates prevented", researchLastRun: "Last research run",
+    researchNextRun: "Next scheduled run", researchHistory: "Research history",
+    researchEvidence: "Source evidence", researchApprove: "Approve & publish",
+    researchReject: "Reject", researchPausedNote: "Scheduled research is paused on this device.",
   },
   hi: {
     home: "होम", cards: "कार्ड", offers: "ऑफ़र", wallet: "वॉलेट", profile: "प्रोफ़ाइल",
@@ -333,6 +347,15 @@ const STR: Record<string, Record<string, string>> = {
     brandActive: "सक्रिय", brandPreview: "स्टिकर प्रीव्यू",
     showMore: "और दिखाएं", showLess: "कम दिखाएं",
     brandLicenceNote: "केवल आधिकारिक रूप से लाइसेंस प्राप्त लोगो का URL जोड़ें। अन्यथा टेक्स्ट वर्डमार्क स्टिकर उपयोग होगा — कॉपी किया लोगो कभी नहीं।",
+    researchCentre: "AI रिसर्च सेंटर", researchStartNow: "अभी रिसर्च शुरू करें",
+    researchPause: "निर्धारित रिसर्च रोकें", researchResume: "रिसर्च फिर शुरू करें",
+    researchReverifyAll: "सभी सक्रिय ऑफ़र पुनः सत्यापित करें", researchBank: "बैंक की रिसर्च करें",
+    researchMerchant: "मर्चेंट की रिसर्च करें", researchQueue: "कतार में जोड़ें",
+    researchAwaiting: "सत्यापन की प्रतीक्षा", researchVerifiedLive: "सत्यापित लाइव ऑफ़र",
+    researchDuplicates: "रोके गए डुप्लिकेट", researchLastRun: "अंतिम रिसर्च रन",
+    researchNextRun: "अगला निर्धारित रन", researchHistory: "रिसर्च इतिहास",
+    researchEvidence: "स्रोत प्रमाण", researchApprove: "स्वीकृत करें और प्रकाशित करें",
+    researchReject: "अस्वीकार करें", researchPausedNote: "इस डिवाइस पर निर्धारित रिसर्च रुकी हुई है।",
   },
 };
 const cardCls = "glass-card rounded-[var(--radius)] bg-[var(--surface)] shadow-[var(--shadow-card)] border border-[var(--border)]";
@@ -1234,7 +1257,9 @@ function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; index?: nu
         <CopyButton text={d.code} toast={ctx.toast} label={`Copy ${d.brand} code`} className="p-1.5 text-[var(--dim)]"><Copy size={18} /></CopyButton>
       </div>
       {revealed && <p className="mt-1 text-[11px] text-[var(--dim)]">Code hides again in 15 seconds.</p>}
-      {d.pin ? <p className="mt-1 flex items-center gap-1 text-[11px] text-[var(--dim)]"><Lock size={11} /> PIN stays on this device only — never synced.</p> : null}
+      <p className="mt-1 flex items-center gap-1 text-[11px] text-[var(--dim)]"><Lock size={11} />
+        {d.codeCiphertext ? "Code syncs encrypted (AES-GCM) — never plaintext." : "Code stays on this device only until encrypted sync is available."}
+        {d.pin ? " PIN stays on this device only — never synced." : ""}</p>
       {(d.purchasePrice > 0 || d.purchasePlatform || d.purchaseDate) && (
         <p className="mt-1 text-xs text-[var(--dim)]">
           {d.purchasePrice > 0 && <>Bought for {money(Number(d.purchasePrice), ctx.cur)}{Number(d.initialBalance) > Number(d.purchasePrice) ? ` (${(((Number(d.initialBalance) - Number(d.purchasePrice)) / Number(d.initialBalance)) * 100).toFixed(1)}% discount)` : ""}</>}
@@ -4714,7 +4739,7 @@ function HelpScreen({ ctx }: { ctx: AppCtx }) {
     ["How do verified offers work?", "Offers in Discover were checked on official bank, network or merchant pages, with the source link and last-verified date on each card. It is a curated catalogue, not a live bank feed — always re-check the official page before paying."],
     ["What card details do you store?", "Only the last 4 digits, bank, card name, network and expiry you enter. Never a full card number, CVV or card PIN — the app never asks for them."],
     ["How does Best Card Finder rank options?", "It compares your active cards, verified offers, gift cards and coupons, applying stated caps and minimum spends. Guaranteed and estimated savings (\"up to\" discounts, reward-point values) are labelled separately."],
-    ["Are gift card PINs synced?", "PIN stays on this device only — never synced. Codes are masked by default and auto-hide 15 seconds after you reveal them."],
+    ["Are gift card PINs synced?", "PIN stays on this device only — never synced. Gift codes sync only as AES-GCM ciphertext when the vault is available, otherwise they stay on this device. Codes are masked by default and auto-hide 15 seconds after you reveal them."],
     ["What does Not Verified mean?", "Benefits, fees or offers you entered yourself, or starter cards, have not been checked against your bank. They are labelled Not Verified so you never mistake them for confirmed benefits."],
     ["An offer looks wrong or expired. What can I do?", "Use \"Report wrong/expired\" on the offer, or suggest a new offer from the Offers tab. Reports land in the admin review queue."],
   ];
@@ -5733,6 +5758,15 @@ export function App() {
       for (const local of localBefore.records) {
         const remote = byId.get(local.id);
         if (!remote || local.updatedAt > remote.updatedAt) byId.set(local.id, local);
+        else if (local.kind === "wallet" && remote.kind === "wallet") {
+          // Codes/PINs are local-only or encrypted: a pulled row must never
+          // blank the code/PIN held on this device.
+          remote.data = { ...remote.data,
+            code: remote.data.code || local.data.code || "",
+            pin: local.data.pin || "",
+            codeCiphertext: remote.data.codeCiphertext || local.data.codeCiphertext || "",
+            codeIv: remote.data.codeIv || local.data.codeIv || "" };
+        }
       }
       const records = [...byId.values()];
       if (!records.some((r) => r.kind === "profile")) {
@@ -6888,6 +6922,8 @@ function AdminPanel({ ctx }: { ctx: AppCtx }) {
         {ctx.adminOffers.length === 0 && <p className="py-2 text-sm text-[var(--dim)]">No admin-added offers yet. The built-in verified catalogue ships in code.</p>}
       </div>
 
+      <AdminResearchCentre ctx={ctx} />
+
       <AdminBrandManager ctx={ctx} />
 
       <h3 className="mt-5 font-bold text-[var(--text)]">Card catalog</h3>
@@ -6904,6 +6940,228 @@ function AdminPanel({ ctx }: { ctx: AppCtx }) {
         </Sheet>
       )}
     </section>
+  );
+}
+
+/** AI Research Centre (admin only). Local-first research state persisted in
+ *  settings.researchState; shape mirrors supabase/migration-2026-12-research.sql
+ *  so it can sync to offer_candidates/research_jobs/research_runs once the
+ *  owner deploys the migration + Edge Function. Until then Muse scheduled
+ *  jobs run cycles and push verified catalogue updates — statuses below say
+ *  so truthfully; nothing here claims a server job ran. */
+const INITIAL_RESEARCH_RUN = {
+  id: "run-2026-12-19-initial", startedAt: "2026-12-19T02:58:00+05:30",
+  finishedAt: "2026-12-19T03:30:00+05:30", trigger: "initial-cycle (Muse research)",
+  sourcesChecked: 18, discovered: 18, verified: 6, rejected: 5,
+  duplicatesPrevented: 0, updated: 6, errors: [] as string[],
+  summary: "13 new offers verified on official pages; 6 published to catalogue (schema-safe), 7 slab/product-wise + 5 incomplete held in queue. See docs/RESEARCH_LOG.md.",
+};
+const INITIAL_CANDIDATES: [string, string, string, string][] = [
+  // merchant, issuer, title, sourceUrl — verified on official page but held:
+  // slab/product-wise terms or missing fields the schema cannot state honestly yet.
+  ["Apple", "ICICI Bank", "Instant cashback up to ₹15,000 (product-wise slabs) — held: slab schema needed", "https://www.icicibank.com/campaigns/bonanza/assets/images/Terms_and_Conditions.pdf"],
+  ["Google Pixel", "ICICI Bank", "Instant discount up to ₹10,000 (product-wise slabs) — held: slab schema needed", "https://www.icicibank.com/campaigns/bonanza/assets/images/Terms_and_Conditions.pdf"],
+  ["OnePlus", "ICICI Bank", "Up to ₹4,000 instant discount — held: min spend not stated, up-to flat would over-claim", "https://www.icicibank.com/campaigns/bonanza/assets/images/Terms_and_Conditions.pdf"],
+  ["PhoneWale Ltd", "SBI Card", "Up to ₹8,500 instant discount (slabs) — held: slab schema needed", "https://www.sbicard.com/en/personal/offer/phonewale-dec26.page"],
+  ["Bajaj Electronics", "SBI Card", "Up to ₹20,000 EMI instant discount (slabs) — held: slab schema needed", "https://www.sbicard.com/en/personal/offer/bajaj-electronics-dec26.page"],
+  ["Big C Mobiles", "SBI Card", "Up to ₹10,000 instant discount (slabs) — held: slab schema needed", "https://www.sbicard.com/en/personal/offer/big-c-mobiles-dec26.page"],
+  ["Apple", "Axis Bank", "Instant cashback up to ₹15,000 (product-wise) — held: slab schema needed", "https://www.axis.bank.in/docs/default-source/default-document-library/terms-and-conditions-for-apple-offer-on-axis-bank-cards.pdf"],
+  ["ixigo", "Kotak Mahindra Bank", "EMI cashback up to ₹5,000 — held: %/slabs/min spend not in official T&C extract", "https://www.kotak.bank.in/en/offers/offers-app.html"],
+  ["Yatra", "Kotak Mahindra Bank", "EMI instant discount up to ₹7,000 — held: %/slabs/min spend not confirmed", "https://www.kotak.bank.in/en/offers/offers-app.html"],
+  ["Tata CLiQ Fashion", "HDFC Bank", "12% instant discount, MOV ₹3,000 — held: max cap/code/frequency unconfirmed", "https://www.hdfc.bank.in/ps/offers/tata-cliq-fashion-12-instant-discount-on-mov-of-rs-3000-1005352"],
+  ["Amazon", "HDFC Bank", "EASYEMI instant discount up to ₹3,500 — held: %/min spend/tenure unconfirmed", "https://www.hdfc.bank.in/ps/offers/retail-stores/amazon"],
+  ["Tata CLiQ", "Kotak Mahindra Bank", "12.5% instant discount — held: listing truncated, Fashion/Luxury split unclear", "https://www.kotak.bank.in/en/offers/offers-app.html"],
+];
+function seededResearchState(): ResearchState {
+  const base = emptyResearchState();
+  return {
+    ...base,
+    candidates: INITIAL_CANDIDATES.map(([merchant, issuer, title, sourceUrl]) =>
+      normaliseCandidate({
+        merchant, issuer, title, sourceUrl, status: "pending-verification",
+        evidence: "Verified on official page 2026-12-19; held for schema/missing-field reasons — see docs/RESEARCH_LOG.md.",
+        confidence: 0.8, discoveredAt: "2026-12-19T03:00:00+05:30",
+      }, "2026-12-19T03:00:00+05:30")),
+    runs: [INITIAL_RESEARCH_RUN],
+    banksResearched: ["HDFC Bank", "ICICI Bank", "Axis Bank", "SBI Card", "Kotak Mahindra Bank"],
+    merchantsResearched: ["Amazon", "Flipkart", "Myntra", "AJIO", "Tata CLiQ", "Nykaa", "Pepperfry", "Yatra", "Air India"],
+    lastRunAt: INITIAL_RESEARCH_RUN.finishedAt,
+  };
+}
+
+function AdminResearchCentre({ ctx }: { ctx: AppCtx }) {
+  const stored = ctx.settings.researchState;
+  const state: ResearchState = stored ? normaliseResearchState(stored) : seededResearchState();
+  const [bankTarget, setBankTarget] = useState("HDFC Bank");
+  const [merchantTarget, setMerchantTarget] = useState("Amazon");
+  const [evidenceId, setEvidenceId] = useState<string | null>(null);
+  const save = (next: ResearchState) => ctx.patchSettings({ researchState: next });
+  const stats = researchStats(state);
+  const liveVerified = ctx.allCatalogue.filter((o) => o.verified && isCatalogueLive(o)).length;
+  const quality = qualityAudit(ctx.allCatalogue, todayISO());
+  const nextRun = state.paused ? null
+    : nextRunISO(state.lastRunAt, state.schedule.discoveryHours, new Date().toISOString());
+  const queue = (kind: ResearchJob["kind"], target: string, note: string) => {
+    if (state.paused) { ctx.toast(ctx.t("researchPausedNote")); return; }
+    const job: ResearchJob = {
+      id: uid("job"), kind, target, status: "queued",
+      queuedAt: new Date().toISOString(), note,
+    };
+    save({ ...state, jobs: [job, ...state.jobs].slice(0, 50) });
+    ctx.toast(`Queued: ${kind}${target ? ` — ${target}` : ""}. Muse scheduled cycle / Edge Function will run it; nothing is published unverified.`);
+  };
+  const review = (c: OfferCandidate, approve: boolean) => {
+    if (!approve) {
+      save({ ...state, candidates: state.candidates.map((x) => x.id === c.id
+        ? { ...x, status: "rejected" as const, rejectionReason: "Rejected in Research Centre" } : x) });
+      ctx.toast("Candidate rejected — kept in history, never published");
+      return;
+    }
+    const v = validateCandidate(c, { forPublish: true, today: todayISO() });
+    if (!v.ok) { ctx.toast(`Cannot publish yet: ${v.errors.join("; ")}`); return; }
+    const verified = transition(c, "verified", todayISO());
+    ctx.save("adminOffer", uid("admin-offer"), candidateToAdminOffer(verified));
+    save({ ...state, candidates: state.candidates.map((x) => x.id === c.id ? verified : x) });
+    ctx.toast("Verified offer published to catalogue");
+  };
+  const statTiles: [string, number][] = [
+    ["Discovered", stats.discovered],
+    [ctx.t("researchVerifiedLive"), liveVerified],
+    [ctx.t("researchAwaiting"), stats.awaiting],
+    ["Needs recheck", stats.needsRecheck],
+    ["Expired", stats.expired + ctx.allCatalogue.filter((o) => !isCatalogueLive(o)).length],
+    ["Rejected", stats.rejected],
+    [ctx.t("researchDuplicates"), stats.duplicatesPrevented],
+    ["Banks researched", stats.banksResearched],
+    ["Merchants researched", stats.merchantsResearched],
+    ["Quality issues", quality.length],
+  ];
+  return (
+    <div className="mt-6 border-t border-[var(--border)] pt-5">
+      <h3 className="flex items-center gap-2 font-bold text-[var(--text)]">
+        <Sparkles size={18} className="text-[var(--accent)]" /> {ctx.t("researchCentre")}
+      </h3>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        Accuracy first: candidates publish only after official-source verification.
+        Research cycles run via Muse scheduled jobs today; the Supabase Edge Function
+        (<span className="font-mono text-xs">supabase/functions/offer-research</span>) is ready
+        for owner deploy — server jobs are <strong>not</strong> claimed running until then.
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {statTiles.map(([label, value]) => (
+          <div key={label} className="rounded-xl border border-[var(--border)] bg-[var(--surface2)] p-3">
+            <div className="text-xl font-bold tabular-nums text-[var(--text)]">{value}</div>
+            <div className="text-xs text-[var(--dim)]">{label}</div>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-[var(--dim)]">
+        {ctx.t("researchLastRun")}: {state.lastRunAt ? new Date(state.lastRunAt).toLocaleString("en-IN") : "never"}
+        {" · "}{ctx.t("researchNextRun")}: {nextRun ? new Date(nextRun).toLocaleString("en-IN") : "paused"}
+        {" · "}Schedule: discovery {state.schedule.discoveryHours}h · priority banks {state.schedule.priorityBankHours}h
+        · reverify {state.schedule.reverifyHours}h · quality audit {state.schedule.qualityAuditDays}d
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className={btnPrimary} onClick={() => queue("discovery", "", "Manual start from Research Centre")}>
+          {ctx.t("researchStartNow")}
+        </button>
+        <button type="button" className={btnGhost} onClick={() => {
+          save({ ...state, paused: !state.paused });
+          ctx.toast(state.paused ? "Scheduled research resumed" : ctx.t("researchPausedNote"));
+        }}>{state.paused ? ctx.t("researchResume") : ctx.t("researchPause")}</button>
+        <button type="button" className={btnGhost} onClick={() => {
+          save({ ...state, candidates: state.candidates.map((c) =>
+            c.status === "verified" ? { ...c, status: "needs-reverification" as const } : c) });
+          queue("reverify", "", "Reverify all active offers");
+        }}>{ctx.t("researchReverifyAll")}</button>
+      </div>
+      <div className="mt-3 flex flex-wrap items-end gap-2">
+        <Field label={ctx.t("researchBank")}>
+          <select aria-label={ctx.t("researchBank")} className={inputCls} value={bankTarget}
+            onChange={(e) => setBankTarget(e.target.value)}>
+            {SOURCE_DIRECTORY.filter((s) => s.kind === "bank").map((s) =>
+              <option key={s.id} value={s.name}>{s.name}</option>)}
+          </select>
+        </Field>
+        <button type="button" className={btnGhost} onClick={() => queue("bank", bankTarget, "Targeted bank research")}>
+          {ctx.t("researchQueue")}
+        </button>
+        <Field label={ctx.t("researchMerchant")}>
+          <select aria-label={ctx.t("researchMerchant")} className={inputCls} value={merchantTarget}
+            onChange={(e) => setMerchantTarget(e.target.value)}>
+            {SOURCE_DIRECTORY.filter((s) => s.kind === "merchant" || s.kind === "platform").map((s) =>
+              <option key={s.id} value={s.name}>{s.name}</option>)}
+          </select>
+        </Field>
+        <button type="button" className={btnGhost} onClick={() => queue("merchant", merchantTarget, "Targeted merchant research")}>
+          {ctx.t("researchQueue")}
+        </button>
+      </div>
+      <div className="mt-4 grid gap-2 sm:grid-cols-2">
+        {RESEARCH_CAPABILITIES.map((cap) => (
+          <div key={cap.id} className="rounded-xl border border-[var(--border)] p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-[var(--text)]">{cap.name}</span>
+              <span className={`${chipCls} ${state.paused ? "bg-[var(--surface2)] text-[var(--dim)]" : "bg-[var(--good)]/10 text-[var(--good)]"}`}>
+                {state.paused ? "Paused" : "Scheduled (Muse)"}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-[var(--dim)]">{cap.role}</p>
+          </div>
+        ))}
+      </div>
+      {state.jobs.length > 0 && (
+        <>
+          <h4 className="mt-4 font-semibold text-[var(--text)]">Job queue ({state.jobs.length})</h4>
+          <div className="divide-y divide-[var(--border)]">
+            {state.jobs.slice(0, 10).map((j) => (
+              <Row key={j.id} title={`${j.kind}${j.target ? ` — ${j.target}` : ""}`}
+                sub={`${j.status} · queued ${new Date(j.queuedAt).toLocaleString("en-IN")} · ${j.note}`} />
+            ))}
+          </div>
+        </>
+      )}
+      <h4 className="mt-4 font-semibold text-[var(--text)]">
+        {ctx.t("researchAwaiting")} ({stats.awaiting})
+      </h4>
+      {stats.awaiting === 0 && <p className="py-2 text-sm text-[var(--dim)]">Queue is clear.</p>}
+      <div className="divide-y divide-[var(--border)]">
+        {state.candidates.filter((c) => ["discovered", "researching", "pending-verification", "needs-reverification"].includes(c.status)).map((c) => (
+          <div key={c.id} className="py-2">
+            <Row title={`${c.merchant} — ${c.title}`}
+              leading={<BrandBadge name={c.merchant} kind="merchant" brands={ctx.brands} showName={false} />}
+              sub={`${c.issuer} · ${c.status} · confidence ${Math.round(c.confidence * 100)}%`}
+              right={(
+                <span className="flex flex-wrap gap-2">
+                  <button type="button" className={btnGhost}
+                    onClick={() => setEvidenceId(evidenceId === c.id ? null : c.id)}>
+                    {ctx.t("researchEvidence")}
+                  </button>
+                  <button type="button" className={btnGhost} onClick={() => review(c, true)}>{ctx.t("researchApprove")}</button>
+                  <button type="button" className={btnGhost} onClick={() => review(c, false)}>{ctx.t("researchReject")}</button>
+                </span>
+              )} />
+            {evidenceId === c.id && (
+              <div className="ml-2 mt-1 rounded-xl bg-[var(--surface2)] p-3 text-xs text-[var(--dim)]">
+                <p>{c.evidence || "No evidence recorded."}</p>
+                {c.sourceUrl && <a className="mt-1 inline-flex items-center gap-1 text-[var(--accent)] underline"
+                  href={c.sourceUrl} target="_blank" rel="noreferrer">
+                  Official source <ExternalLink size={12} /></a>}
+                <p className="mt-1">Publish gate: {validateCandidate(c, { forPublish: true, today: todayISO() }).errors.join("; ") || "passes"}</p>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      <h4 className="mt-4 font-semibold text-[var(--text)]">{ctx.t("researchHistory")}</h4>
+      {state.runs.length === 0 && <p className="py-2 text-sm text-[var(--dim)]">No research runs recorded yet.</p>}
+      <div className="divide-y divide-[var(--border)]">
+        {state.runs.map((r) => (
+          <Row key={r.id} title={r.trigger}
+            sub={`${new Date(r.startedAt).toLocaleString("en-IN")} · sources ${r.sourcesChecked} · discovered ${r.discovered} · verified ${r.verified} · rejected ${r.rejected} · duplicates prevented ${r.duplicatesPrevented}${r.errors.length ? ` · errors: ${r.errors.join("; ")}` : ""} — ${r.summary}`} />
+        ))}
+      </div>
+    </div>
   );
 }
 

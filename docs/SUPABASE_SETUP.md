@@ -32,7 +32,7 @@ ever goes into the repo or the frontend**.
 
 ## 3. Seed the catalogue (optional, idempotent)
 
-The bundled 30 verified offers and 214-card catalog keep working as the
+The bundled 36 verified offers and 214-card catalog keep working as the
 fallback, so seeding is optional. To serve them from Supabase instead:
 
 1. **SQL Editor → New query** → paste [`supabase/seed.sql`](../supabase/seed.sql)

@@ -137,11 +137,18 @@ const tokens = (s: string) => s.split(/[^a-z0-9]+/).filter(Boolean);
  * (audit P1) — every token of the shorter side must appear as a whole
  * token on the other side.
  */
+const GENERIC_TOKENS = new Set(["store", "stores", "india", "online", "app", "com", "in", "the"]);
 function textMatch(a: string, b: string): boolean {
-  const x = tokens(norm(a)); const y = tokens(norm(b));
-  if (!x.length || !y.length) return false;
-  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
-  return short.every((tok) => long.includes(tok));
+  // Alternatives ("Zomato / District") match on either side.
+  return a.split("/").some((alt) => {
+    const x = tokens(norm(alt)).filter((t) => !GENERIC_TOKENS.has(t));
+    const y = tokens(norm(b)).filter((t) => !GENERIC_TOKENS.has(t));
+    if (!x.length || !y.length) return false;
+    // Equality after generic-token stripping. Subset matching claimed
+    // AJIO LUXE eligibility for plain AJIO purchases (research cycle) —
+    // a sub-brand is a different merchant unless terms say otherwise.
+    return x.length === y.length && x.every((tok) => y.includes(tok));
+  });
 }
 
 /** Merchant field that means "not tied to one merchant". */

@@ -540,6 +540,89 @@ export const CATALOGUE: CatalogueOffer[] = [
     sourceUrl: "https://www.bobcard.co.in/credit-card-offer/grocery/10-instant-discount-on-big-basket",
     lastVerified: CATALOGUE_VERIFIED_ON,
   },
+  // --- Initial autonomous research cycle, verified 19 Dec 2026 -----------
+  // (docs/RESEARCH_LOG.md). Only offers whose full terms fit this schema
+  // without over-claiming were added; slab/product-wise offers verified in
+  // the same cycle stay in the research queue until the schema can
+  // represent them honestly.
+  {
+    id: "kotak-nykaa-2027", merchant: "Nykaa", category: "Shopping",
+    title: "10% instant discount up to ₹500 (Nykaa app only)",
+    terms: "10% instant discount on minimum transaction ₹4,000, maximum discount ₹500, on select retail Kotak Credit Cards (BIN-restricted list in official T&Cs; add-on cards valid). Nykaa App only — not desktop website. Once per card per month. Net Banking excluded; cancelled orders do not restore eligibility on the same card.",
+    issuer: "Kotak Mahindra Bank", matchBanks: ["kotak"], matchNetworks: [],
+    eligibleCards: "Select Kotak Mahindra Bank Credit Cards (eligible BINs)",
+    discountType: "percent", discountValue: 10, upTo: false,
+    minSpend: 4000, maxBenefit: 500, code: "",
+    validFrom: "2026-10-23", validTill: "2027-03-31", emiOnly: false,
+    scope: "bank", sourceType: "bank", timing: "Nykaa app only", verified: true,
+    sourceUrl: "https://images.kotak.bank.in/bank/mailers/2026/files/Nykaa2026TnC.pdf",
+    lastVerified: "2026-12-19", channel: "online", onlineOnly: true,
+  },
+  {
+    id: "axis-pepperfry-dec26", merchant: "Pepperfry", category: "Home",
+    title: "5% instant discount up to ₹11,000 with code PEPAD10K",
+    terms: "5% instant discount up to ₹11,000 at pepperfry.com checkout with coupon code PEPAD10K (code mandatory), once per month, one transaction. Gift cards, gold coins and deal-priced products excluded; cannot be combined; cancelled orders consume the code. Corporate/commercial cards and RuPay-UPI excluded. Minimum spend and start date not stated in official terms.",
+    issuer: "Axis Bank", matchBanks: ["axis"], matchNetworks: [],
+    eligibleCards: "Axis Bank Credit and Debit Cards (not corporate/commercial)",
+    discountType: "percent", discountValue: 5, upTo: false,
+    minSpend: null, maxBenefit: 11000, code: "PEPAD10K",
+    validFrom: null, validTill: "2026-12-31", emiOnly: false,
+    scope: "bank", sourceType: "bank", timing: "", verified: true,
+    sourceUrl: "https://www.axis.bank.in/docs/default-source/default-document-library/terms-and-conditions-for-pepperfry-offer-on-axis-bank-cards.pdf?sfvrsn=5a40806b_3",
+    lastVerified: "2026-12-19", channel: "online", onlineOnly: true,
+  },
+  {
+    id: "axis-tatacliq-emi-dec26", merchant: "Tata CLiQ", category: "Shopping",
+    title: "12% instant discount up to ₹1,500 (EMI)",
+    terms: "12% instant discount up to ₹1,500 on minimum transaction ₹10,000 on Tata CLiQ, Axis Bank Credit Card EMI transactions only, once per card per month. No promo code stated on the official offer page; start date not stated.",
+    issuer: "Axis Bank", matchBanks: ["axis"], matchNetworks: [],
+    eligibleCards: "Axis Bank Credit Cards (EMI only)",
+    discountType: "percent", discountValue: 12, upTo: false,
+    minSpend: 10000, maxBenefit: 1500, code: "",
+    validFrom: null, validTill: "2026-12-31", emiOnly: true,
+    scope: "bank", sourceType: "bank", timing: "", verified: true,
+    sourceUrl: "https://www.axis.bank.in/offers/tata-cliq-offers/12-percent-instant-discount-up-to-inr-1500",
+    lastVerified: "2026-12-19", channel: "online", onlineOnly: true,
+  },
+  {
+    id: "hdfc-ajioluxe-emi-dec26", merchant: "AJIO LUXE", category: "Fashion",
+    title: "10% instant discount up to ₹2,000 (EMI)",
+    terms: "10% instant discount on Specified Products at luxe.ajio.com and the AJIO LUXE app, minimum order ₹10,000, maximum discount ₹2,000 per transaction, eligible HDFC Bank Credit Card EMI only, once per eligible card during the offer term. Excluded Products (as determined by AJIO LUXE) ineligible; cannot be combined; returns below minimum order value lose eligibility.",
+    issuer: "HDFC Bank", matchBanks: ["hdfc"], matchNetworks: [],
+    eligibleCards: "Eligible HDFC Bank Credit Cards (EMI only)",
+    discountType: "percent", discountValue: 10, upTo: false,
+    minSpend: 10000, maxBenefit: 2000, code: "",
+    validFrom: "2026-12-01", validTill: "2026-12-31", emiOnly: true,
+    scope: "bank", sourceType: "merchant", timing: "", verified: true,
+    sourceUrl: "https://luxe.ajio.com/hdfc-emi",
+    lastVerified: "2026-12-19", channel: "online", onlineOnly: true,
+  },
+  {
+    id: "visa-tatacliq-luxury-dec26", merchant: "Tata CLiQ Luxury", category: "Fashion",
+    title: "12% instant discount up to ₹2,500 with code VISATCL (Visa Infinite)",
+    terms: "12% instant discount, minimum net transaction ₹10,000, maximum discount ₹2,500, Visa Infinite Credit Cards issued in India, full swipe only, code VISATCL, once per month, select products at luxury.tatacliq.com/app. Long brand exclusion list in official terms (incl. gift cards, Cartier, Bvlgari, Sabyasachi). EMI, Net Banking, COD and other Visa cards excluded; cannot be combined.",
+    issuer: "Visa", matchBanks: [], matchNetworks: ["Visa"],
+    eligibleCards: "Visa Infinite Credit Cards issued in India (full swipe only)",
+    discountType: "percent", discountValue: 12, upTo: false,
+    minSpend: 10000, maxBenefit: 2500, code: "VISATCL",
+    validFrom: "2026-06-12", validTill: "2026-12-31", emiOnly: false,
+    scope: "network", matchCardKeywords: ["infinite"], sourceType: "merchant", timing: "", verified: true,
+    sourceUrl: "https://luxury.tatacliq.com/terms/visatcl",
+    lastVerified: "2026-12-19", channel: "online", onlineOnly: true,
+  },
+  {
+    id: "icici-oppo-emi-dec26", merchant: "Oppo", category: "Electronics",
+    title: "7% instant discount up to ₹5,000 (EMI 6M+)",
+    terms: "7% instant discount up to ₹5,000 on minimum purchase ₹20,000, ICICI Bank Credit Card EMI transactions of 6 months and above tenure only, eligible Oppo A/F/Reno/K series at selected stores. Amazon Pay ICICI, commercial/business and debit cards excluded; cannot be clubbed with other offers.",
+    issuer: "ICICI Bank", matchBanks: ["icici"], matchNetworks: [],
+    eligibleCards: "ICICI Bank Credit Cards (EMI, 6 months & above)",
+    discountType: "percent", discountValue: 7, upTo: false,
+    minSpend: 20000, maxBenefit: 5000, code: "",
+    validFrom: "2026-08-26", validTill: "2026-12-31", emiOnly: true,
+    scope: "bank", sourceType: "bank", timing: "", verified: true,
+    sourceUrl: "https://www.icicibank.com/campaigns/bonanza/assets/images/Terms_and_Conditions.pdf",
+    lastVerified: "2026-12-19", channel: "offline", offlineOnly: true,
+  },
 
 ];
 
@@ -569,7 +652,7 @@ export function isCatalogueLive(offer: CatalogueOffer, today = localTodayISO()):
  *  2. An explicit `status` on the offer.
  *  3. Derived: sourceUrl + lastVerified (or verifiedOn) and not flagged
  *     verified:false => "verified"; otherwise "unverified".
- * All 30 bundled offers derive "verified" inside their validity window.
+ * All bundled offers derive "verified" inside their validity window.
  */
 export function offerVerificationStatus(
   offer: Partial<CatalogueOffer> & { verifiedOn?: string },

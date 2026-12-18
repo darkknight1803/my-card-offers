@@ -88,7 +88,7 @@ the catalog, or add a custom card — matching offers appear immediately.
   images, with an illustrative-design note): flip, carousel/stacked views,
   drag-to-reorder, tilt, privacy mask, custom designs, private photo
   upload (number blurred, local-only) and masked PNG export.
-- **Verified offers catalogue** (`src/data/catalogue.ts`) — 30 real offers
+- **Verified offers catalogue** (`src/data/catalogue.ts`) — 36 real offers
   across HDFC, SBI Card, ICICI, Axis, Kotak, Amex, RuPay, IndusInd, HSBC,
   RBL, Canara, Visa, AU and BOBCARD, verified 18 Dec 2026 on official
   pages (AJIO, Air India, Yatra, Lulu, Haier, MakeMyTrip, Reliance Digital,
@@ -192,7 +192,7 @@ two public env vars and it gains real accounts + sync — no code change.
    `update public.profiles set role = 'admin' where email = 'you@example.com';`
    Admin offers/catalog cards you save then publish to everyone; reports
    and suggestions from signed-in users land in your review queue.
-7. Catalogue seeding: the bundled 30 verified offers keep working as the
+7. Catalogue seeding: the bundled 36 verified offers keep working as the
    fallback. To serve them from Supabase, run the idempotent
    `supabase/seed.sql` in the SQL Editor (safe to re-run for updates) or
    publish via the Admin panel; when the tables are non-empty the app

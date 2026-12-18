@@ -41,13 +41,13 @@ create table if not exists public.profiles (
 );
 
 create or replace function public.is_admin()
-returns boolean language sql stable security definer set search_path = public as $$
+returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin');
 $$;
 
 -- Auto-create a profile row when a user signs up (email or Google).
 create or replace function public.handle_new_user()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   insert into public.profiles (id, email, display_name)
   values (new.id, coalesce(new.email, ''), coalesce(new.raw_user_meta_data ->> 'full_name', ''))
@@ -265,7 +265,7 @@ create table if not exists public.notifications (
 
 -- Simple anti-spam: max 20 reports+suggestions per user per day.
 create or replace function public.enforce_submission_limit()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = '' as $$
 declare n integer;
 begin
   select count(*) into n from (
@@ -319,7 +319,7 @@ create policy profiles_delete on public.profiles
   for delete using (id = auth.uid());
 
 create or replace function public.guard_profile_role()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if new.role is distinct from old.role
      and auth.uid() is not null and not public.is_admin() then
@@ -345,7 +345,7 @@ create policy catalog_admin_write on public.card_catalog
 drop policy if exists offers_read on public.offers;
 -- Only active catalogue rows are public; archived/draft rows are admin-only.
 create policy offers_read on public.offers
-  for select using (status = 'active' or public.is_admin());
+  for select using ((status = 'active' and verified) or public.is_admin());
 drop policy if exists offers_admin_write on public.offers;
 create policy offers_admin_write on public.offers
   for all using (public.is_admin()) with check (public.is_admin());

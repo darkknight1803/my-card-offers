@@ -25,3 +25,12 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Frame-Options = "DENY"
     Permissions-Policy = "camera=(self), microphone=(), geolocation=()"
+    # CSP: script-src 'self' (no inline scripts in build). style-src needs
+    # 'unsafe-inline' for Tailwind/inline style attributes + Google Fonts CSS;
+    # fonts load from fonts.googleapis.com / fonts.gstatic.com (see index.css).
+    # img-src https: allows admin-added licensed brand logo URLs.
+    # connect-src: Supabase REST/Auth/Realtime (project subdomains + wss).
+    # REPORT-ONLY first (owner decision): review violation reports in
+    # browser console / Netlify logs, then rename to Content-Security-Policy
+    # to enforce. Do not enforce until reports are clean.
+    Content-Security-Policy-Report-Only = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"

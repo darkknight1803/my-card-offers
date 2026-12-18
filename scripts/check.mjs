@@ -52,6 +52,8 @@ transpile("src/lib/brandMatch.ts", "brandMatch.mjs", (s) =>
 transpile("src/lib/offerFilters.ts", "offerFilters.mjs", (s) => s
   .replace("../data/catalogue", "./catalogue.mjs")
   .replace("./logic", "./logic.mjs"));
+transpile("src/lib/research.ts", "research.mjs");
+transpile("src/lib/giftVault.ts", "giftVault.mjs");
 
 const cat = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
 const logic = await import(pathToFileURL(join(tmp, "logic.mjs")).href);
@@ -70,6 +72,8 @@ const brandReg = await import(pathToFileURL(join(tmp, "brandRegistry.mjs")).href
 const brandMatch = await import(pathToFileURL(join(tmp, "brandMatch.mjs")).href);
 const offerFilters = await import(pathToFileURL(join(tmp, "offerFilters.mjs")).href);
 const mapping = await import(pathToFileURL(join(tmp, "supabaseMapping.mjs")).href);
+const research = await import(pathToFileURL(join(tmp, "research.mjs")).href);
+const giftVault = await import(pathToFileURL(join(tmp, "giftVault.mjs")).href);
 
 let failures = 0;
 const check = (name, cond) => {
@@ -301,7 +305,7 @@ check("bank-wide SBI offer applies to SBI Card credit",
     && grouped[0].items[0].expiry === "2026-12-20" && grouped[1].month === "2027-01");
   const share = logic.shareOfferText({ merchant: "Zepto", title: "Flat ₹100 off", code: "ZEPINDCC", validTill: "2026-12-31", sourceUrl: "https://example.bank.in/offer" });
   check("share text has code/expiry/source", share.includes("ZEPINDCC") && share.includes("2026-12-31") && share.includes("https://example.bank.in/offer"));
-  check("catalogue expanded to 30 offers", cat.CATALOGUE.length === 30);
+  check("catalogue expanded to 36 offers (30 + 6 research cycle)", cat.CATALOGUE.length === 36);
   const canara = cat.CATALOGUE.find((o) => o.id === "canara-zomato-2026");
   check("AUDIT: Canara credit offer does not match Canara debit; matches credit", !cat.catalogueMatchesCard(canara, { bank: "Canara Bank", name: "Classic Debit", network: "RuPay", type: "Debit" }) && cat.catalogueMatchesCard(canara, { bank: "Canara Bank", name: "Platinum", network: "Visa", type: "Credit" }));
   const taj = cat.CATALOGUE.find((o) => o.id === "hsbc-taj-starbucks-2026");
@@ -427,7 +431,7 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("landing stats computed from live catalogue",
     stats.liveOffers === liveOn18.length
     && stats.issuers === new Set(liveOn18.map((o) => o.issuer)).size
-    && stats.lastVerified === "2026-12-18" && stats.categories.length >= 3);
+    && stats.lastVerified === "2026-12-19" && stats.categories.length >= 3);
   check("landing stats shrink as offers expire",
     landing.landingStats(cat.CATALOGUE, "2027-06-01").liveOffers < stats.liveOffers);
 
@@ -579,7 +583,7 @@ check("bank-wide SBI offer applies to SBI Card credit",
     && noCost.gstOnFees === 36 && noCost.totalCharges === 235 && noCost.netCost === 11735);
 
   // Verification status.
-  check("all 30 offers verified inside validity window",
+  check("all offers verified inside validity window",
     cat.CATALOGUE.every((o) => cat.offerVerificationStatus(o, "2026-12-18") === "verified"));
   check("verification: expired wins over verified",
     cat.offerVerificationStatus(lulu, "2026-12-19") === "expired");
@@ -682,6 +686,28 @@ check("bank-wide SBI offer applies to SBI Card credit",
     dashboard.shouldShowIntro({ seenThisSession: true, enabled: true, reducedMotion: false }) === false
     && dashboard.shouldShowIntro({ seenThisSession: false, enabled: false, reducedMotion: false }) === false
     && dashboard.shouldShowIntro({ seenThisSession: false, enabled: true, reducedMotion: true }) === false);
+
+  // Final security review: RLS inventory + adversarial statics.
+  const schema = readFileSync(join(root, "supabase/schema.sql"), "utf8");
+  const hardening = readFileSync(join(root, "supabase/migration-2026-12-audit-hardening.sql"), "utf8");
+  check("rls: security definer functions pin empty search_path",
+    (schema.match(/security definer set search_path = ''/g) || []).length >= 4
+    && !schema.includes("set search_path = public"));
+  check("rls: offers public read requires active AND verified",
+    schema.includes("(status = 'active' and verified)")
+    && hardening.includes("(status = 'active' and verified)"));
+  check("rls: profiles insert forces role=user; no profiles FOR ALL",
+    schema.includes("role = 'user'") && !/create policy profiles_own/.test(schema));
+  check("rls: wallet policies owner-scoped with check",
+    schema.includes("for all using (user_id = auth.uid()) with check (user_id = auth.uid())"));
+  const rlsTests = readFileSync(join(root, "supabase/tests/rls_tests.sql"), "utf8");
+  check("rls tests: transactional rollback + self-promote + upsert cases",
+    rlsTests.includes("begin;") && rlsTests.includes("rollback;")
+    && rlsTests.includes("Self-promote") && rlsTests.includes("on conflict (id) do update set role = 'admin'"));
+  const secReview = readFileSync(join(root, "docs/SECURITY_REVIEW.md"), "utf8");
+  check("security review: inventory, encryption, verdict NOT YET",
+    secReview.includes("RLS inventory") && secReview.includes("key loss = synced codes unrecoverable")
+    && secReview.includes("NOT YET") && secReview.includes("report-only"));
   const css = readFileSync(join(root, "src/index.css"), "utf8");
   check("motion tokens + intro + reduced-motion guards in CSS",
     css.includes("--dur-cine") && css.includes("--ease-premium")
@@ -862,6 +888,28 @@ check("bank-wide SBI offer applies to SBI Card credit",
     appSrc.includes("CardIntelligence") && appSrc.includes("CommandCentre")
     && appSrc.includes("CommandPalette") && appSrc.includes("SavingsJourneySection")
     && appSrc.includes("smartestPayment") && appSrc.includes("iPaidWithThis"));
+
+  // Final security review: RLS inventory + adversarial statics.
+  const schema = readFileSync(join(root, "supabase/schema.sql"), "utf8");
+  const hardening = readFileSync(join(root, "supabase/migration-2026-12-audit-hardening.sql"), "utf8");
+  check("rls: security definer functions pin empty search_path",
+    (schema.match(/security definer set search_path = ''/g) || []).length >= 4
+    && !schema.includes("set search_path = public"));
+  check("rls: offers public read requires active AND verified",
+    schema.includes("(status = 'active' and verified)")
+    && hardening.includes("(status = 'active' and verified)"));
+  check("rls: profiles insert forces role=user; no profiles FOR ALL",
+    schema.includes("role = 'user'") && !/create policy profiles_own/.test(schema));
+  check("rls: wallet policies owner-scoped with check",
+    schema.includes("for all using (user_id = auth.uid()) with check (user_id = auth.uid())"));
+  const rlsTests = readFileSync(join(root, "supabase/tests/rls_tests.sql"), "utf8");
+  check("rls tests: transactional rollback + self-promote + upsert cases",
+    rlsTests.includes("begin;") && rlsTests.includes("rollback;")
+    && rlsTests.includes("Self-promote") && rlsTests.includes("on conflict (id) do update set role = 'admin'"));
+  const secReview = readFileSync(join(root, "docs/SECURITY_REVIEW.md"), "utf8");
+  check("security review: inventory, encryption, verdict NOT YET",
+    secReview.includes("RLS inventory") && secReview.includes("key loss = synced codes unrecoverable")
+    && secReview.includes("NOT YET") && secReview.includes("report-only"));
   const css = readFileSync(join(root, "src/index.css"), "utf8");
   check("phase3/4 CSS (gold intensity, spotlight, palette, winner, reduced-motion)",
     css.includes('[data-gold="subtle"]') && css.includes(".spotlight")
@@ -1193,14 +1241,276 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("audit: role-escalation guard in schema+migration",
     schema.includes("guard_profile_role") && migration.includes("guard_profile_role")
     && !schema.includes("create policy profiles_own"));
-  check("audit: PIN check constraint + active-only offers policy",
-    schema.includes("check (pin = '')") && schema.includes("status = 'active' or public.is_admin()"));
+  check("audit: PIN check constraint + active+verified offers policy",
+    schema.includes("check (pin = '')") && schema.includes("(status = 'active' and verified) or public.is_admin()"));
   const appSrc2 = readFileSync(join(root, "src/App.tsx"), "utf8");
   check("audit: scroll-to-top on nav + duplicate voucher guard + stack toggle",
     appSrc2.includes('window.scrollTo({ top: 0, behavior: "auto" })')
     && appSrc2.includes("already in your wallet for this brand")
     && appSrc2.includes("stacks with the card offer"));
   check("audit: no dangerouslySetInnerHTML in app", !appSrc2.includes("dangerouslySetInnerHTML"));
+}
+
+
+// --- autonomous research pipeline -----------------------------------------
+{
+  const now = "2026-12-19T03:00:00+05:30";
+  const good = research.normaliseCandidate({
+    merchant: "Nykaa", issuer: "Kotak Mahindra Bank", title: "10% off",
+    terms: "10% instant discount on minimum transaction 4000, max 500, app only.",
+    eligibleCards: "Select Kotak Credit Cards", discountType: "percent", discountValue: 10,
+    minSpend: 4000, maxBenefit: 500, validFrom: "2026-10-23", validTill: "2027-03-31",
+    sourceUrl: "https://images.kotak.bank.in/nykaa.pdf", evidence: "10% instant discount…",
+    confidence: 0.9, lastVerified: "2026-12-19", status: "pending-verification",
+  }, now);
+  check("research: valid candidate passes publish gate",
+    research.validateCandidate(good, { forPublish: true, today: "2026-12-19" }).ok);
+  check("research: >100% rejected",
+    !research.validateCandidate({ ...good, discountValue: 150 }, { forPublish: true }).ok);
+  check("research: missing source rejected",
+    !research.validateCandidate({ ...good, sourceUrl: "" }, { forPublish: true }).ok);
+  check("research: http (non-https) source rejected",
+    !research.validateCandidate({ ...good, sourceUrl: "http://x.bank.in/a" }, { forPublish: true }).ok);
+  check("research: low confidence held for human review",
+    !research.validateCandidate({ ...good, confidence: 0.4 }, { forPublish: true }).ok);
+  check("research: no expiry and no explicit no-end-date rejected",
+    !research.validateCandidate({ ...good, validTill: null }, { forPublish: true }).ok
+    && research.validateCandidate({ ...good, validTill: null, noEndDateStated: true }, { forPublish: true }).ok);
+  check("research: expired candidate rejected",
+    !research.validateCandidate({ ...good, validTill: "2026-12-01" }, { forPublish: true, today: "2026-12-19" }).ok);
+  check("research: unknown min/max are warnings, not invented",
+    research.validateCandidate({ ...good, minSpend: null, maxBenefit: null }, { forPublish: true })
+      .warnings.length === 2);
+  // Dedupe: same campaign new dates = update, not duplicate record.
+  const dupExact = research.detectDuplicate(good, cat.CATALOGUE);
+  check("research: published Nykaa detected as exact duplicate", dupExact.kind === "exact");
+  const redated = research.normaliseCandidate({ ...good, id: "cand-x", validTill: "2027-06-30" }, now);
+  check("research: same campaign new dates = updated-dates",
+    research.detectDuplicate(redated, cat.CATALOGUE).kind === "updated-dates");
+  const fresh = research.normaliseCandidate({
+    merchant: "Croma", issuer: "HDFC Bank", title: "5% off", discountType: "percent", discountValue: 5,
+  }, now);
+  check("research: fresh candidate no duplicate",
+    research.detectDuplicate(fresh, cat.CATALOGUE).kind === "none"
+    || research.detectDuplicate(fresh, cat.CATALOGUE).kind === "same-campaign");
+  check("research: dedupe key ignores dates, respects code/EMI",
+    research.dedupeKeyFor({ merchant: "AJIO", issuer: "HDFC Bank", discountType: "percent", discountValue: 12, emiOnly: true })
+    !== research.dedupeKeyFor({ merchant: "AJIO", issuer: "HDFC Bank", discountType: "percent", discountValue: 12, emiOnly: false }));
+  // Status machine.
+  check("research: legal transitions", research.canTransition("discovered", "researching")
+    && research.canTransition("pending-verification", "verified")
+    && research.canTransition("verified", "needs-reverification"));
+  check("research: illegal transitions blocked", !research.canTransition("discovered", "verified")
+    && !research.canTransition("withdrawn", "verified")
+    && !research.canTransition("verified", "discovered"));
+  let threw = false;
+  try { research.transition({ ...good, status: "discovered" }, "verified", "2026-12-19"); } catch { threw = true; }
+  check("research: discovered cannot jump to verified", threw);
+  check("research: verified transition stamps lastVerified",
+    research.transition({ ...good, lastVerified: null }, "verified", "2026-12-19").lastVerified === "2026-12-19");
+  // Expiry + change detection.
+  check("research: expiry states", research.expiryState({ validTill: "2026-12-18" }, "2026-12-19") === "expired"
+    && research.expiryState({ validTill: "2026-12-25" }, "2026-12-19") === "expiring-soon"
+    && research.expiryState({ validTill: null }, "2026-12-19") === "no-end-date");
+  const diff = research.diffOffer(
+    { discountValue: 10, validTill: "2026-12-31", title: "10% off" },
+    { discountValue: 12, validTill: "2027-01-31", title: "10% off" });
+  check("research: change diff + material flag", diff.length === 2 && research.isMaterialChange(diff));
+  check("research: title-only change not material",
+    !research.isMaterialChange(research.diffOffer({ title: "a" }, { title: "b" })));
+  // Quality audit + classification + budgets + schedules.
+  const qa = research.qualityAudit(cat.CATALOGUE, "2026-12-19");
+  check("research: quality audit runs, no missing-source highs",
+    Array.isArray(qa) && !qa.some((q) => q.issue.includes("missing official")));
+  check("research: classification", research.classifyCandidate(
+    research.normaliseCandidate({ merchant: "MakeMyTrip", issuer: "Axis Bank", title: "flight offer" }, now)) === "Travel");
+  check("research: rate limit", research.allowRequest([], 1_000_000)
+    && !research.allowRequest(Array(12).fill(999_000), 1_000_000));
+  check("research: backoff grows and caps", research.backoffMs(0) === 1000
+    && research.backoffMs(20) === 60_000);
+  check("research: next run scheduling",
+    research.nextRunISO("2026-12-19T00:00:00.000Z", 6, "2026-12-19T01:00:00.000Z") === "2026-12-19T06:00:00.000Z");
+  // Source directory: spec coverage, domains only where confident.
+  const dir = research.SOURCE_DIRECTORY;
+  const names = new Set(dir.map((x) => x.name));
+  check("research: source directory covers spec banks/networks/merchants",
+    ["HDFC Bank", "ICICI Bank", "Axis Bank", "SBI Card", "Kotak Mahindra Bank", "Visa", "RuPay",
+     "Reliance Digital", "Amazon", "Flipkart", "Swiggy", "MakeMyTrip", "BookMyShow", "Blinkit", "GyFTR"]
+      .every((n) => names.has(n)) && dir.length >= 70);
+  check("research: source domains are bare domains or null (never invented URLs)",
+    dir.every((x) => x.domain === null || /^[a-z0-9.-]+\.[a-z]{2,}$/.test(x.domain)));
+  check("research: five capabilities", research.RESEARCH_CAPABILITIES.length === 5);
+  const st = research.normaliseResearchState({ paused: true, candidates: [good], junk: 1 });
+  check("research: state normalisation + stats",
+    st.paused === true && research.researchStats(st).awaiting === 1
+    && research.normaliseResearchState(null).candidates.length === 0);
+  // Migration + edge function + docs honesty.
+  const mig = readFileSync(join(root, "supabase/migration-2026-12-research.sql"), "utf8");
+  check("research: migration tables + RLS + dedupe + evidence constraint",
+    ["research_sources", "research_jobs", "offer_candidates", "offer_history", "research_runs"]
+      .every((t) => mig.includes(`create table if not exists public.${t}`))
+    && mig.includes("offer_candidates_dedupe_live_idx")
+    && mig.includes("candidates_verified_evidence")
+    && (mig.match(/enable row level security/g) ?? []).length === 5
+    && !/create policy \w+ on public\.offer_candidates\s+for select using \(true\)/.test(mig));
+  const edge = readFileSync(join(root, "supabase/functions/offer-research/index.ts"), "utf8");
+  check("research: edge function locking/backoff/secret-gated, no embedded secrets",
+    edge.includes("claimJob") && edge.includes("backoffMs") && edge.includes("RESEARCH_CRON_SECRET")
+    && edge.includes("NOT DEPLOYED") && !/sb_secret_|service_role.{0,20}eyJ/.test(edge));
+  const appSrc3 = readFileSync(join(root, "src/App.tsx"), "utf8");
+  check("research: admin centre wired with honest status wording",
+    appSrc3.includes("AdminResearchCentre") && appSrc3.includes("not</strong> claimed running")
+    && appSrc3.includes("INITIAL_RESEARCH_RUN"));
+  const log = readFileSync(join(root, "docs/RESEARCH_LOG.md"), "utf8");
+  check("research: initial cycle logged with published + held + rejected",
+    log.includes("Cycle 1") && log.includes("Kotak Nykaa") && log.includes("held in queue"));
+  // i18n parity for research keys (both languages define them).
+  check("research: i18n keys en+hi",
+    (appSrc3.match(/researchCentre:/g) ?? []).length === 2
+    && (appSrc3.match(/researchStartNow:/g) ?? []).length === 2);
+}
+
+
+// --- production readiness: encryption, pipeline, recovery, eligibility ---
+{
+  // AES-GCM round-trip (WebCrypto in Node) + AAD binding.
+  const key = await giftVault.importVaultKey(crypto.getRandomValues(new Uint8Array(32)));
+  const enc = await giftVault.encryptCode(key, "AMZN-SECRET-1234", "user-1");
+  check("vault: ciphertext does not contain plaintext",
+    !enc.ciphertext.includes("AMZN") && enc.iv.length > 10);
+  check("vault: decrypt round-trip",
+    await giftVault.decryptCode(key, enc, "user-1") === "AMZN-SECRET-1234");
+  let aadThrew = false;
+  try { await giftVault.decryptCode(key, enc, "user-2"); } catch { aadThrew = true; }
+  check("vault: wrong user (AAD) cannot decrypt", aadThrew);
+  const enc2 = await giftVault.encryptCode(key, "AMZN-SECRET-1234", "user-1");
+  check("vault: random IV => different ciphertext", enc2.ciphertext !== enc.ciphertext);
+  check("vault: sync status honest", giftVault.codeSyncStatus({ code: "X" }) === "local-only"
+    && giftVault.codeSyncStatus({ codeCiphertext: "abc" }) === "encrypted"
+    && giftVault.codeSyncStatus({}) === "none");
+
+  // Mapping: plaintext code/PIN never in sync payload.
+  const uid3 = "11111111-2222-4333-8444-555555555555";
+  const walletRec = { id: "w-v1", kind: "wallet", data: { kind2: "gift", brand: "Amazon",
+    category: "Shopping", balance: 500, code: "AMZN-SECRET-1234", pin: "4321",
+    codeCiphertext: enc.ciphertext, codeIv: enc.iv } };
+  const row = mapping.recordToRow(walletRec, uid3).row;
+  check("vault: sync payload has no plaintext code/PIN",
+    row.code === "" && row.pin === "" && row.code_ciphertext === enc.ciphertext
+    && !JSON.stringify(row).includes("AMZN-SECRET") && !JSON.stringify(row).includes("4321"));
+  const noCipher = mapping.recordToRow({ ...walletRec, data: { ...walletRec.data, codeCiphertext: "", codeIv: "" } }, uid3).row;
+  check("vault: without ciphertext code stays local-only (blank in payload)",
+    noCipher.code === "" && noCipher.code_ciphertext === null);
+  const pulled = mapping.rowToRecord("gift_cards",
+    { id: uid3, brand: "Amazon", category: "Shopping", balance: 500, initial_balance: 500,
+      code: "LEGACY-PLAINTEXT", pin: "9999", code_ciphertext: enc.ciphertext, code_iv: enc.iv,
+      expiry: null, status: "active", notes: "", shared: false });
+  check("vault: pull never resurrects plaintext code/PIN",
+    pulled.data.code === "" && pulled.data.pin === "" && pulled.data.codeCiphertext === enc.ciphertext);
+  const stripped = mapping.stripLocalSecrets({ _localRecords: [{ data: { code: "X1", pin: "2" } }] });
+  check("vault: settings blob blanks nested code+pin",
+    stripped._localRecords[0].data.code === "" && stripped._localRecords[0].data.pin === "");
+
+  // Pipeline fixture: discovery -> ... -> insertion -> display.
+  const fixture = [
+    { merchant: "Croma", issuer: "HDFC Bank", title: "5% off", terms: "5% instant discount on HDFC Credit Cards at Croma stores, min 5000.",
+      eligibleCards: "HDFC Bank Credit Cards", discountType: "percent", discountValue: 5,
+      minSpend: 5000, maxBenefit: 1000, validTill: "2027-01-31",
+      sourceUrl: "https://www.croma.com/offers", evidence: "5% instant discount…",
+      confidence: 0.9, lastVerified: "2026-12-19" },
+    // exact duplicate of published Nykaa
+    { merchant: "Nykaa", issuer: "Kotak Mahindra Bank", title: "10% off", terms: "10% instant discount on minimum transaction 4000, max 500, app only.",
+      eligibleCards: "Select Kotak Credit Cards", discountType: "percent", discountValue: 10,
+      minSpend: 4000, maxBenefit: 500, validFrom: "2026-10-23", validTill: "2027-03-31",
+      sourceUrl: "https://images.kotak.bank.in/nykaa.pdf", evidence: "10%…", confidence: 0.9, lastVerified: "2026-12-19" },
+    // unverified junk: no source
+    { merchant: "FakeMart", issuer: "HDFC Bank", title: "90% off everything", discountType: "percent", discountValue: 90 },
+  ];
+  const pipe = research.runPipelineFixture(fixture, cat.CATALOGUE, "2026-12-19");
+  check("pipeline: fixture counts (1 inserted, 1 duplicate prevented, 1 rejected)",
+    pipe.discovered === 3 && pipe.inserted === 1 && pipe.duplicatesPrevented === 1 && pipe.rejected === 1);
+  check("pipeline: inserted offer is displayable, junk is not",
+    pipe.displayable.some((o) => o.merchant === "Croma")
+    && !pipe.displayable.some((o) => o.merchant === "FakeMart"));
+
+  // Recovery: lock, retry/backoff, source pause isolation.
+  const q = new research.ResearchQueue();
+  const j1 = q.enqueue("bank", "HDFC Bank", 0);
+  const j2 = q.enqueue("merchant", "Amazon", 0);
+  const claimed = q.claim("worker-a", 0);
+  check("recovery: claim locks job (no duplicate execution)",
+    claimed.id === j1.id && q.claim("worker-b", 0).id === j2.id);
+  q.fail(claimed, 0);
+  check("recovery: failed job requeued with backoff",
+    claimed.status === "queued" && claimed.runAfterMs > 0 && q.claim("worker-a", 0) === null);
+  // Exhaust retries -> failed; source pauses after threshold; others unaffected.
+  let t = claimed.runAfterMs;
+  for (let i = 0; i < 3; i++) {
+    const c = q.claim("worker-a", t);
+    if (c) { q.fail(c, t); t = c.runAfterMs + 1; }
+  }
+  check("recovery: job fails after attempt cap", claimed.status === "failed");
+  check("recovery: failing source paused, other source isolated",
+    q.isSourcePaused("HDFC Bank", t) === true && q.isSourcePaused("Amazon", t) === false);
+
+  // Eligibility: Krish's starter inventory, debit safety.
+  const starter = cards.STARTER_CARDS;
+  check("eligibility: 10 starter cards, 3 debit", starter.length === 10
+    && starter.filter((c) => c.type === "Debit").length === 3);
+  const debitBad = starter.filter((c) => c.type === "Debit").flatMap((c) =>
+    cat.CATALOGUE.filter((o) => cat.catalogueMatchesCard(o,
+      { bank: c.bank, name: c.name, network: c.network, type: c.type })
+      && !cat.offerCardTypes(o).includes("Debit")));
+  check("eligibility: no credit-only offer matches debit starter cards", debitBad.length === 0);
+  check("eligibility: Visa Infinite offer does not match plain Visa cards",
+    !cat.catalogueMatchesCard(cat.CATALOGUE.find((o) => o.id === "visa-tatacliq-luxury-dec26"),
+      { bank: "HDFC Bank", name: "MoneyBack+", network: "Visa", type: "Credit" }));
+
+  // CSP + migration review + vault files present and honest.
+  const netlify = readFileSync(join(root, "netlify.toml"), "utf8");
+  const indexHtml = readFileSync(join(root, "index.html"), "utf8");
+  check("csp: report-only first, no unsafe-eval, frame-ancestors none, no enforcing meta",
+    netlify.includes("Content-Security-Policy-Report-Only") && netlify.includes("frame-ancestors 'none'")
+    && netlify.includes("https://*.supabase.co") && netlify.includes("wss://*.supabase.co")
+    && !netlify.includes("unsafe-eval") && !indexHtml.includes("http-equiv=\"Content-Security-Policy\""));
+  const migReview = readFileSync(join(root, "docs/MIGRATION_REVIEW.md"), "utf8");
+  check("migration review: destructive PIN blanking flagged + rollback + backup",
+    migReview.includes("only data change") && migReview.includes("Rollback")
+    && migReview.includes("Backup first") && migReview.includes("Existing admin preservation"));
+  const vaultMig = readFileSync(join(root, "supabase/migration-2026-12-gift-vault.sql"), "utf8");
+  check("vault migration: ciphertext columns, hardening optional/commented",
+    vaultMig.includes("code_ciphertext") && vaultMig.includes("OPTIONAL HARDENING")
+    && vaultMig.includes("-- update public.gift_cards set code = ''"));
+  const vaultFn = readFileSync(join(root, "supabase/functions/gift-vault/index.ts"), "utf8");
+  check("vault function: auth required, PIN refused, key from secrets",
+    vaultFn.includes("requireUser") && vaultFn.includes("PINs are never accepted")
+    && vaultFn.includes("GIFT_VAULT_KEY") && vaultFn.includes("NOT DEPLOYED"));
+
+  // Final security review: RLS inventory + adversarial statics.
+  const schema = readFileSync(join(root, "supabase/schema.sql"), "utf8");
+  const hardening = readFileSync(join(root, "supabase/migration-2026-12-audit-hardening.sql"), "utf8");
+  check("rls: security definer functions pin empty search_path",
+    (schema.match(/security definer set search_path = ''/g) || []).length >= 4
+    && !schema.includes("set search_path = public"));
+  check("rls: offers public read requires active AND verified",
+    schema.includes("(status = 'active' and verified)")
+    && hardening.includes("(status = 'active' and verified)"));
+  check("rls: profiles insert forces role=user; no profiles FOR ALL",
+    schema.includes("role = 'user'") && !/create policy profiles_own/.test(schema));
+  check("rls: wallet policies owner-scoped with check",
+    schema.includes("for all using (user_id = auth.uid()) with check (user_id = auth.uid())"));
+  const rlsTests = readFileSync(join(root, "supabase/tests/rls_tests.sql"), "utf8");
+  check("rls tests: transactional rollback + self-promote + upsert cases",
+    rlsTests.includes("begin;") && rlsTests.includes("rollback;")
+    && rlsTests.includes("Self-promote") && rlsTests.includes("on conflict (id) do update set role = 'admin'"));
+  const secReview = readFileSync(join(root, "docs/SECURITY_REVIEW.md"), "utf8");
+  check("security review: inventory, encryption, verdict NOT YET",
+    secReview.includes("RLS inventory") && secReview.includes("key loss = synced codes unrecoverable")
+    && secReview.includes("NOT YET") && secReview.includes("report-only"));
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  check("safari: backdrop prefix + dvh/color-mix/has fallbacks + overflow guard",
+    css.includes("-webkit-backdrop-filter") && css.includes("@supports not (height: 100dvh)")
+    && css.includes("overflow-x: clip"));
 }
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }

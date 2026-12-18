@@ -34,7 +34,7 @@ create policy profiles_delete on public.profiles
   for delete using (id = auth.uid());
 
 create or replace function public.guard_profile_role()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if new.role is distinct from old.role then
     -- auth.uid() is null in the SQL editor / service role: owner action.
@@ -55,7 +55,7 @@ create trigger profiles_guard_role before update on public.profiles
 -- ---- P0-2: public offers = active only ------------------------------------
 drop policy if exists offers_read on public.offers;
 create policy offers_read on public.offers
-  for select using (status = 'active' or public.is_admin());
+  for select using ((status = 'active' and verified) or public.is_admin());
 
 -- ---- P0-3: PIN columns stay empty in the cloud -----------------------------
 update public.gift_cards set pin = '' where pin <> '';
@@ -72,7 +72,7 @@ end $$;
 
 -- ---- P1: reports/suggestions ownership cannot be reassigned ----------------
 create or replace function public.guard_owner_immutable()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if new.user_id is distinct from old.user_id then
     raise exception 'user_id cannot be changed';

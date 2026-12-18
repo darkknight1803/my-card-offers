@@ -153,6 +153,15 @@ export async function pullCloudWallet(user: User): Promise<CloudWallet> {
       if (rec) records.push(rec);
     }
   });
+  // Decrypt gift/coupon codes via gift-vault. If the function is not
+  // deployed/reachable, codes stay blank here and the local copy (merge in
+  // App) remains authoritative — never a plaintext fallback.
+  for (const rec of records) {
+    if (rec.kind === "wallet" && rec.data.codeCiphertext && rec.data.codeIv) {
+      const plain = await giftVaultDecrypt(rec.data.codeCiphertext, rec.data.codeIv);
+      if (plain) { rec.data.code = plain; rec.data.codeLocalOnly = false; }
+    }
+  }
   const settings: D = { ...(profile?.settings ?? {}) };
   const localOnly: AppRecord[] = Array.isArray(settings._localRecords) ? settings._localRecords : [];
   delete settings._localRecords;
@@ -220,7 +229,15 @@ async function applyOp(user: User, role: "user" | "admin", op: OutboxOp): Promis
     return;
   }
   if (LOCAL_ONLY_KINDS.has(rec.kind)) return; // carried in settings._localRecords
-  const mapped = recordToRow(rec, user.id);
+  // Gift/coupon code: encrypt server-side before sync. If gift-vault is
+  // unavailable the code simply does not sync (local-only) — the rest of
+  // the record still does. Plaintext is never sent as a fallback.
+  let effectiveRec = rec;
+  if (rec.kind === "wallet" && rec.data.code && !rec.data.codeCiphertext) {
+    const enc = await giftVaultEncrypt(String(rec.data.code));
+    if (enc) effectiveRec = { ...rec, data: { ...rec.data, codeCiphertext: enc.ciphertext, codeIv: enc.iv } };
+  }
+  const mapped = recordToRow(effectiveRec, user.id);
   if (!mapped) return;
   // Reports/suggestions: RLS lets owners insert and admins update; an owner
   // re-upserting their own pending row is an UPDATE the policy may reject,
@@ -318,4 +335,24 @@ export async function clearCloudWallet(user: User): Promise<void> {
     if (error) throw friendly(error, `Could not clear ${table}.`);
   }
   writeOutbox(user.id, []);
+}
+
+/* ---------------------------------------------------------- gift vault */
+/** Encrypt a gift/coupon code via the gift-vault Edge Function.
+ *  Returns null when not deployed/reachable — caller keeps code local-only. */
+export async function giftVaultEncrypt(code: string): Promise<{ ciphertext: string; iv: string } | null> {
+  const sb = supabase(); if (!sb || !code) return null;
+  try {
+    const { data, error } = await sb.functions.invoke("gift-vault", { body: { action: "encrypt", code } });
+    if (error || !data?.ciphertext || !data?.iv) return null;
+    return { ciphertext: data.ciphertext, iv: data.iv };
+  } catch { return null; }
+}
+export async function giftVaultDecrypt(ciphertext: string, iv: string): Promise<string | null> {
+  const sb = supabase(); if (!sb || !ciphertext || !iv) return null;
+  try {
+    const { data, error } = await sb.functions.invoke("gift-vault", { body: { action: "decrypt", ciphertext, iv } });
+    if (error || typeof data?.code !== "string") return null;
+    return data.code;
+  } catch { return null; }
 }

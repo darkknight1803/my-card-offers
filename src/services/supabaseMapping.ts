@@ -2,7 +2,11 @@
 // and Supabase table rows (supabase/schema.sql). No network, no client —
 // unit-checked in scripts/check.mjs.
 //
-// SECURITY — gift-card/coupon PINs are LOCAL-ONLY and never sync:
+// SECURITY — gift-card/coupon CODES sync only as AES-GCM ciphertext
+// (gift-vault Edge Function; see src/lib/giftVault.ts). recordToRow always
+// writes code: "" plus code_ciphertext/code_iv when present; without
+// ciphertext the code stays local-only. rowToRecord never resurrects a
+// legacy plaintext code. PINs are LOCAL-ONLY and never sync:
 // recordToRow always writes pin: "" (the column stays for schema
 // compatibility), and rowToRecord always returns pin: "" with
 // data.pinLocalOnly = true, ignoring whatever a legacy row contains.
@@ -96,8 +100,10 @@ export function recordToRow(rec: { id: string; kind: string; data: D; deletedAt?
       const isCoupon = d.kind2 === "coupon";
       const base = {
         id, user_id: userId, brand: str(d.brand, "Gift card"), category: str(d.category, "Shopping"),
-        // PIN never leaves the device (see header): always push "".
-        code: str(d.code), pin: "", expiry: dateOrNull(d.expiry),
+        // Code + PIN never leave the device in plaintext (see header):
+        // code is always "", ciphertext rides alongside when available.
+        code: "", code_ciphertext: str(d.codeCiphertext) || null,
+        code_iv: str(d.codeIv) || null, pin: "", expiry: dateOrNull(d.expiry),
         status: ["active", "partial", "used", "expired"].includes(d.status) ? d.status : "active",
         notes: encodeExtras(str(d.notes), { purchasePrice: d.purchasePrice ?? null, purchasePlatform: d.purchasePlatform ?? null, purchaseDate: d.purchaseDate ?? null, faceValue: d.faceValue ?? null, usageHistory: Array.isArray(d.usageHistory) ? d.usageHistory : [], discountType: d.discountType ?? null, discountValue: d.discountValue ?? null, minSpend: d.minSpend ?? null, maxBenefit: d.maxBenefit ?? null, discountAmount: d.discountAmount ?? null, remindOff: !!d.remindOff, snoozedUntil: d.snoozedUntil ?? null }),
         shared: !!d.shared, deleted_at: deletedAt,
@@ -210,7 +216,12 @@ export function rowToRecord(table: string, row: D): AppRecord | null {
         // PIN is local-only: never resurrect one from the cloud, even if a
         // legacy row still holds a value. pinLocalOnly tells the UI to
         // keep/ask for the PIN on this device only.
-        code: row.code, pin: "", pinLocalOnly: true, expiry: row.expiry ?? "", status: row.status,
+        // Plaintext code is never resurrected from the cloud (legacy rows
+        // included). Ciphertext is decrypted via gift-vault after pull;
+        // until then the code is local-only / re-entry on this device.
+        code: "", codeCiphertext: row.code_ciphertext ?? "", codeIv: row.code_iv ?? "",
+        codeLocalOnly: !row.code_ciphertext,
+        pin: "", pinLocalOnly: true, expiry: row.expiry ?? "", status: row.status,
         notes: walletNotes, shared: !!row.shared,
       } };
     }
@@ -339,7 +350,7 @@ export function stripLocalSecrets(settings: D): D {
     if (Array.isArray(value)) { value.forEach(blankPins); return; }
     if (value && typeof value === "object") {
       for (const [key, v] of Object.entries(value)) {
-        if (key === "pin") value[key] = "";
+        if (key === "pin" || key === "code") value[key] = "";
         else blankPins(v);
       }
     }
