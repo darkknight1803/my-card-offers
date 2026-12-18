@@ -253,7 +253,7 @@ export function CardVisual({
         {/* Glossy shine following the pointer */}
         <div aria-hidden style={{
           position: "absolute", inset: 0, pointerEvents: "none",
-          background: "radial-gradient(420px circle at var(--cv-mx, 72%) var(--cv-my, 16%), rgba(255,255,255,.20), transparent 46%)",
+          background: "radial-gradient(420px circle at var(--cv-mx, 72%) var(--cv-my, 16%), rgba(245,231,193,.26), rgba(212,175,55,.08) 34%, transparent 52%)",
         }} />
 
         <div style={{

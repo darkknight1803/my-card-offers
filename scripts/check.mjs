@@ -36,6 +36,8 @@ transpile("src/components/landingStrings.ts", "landingStrings.mjs");
 transpile("src/lib/finder.ts", "finder.mjs", (src) => src
   .replace("../data/catalogue", "./catalogue.mjs")
   .replace("./logic", "./logic.mjs"));
+transpile("src/lib/dashboard.ts", "dashboard.mjs", (src) => src
+  .replace("./logic", "./logic.mjs"));
 
 const cat = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
 const logic = await import(pathToFileURL(join(tmp, "logic.mjs")).href);
@@ -44,6 +46,7 @@ const designs = await import(pathToFileURL(join(tmp, "cardDesigns.mjs")).href);
 const landing = await import(pathToFileURL(join(tmp, "landing.mjs")).href);
 const landingStrings = await import(pathToFileURL(join(tmp, "landingStrings.mjs")).href);
 const finder = await import(pathToFileURL(join(tmp, "finder.mjs")).href);
+const dashboard = await import(pathToFileURL(join(tmp, "dashboard.mjs")).href);
 
 let failures = 0;
 const check = (name, cond) => {
@@ -601,6 +604,73 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("gift-pin migration nulls existing cloud PINs",
     migration.includes("update public.gift_cards set pin = null")
     && migration.includes("update public.coupons    set pin = null"));
+}
+
+// --- reference dashboard: greeting, expiring counts, savings, honesty -----
+{
+  check("greeting: morning/afternoon/evening boundaries",
+    dashboard.greetingPeriod(5) === "morning" && dashboard.greetingPeriod(11) === "morning"
+    && dashboard.greetingPeriod(12) === "afternoon" && dashboard.greetingPeriod(16) === "afternoon"
+    && dashboard.greetingPeriod(17) === "evening" && dashboard.greetingPeriod(23) === "evening"
+    && dashboard.greetingPeriod(0) === "evening");
+  const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const counts = dashboard.expiringSoonCounts(
+    [{ expiry: inDays(3), status: "active" }, { expiry: inDays(7), status: "active" },
+     { expiry: inDays(8), status: "active" }, { expiry: inDays(-1), status: "active" },
+     { expiry: inDays(2), status: "used" }, { expiry: null, status: "active" }],
+    [{ expiry: inDays(1), status: "active", kind2: "gift" },
+     { expiry: inDays(6), status: "partial", kind2: "coupon" },
+     { expiry: inDays(20), status: "active", kind2: "gift" }],
+  );
+  check("expiring counts: 7-day window, used/expired excluded",
+    counts.offers === 2 && counts.giftCards === 1 && counts.coupons === 1 && counts.total === 4);
+  check("expiring counts: empty is all-clear zero",
+    dashboard.expiringSoonCounts([], []).total === 0);
+  const now = new Date(2026, 11, 15);
+  const series = dashboard.savingsSeries([
+    { date: "2026-12-02", amount: 500 }, { date: "2026-11-10", amount: 300 },
+    { date: "2026-05-10", amount: 400 },
+  ], 6, now);
+  check("savings series: 6 points, current total, honest change %",
+    series.points.length === 6 && series.total === 800 && series.changePct === 100);
+  check("savings series: no prior period -> change null (never invented)",
+    dashboard.savingsSeries([{ date: "2026-12-02", amount: 500 }], 6, now).changePct === null);
+  check("merchant initial: letter only, no logos",
+    dashboard.merchantInitial("amazon") === "A" && dashboard.merchantInitial("  ") === "?");
+  const appSrc = readFileSync(join(root, "src/App.tsx"), "utf8");
+  check("dashboard: no fake premium membership claim",
+    !/Premium Member|Unlock Premium|Smart Saver Plan/.test(appSrc)
+    && appSrc.includes("freePlanSub") && appSrc.includes("exploreMoneyTools"));
+  check("dashboard: reference layout wired (hero/tiles/panels/strip)",
+    appSrc.includes("ref-hero") && appSrc.includes("ref-medallion")
+    && appSrc.includes("savingsOverview") && appSrc.includes("recommendedOffer")
+    && appSrc.includes("expiringSoonStrip") && appSrc.includes("bestDealsForYou"));
+  check("shell: cmd/ctrl-K opens global search",
+    appSrc.includes('e.key.toLowerCase() === "k"') && appSrc.includes("setSearchOpen(true)"));
+}
+
+// --- phase 2: cinematic intro + motion system ------------------------------
+{
+  check("intro: shows once when enabled, unseen, motion ok",
+    dashboard.shouldShowIntro({ seenThisSession: false, enabled: true, reducedMotion: false }) === true);
+  check("intro: never repeats in session / opt-out / reduced motion",
+    dashboard.shouldShowIntro({ seenThisSession: true, enabled: true, reducedMotion: false }) === false
+    && dashboard.shouldShowIntro({ seenThisSession: false, enabled: false, reducedMotion: false }) === false
+    && dashboard.shouldShowIntro({ seenThisSession: false, enabled: true, reducedMotion: true }) === false);
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  check("motion tokens + intro + reduced-motion guards in CSS",
+    css.includes("--dur-cine") && css.includes("--ease-premium")
+    && css.includes(".intro-overlay") && css.includes(".m-result")
+    && css.includes("prefers-reduced-motion"));
+  const appSrc = readFileSync(join(root, "src/App.tsx"), "utf8");
+  check("intro: session flag, 1.6s cap, settings toggle",
+    appSrc.includes("mco-intro-seen") && appSrc.includes("setTimeout(finish, 1600)")
+    && appSrc.includes("introEnabled"));
+  check("dashboard finder: prominent question + existing engine",
+    appSrc.includes("whichCardToday") && appSrc.includes("<BestCardFinder ctx={ctx} prominent />"));
+  const ds = readFileSync(join(root, "docs/DESIGN_SYSTEM.md"), "utf8");
+  check("design system doc present", ds.includes("Motion tokens") && ds.includes("Honesty rules"));
 }
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
