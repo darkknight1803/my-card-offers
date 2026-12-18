@@ -1,50 +1,126 @@
 // ============================================================================
-// API SERVICE LAYER — MOCK IMPLEMENTATION
+// LOCAL STORAGE SERVICE LAYER (honest, on-device only)
 // ----------------------------------------------------------------------------
-// Every screen in the app talks to the backend ONLY through the functions
-// below. They are currently MOCK functions backed by localStorage and the
-// sample data in `src/data/sampleData.ts`, so the frontend runs standalone.
+// There is NO backend and NO bank connection. Every screen talks to the
+// functions below, which persist the user's wallet in this browser's
+// localStorage. Nothing leaves the device. Real offers come from the curated,
+// source-linked catalogue in `src/data/catalogue.ts` — they are not fetched
+// from banks, and the app says so wherever they are shown.
 //
-// To connect a real backend later, replace each function body with a
-// `fetch()` call to your API (keeping the same names, arguments and return
-// shapes). No UI code needs to change. Example:
-//
-//   async getState() {
-//     const res = await fetch("/api/state");
-//     return res.json();
-//   }
+// If a real backend is added later, keep these signatures and swap the bodies
+// for fetch() calls; no UI code needs to change.
 // ============================================================================
 
 import { buildSeed } from "../data/sampleData";
+import { hashPin, verifyPin } from "../lib/logic";
 
 export interface WalletRecord {
   id: string;
-  kind: string; // card | offer | wallet | saving | notification | profile | wishlist | bank
+  kind: string; // card | offer | wallet | saving | profile | wishlist
   data: Record<string, any>;
   deletedAt: string | null;
   updatedAt: string;
 }
 
-const DB_KEY = "my-card-offers:records";
-const SETTINGS_KEY = "my-card-offers:settings";
+// Per-user isolation: each local account (and the guest wallet) has its own
+// records/settings keys. Passwords are stored only as salted SHA-256 hashes
+// in the users registry — never plaintext. This is a local-only account
+// system; production multi-device accounts use Supabase Auth (see
+// supabase/schema.sql and README "Supabase backend (optional, later)").
+const USERS_KEY = "my-card-offers:users";
+const SESSION_KEY = "my-card-offers:session";
+const LEGACY_DB_KEY = "my-card-offers:records";
+const LEGACY_SETTINGS_KEY = "my-card-offers:settings";
+
+export interface LocalUser { id: string; email: string; name: string; passHash: string; createdAt: string }
+interface Session { userId: string; loggedIn: boolean }
+
+function readUsers(): LocalUser[] {
+  try { const p = JSON.parse(localStorage.getItem(USERS_KEY) ?? "[]"); return Array.isArray(p) ? p : []; } catch { return []; }
+}
+function writeUsers(u: LocalUser[]) { localStorage.setItem(USERS_KEY, JSON.stringify(u)); }
+export function readSession(): Session {
+  try {
+    const p = JSON.parse(localStorage.getItem(SESSION_KEY) ?? "null");
+    if (p && typeof p.userId === "string") return { userId: p.userId, loggedIn: p.loggedIn !== false };
+  } catch { /* fall through */ }
+  return { userId: "guest", loggedIn: true };
+}
+function writeSession(s: Session) { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); }
+function dbKey() { return `my-card-offers:u:${readSession().userId}:records`; }
+function settingsKey() { return `my-card-offers:u:${readSession().userId}:settings`; }
+
+/** One-time migration of the v1/v2 single-wallet keys into the guest wallet. */
+function migrateLegacy() {
+  const legacyRecords = localStorage.getItem(LEGACY_DB_KEY);
+  if (legacyRecords != null && localStorage.getItem("my-card-offers:u:guest:records") == null) {
+    localStorage.setItem("my-card-offers:u:guest:records", legacyRecords);
+  }
+  const legacySettings = localStorage.getItem(LEGACY_SETTINGS_KEY);
+  if (legacySettings != null && localStorage.getItem("my-card-offers:u:guest:settings") == null) {
+    localStorage.setItem("my-card-offers:u:guest:settings", legacySettings);
+  }
+  localStorage.removeItem(LEGACY_DB_KEY);
+  localStorage.removeItem(LEGACY_SETTINGS_KEY);
+}
+const TRASH_RETENTION_DAYS = 30;
+const KNOWN_KINDS = new Set(["card", "offer", "wallet", "saving", "profile", "wishlist", "notification", "bank", "feedback", "adminOffer", "report", "suggestion", "catalogCard"]);
 
 function readRecords(): WalletRecord[] {
-  try { return JSON.parse(localStorage.getItem(DB_KEY) ?? "[]"); } catch { return []; }
+  try {
+    const parsed = JSON.parse(localStorage.getItem(dbKey()) ?? "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch { return []; }
 }
 function writeRecords(records: WalletRecord[]) {
-  localStorage.setItem(DB_KEY, JSON.stringify(records));
+  localStorage.setItem(dbKey(), JSON.stringify(records));
 }
 function readSettings(): Record<string, any> | null {
-  try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "null"); } catch { return null; }
+  try { return JSON.parse(localStorage.getItem(settingsKey()) ?? "null"); } catch { return null; }
+}
+
+/** Permanently drop Recycle Bin items older than the retention window. */
+function purgeExpiredTrash(records: WalletRecord[]): WalletRecord[] {
+  const cutoff = Date.now() - TRASH_RETENTION_DAYS * 86400000;
+  return records.filter((r) => !r.deletedAt || new Date(r.deletedAt).getTime() >= cutoff);
+}
+
+/** Validate an imported backup before it can replace the wallet. */
+export function validateBackup(parsed: unknown): { records: { id: string; kind: string; data: Record<string, any> }[]; settings: Record<string, any> | null } {
+  if (!parsed || typeof parsed !== "object") throw new Error("Backup is not a JSON object.");
+  const p = parsed as Record<string, any>;
+  if (!Array.isArray(p.records)) throw new Error("Backup has no records list.");
+  const seen = new Set<string>();
+  const records = p.records.map((r: any, i: number) => {
+    if (!r || typeof r.id !== "string" || !r.id || typeof r.kind !== "string" || !KNOWN_KINDS.has(r.kind)
+      || !r.data || typeof r.data !== "object" || Array.isArray(r.data)) {
+      throw new Error(`Record ${i + 1} in the backup is malformed.`);
+    }
+    if (seen.has(r.id)) throw new Error(`Backup contains a duplicate record id (${r.id}).`);
+    seen.add(r.id);
+    // Safety: a card record must never carry a full card number / CVV.
+    if (r.kind === "card") {
+      const digits = String(r.data.last4 ?? "").replace(/\D/g, "");
+      if (digits.length > 4) throw new Error("Backup card record contains more than last-4 digits; refusing to import.");
+      delete r.data.cvv; delete r.data.cardNumber; delete r.data.number;
+    }
+    return { id: r.id, kind: r.kind, data: r.data };
+  });
+  const settings = p.settings && typeof p.settings === "object" && !Array.isArray(p.settings)
+    ? p.settings as Record<string, any> : null;
+  return { records, settings };
 }
 
 export const api = {
-  // MOCK: returns all records + settings. Real backend: GET /api/state
+  /** All records + settings from this device. */
   async getState(): Promise<{ records: WalletRecord[]; settings: Record<string, any> | null }> {
-    return { records: readRecords(), settings: readSettings() };
+    migrateLegacy();
+    const records = purgeExpiredTrash(readRecords());
+    writeRecords(records);
+    return { records, settings: readSettings() };
   },
 
-  // MOCK: create or update one record. Real backend: PUT /api/records/:id
+  /** Create or update one record. */
   async upsertRecord(args: { id: string; kind: string; data: Record<string, any> }) {
     const records = readRecords();
     const now = new Date().toISOString();
@@ -61,7 +137,7 @@ export const api = {
     return { ok: true };
   },
 
-  // MOCK: soft-delete into the Recycle Bin. Real backend: DELETE /api/records/:id
+  /** Soft-delete into the Recycle Bin (auto-purged after 30 days). */
   async deleteRecord(args: { id: string }) {
     const records = readRecords();
     const rec = records.find((r) => r.id === args.id);
@@ -70,7 +146,6 @@ export const api = {
     return { ok: true };
   },
 
-  // MOCK: restore from Recycle Bin. Real backend: POST /api/records/:id/restore
   async restoreRecord(args: { id: string }) {
     const records = readRecords();
     const rec = records.find((r) => r.id === args.id);
@@ -79,44 +154,100 @@ export const api = {
     return { ok: true };
   },
 
-  // MOCK: permanent delete. Real backend: DELETE /api/records/:id?purge=true
   async purgeRecord(args: { id: string }) {
     writeRecords(readRecords().filter((r) => r.id !== args.id));
     return { ok: true };
   },
 
-  // MOCK: save settings blob. Real backend: PUT /api/settings
   async saveSettings(args: { settings: Record<string, any> }) {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(args.settings));
+    localStorage.setItem(settingsKey(), JSON.stringify(args.settings));
     return { ok: true };
   },
 
-  // MOCK: replace everything with an imported backup. Real backend: POST /api/import
+  /** Replace everything with a validated imported backup. */
   async importState(args: {
     records: { id: string; kind: string; data: Record<string, any> }[];
     settings: Record<string, any> | null;
   }) {
+    const { records, settings } = validateBackup(args);
     const now = new Date().toISOString();
-    writeRecords(args.records.map((r) => ({ ...r, deletedAt: null, updatedAt: now })));
-    if (args.settings) localStorage.setItem(SETTINGS_KEY, JSON.stringify(args.settings));
-    return { ok: true, count: args.records.length };
+    writeRecords(records.map((r) => ({ ...r, deletedAt: null, updatedAt: now })));
+    if (settings) localStorage.setItem(settingsKey(), JSON.stringify(settings));
+    return { ok: true, count: records.length };
   },
 
-  // MOCK: delete account / start fresh. Real backend: DELETE /api/account
+  /** Delete all wallet data from this device. */
   async clearAll() {
-    localStorage.removeItem(DB_KEY);
-    localStorage.removeItem(SETTINGS_KEY);
+    localStorage.removeItem(dbKey());
+    localStorage.removeItem(settingsKey());
     return { ok: true };
   },
 
-  // MOCK: seed the realistic sample wallet (no-op if data exists).
-  // Real backend: this endpoint would not exist in production.
+  /* ---------------- local accounts (per-user isolation) ---------------- */
+  session() { migrateLegacy(); return readSession(); },
+  currentUser(): { id: string; email: string; name: string } | null {
+    const { userId } = readSession();
+    if (userId === "guest") return null;
+    const u = readUsers().find((x) => x.id === userId);
+    return u ? { id: u.id, email: u.email, name: u.name } : null;
+  },
+  async register(args: { email: string; password: string; name: string }) {
+    migrateLegacy();
+    const email = args.email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid email address.");
+    if (args.password.length < 8) throw new Error("Password must be at least 8 characters.");
+    const users = readUsers();
+    if (users.some((u) => u.email === email)) throw new Error("An account with this email already exists on this device. Log in instead.");
+    const user: LocalUser = {
+      id: `user-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+      email, name: args.name.trim(), passHash: await hashPin(args.password),
+      createdAt: new Date().toISOString(),
+    };
+    users.push(user); writeUsers(users);
+    writeSession({ userId: user.id, loggedIn: true });
+    return { ok: true, user: { id: user.id, email: user.email, name: user.name } };
+  },
+  async login(args: { email: string; password: string }) {
+    migrateLegacy();
+    const email = args.email.trim().toLowerCase();
+    const user = readUsers().find((u) => u.email === email);
+    if (!user || !(await verifyPin(args.password, user.passHash))) {
+      throw new Error("Email or password is incorrect for accounts on this device.");
+    }
+    writeSession({ userId: user.id, loggedIn: true });
+    return { ok: true, user: { id: user.id, email: user.email, name: user.name } };
+  },
+  async logout() {
+    const s = readSession();
+    writeSession({ userId: s.userId, loggedIn: false });
+    return { ok: true };
+  },
+  async continueAsGuest() {
+    migrateLegacy();
+    writeSession({ userId: "guest", loggedIn: true });
+    return { ok: true };
+  },
+  /** Delete the current account and all of its data from this device. */
+  async deleteAccount() {
+    const { userId } = readSession();
+    localStorage.removeItem(`my-card-offers:u:${userId}:records`);
+    localStorage.removeItem(`my-card-offers:u:${userId}:settings`);
+    if (userId !== "guest") writeUsers(readUsers().filter((u) => u.id !== userId));
+    writeSession({ userId: "guest", loggedIn: false });
+    return { ok: true };
+  },
+
+  /**
+   * Load the clearly-labelled DEMO wallet (sample cards/gift card only —
+   * no fake offers; real offers always come from the verified catalogue).
+   * No-op if data already exists.
+   */
   async seedDemo() {
     if (readRecords().length > 0) return { ok: true, seeded: false };
     const { records, settings } = buildSeed();
     const now = new Date().toISOString();
     writeRecords(records.map((r) => ({ ...r, deletedAt: null, updatedAt: now })));
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    localStorage.setItem(settingsKey(), JSON.stringify(settings));
     return { ok: true, seeded: true };
   },
 };

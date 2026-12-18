@@ -1,0 +1,180 @@
+// Pure, testable helpers: dates, benefit maths, reminder generation.
+// Kept free of React/localStorage so scripts/check-logic.mjs can exercise the
+// same rules the UI uses (via a small re-implementation-free import path in
+// the build; see README "Quality gates").
+
+import { localTodayISO, type DiscountType } from "../data/catalogue";
+
+export { localTodayISO };
+
+/** Whole days from today until `iso` (negative = past). Infinity if no date. */
+export function daysLeft(iso?: string | null, today = localTodayISO()): number {
+  if (!iso) return Number.POSITIVE_INFINITY;
+  const ms = new Date(`${iso}T00:00:00`).getTime() - new Date(`${today}T00:00:00`).getTime();
+  return Math.round(ms / 86400000);
+}
+
+export interface BenefitInput {
+  discountType?: string;
+  discountValue?: number;
+  minSpend?: number | null;
+  maxBenefit?: number | null;
+}
+
+export interface BenefitResult {
+  /** Estimated saving in ₹ at this spend (0 when ineligible). */
+  value: number;
+  eligible: boolean;
+  /** Extra spend needed to reach the minimum, when ineligible for that reason. */
+  shortfall: number;
+  /** True when the figure is an estimate (BOGO / "up to" handled by caller). */
+  estimated: boolean;
+}
+
+/**
+ * Saving from an offer at a given spend, honouring min-spend and caps.
+ * Legacy records used discountType "cashback" with the value meaning either
+ * % (≤20) or flat ₹ (>20); new records use explicit cashbackPercent/Flat.
+ */
+export function offerBenefit(offer: BenefitInput, amount: number): BenefitResult {
+  const min = Number(offer.minSpend ?? 0) || 0;
+  if (amount <= 0) return { value: 0, eligible: false, shortfall: min, estimated: false };
+  if (amount < min) return { value: 0, eligible: false, shortfall: min - amount, estimated: false };
+
+  const v = Number(offer.discountValue) || 0;
+  let value: number;
+  let estimated = false;
+  switch (offer.discountType as DiscountType | "cashback") {
+    case "percent":
+    case "cashbackPercent":
+    case "waiverPercent":
+      value = (amount * v) / 100;
+      break;
+    case "flat":
+    case "cashbackFlat":
+      value = v;
+      break;
+    case "cashback":
+      value = v <= 20 ? (amount * v) / 100 : v;
+      break;
+    case "bogo":
+      // Second ticket free: roughly half the basket, before any cap.
+      value = amount / 2;
+      estimated = true;
+      break;
+    default:
+      value = 0;
+  }
+  const cap = Number(offer.maxBenefit ?? 0) || 0;
+  if (cap > 0) value = Math.min(value, cap);
+  value = Math.min(value, amount);
+  return { value: Math.round(value), eligible: value > 0, shortfall: 0, estimated };
+}
+
+export interface ReminderItem {
+  id: string;
+  title: string;
+  body: string;
+  date: string; // ISO day the reminder is about (expiry / due date)
+  kind: "offer-expiry" | "gift-expiry" | "coupon-expiry" | "card-expiry" | "bill-due";
+  tab: "offers" | "wallet" | "cards";
+}
+
+interface RecLike { id: string; kind: string; data: Record<string, any> }
+
+/**
+ * Generate reminders from real wallet data at runtime — no seeded fake
+ * notifications. An item reminds when it expires within `daysBefore`
+ * (including today), unless snoozed or reminders are off for it.
+ */
+export function buildReminders(
+  records: RecLike[],
+  opts: { daysBefore: number; types: Record<string, boolean>; today?: string },
+): ReminderItem[] {
+  const today = opts.today ?? localTodayISO();
+  const out: ReminderItem[] = [];
+  const within = (iso?: string | null) => {
+    const d = daysLeft(iso, today);
+    return d >= 0 && d <= opts.daysBefore;
+  };
+  const when = (iso: string) => {
+    const d = daysLeft(iso, today);
+    return d === 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`;
+  };
+
+  for (const r of records) {
+    const d = r.data;
+    if (d.remindOff) continue;
+    if (d.snoozedUntil && daysLeft(d.snoozedUntil, today) > 0) continue;
+
+    if (r.kind === "offer" && opts.types.offerExpiry !== false) {
+      if (d.status === "active" && within(d.expiry)) {
+        out.push({
+          id: `rem-offer-${r.id}`, kind: "offer-expiry", tab: "offers", date: d.expiry,
+          title: `${d.merchant} offer expires ${when(d.expiry)}`,
+          body: d.title ?? "Use it before it expires.",
+        });
+      }
+    } else if (r.kind === "wallet") {
+      const isGift = d.kind2 === "gift";
+      const typeOn = isGift ? opts.types.giftExpiry !== false : opts.types.couponExpiry !== false;
+      if (typeOn && (d.status === "active" || d.status === "partial") && Number(d.balance ?? 0) > 0 && within(d.expiry)) {
+        out.push({
+          id: `rem-wallet-${r.id}`, kind: isGift ? "gift-expiry" : "coupon-expiry", tab: "wallet", date: d.expiry,
+          title: `${d.brand} ${isGift ? "gift card" : "coupon"} expires ${when(d.expiry)}`,
+          body: `₹${Number(d.balance).toLocaleString("en-IN")} still unused.`,
+        });
+      }
+    } else if (r.kind === "card" && !d.archived) {
+      // Card expiry MM/YY -> last day of that month.
+      const m = /^(\d{2})\/(\d{2})$/.exec(String(d.expiry ?? ""));
+      if (m && opts.types.cardExpiry !== false) {
+        const end = new Date(2000 + Number(m[2]), Number(m[1]), 0);
+        const iso = localTodayISO(end);
+        const days = daysLeft(iso, today);
+        if (days >= 0 && days <= Math.max(opts.daysBefore, 30)) {
+          out.push({
+            id: `rem-card-${r.id}`, kind: "card-expiry", tab: "cards", date: iso,
+            title: `${d.bank} ${d.name} expires ${when(iso)}`,
+            body: `Card ending ${d.last4} — ask the bank for a replacement in time.`,
+          });
+        }
+      }
+      // Bill due: next occurrence of dueDay within the reminder window.
+      if (d.type === "Credit" && Number(d.dueDay) > 0 && opts.types.billDue !== false) {
+        const now = new Date(`${today}T00:00:00`);
+        let due = new Date(now.getFullYear(), now.getMonth(), Math.min(Number(d.dueDay), 28));
+        if (due.getTime() < now.getTime()) due = new Date(now.getFullYear(), now.getMonth() + 1, Math.min(Number(d.dueDay), 28));
+        const iso = localTodayISO(due);
+        if (within(iso)) {
+          out.push({
+            id: `rem-bill-${r.id}-${iso}`, kind: "bill-due", tab: "cards", date: iso,
+            title: `${d.bank} ${d.name} bill due ${when(iso)}`,
+            body: "Pay at least the total amount due to avoid interest.",
+          });
+        }
+      }
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Salted SHA-256 for the local app-lock PIN (never store the PIN itself). */
+export async function hashPin(pin: string, salt?: string): Promise<string> {
+  const useSalt = salt ?? Array.from(crypto.getRandomValues(new Uint8Array(8)))
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${useSalt}:${pin}`));
+  const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `sha256:${useSalt}:${hex}`;
+}
+
+export async function verifyPin(pin: string, stored: string): Promise<boolean> {
+  if (!stored) return false;
+  if (stored.startsWith("sha256:")) {
+    const [, salt] = stored.split(":");
+    return (await hashPin(pin, salt)) === stored;
+  }
+  // Legacy demo format (base64 of the PIN) — accepted once so existing users
+  // are not locked out; the app re-hashes on successful unlock.
+  try { return atob(stored) === pin; } catch { return false; }
+}

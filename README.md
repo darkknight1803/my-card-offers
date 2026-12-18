@@ -1,128 +1,185 @@
 # My Card Offers
 
-A mobile-first, responsive web app that keeps all your **debit card and
-credit card offers, gift cards and coupons** in one place — with expiry
-reminders, a "best card for this purchase" helper, a show-at-checkout
-barcode/QR view, and a savings tracker.
+A public, mobile-first web app for everyone in India: add **any Indian bank
+card** (credit or debit) and instantly see the offers, coupons and benefits
+for that card — plus gift cards, expiry reminders, a best-card calculator
+and a savings tracker. Hindi + English, dark/light, installable PWA with
+offline support.
 
-Built with **React + Tailwind CSS (v4) + Vite**. Installable as a **PWA**
-with offline support, dark/light/system themes, and a premium fintech look
-(rounded cards, soft shadows, gradients, micro-animations).
+**Honesty rules built into the product**
 
-## Quick start
+- Offers are **never invented**. Every catalogue offer was verified on an
+  official bank / card-network / merchant page and shows its source link,
+  terms, expiry and “Last verified on” date. Anything unconfirmed is
+  labelled **Unverified**. Expired offers are hidden automatically.
+- No fake features: no pretend bank auto-fetch, no demo OTP, no fake Google
+  login. Things that need a backend say so in the UI.
+- Cards store **last-4 digits only** — never a full number, CVV or PIN.
+- No secrets in the repo. Configuration goes in `.env` (see `.env.example`).
+
+## Quick start (local mode — fully working, no backend)
 
 ```bash
 npm install
 npm run dev        # http://localhost:5173
+npm run check      # catalogue + logic quality gate
+npm run build      # production build into dist/
+npm run preview    # preview the production build
 ```
 
-On first run, choose **"Load sample wallet"** on the welcome screen to
-explore with realistic sample data (4 cards, 10 offers, gift cards,
-coupons, savings history), or **"Start empty"** and add your own.
-Everything is editable and deletable; sample data is labelled in-app.
+First run: continue as guest, create a local account (email + password,
+stored as a salted hash, wallet isolated per user on this device), or load
+the clearly-labelled demo wallet. Then **Add card**: pick your bank, search
+the catalog, or add a custom card — matching offers appear immediately.
 
-## Build & deploy
+## What's inside
+
+- **Card catalog** (`src/data/cardCatalog.ts`) — seed supplied by Krish:
+  22 banks/issuers (incl. SBI Card and American Express), 40 named credit
+  cards, and 60 generic debit-tier pick-list placeholders (Classic /
+  Platinum / Signature-Premium per bank, labelled as placeholders, not
+  verified products). Annual fees are `null` (“—”) until verified.
+- **Verified offers catalogue** (`src/data/catalogue.ts`) — 18 real offers
+  across HDFC, SBI Card, ICICI, Axis, Kotak, Amex and RuPay, verified
+  18 Dec 2026 on official pages (AJIO, Air India, Yatra, Lulu, Haier,
+  MakeMyTrip, Reliance Digital, Noise, District Dining, Zepto, PVR INOX,
+  Myntra, Gola Sizzlers, Qmin, Faasos, Ixigo, HDFC PIXEL fuel waiver).
+  Each has merchant, category, discount/cashback, min spend, max benefit,
+  promo code, timing, terms, validity window, source link, last-verified
+  date, scope (specific card / bank-wide / network-wide) and EMI flag.
+  UPI/wallet and platform offers join the same schema when verified —
+  none are included until they can be sourced officially.
+- **Best card for this purchase** — ranks your saved offers, verified
+  offers matching your cards, and each card's everyday rewards %, applying
+  min-spend and caps, with EMI/“up to” labels, effective %, net payable,
+  a fallback ranking and near-miss (“spend ₹X more”) hints.
+- **Wallet** — gift cards & coupons with balances, partial-spend history,
+  tap-to-reveal codes (10s auto-hide), copy, share, mark-used with savings
+  logging, wishlist, camera barcode/QR scan (where the browser supports
+  `BarcodeDetector`, graceful fallback), and a full-screen show-at-checkout
+  view with real Code128 barcode + QR.
+- **Reminders** — generated from your real wallet (offer/gift/coupon/card
+  expiry, bill due), 1/3/7/15-day lead, quiet hours, snooze, in-app centre
+  and browser notifications. Email/SMS/weekly-digest are settings only,
+  honestly labelled “needs backend”.
+- **Accounts & profiles** — local email/password accounts with per-user
+  data isolation, multiple family profiles, optional hashed-PIN app lock,
+  export/import JSON (validated) + CSV, recycle bin (30-day purge),
+  delete account.
+- **Admin panel** (Profile → Admin, local password) — add/edit/verify/
+  expire offers, review user reports (“Report wrong/expired”) and offer
+  suggestions before they go public, CSV/JSON offer import, catalogue
+  export, and card-catalog additions. Local-only protection; production
+  uses the Supabase admin role.
+- **Analytics** — savings by month/card/category/merchant, unused gift
+  balance, value lost to expiry.
+- **UX** — bottom tabs on mobile, sidebar on desktop, skeletons, empty/
+  error states, offline banner, undo toasts, green/amber/red expiry
+  badges, accessible labels, Hindi/English toggle.
+
+## Data freshness workflow
+
+1. Verify an offer on the official page. 2. Add it in Admin (or edit
+   `src/data/catalogue.ts`) with source link, terms, validity and
+   “verified” ticked — last-verified is stamped automatically.
+3. Users report wrong/expired offers and suggest new ones; both land in
+   the admin review queue. Approved suggestions start as **Unverified**
+   until an admin checks the source. 4. Expired offers hide by date logic
+   at runtime — no manual cleanup needed.
+
+## Supabase backend (optional, later)
+
+Local mode needs nothing. To go multi-device/public with real accounts:
+
+1. Create a project at <https://supabase.com>.
+2. **SQL Editor** → paste [`supabase/schema.sql`](supabase/schema.sql) → Run.
+   It creates `profiles`, `card_catalog`, `offers`, `user_cards`,
+   `gift_cards`, `coupons`, `saved_offers`, `savings`, `reports`,
+   `suggestions`, `notifications`, with **Row Level Security** for strict
+   per-user isolation, a public-read/admin-write catalogue, an admin role,
+   a last-4-only CHECK constraint, and anti-spam limits on submissions.
+3. **Authentication → Providers**: enable **Email**, and **Google**
+   (create an OAuth client in Google Cloud Console; add the Supabase
+   callback URL as an authorised redirect URI).
+4. **Project Settings → API**: copy the Project URL and anon key into
+   `.env` (from `.env.example`):
+   `VITE_SUPABASE_URL=…`, `VITE_SUPABASE_ANON_KEY=…`
+   The anon key is a public client key — RLS protects the data. Never put
+   the service-role key in the frontend.
+5. Make yourself admin:
+   `update public.profiles set role = 'admin' where email = 'you@example.com';`
+6. Seed data: Admin panel → *Export catalogue JSON* for offers, and
+   `src/data/cardCatalog.ts` for the card catalog; insert into
+   `public.offers` / `public.card_catalog`.
+7. Rate limiting: set Auth + API rate limits in the Supabase dashboard
+   (suggested: auth 10/min/IP) and put the site behind a CDN limit for
+   public launch. Submission spam is capped in SQL (20/day/user).
+
+The service layer (`src/services/api.ts`) is the single seam: today it is
+localStorage with per-user namespaces; swapping its bodies for Supabase
+queries (same signatures) is the backend step. See
+[`docs/BACKEND.md`](docs/BACKEND.md) for the mapping.
+
+## Deploy
 
 ```bash
-npm run build      # outputs dist/
-npm run preview    # preview the production build locally
+npm run build   # dist/
 ```
 
-Deploy the `dist/` folder to any static host:
-
-- **Vercel / Netlify**: import the repo, framework preset "Vite",
-  build command `npm run build`, output directory `dist`.
-- **GitHub Pages / S3 / nginx**: upload the contents of `dist/`.
-  Serve over HTTPS so the PWA install prompt and service worker work.
+- **Vercel / Netlify**: import the repo, framework “Vite”, build
+  `npm run build`, output `dist`. Add the `VITE_SUPABASE_*` env vars in
+  the host's dashboard when the backend is on.
+- **Any static host / GitHub Pages / nginx**: serve `dist/` over HTTPS
+  (required for PWA install, service worker, camera scan and
+  notifications).
 
 ## Folder structure
 
 ```
 my-card-offers/
-├─ index.html                  PWA shell, manifest + theme-color
-├─ public/
-│  ├─ manifest.webmanifest     installable PWA manifest
-│  └─ sw.js                    service worker (offline cache)
+├─ index.html                  PWA shell
+├─ public/                     manifest, icon.svg, sw.js (offline)
 ├─ src/
-│  ├─ main.tsx                 entry point, React Query, SW registration
-│  ├─ App.tsx                  all screens & reusable components (commented)
-│  ├─ index.css                Tailwind + theme tokens, dark/light palettes
-│  ├─ globals.d.ts             CSS + jsbarcode type declarations
-│  ├─ services/
-│  │  └─ api.ts                ★ MOCK API service layer (see below)
-│  └─ data/
-│     └─ sampleData.ts         realistic sample wallet (seed data)
-├─ package.json
-├─ vite.config.ts
-└─ tsconfig.json
+│  ├─ App.tsx                  screens & components
+│  ├─ data/catalogue.ts        verified real offers (source-linked)
+│  ├─ data/cardCatalog.ts      bank/card pick-list seed
+│  ├─ data/sampleData.ts       labelled demo wallet (no fake offers)
+│  ├─ lib/logic.ts             benefit maths, reminders, PIN hashing
+│  └─ services/api.ts          local service layer (Supabase seam)
+├─ scripts/check.mjs           catalogue + logic quality gate
+├─ supabase/schema.sql         tables + RLS + admin role
+├─ docs/BACKEND.md             local → Supabase mapping
+└─ .env.example                Supabase placeholders (no secrets)
 ```
 
-## The mock API layer (`src/services/api.ts`)
+## Inspiration / credits
 
-The UI never touches storage directly — every read/write goes through the
-`api` object in `src/services/api.ts`. Each function is clearly marked
-`// MOCK` and is currently backed by `localStorage` + sample data:
+Ideas (not code) from related open-source projects, reimplemented
+independently: best-card ranking with caps/conditions and a fallback
+([kiasumiles](https://github.com/hosanxiv/kiasumiles),
+[CardGenie](https://github.com/riddhibajaj/CardGenie),
+[credit-card-optimizer](https://github.com/starkarthikr/credit-card-optimizer)),
+offer discovery UX and verification signals
+([dealpulse-india](https://github.com/shouryakarkar2026/dealpulse-india)),
+gift-card balance ledgers and expiry centre
+([wallet-sync](https://github.com/liminal-cipher/wallet-sync),
+[giftcardwallet](https://github.com/lidvanlol/giftcardwallet)),
+local-first PWA privacy
+([miles-wallet](https://github.com/davidcjw/miles-wallet),
+[Cents-Per-Point](https://github.com/ayostepht/Cents-Per-Point)),
+and estimated-vs-guaranteed value framing
+([CreditCombo](https://github.com/l2ggy/CreditCombo)).
 
-| Function | Purpose | Real backend equivalent |
-|---|---|---|
-| `getState()` | All records + settings | `GET /api/state` |
-| `upsertRecord({id, kind, data})` | Create/update a card, offer, gift card… | `PUT /api/records/:id` |
-| `deleteRecord({id})` | Soft-delete to Recycle Bin | `DELETE /api/records/:id` |
-| `restoreRecord({id})` | Restore from Recycle Bin | `POST /api/records/:id/restore` |
-| `purgeRecord({id})` | Permanent delete | `DELETE /api/records/:id?purge=true` |
-| `saveSettings({settings})` | Profile/theme/reminders/privacy | `PUT /api/settings` |
-| `importState(...)` | Restore a JSON backup | `POST /api/import` |
-| `clearAll()` | Delete account | `DELETE /api/account` |
-| `seedDemo()` | Sample data (dev only) | — remove in production |
+## Honest limitations
 
-To connect a real backend, replace each function body with a `fetch()`
-call keeping the same signature — no UI changes needed.
-
-### Data model
-
-Records are generic typed rows: `{ id, kind, data, deletedAt, updatedAt }`
-where `kind` is `card | offer | wallet | saving | notification | profile |
-wishlist | bank`. Payload shapes are documented in `src/data/sampleData.ts`.
-**Cards store last-4 digits only — never a full card number, CVV or PIN.**
-
-## Features
-
-- **Onboarding & auth** — 3-step walkthrough, login/sign-up, Google button,
-  forgot/reset password, email verification, optional PIN app lock with
-  auto-lock, family profiles with shared wallet.
-- **Dashboard** — summary tiles, "Expiring in 7 days" strip, best-card
-  picker, monthly savings chart, top cards, category breakdown,
-  notification center, floating quick-add.
-- **My Cards** — swipeable gradient card tiles, detail view (linked offers,
-  points, annual-fee waiver progress, billing/due dates, credit-limit
-  tracker, lounge/benefit uses), compare side-by-side, add/edit/archive.
-- **Offers** — search, filters (card/bank/category/status/source/expiring),
-  sort, pin/favourite, mark-as-used with savings logging, promo-code copy,
-  refresh-bank-offers with loading/error/retry, calendar view, nearby
-  offers, duplicate detection, bulk select, swipe actions.
-- **Gift Cards & Coupons** — tabs incl. used/expired history, balance
-  progress bars, hidden code/PIN with tap-to-reveal + 10s auto-hide,
-  update balance, usage history, screenshot upload, barcode scan
-  (where supported), share/gift message, brand wishlist.
-- **Show at Checkout** — full-screen white view with real Code128 barcode
-  (JsBarcode) + QR code, brightness tip, swipe between cards, mark as used.
-- **Reminders** — email/SMS/push toggles, phone OTP UI, 1/3/7/15-day lead
-  times, custom time, quiet hours, per-type toggles, snooze /
-  don't-remind-again, notification center with read/unread.
-- **Analytics** — saved this month/year, by card/category/merchant,
-  unused balance, value lost to expiry, bar/line/donut charts, date ranges.
-- **Global search** across everything, with recent searches & suggestions.
-- **Profile & Settings** — theme, language (English/Hindi), currency,
-  privacy (app lock, hide balances/codes, screenshot warning),
-  export/import JSON + CSV, Recycle Bin (30-day restore), connected banks,
-  FAQ, feedback, privacy/terms, delete account.
-- **UX** — bottom tab bar on mobile, sidebar on desktop, undo toasts,
-  empty/loading/error states, offline banner, colour-coded expiry badges,
-  accessible labels and large tap targets, fully responsive.
-
-## Notes
-
-- No secrets and no real card details are included anywhere in this
-  package. Sample data uses last-4 digits only.
-- Auth, OTP, bank auto-fetch and push are frontend demos wired through the
-  mock API layer — connect real services in `src/services/api.ts`.
+- The offers catalogue is curated and dated, **not a live bank feed**.
+  Offers can change or be withdrawn; always re-check the official page
+  (linked on every offer) before paying, especially EMI offers where
+  fees/interest may apply.
+- Local accounts/admin protect data on one device only. Real multi-user
+  auth, sync, email/SMS reminders and Google sign-in need the Supabase
+  step above — the UI labels these instead of faking them.
+- Card catalog names/networks are a pick-list; variants change — verify
+  against your bank, and use the custom-card fallback for exact cards.
+- Reward-point values are not asserted; the best-card calculator uses
+  offer terms and the everyday % you enter for your card.
