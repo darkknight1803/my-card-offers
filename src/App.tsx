@@ -115,7 +115,7 @@ function expiryBadge(iso?: string | null): { label: string; cls: string } {
   if (d <= 7) return { label: `${d}d left`, cls: "bg-amber-500/15 text-[var(--warn)]" };
   return { label: `${d}d left`, cls: "bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30" };
 }
-const CATEGORIES = ["Food", "Shopping", "Travel", "Groceries", "Entertainment", "Electronics", "Home", "Fuel", "Health", "Other"];
+const CATEGORIES = ["Food", "Shopping", "Fashion", "Travel", "Groceries", "Entertainment", "Electronics", "Home", "Fuel", "Health", "Bills", "Other"];
 const CAT_COLORS = ["#d4af37", "#8a7a52", "#3d3a33", "#b08d2e", "#6e675a", "#e9d8a6", "#57534a", "#9a7b24"];
 function hashColor(s: string): string {
   let h = 0;
@@ -3701,6 +3701,10 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
   const [fExpiry, setFExpiry] = useState("all");
   const [discoverSort, setDiscoverSort] = useState("match");
   const [showExpired, setShowExpired] = useState(false);
+  // Unlimited catalogue: render incrementally for performance, no hard cap.
+  const [visibleCount, setVisibleCount] = useState(24);
+  useEffect(() => { setVisibleCount(24); },
+    [query, fIssuer, fCategory, fMerchant, fNetwork, fSourceType, fChannel, fVerification, fExpiry, discoverSort, matchesOnly, showExpired]);
   const [fCard, setFCard] = useState("all");
   const [fStatus, setFStatus] = useState("active");
   const [fSource, setFSource] = useState("all");
@@ -3892,7 +3896,20 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
                 action={ctx.cards.length === 0
                   ? <button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> Add my card</button>
                   : undefined} />
-            : <div className="grid gap-3 lg:grid-cols-2">{discover.map((o, i) => <CatalogueCard key={o.id} offer={o} ctx={ctx} index={i} />)}</div>}
+            : <>
+                <p className="text-sm text-[var(--dim)]" aria-live="polite">
+                  Showing {Math.min(visibleCount, discover.length)} of {discover.length} offers
+                </p>
+                <div className="grid gap-3 lg:grid-cols-2">
+                  {discover.slice(0, visibleCount).map((o, i) => <CatalogueCard key={o.id} offer={o} ctx={ctx} index={i} />)}
+                </div>
+                {visibleCount < discover.length && (
+                  <button type="button" className={`${btnGhost} mx-auto flex min-h-11`}
+                    onClick={() => setVisibleCount((n) => n + 24)}>
+                    Show more offers ({discover.length - visibleCount} remaining)
+                  </button>
+                )}
+              </>}
         </>
       ) : (
         <>

@@ -192,7 +192,7 @@ two public env vars and it gains real accounts + sync — no code change.
    `update public.profiles set role = 'admin' where email = 'you@example.com';`
    Admin offers/catalog cards you save then publish to everyone; reports
    and suggestions from signed-in users land in your review queue.
-7. Catalogue seeding: the bundled 36 verified offers keep working as the
+7. Catalogue seeding: the bundled 114 verified offers keep working as the
    fallback. To serve them from Supabase, run the idempotent
    `supabase/seed.sql` in the SQL Editor (safe to re-run for updates) or
    publish via the Admin panel; when the tables are non-empty the app

@@ -305,7 +305,10 @@ check("bank-wide SBI offer applies to SBI Card credit",
     && grouped[0].items[0].expiry === "2026-12-20" && grouped[1].month === "2027-01");
   const share = logic.shareOfferText({ merchant: "Zepto", title: "Flat ₹100 off", code: "ZEPINDCC", validTill: "2026-12-31", sourceUrl: "https://example.bank.in/offer" });
   check("share text has code/expiry/source", share.includes("ZEPINDCC") && share.includes("2026-12-31") && share.includes("https://example.bank.in/offer"));
-  check("catalogue expanded to 36 offers (30 + 6 research cycle)", cat.CATALOGUE.length === 36);
+  check("catalogue expanded to 114 offers (40 + 74 research cycle 3, unlimited growth)",
+    cat.CATALOGUE.length === 114
+    && new Set(cat.CATALOGUE.map((o) => o.id)).size === cat.CATALOGUE.length
+    && cat.CATALOGUE.every((o) => o.verified && o.sourceUrl.startsWith("https://") && o.lastVerified));
   const canara = cat.CATALOGUE.find((o) => o.id === "canara-zomato-2026");
   check("AUDIT: Canara credit offer does not match Canara debit; matches credit", !cat.catalogueMatchesCard(canara, { bank: "Canara Bank", name: "Classic Debit", network: "RuPay", type: "Debit" }) && cat.catalogueMatchesCard(canara, { bank: "Canara Bank", name: "Platinum", network: "Visa", type: "Credit" }));
   const taj = cat.CATALOGUE.find((o) => o.id === "hsbc-taj-starbucks-2026");
@@ -1097,7 +1100,8 @@ check("bank-wide SBI offer applies to SBI Card credit",
       .every((m) => brandMatch.merchantBrand(m) !== null));
   check("brand: catalogue issuers recognised as bank/network",
     [...new Set(cat.CATALOGUE.map((o) => o.issuer))]
-      .every((i) => brandMatch.bankBrand(i) || brandMatch.networkBrand(i)));
+      .every((i) => i === "All banks" || i.split("/").map((s) => s.trim())
+        .every((part) => brandMatch.bankBrand(part) || brandMatch.networkBrand(part))));
   // No substring false positives; unknown -> null + initials fallback
   check("brand: no substring false positives",
     brandMatch.merchantBrand("Maximum Fashion") === null
@@ -1544,6 +1548,10 @@ check("bank-wide SBI offer applies to SBI Card credit",
     && offerFilters.filterCatalogueOffers(
       [{ ...cat.CATALOGUE[0], id: "t1", merchant: "Ixigo" }, { ...cat.CATALOGUE[0], id: "t2", merchant: "ixigo" }],
       { merchant: "IXIGO" }, [], "2026-12-18").length === 2);
+  check("offers: unlimited catalogue renders incrementally, no hard cap",
+    appSrc.includes("const [visibleCount, setVisibleCount] = useState(24)")
+    && appSrc.includes("discover.slice(0, visibleCount)")
+    && appSrc.includes("Show more offers"));
   check("greeting: night label wired en+hi, local time used",
     appSrc.includes('night: "goodNight"') && appSrc.includes('goodNight: "Good Night"')
     && appSrc.includes('goodNight: "शुभ रात्रि"')
