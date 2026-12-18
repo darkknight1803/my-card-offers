@@ -1,5 +1,11 @@
 # Backend design — local-first, Supabase wired (env-driven)
 
+Owner manual setup steps: [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md).
+Spec-vs-code audit: [`MASTER_SPEC_AUDIT.md`](MASTER_SPEC_AUDIT.md).
+Counts as of 19 Dec 2026: card catalog 26 issuers / 214 cards
+(151 named credit + 63 debit: 60 placeholders + 3 named), 30 verified offers,
+11 tables. The data files are the source of truth.
+
 ## Today (local mode, fully working)
 
 - `src/services/api.ts` is the only data seam. UI code never touches
@@ -15,7 +21,9 @@
 - Admin panel is local-password protected (salted hash in settings).
   Reports/suggestions/admin offers/catalog additions are local records.
 - Offers catalogue and card catalog ship in code
-  (`src/data/catalogue.ts`, `src/data/cardCatalog.ts`).
+  (`src/data/catalogue.ts` — 30 verified offers;
+  `src/data/cardCatalog.ts` — 26 issuers, 214 cards) and can optionally be
+  seeded into Supabase with the idempotent `supabase/seed.sql`.
 
 ## Supabase (wired in code; activates with env vars)
 
@@ -28,7 +36,13 @@
   world-readable, admin-only writes (`public.is_admin()`).
   Reports/suggestions: insert/read own, admins read/update all.
 - **Last-4 only, enforced in SQL:** `user_cards.last4 ~ '^[0-9]{4}$'`;
-  no columns exist for full number/CVV/PIN.
+  no columns exist for full number/CVV/card PIN.
+- **Gift-card PINs are local-only, never synced:** the PIN stays on the
+  device that entered it (RLS isolates rows but does not encrypt values,
+  so sensitive PINs do not go to the cloud at all). An optional one-time
+  migration in `supabase/` nulls any PIN values an earlier build synced.
+  Gift-card codes do sync (masked in the UI, tap-to-reveal, 10 s
+  auto-hide) so the wallet works across devices.
 - **Auth:** Supabase Email + Google (`src/services/supabase.ts`). A
   trigger auto-creates the `profiles` row on signup; the app reads
   `profiles.role` for admin gating. Google button is enabled when env
@@ -39,7 +53,8 @@
   `src/services/supabaseMapping.ts` row mapping; failures queue in a
   per-user outbox and surface in the UI. First sign-in offers to upload
   an existing guest/local wallet. PIN/admin hashes are stripped before
-  settings sync. Catalogue reads prefer Supabase `offers`/`card_catalog`
+  settings sync, gift-card PINs are never synced, and card photos stay
+  in local IndexedDB (number band blurred before storage). Catalogue reads prefer Supabase `offers`/`card_catalog`
   when non-empty, else the bundled verified seed (labelled in UI).
 - **Rate limiting:** dashboard Auth/API limits (suggested auth 10/min/IP)
   + SQL anti-spam trigger (20 reports+suggestions/day/user) + CDN limit
@@ -62,3 +77,12 @@
 Implemented as described above; export/import JSON also syncs when
 signed in. Account deletion clears cloud wallet rows in-app; deleting
 the auth user needs the dashboard/service-role key by design.
+
+## Not implemented (documented, not faked)
+
+- **Automatic offer discovery (spec §18):** no crawler/auto-publish.
+  Catalogue freshness is manual (Admin panel / idempotent seed + user
+  reports). Future backend-job + verification-queue architecture:
+  [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md#automatic-offer-discovery--future-architecture-spec-18).
+- **Email/SMS/weekly-digest reminders:** settings only; no sender exists.
+  In-app + browser notifications are the real channels.

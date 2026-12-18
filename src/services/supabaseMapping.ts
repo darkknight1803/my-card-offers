@@ -2,6 +2,15 @@
 // and Supabase table rows (supabase/schema.sql). No network, no client —
 // unit-checked in scripts/check.mjs.
 //
+// SECURITY — gift-card/coupon PINs are LOCAL-ONLY and never sync:
+// recordToRow always writes pin: "" (the column stays for schema
+// compatibility), and rowToRecord always returns pin: "" with
+// data.pinLocalOnly = true, ignoring whatever a legacy row contains.
+// RLS isolates rows per user but does not encrypt values, so a plaintext
+// PIN in Postgres would be readable by anyone with database access.
+// Existing cloud PINs are nulled by supabase/migration-2026-12-gift-pin.sql.
+// The PIN the user typed stays on their device (local storage) only.
+//
 // ID strategy: Supabase wallet tables use uuid primary keys. App record ids
 // created locally look like "card-abc123"; records pulled from Supabase
 // already carry uuid ids. deterministicUuid() maps a local id to a stable
@@ -87,7 +96,8 @@ export function recordToRow(rec: { id: string; kind: string; data: D; deletedAt?
       const isCoupon = d.kind2 === "coupon";
       const base = {
         id, user_id: userId, brand: str(d.brand, "Gift card"), category: str(d.category, "Shopping"),
-        code: str(d.code), pin: str(d.pin), expiry: dateOrNull(d.expiry),
+        // PIN never leaves the device (see header): always push "".
+        code: str(d.code), pin: "", expiry: dateOrNull(d.expiry),
         status: ["active", "partial", "used", "expired"].includes(d.status) ? d.status : "active",
         notes: str(d.notes), shared: !!d.shared, deleted_at: deletedAt,
         updated_at: new Date().toISOString(),
@@ -184,7 +194,10 @@ export function rowToRecord(table: string, row: D): AppRecord | null {
         kind2: table === "coupons" ? "coupon" : "gift", brand: row.brand, category: row.category,
         balance: num(table === "coupons" ? row.value : row.balance),
         initialBalance: num(table === "coupons" ? row.value : row.initial_balance),
-        code: row.code, pin: row.pin ?? "", expiry: row.expiry ?? "", status: row.status,
+        // PIN is local-only: never resurrect one from the cloud, even if a
+        // legacy row still holds a value. pinLocalOnly tells the UI to
+        // keep/ask for the PIN on this device only.
+        code: row.code, pin: "", pinLocalOnly: true, expiry: row.expiry ?? "", status: row.status,
         notes: row.notes ?? "", shared: !!row.shared,
       } };
     case "saved_offers": {
@@ -299,10 +312,24 @@ export function catalogRowToCard(row: D): CatalogCard {
   };
 }
 
-/** Settings that must never leave the device (PIN/admin hashes). */
+/**
+ * Settings that must never leave the device (PIN/admin hashes).
+ * Also blanks every nested `pin` field (e.g. a wallet record that ended up
+ * inside settings._localRecords) — gift-card PINs are local-only, always.
+ */
 export function stripLocalSecrets(settings: D): D {
   const copy: D = JSON.parse(JSON.stringify(settings ?? {}));
   delete copy.adminHash;
   if (copy.appLock) copy.appLock = { ...copy.appLock, pinHash: "" };
+  const blankPins = (value: any): void => {
+    if (Array.isArray(value)) { value.forEach(blankPins); return; }
+    if (value && typeof value === "object") {
+      for (const [key, v] of Object.entries(value)) {
+        if (key === "pin") value[key] = "";
+        else blankPins(v);
+      }
+    }
+  };
+  blankPins(copy);
   return copy;
 }

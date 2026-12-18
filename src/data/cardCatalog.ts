@@ -282,6 +282,17 @@ export const CARD_CATALOG: CatalogCard[] = [
   c("Slice", "Slice Super Card", "Credit", ["Visa"], "Co-brand", "Reward points"),
   c("Uni", "Uni Pay 1/3rd Card", "Credit", ["Visa"], "Co-brand", "Reward points"),
   c("Kiwi", "Kiwi RuPay", "Credit", ["RuPay"], "Co-brand", "Cashback"),
+  // Appendix starter inventory (master spec): cards the owner holds.
+  // Names for pick-lists only — benefits/fees NOT verified (annualFee null,
+  // generic reward label); verify variants/networks on each bank site.
+  c("HDFC Bank", "Business Regalia", "Credit", ["Visa", "Mastercard"], "Premium", "Reward points (not verified)"),
+  c("HDFC Bank", "BizPower", "Credit", ["Visa", "Mastercard"], "Mid", "Reward points (not verified)"),
+  c("Axis Bank", "NEO RuPay", "Credit", ["RuPay"], "Entry", "Reward points (not verified)"),
+  c("IndusInd Bank", "Signature Legend", "Credit", ["Visa"], "Premium", "Reward points (not verified)"),
+  // Named debit cards from the same appendix (not placeholders).
+  c("IndusInd Bank", "Platinum Plus Debit", "Debit", ["Visa", "Mastercard", "RuPay"], "Mid", "Reward points (not verified)"),
+  c("HDFC Bank", "Millennia Debit", "Debit", ["Visa", "Mastercard", "RuPay"], "Mid", "Reward points (not verified)"),
+  c("HDFC Bank", "Women Advantage Debit", "Debit", ["Visa", "Mastercard", "RuPay"], "Entry", "Reward points (not verified)"),
   // Generic debit tiers per bank — pick-list placeholders, not verified products.
   c("HDFC Bank", "Classic Debit", "Debit", ["Visa", "Mastercard", "RuPay"], "Entry", "Reward points", true),
   c("HDFC Bank", "Platinum Debit", "Debit", ["Visa", "Mastercard", "RuPay"], "Mid", "Reward points", true),
@@ -377,3 +388,39 @@ export function searchCatalog(query: string, brand?: string, extra: CatalogCard[
     return q.split(/\s+/).every((token) => haystack.includes(token));
   });
 }
+
+export interface StarterCard {
+  bank: string;
+  name: string;
+  type: "Credit" | "Debit";
+  /** First listed network in the catalog (user can change it when adding). */
+  network: string;
+  /** Catalog id this starter resolves to. */
+  catalogId: string;
+}
+
+/**
+ * The owner's initial card inventory (master-spec appendix), resolved from
+ * CARD_CATALOG so onboarding/starter flows can offer one-tap adds.
+ * Editable sample/user data only — no benefits are asserted for these
+ * cards; unknown benefits stay "Not Verified" in the UI.
+ */
+const STARTER_SPECS: { bank: string; name: string }[] = [
+  { bank: "Axis Bank", name: "Flipkart Axis" },
+  { bank: "ICICI Bank", name: "Amazon Pay" },
+  { bank: "HDFC Bank", name: "Business Regalia" },
+  { bank: "HDFC Bank", name: "BizPower" },
+  { bank: "HDFC Bank", name: "MoneyBack+" },
+  { bank: "Axis Bank", name: "NEO RuPay" },
+  { bank: "IndusInd Bank", name: "Signature Legend" },
+  { bank: "IndusInd Bank", name: "Platinum Plus Debit" },
+  { bank: "HDFC Bank", name: "Millennia Debit" },
+  { bank: "HDFC Bank", name: "Women Advantage Debit" },
+];
+
+export const STARTER_CARDS: StarterCard[] = STARTER_SPECS.flatMap((spec) => {
+  const card = CARD_CATALOG.find((c) => c.bank === spec.bank && c.name === spec.name);
+  return card
+    ? [{ bank: card.bank, name: card.name, type: card.type, network: card.networks[0] ?? "Visa", catalogId: card.id }]
+    : [];
+});

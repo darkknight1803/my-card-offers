@@ -18,6 +18,14 @@ export type DiscountType =
   | "bogo"           // buy-one-get-one (value depends on ticket price)
   | "waiverPercent"; // e.g. fuel surcharge waiver
 
+/**
+ * Verification lifecycle (spec §11). "verified" requires an official source
+ * + a last-verified date; expiry is always derived from validTill so an
+ * offer can never stay "verified" past its end date.
+ */
+export type VerificationStatus =
+  | "verified" | "unverified" | "expired" | "under-review" | "source-changed";
+
 export interface CatalogueOffer {
   id: string;
   merchant: string;
@@ -52,6 +60,18 @@ export interface CatalogueOffer {
   verified: boolean;
   sourceUrl: string;
   lastVerified: string; // ISO yyyy-mm-dd
+  /**
+   * Optional explicit verification lifecycle. Absent on the bundled
+   * verified catalogue (derived as "verified" from sourceUrl +
+   * lastVerified); admin/user-submitted offers may carry
+   * "unverified" / "under-review" / "source-changed". Expiry still wins:
+   * see offerVerificationStatus.
+   */
+  status?: VerificationStatus;
+  /** Optional channel restriction when the source states one. */
+  channel?: "online" | "offline" | "any";
+  onlineOnly?: boolean;
+  offlineOnly?: boolean;
 }
 
 export const CATALOGUE_VERIFIED_ON = "2026-12-18";
@@ -540,6 +560,26 @@ export function isCatalogueLive(offer: CatalogueOffer, today = localTodayISO()):
   if (offer.validFrom && today < offer.validFrom) return false;
   if (offer.validTill && today > offer.validTill) return false;
   return true;
+}
+
+/**
+ * Verification status for display/filtering. Rules, in order:
+ *  1. Past validTill => "expired" (date logic always wins, even over an
+ *     explicit status — a stale "verified" must never survive its end date).
+ *  2. An explicit `status` on the offer.
+ *  3. Derived: sourceUrl + lastVerified (or verifiedOn) and not flagged
+ *     verified:false => "verified"; otherwise "unverified".
+ * All 30 bundled offers derive "verified" inside their validity window.
+ */
+export function offerVerificationStatus(
+  offer: Partial<CatalogueOffer> & { verifiedOn?: string },
+  today = localTodayISO(),
+): VerificationStatus {
+  if (offer.validTill && today > offer.validTill) return "expired";
+  if (offer.status) return offer.status;
+  const verifiedOn = offer.lastVerified || offer.verifiedOn;
+  if (offer.sourceUrl && verifiedOn && offer.verified !== false) return "verified";
+  return "unverified";
 }
 
 export interface CardLike {

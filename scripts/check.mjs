@@ -33,6 +33,9 @@ transpile("src/lib/landing.ts", "landing.mjs", (src) => src
   .replace("../data/catalogue", "./catalogue.mjs")
   .replace("./logic", "./logic.mjs"));
 transpile("src/components/landingStrings.ts", "landingStrings.mjs");
+transpile("src/lib/finder.ts", "finder.mjs", (src) => src
+  .replace("../data/catalogue", "./catalogue.mjs")
+  .replace("./logic", "./logic.mjs"));
 
 const cat = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
 const logic = await import(pathToFileURL(join(tmp, "logic.mjs")).href);
@@ -40,6 +43,7 @@ const cards = await import(pathToFileURL(join(tmp, "cardCatalog.mjs")).href);
 const designs = await import(pathToFileURL(join(tmp, "cardDesigns.mjs")).href);
 const landing = await import(pathToFileURL(join(tmp, "landing.mjs")).href);
 const landingStrings = await import(pathToFileURL(join(tmp, "landingStrings.mjs")).href);
+const finder = await import(pathToFileURL(join(tmp, "finder.mjs")).href);
 
 let failures = 0;
 const check = (name, cond) => {
@@ -99,9 +103,12 @@ check("reminders sorted by date", rems[0].date <= rems[rems.length - 1].date);
 
 // --- card catalog (Krish's starter seed) ----------------------------------
 check("catalog has 26 banks/issuers", cards.CATALOG_BANKS.length === 26);
-check("catalog has 147 named credit cards", cards.CARD_CATALOG.filter((c) => c.type === "Credit").length === 147);
+check("catalog has 151 named credit cards", cards.CARD_CATALOG.filter((c) => c.type === "Credit").length === 151);
 check("catalog has 60 generic debit placeholders",
   cards.CARD_CATALOG.filter((c) => c.type === "Debit" && c.placeholder).length === 60);
+check("catalog has 3 named debit cards (63 debit total)",
+  cards.CARD_CATALOG.filter((c) => c.type === "Debit" && !c.placeholder).length === 3
+  && cards.CARD_CATALOG.filter((c) => c.type === "Debit").length === 63);
 check("annual fees unverified = null", cards.CARD_CATALOG.every((c) => c.annualFee === null));
 const pixel = cat.CATALOGUE.find((o) => o.id === "hdfc-pixel-fuel-waiver");
 check("PIXEL offer does not match Regalia", cat.catalogueMatchesCard(pixel, { bank: "HDFC Bank", name: "Regalia Gold", network: "Visa" }) === false);
@@ -284,7 +291,7 @@ check("bank-wide SBI offer applies to SBI Card credit",
   const coverage = designs.designCoverage();
   check("design coverage: all catalog cards resolve", coverage.total === cards.CARD_CATALOG.length);
   check("design coverage: named credit cards hand-matched or fallback",
-    coverage.namedCredit === 147 && coverage.handNamedCredit === 143
+    coverage.namedCredit === 151 && coverage.handNamedCredit === 143
     && coverage.handNamedCredit + (coverage.namedCredit - coverage.handNamedCredit) === coverage.namedCredit);
   const textures = new Set(["solid", "gradient", "metallic", "matte", "pattern"]);
   const chips = new Set(["gold", "silver", "dark", "pale"]);
@@ -348,8 +355,8 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("catalog ids unique (no duplicates)", new Set(ids2).size === ids2.length);
   const bankNames = cards.CARD_CATALOG.filter((c) => c.type === "Credit").map((c) => `${c.bank}|${c.name.toLowerCase()}`);
   check("no duplicate bank+name credit entries", new Set(bankNames).size === bankNames.length);
-  check("extra cards integrated (107 added, 6 duplicates skipped)",
-    cards.CARD_CATALOG.length === 207);
+  check("extra + appendix cards integrated (214 total)",
+    cards.CARD_CATALOG.length === 214);
   check("duplicate Amazon Pay / Flipkart / Scapia appear once",
     cards.CARD_CATALOG.filter((c) => c.name === "Amazon Pay").length === 1
     && cards.CARD_CATALOG.filter((c) => c.name === "Flipkart Axis").length === 1
@@ -429,6 +436,171 @@ check("bank-wide SBI offer applies to SBI Card credit",
   const appSrc = readFileSync(join(root, "src/App.tsx"), "utf8");
   check("app gates landing via shouldShowLanding + lazy chunk",
     appSrc.includes("shouldShowLanding") && appSrc.includes('lazy(() => import("./components/Landing"))'));
+}
+
+// --- Best Card Finder engine + EMI GST + verification + starter + PIN ----
+{
+  const hdfc = { id: "c-hdfc", kind: "card", data: { bank: "HDFC Bank", name: "Regalia Gold", network: "Visa", type: "Credit", last4: "4821" } };
+  const axis = { id: "c-axis", kind: "card", data: { bank: "Axis Bank", name: "Ace", network: "Visa", type: "Credit", last4: "1111" } };
+  const today = "2026-12-18";
+
+  // Cap: AJIO 12% capped at ₹1,000 on a ₹20,000 basket.
+  const capped = finder.rankPaymentOptions(
+    { amount: 20000, merchant: "AJIO", category: "Shopping", channel: "online" },
+    [hdfc, axis], cat.CATALOGUE, [], { today });
+  check("finder: capped instant discount", capped[0].id === "c-hdfc"
+    && capped[0].instantDiscount === 1000 && capped[0].finalPayable === 19000
+    && capped[0].netSavings === 1000 && capped[0].guaranteedSavings === 1000
+    && capped[0].reasons.some((r) => r.includes("capped ₹1,000")));
+  check("finder: sorted by net savings desc", capped[0].netSavings >= capped[1].netSavings);
+
+  // Near-miss below min spend ₹3,000.
+  const near = finder.rankPaymentOptions(
+    { amount: 2500, merchant: "AJIO", category: "Shopping" }, [hdfc], cat.CATALOGUE, [], { today });
+  check("finder: min-spend near-miss", near[0].instantDiscount === 0
+    && near[0].nearMiss?.shortfall === 500 && near[0].nearMiss?.potentialSaving === 360);
+
+  // Merchant mismatch excluded (AJIO offer must not apply at Amazon).
+  const mismatch = finder.rankPaymentOptions(
+    { amount: 20000, merchant: "Amazon", category: "Shopping" }, [hdfc], cat.CATALOGUE, [], { today });
+  check("finder: merchant mismatch excluded", mismatch[0].instantDiscount === 0 && mismatch[0].netSavings === 0);
+
+  // Generic category offer allowed at a named merchant; channel respected.
+  const generic = { ...ajio, id: "generic-shopping", merchant: "All merchants", title: "10% shopping",
+    discountValue: 10, minSpend: null, maxBenefit: null, validTill: null, onlineOnly: true };
+  const genericOnline = finder.rankPaymentOptions(
+    { amount: 1000, merchant: "Amazon", category: "Shopping", channel: "online" }, [hdfc], [generic], [], { today });
+  const genericOffline = finder.rankPaymentOptions(
+    { amount: 1000, merchant: "Amazon", category: "Shopping", channel: "offline" }, [hdfc], [generic], [], { today });
+  check("finder: generic category offer + channel filter",
+    genericOnline[0].instantDiscount === 100 && genericOffline[0].instantDiscount === 0);
+
+  // Gift card: balance is prepaid money, only purchase discount is saving.
+  const gift = { id: "w-gift", kind: "wallet", data: { kind2: "gift", brand: "Amazon", category: "Shopping",
+    balance: 1000, initialBalance: 1000, faceValue: 1000, purchasePrice: 900, status: "active", expiry: "2027-06-01" } };
+  const giftFull = finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon" }, [], [], [gift], { today });
+  check("finder: gift no double-count (full spend)",
+    giftFull[0].kind === "giftcard" && giftFull[0].giftCardValue === 1000
+    && giftFull[0].finalPayable === 0 && giftFull[0].netSavings === 100
+    && giftFull[0].giftCardDiscountRealised === 100);
+  const giftPart = finder.rankPaymentOptions({ amount: 500, merchant: "Amazon" }, [], [], [gift], { today });
+  check("finder: gift discount realised proportionally", giftPart[0].netSavings === 50);
+  const giftNoPrice = finder.rankPaymentOptions({ amount: 500, merchant: "Amazon" }, [], [],
+    [{ ...gift, data: { ...gift.data, purchasePrice: undefined } }], { today });
+  check("finder: gift without purchase price claims no saving", giftNoPrice[0].netSavings === 0);
+
+  // Coupon: stacks on card (counted once per option) + standalone listed.
+  const coupon = { id: "w-coupon", kind: "wallet", data: { kind2: "coupon", brand: "Amazon", category: "Shopping",
+    balance: 200, code: "SAVE200XYZ", status: "active", expiry: "2027-06-01" } };
+  const withCoupon = finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon" }, [hdfc], [], [coupon], { today });
+  const cardOpt = withCoupon.find((o) => o.kind === "card");
+  const couponOpt = withCoupon.find((o) => o.kind === "coupon");
+  check("finder: coupon discount on card + standalone",
+    cardOpt.couponDiscount === 200 && cardOpt.netSavings === 200 && cardOpt.finalPayable === 800
+    && couponOpt.netSavings === 200 && couponOpt.sublabel.includes("••••0XYZ"));
+  const noStack = finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon" }, [hdfc], [], [coupon],
+    { today, stackCoupon: false });
+  check("finder: stackCoupon=false keeps card clean",
+    noStack.find((o) => o.kind === "card").couponDiscount === 0);
+
+  // Cashback + rewards are estimated; fee reduces net savings.
+  const cashbackOffer = { ...ajio, id: "cb", merchant: "Amazon", discountType: "cashbackPercent",
+    discountValue: 5, minSpend: null, maxBenefit: 300, validTill: null, emiOnly: false };
+  const rewarding = { ...hdfc, data: { ...hdfc.data, baseRewardPercent: 2 } };
+  const cb = finder.rankPaymentOptions({ amount: 10000, merchant: "Amazon", fee: 100 },
+    [rewarding], [cashbackOffer], [], { today });
+  check("finder: cashback capped + estimated, reward from user rate, fee applied",
+    cb[0].cashback === 300 && cb[0].rewardValue === 200 && cb[0].fees === 100
+    && cb[0].guaranteedSavings === 0 && cb[0].estimatedSavings === 500
+    && cb[0].netSavings === 400 && cb[0].finalPayable === 10100);
+  const pointsCard = { ...hdfc, data: { ...hdfc.data, rewardPoints: 4000, rewardRate: 0.25 } };
+  const pts = finder.rankPaymentOptions({ amount: 500, merchant: "Amazon" }, [pointsCard], [], [], { today });
+  check("finder: rewardPoints x rewardRate capped at charged amount", pts[0].rewardValue === 500);
+
+  // Expired wallet items are ineligible, not silently counted.
+  const expiredGift = finder.rankPaymentOptions({ amount: 500, merchant: "Amazon" }, [], [],
+    [{ ...gift, data: { ...gift.data, expiry: "2026-01-01" } }], { today });
+  check("finder: expired gift card ineligible", expiredGift[0].eligible === false && expiredGift[0].netSavings === 0);
+  check("finder: zero amount returns no options",
+    finder.rankPaymentOptions({ amount: 0 }, [hdfc], cat.CATALOGUE, []).length === 0);
+
+  // maskCode + giftMetrics.
+  check("maskCode shows last 4 only",
+    finder.maskCode("ABCD-1234-WXYZ") === "••••WXYZ" && finder.maskCode("1234") === "••••"
+    && finder.maskCode("") === "" && finder.maskCode("  ab cd1234 ") === "••••1234");
+  const metrics = finder.giftMetrics([
+    gift,
+    { id: "g2", kind: "wallet", data: { kind2: "gift", brand: "Flipkart", balance: 0, initialBalance: 500, status: "used" } },
+    { id: "g3", kind: "wallet", data: { kind2: "gift", brand: "Myntra", balance: 300, initialBalance: 300, status: "active", expiry: "2027-01-10" } },
+    coupon,
+  ], { today });
+  check("giftMetrics: purchased/remaining/discount/used/expiring/total",
+    metrics.purchased === 1800 && metrics.remaining === 1300 && metrics.discountReceived === 100
+    && metrics.usedCount === 1 && metrics.expiringCount === 1 && metrics.totalCount === 3);
+
+  // EMI GST worked example + backward compatibility + no-cost.
+  const gst = logic.emiCost({ amount: 60000, annualRatePercent: 0, months: 6, processingFee: 299, gstPercentOnFees: 18 });
+  check("EMI GST example: monthly 10000, GST 54",
+    gst.monthly === 10000 && gst.gstOnFees === 54 && gst.fees === 299
+    && gst.totalCharges === 353 && gst.netCost === 60353);
+  const legacy = logic.emiCost({ amount: 60000, annualRatePercent: 0, months: 6, processingFee: 299 });
+  check("EMI defaults unchanged (no GST/cashback assumed)",
+    legacy.gstOnFees === 0 && legacy.cashback === 0 && legacy.netCost === 60299);
+  const noCost = logic.emiCost({ amount: 12000, annualRatePercent: 12, months: 12, processingFee: 199, gstPercentOnFees: 18, cashback: 500, noCost: true });
+  check("EMI no-cost: principal instalments, interest reported not charged",
+    noCost.monthly === 1000 && noCost.totalPaid === 12000 && noCost.totalInterest > 0
+    && noCost.gstOnFees === 36 && noCost.totalCharges === 235 && noCost.netCost === 11735);
+
+  // Verification status.
+  check("all 30 offers verified inside validity window",
+    cat.CATALOGUE.every((o) => cat.offerVerificationStatus(o, "2026-12-18") === "verified"));
+  check("verification: expired wins over verified",
+    cat.offerVerificationStatus(lulu, "2026-12-19") === "expired");
+  check("verification: unverified without source/date",
+    cat.offerVerificationStatus({ sourceUrl: "", lastVerified: "", validTill: null }, today) === "unverified"
+    && cat.offerVerificationStatus({ sourceUrl: "https://x.bank.in", lastVerified: "2026-12-18", verified: false, validTill: null }, today) === "unverified");
+  check("verification: explicit under-review / source-changed preserved",
+    cat.offerVerificationStatus({ status: "under-review", validTill: null }, today) === "under-review"
+    && cat.offerVerificationStatus({ status: "source-changed", validTill: "2026-01-01" }, today) === "expired");
+
+  // Starter cards (appendix inventory).
+  check("starter cards: 10 resolved from catalog", cards.STARTER_CARDS.length === 10);
+  check("starter cards: NEO RuPay + named debit cards",
+    cards.STARTER_CARDS.some((c) => c.name === "NEO RuPay" && c.network === "RuPay" && c.type === "Credit")
+    && cards.STARTER_CARDS.filter((c) => c.type === "Debit").length === 3
+    && cards.STARTER_CARDS.every((c) => cards.CARD_CATALOG.some((x) => x.id === c.catalogId)));
+  check("starter cards resolve a design (fallback ok)",
+    cards.STARTER_CARDS.every((c) => designs.designForCatalogCard(
+      cards.CARD_CATALOG.find((x) => x.id === c.catalogId)).primaryColor));
+
+  // PIN never syncs (push, pull, settings blob).
+  const map = await import(pathToFileURL(join(tmp, "supabaseMapping.mjs")).href);
+  const uid = "11111111-2222-4333-8444-555555555555";
+  const giftRow2 = map.recordToRow({ id: "w9", kind: "wallet", deletedAt: null,
+    data: { kind2: "gift", brand: "Amazon", balance: 100, code: "CODE", pin: "9876", status: "active" } }, uid);
+  const couponRow2 = map.recordToRow({ id: "w10", kind: "wallet", deletedAt: null,
+    data: { kind2: "coupon", brand: "Amazon", balance: 100, code: "CODE", pin: "9876", status: "active" } }, uid);
+  check("mapping: gift/coupon PIN stripped on push", giftRow2.row.pin === "" && couponRow2.row.pin === "");
+  const pulled = map.rowToRecord("gift_cards", { ...giftRow2.row, pin: "9876" });
+  check("mapping: legacy cloud PIN ignored on pull + pinLocalOnly",
+    pulled.data.pin === "" && pulled.data.pinLocalOnly === true);
+  const strippedSettings = map.stripLocalSecrets({ _localRecords: [{ data: { pin: "9876" } }] });
+  check("mapping: nested PIN stripped from settings sync",
+    strippedSettings._localRecords[0].data.pin === "");
+
+  // Seed + migration files.
+  const seed = readFileSync(join(root, "supabase/seed.sql"), "utf8");
+  check("seed.sql: upserts into card_catalog + offers",
+    seed.includes("insert into public.card_catalog") && seed.includes("insert into public.offers")
+    && seed.includes("on conflict (id) do update"));
+  check("seed.sql: every catalogue offer + catalog card present",
+    cat.CATALOGUE.every((o) => seed.includes(`'${o.id}'`))
+    && cards.CARD_CATALOG.every((c) => seed.includes(`'${c.id}'`)));
+  check("seed.sql: no PIN column/values", !/[(,]\s*pin\s*[,)]/.test(seed));
+  const migration = readFileSync(join(root, "supabase/migration-2026-12-gift-pin.sql"), "utf8");
+  check("gift-pin migration nulls existing cloud PINs",
+    migration.includes("update public.gift_cards set pin = null")
+    && migration.includes("update public.coupons    set pin = null"));
 }
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }

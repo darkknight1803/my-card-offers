@@ -180,26 +180,77 @@ export async function verifyPin(pin: string, stored: string): Promise<boolean> {
 }
 
 /* ------------------------------------------------------- money calculators */
-export interface EmiInput { amount: number; annualRatePercent: number; months: number; processingFee?: number; discount?: number }
-export interface EmiResult { monthly: number; totalPaid: number; totalInterest: number; fees: number; discount: number; netCost: number; netExtraVsCash: number; effectiveDiscountPercent: number }
-/** Honest EMI maths from user-entered figures only. Reducing-balance EMI. */
-export function emiCost({ amount, annualRatePercent, months, processingFee = 0, discount = 0 }: EmiInput): EmiResult {
+export interface EmiInput {
+  amount: number; annualRatePercent: number; months: number;
+  processingFee?: number; discount?: number;
+  /**
+   * GST % charged on the processing fee (spec §15). Default 0 so existing
+   * callers are unchanged; the UI passes 18 (the usual GST rate on bank
+   * fees in India — still user-editable, never assumed here).
+   */
+  gstPercentOnFees?: number;
+  /** Cashback received for choosing this EMI, ₹ (user-entered). */
+  cashback?: number;
+  /**
+   * No-cost EMI: the interest is subvented (merchant/bank bears it), so the
+   * buyer repays principal in equal instalments. totalInterest then reports
+   * the interest that WOULD have applied (for transparency / comparing with
+   * the upfront discount), but it is not added to what the buyer pays.
+   * Processing fee + GST on it still apply unless the bank waives them.
+   */
+  noCost?: boolean;
+}
+export interface EmiResult {
+  monthly: number; totalPaid: number; totalInterest: number;
+  /** Processing fee only (GST is separate, below). */
+  fees: number; discount: number; netCost: number; netExtraVsCash: number;
+  effectiveDiscountPercent: number;
+  /** GST on the processing fee, ₹ (rounded). */
+  gstOnFees: number;
+  /** Cashback applied, ₹ (clamped to the purchase amount). */
+  cashback: number;
+  /**
+   * All extra charges over the cash price before discount/cashback:
+   * interest actually charged + processing fee + GST on the fee.
+   * (No-cost EMI: interest charged is 0, so fees + GST only.)
+   */
+  totalCharges: number;
+  noCost: boolean;
+}
+/**
+ * Honest EMI maths from user-entered figures only. Reducing-balance EMI.
+ * Identity: netCost = totalPaid + fees + gstOnFees - discount - cashback.
+ * Worked example: ₹60,000, 0%, 6 months, fee ₹299, GST 18% =>
+ * monthly ₹10,000, gstOnFees ₹54.
+ */
+export function emiCost({ amount, annualRatePercent, months, processingFee = 0, discount = 0, gstPercentOnFees = 0, cashback = 0, noCost = false }: EmiInput): EmiResult {
   const principal = Math.max(0, amount || 0);
   const n = Math.max(1, Math.round(months || 1));
   const r = Math.max(0, annualRatePercent || 0) / 1200;
-  const monthlyRaw = principal === 0 ? 0 : r === 0 ? principal / n : (principal * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
+  const monthlyWithInterest = principal === 0 ? 0 : r === 0 ? principal / n : (principal * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
+  const interestRaw = Math.max(0, monthlyWithInterest * n - principal);
+  // No-cost: buyer instalments repay principal only; interest is subvented.
+  const monthlyRaw = noCost && principal > 0 ? principal / n : monthlyWithInterest;
   const totalPaidRaw = monthlyRaw * n;
   const fees = Math.max(0, processingFee || 0);
+  const gstPct = Math.min(100, Math.max(0, gstPercentOnFees || 0));
+  const gstOnFees = Math.round((fees * gstPct) / 100);
   const disc = Math.min(principal, Math.max(0, discount || 0));
-  const netCost = totalPaidRaw + fees - disc;
+  const cb = Math.min(principal, Math.max(0, cashback || 0));
+  const netCost = totalPaidRaw + fees + gstOnFees - disc - cb;
+  const interestCharged = noCost ? 0 : interestRaw;
   return {
     monthly: Math.round(monthlyRaw),
     totalPaid: Math.round(totalPaidRaw),
-    totalInterest: Math.round(Math.max(0, totalPaidRaw - principal)),
+    totalInterest: Math.round(interestRaw),
     fees: Math.round(fees), discount: Math.round(disc),
     netCost: Math.round(netCost),
     netExtraVsCash: Math.round(netCost - principal),
     effectiveDiscountPercent: principal > 0 ? Math.round(((principal - netCost) / principal) * 1000) / 10 : 0,
+    gstOnFees,
+    cashback: Math.round(cb),
+    totalCharges: Math.round(interestCharged + fees + gstOnFees),
+    noCost: !!noCost,
   };
 }
 /** Points value from user-entered value-per-point; never asserts bank rates. */

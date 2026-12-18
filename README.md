@@ -1,10 +1,20 @@
 # My Card Offers
 
+**Know Your Cards. Maximise Your Savings.**
+
 A public, mobile-first web app for everyone in India: add **any Indian bank
 card** (credit or debit) and instantly see the offers, coupons and benefits
 for that card — plus gift cards, expiry reminders, a best-card calculator
 and a savings tracker. Hindi + English, dark/light, installable PWA with
-offline support.
+offline support. Live at <https://my-card-offers.netlify.app>.
+
+**Design decision:** the master spec (§6) proposed an indigo palette
+(primary `#4F46E5`). The owner overrode it with a **luxury black + gold**
+identity — matte true-black dark theme (showcase default), ivory + gold
+light theme, champagne-gold accent, Playfair Display + Inter — which is
+what ships (`src/index.css`). See
+[`docs/MASTER_SPEC_AUDIT.md`](docs/MASTER_SPEC_AUDIT.md) for the full
+spec-vs-code audit.
 
 **Honesty rules built into the product**
 
@@ -14,7 +24,15 @@ offline support.
   labelled **Unverified**. Expired offers are hidden automatically.
 - No fake features: no pretend bank auto-fetch, no demo OTP, no fake Google
   login. Things that need a backend say so in the UI.
-- Cards store **last-4 digits only** — never a full number, CVV or PIN.
+- Cards store **last-4 digits only** — never a full number, CVV or PIN
+  (enforced in the UI and by a SQL CHECK constraint).
+- **Gift-card PINs are local-only and never synced** to Supabase; app-lock
+  PIN and admin-password hashes likewise never leave the device. Card
+  photos are stored locally only, with the number band blurred before
+  storage.
+- With Supabase, **Row Level Security** isolates every user's rows and
+  gates admin writes server-side; the frontend only ever holds the
+  publishable (anon) key.
 - No secrets in the repo. Configuration goes in `.env` (see `.env.example`).
 
 ## Quick start (local mode — fully working, no backend)
@@ -36,11 +54,24 @@ the catalog, or add a custom card — matching offers appear immediately.
 
 ## What's inside
 
+- **Landing page** (`src/components/Landing.tsx`, lazy-loaded) — new and
+  logged-out visitors see a marketing page whose stats, offer ticker and
+  best-card demo are computed from the live catalogue (never hard-coded
+  counts); returning/cloud users go straight into the app.
 - **Card catalog** (`src/data/cardCatalog.ts`) — seed supplied by Krish:
-  22 banks/issuers (incl. SBI Card and American Express), 40 named credit
-  cards, and 60 generic debit-tier pick-list placeholders (Classic /
+  **26 banks/issuers** (incl. SBI Card, American Express and fintech
+  issuers CSB Bank / Slice / Uni / Kiwi), **214 cards** = **151 named
+  credit cards** + 63 debit cards (60 generic debit-tier placeholders + 3 named debit cards) (Classic /
   Platinum / Signature-Premium per bank, labelled as placeholders, not
-  verified products). Annual fees are `null` (“—”) until verified.
+  verified products), with search aliases (“state bank”, “amex”, …).
+  Annual fees are `null` (“—”) until verified. (Counts as of 19 Dec 2026;
+  the catalog file is the source of truth.)
+- **Card design system** (`src/components/CardVisual.tsx`,
+  `src/data/cardDesigns.ts`) — every catalog card renders as a realistic
+  code-drawn card (colours, layout, chip, network mark; no copied logos or
+  images, with an illustrative-design note): flip, carousel/stacked views,
+  drag-to-reorder, tilt, privacy mask, custom designs, private photo
+  upload (number blurred, local-only) and masked PNG export.
 - **Verified offers catalogue** (`src/data/catalogue.ts`) — 30 real offers
   across HDFC, SBI Card, ICICI, Axis, Kotak, Amex, RuPay, IndusInd, HSBC,
   RBL, Canara, Visa, AU and BOBCARD, verified 18 Dec 2026 on official
@@ -107,6 +138,11 @@ the catalog, or add a custom card — matching offers appear immediately.
 
 ## Supabase backend (wired, env-driven)
 
+Owner step-by-step (schema, idempotent seed, PIN migration, URL
+configuration, providers, make-admin, RLS checks, Netlify env vars):
+[`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Summary:
+
+
 The app is local-first: with no env vars it runs fully on-device. Add the
 two public env vars and it gains real accounts + sync — no code change.
 
@@ -141,10 +177,13 @@ two public env vars and it gains real accounts + sync — no code change.
    Admin offers/catalog cards you save then publish to everyone; reports
    and suggestions from signed-in users land in your review queue.
 7. Catalogue seeding: the bundled 30 verified offers keep working as the
-   fallback. To serve them from Supabase, publish them via the Admin
-   panel (or insert rows into `public.offers` / `public.card_catalog`);
-   when the tables are non-empty the app reads from Supabase and labels
-   the source. Empty/unreachable tables fall back to the bundled seed.
+   fallback. To serve them from Supabase, run the idempotent
+   `supabase/seed.sql` in the SQL Editor (safe to re-run for updates) or
+   publish via the Admin panel; when the tables are non-empty the app
+   reads from Supabase and labels the source. Empty/unreachable tables
+   fall back to the bundled seed. If an earlier build synced gift-card
+   PINs, run the optional PIN-nulling migration in `supabase/` — PINs are
+   local-only and never synced.
 8. Rate limiting: set Auth + API rate limits in the dashboard (suggested
    auth 10/min/IP) and put the site behind a CDN limit for public launch.
    Submission spam is capped in SQL (20 reports+suggestions/day/user).
@@ -152,7 +191,7 @@ two public env vars and it gains real accounts + sync — no code change.
 Sync behaviour: local storage is the offline cache; every change saves
 locally first, then syncs. Failures queue in an outbox, retry on next
 sign-in, and are shown in the UI — never silent. PIN/admin password
-hashes never leave the device. Deleting your account in-app removes your
+hashes and gift-card PINs never leave the device. Deleting your account in-app removes your
 cloud wallet rows; removing the auth user itself is a dashboard action
 (Authentication → Users), as that needs the service-role key.
 
@@ -164,9 +203,12 @@ See [`docs/BACKEND.md`](docs/BACKEND.md) for the table mapping.
 npm run build   # dist/
 ```
 
-- **Vercel / Netlify**: import the repo, framework “Vite”, build
-  `npm run build`, output `dist`. Add the `VITE_SUPABASE_*` env vars in
-  the host's dashboard when the backend is on. `vercel.json` /
+- **Netlify (production) + GitHub**: the live site
+  <https://my-card-offers.netlify.app> deploys automatically from GitHub
+  `main` (`darkknight1803/my-card-offers`); build `npm run build`, output
+  `dist`. Add the `VITE_SUPABASE_*` env vars in Netlify's dashboard when
+  the backend is on (see [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md)).
+  Vercel also works: import the repo, framework “Vite”. `vercel.json` /
   `netlify.toml` in the repo already set the SPA fallback, immutable
   caching for hashed `/assets/*`, no-cache for `sw.js` (so PWA updates
   land immediately), and security headers (nosniff, frame-deny,
@@ -188,17 +230,26 @@ my-card-offers/
 ├─ vercel.json / netlify.toml  SPA fallback, caching, security headers
 ├─ src/
 │  ├─ App.tsx                  screens & components
+│  ├─ components/Landing.tsx   landing page (lazy) + landingStrings.ts
+│  ├─ components/CardVisual.tsx code-rendered card design system
 │  ├─ data/catalogue.ts        verified real offers (source-linked)
-│  ├─ data/cardCatalog.ts      bank/card pick-list seed
+│  ├─ data/cardCatalog.ts      bank/card pick-list seed (26 issuers, 214 cards)
+│  ├─ data/cardDesigns.ts      per-card design configs
 │  ├─ data/sampleData.ts       labelled demo wallet (no fake offers)
 │  ├─ lib/logic.ts             benefit/EMI/points maths, reminders, PIN
+│  ├─ lib/landing.ts           landing gating/stats/demo logic
+│  ├─ lib/cardPhoto.ts         private card photo (blurred, local-only)
+│  ├─ lib/cardExport.ts        masked card PNG export
 │  ├─ components/Charts.tsx    lazy-loaded recharts components
 │  └─ services/                api.ts (local cache) + supabase.ts (auth/sync)
 │                              + supabaseMapping.ts (pure row mapping)
 ├─ scripts/check.mjs           catalogue + logic quality gate
 ├─ scripts/generate-icons.mjs  build-time PWA PNG icons
 ├─ supabase/schema.sql         tables + RLS + admin role
+├─ supabase/seed.sql           idempotent catalogue seed (optional)
 ├─ docs/BACKEND.md             local → Supabase mapping
+├─ docs/SUPABASE_SETUP.md      owner manual setup steps
+├─ docs/MASTER_SPEC_AUDIT.md   spec §8–§19 vs code audit
 └─ .env.example                Supabase placeholders (no secrets)
 ```
 
@@ -231,5 +282,15 @@ and estimated-vs-guaranteed value framing
   labelled as such instead of faking delivery.
 - Card catalog names/networks are a pick-list; variants change — verify
   against your bank, and use the custom-card fallback for exact cards.
+  Catalog annual fees/benefits are not verified data (`null` / user-entered
+  only) — the app never invents them.
 - Reward-point values are not asserted; the best-card calculator uses
-  offer terms and the everyday % you enter for your card.
+  offer terms and the everyday % you enter for your card. Gift
+  cards/coupons are tracked in the wallet but are not yet ranked as
+  payment methods in Best Card Finder.
+- There is **no automatic offer discovery** (spec §18): no crawler or
+  auto-publish. Freshness is manual — verify on the official page, update
+  via Admin/seed, and let user reports feed the review queue. The future
+  backend-job + verification-queue design is documented in
+  [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md).
+- Full gap list: [`docs/MASTER_SPEC_AUDIT.md`](docs/MASTER_SPEC_AUDIT.md).

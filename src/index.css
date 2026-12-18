@@ -585,3 +585,12 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--gold); }
   .lp-underline::after { animation: none !important; transform: scaleX(1); }
   .lp-deck .lp-ticket-deck { transition: none !important; }
 }
+
+/* ---- desktop shell (grouped sidebar + top header) ---- */
+.sidebar { transition: width .28s var(--ease-out, ease); }
+@media (prefers-reduced-motion: reduce) {
+  .sidebar { transition: none; }
+}
+/* Comfortable touch targets for nav / chip controls */
+.min-h-11 { min-height: 44px; }
+.min-w-11 { min-width: 44px; }

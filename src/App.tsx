@@ -28,8 +28,8 @@ import { shouldShowLanding } from "./lib/landing";
 import {
   AlarmClock, ArrowLeftRight, BadgeCheck, Bell, BellOff, Calculator, CalendarDays, Camera, Coins,
   Check, ChevronLeft, ChevronRight, Copy, CreditCard, Download, ExternalLink,
-  Eye, EyeOff, Gift, Heart, Home, Landmark, LayoutGrid, Lock, Moon, Pencil,
-  GripVertical, ImagePlus, Layers, Pin, Plus, RefreshCw, ScanBarcode, Search, Share2, ShieldCheck, ShoppingBag, Sparkles,
+  Eye, EyeOff, Gift, Heart, HelpCircle, Home, Landmark, LayoutGrid, Lock, Moon, PanelLeftClose, PanelLeftOpen, Pencil,
+  GripVertical, ImagePlus, Layers, Pin, Plus, RefreshCw, ScanBarcode, Search, Settings, Share2, ShieldCheck, ShoppingBag, Sparkles,
   Star, Sun, Ticket, Trash2, TrendingUp, Upload, User, Wallet, WifiOff, X,
 } from "lucide-react";
 import { api, validateBackup } from "./services/api";
@@ -39,11 +39,12 @@ import {
   onCloudAuthChange, pendingSyncCount, pullCloudWallet, pushCloudOp, pushCloudWallet,
 } from "./services/supabase";
 import type { User as CloudUser } from "@supabase/supabase-js";
-import { CARD_CATALOG, CATALOG_BANKS, CATALOG_BRANDS, brandOf, searchCatalog, type CatalogCard } from "./data/cardCatalog";
+import { CARD_CATALOG, CATALOG_BANKS, CATALOG_BRANDS, STARTER_CARDS, brandOf, searchCatalog, type CatalogCard } from "./data/cardCatalog";
 import {
-  CATALOGUE, CATALOGUE_VERIFIED_ON, catalogueMatchesCard, isCatalogueLive,
-  type CatalogueOffer,
+  CATALOGUE, CATALOGUE_VERIFIED_ON, catalogueMatchesCard, isCatalogueLive, offerVerificationStatus,
+  type CatalogueOffer, type VerificationStatus,
 } from "./data/catalogue";
+import { giftMetrics, maskCode, rankPaymentOptions, type FinderOption } from "./lib/finder";
 import { CardVisual, FlippableCardVisual } from "./components/CardVisual";
 import {
   ILLUSTRATIVE_NOTE, customDesign, designForCatalogCard, designForUserCard,
@@ -60,7 +61,15 @@ import {
 /* ------------------------------------------------------------------ types */
 type D = Record<string, any>;
 interface Rec { id: string; kind: string; data: D; deletedAt: string | null; updatedAt: string }
-type Tab = "home" | "cards" | "offers" | "wallet" | "profile";
+type Tab = "home" | "cards" | "offers" | "wallet" | "profile" | "tools" | "analytics" | "admin" | "help";
+/** Every sidebar / quick-tool destination; each maps to a real view. */
+type NavTarget =
+  | "dashboard" | "cards" | "gift" | "coupons" | "savedOffers"
+  | "allOffers" | "bankOffers" | "shoppingOffers"
+  | "finder" | "emi" | "points" | "analytics"
+  | "notifications" | "profile" | "help" | "admin";
+type WalletView = "gift" | "coupon" | "history";
+type ToolsView = "finder" | "emi" | "points";
 
 /* ---------------------------------------------------------------- helpers */
 const uid = (p: string) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -110,6 +119,20 @@ const STR: Record<string, Record<string, string>> = {
     exportPng: "Export PNG", shareImage: "Share image",
     carouselView: "Carousel", stackedView: "Stacked wallet", dragToReorder: "Drag to reorder",
     landingPage: "Landing page",
+    dashboard: "Dashboard", overview: "Overview", myWallet: "My Wallet", discover: "Discover",
+    tools: "Tools", account: "Account", myCards: "My Cards", savedOffers: "Saved Offers",
+    allOffers: "All Offers", bankOffers: "Bank Offers", shoppingOffers: "Shopping Offers",
+    bestCardFinder: "Best Card Finder", emiCalculator: "EMI Calculator",
+    rewardPoints: "Reward Points", savingsAnalytics: "Savings Analytics",
+    notifications: "Notifications", settingsProfile: "Settings / Profile", help: "Help", admin: "Admin",
+    tagline: "Your cards, offers and savings — all in one place",
+    findBestCard: "Find Best Card", recommendedOffers: "Recommended Offers",
+    bestDeals: "Best Deals", recentActivity: "Recent Activity", quickTools: "Quick Tools",
+    availableRewards: "Available Rewards", starterCards: "Add my starter cards",
+    collapseSidebar: "Collapse sidebar", expandSidebar: "Expand sidebar",
+    bestValue: "BEST VALUE", guaranteed: "Guaranteed", estimated: "Estimated",
+    notVerified: "Not Verified", verified: "Verified", active: "Active", inactive: "Inactive",
+    searchCards: "Search your cards…",
   },
   hi: {
     home: "होम", cards: "कार्ड", offers: "ऑफ़र", wallet: "वॉलेट", profile: "प्रोफ़ाइल",
@@ -130,6 +153,20 @@ const STR: Record<string, Record<string, string>> = {
     exportPng: "PNG निर्यात करें", shareImage: "छवि साझा करें",
     carouselView: "कैराउज़ल", stackedView: "स्टैक्ड वॉलेट", dragToReorder: "क्रम बदलने के लिए खींचें",
     landingPage: "लैंडिंग पेज",
+    dashboard: "डैशबोर्ड", overview: "अवलोकन", myWallet: "मेरा वॉलेट", discover: "खोजें",
+    tools: "टूल्स", account: "खाता", myCards: "मेरे कार्ड", savedOffers: "सहेजे गए ऑफ़र",
+    allOffers: "सभी ऑफ़र", bankOffers: "बैंक ऑफ़र", shoppingOffers: "शॉपिंग ऑफ़र",
+    bestCardFinder: "सर्वश्रेष्ठ कार्ड खोजक", emiCalculator: "EMI कैलकुलेटर",
+    rewardPoints: "रिवॉर्ड पॉइंट्स", savingsAnalytics: "बचत विश्लेषण",
+    notifications: "सूचनाएं", settingsProfile: "सेटिंग्स / प्रोफ़ाइल", help: "सहायता", admin: "एडमिन",
+    tagline: "आपके कार्ड, ऑफ़र और बचत — सब एक जगह",
+    findBestCard: "सर्वश्रेष्ठ कार्ड खोजें", recommendedOffers: "अनुशंसित ऑफ़र",
+    bestDeals: "सर्वश्रेष्ठ डील", recentActivity: "हाल की गतिविधि", quickTools: "त्वरित टूल्स",
+    availableRewards: "उपलब्ध रिवॉर्ड", starterCards: "मेरे स्टार्टर कार्ड जोड़ें",
+    collapseSidebar: "साइडबार छोटा करें", expandSidebar: "साइडबार बड़ा करें",
+    bestValue: "सर्वश्रेष्ठ मूल्य", guaranteed: "निश्चित", estimated: "अनुमानित",
+    notVerified: "असत्यापित", verified: "सत्यापित", active: "सक्रिय", inactive: "निष्क्रिय",
+    searchCards: "अपने कार्ड खोजें…",
   },
 };
 const cardCls = "glass-card rounded-[var(--radius)] bg-[var(--surface)] shadow-[var(--shadow-card)] border border-[var(--border)]";
@@ -382,6 +419,13 @@ interface AppCtx {
   patchSettings: (patch: D) => void;
   toast: (msg: string, undoId?: string) => void;
   go: (tab: Tab) => void;
+  /** Navigate to any sidebar/quick-tool destination (sets sub-view state). */
+  goView: (target: NavTarget) => void;
+  walletView: WalletView;
+  setWalletView: (v: WalletView) => void;
+  /** Preset applied to OffersScreen when arriving via sidebar (nonce = re-apply). */
+  offersPreset: { tab: "discover" | "mine"; sourceType?: string; category?: string; nonce: number };
+  toolsView: ToolsView;
   openForm: (kind: string, rec?: Rec) => void;
   openCheckout: (rec: Rec) => void;
   markOfferUsed: (rec: Rec) => void;
@@ -407,6 +451,90 @@ const shareOffer = async (
 };
 
 /* ------------------------------------------------------------- card tile */
+/** A card counts for matching/finder/dashboard only when not archived/inactive. */
+const cardIsActive = (c: Rec) => !c.data.archived && !c.data.inactive;
+/** Reward points balance (new field rewardPoints, legacy points). */
+const cardPoints = (d: D) => Number(d.rewardPoints ?? d.points ?? 0) || 0;
+
+/** Verification status badge for a catalogue offer (honest labelling). */
+function VerificationBadge({ offer, ctx }: { offer: CatalogueOffer; ctx: AppCtx }) {
+  const status: VerificationStatus = offerVerificationStatus(offer);
+  const s = String(status).toLowerCase();
+  if (s.includes("verif") && !s.includes("un") && !s.includes("review") && !s.includes("pending")) {
+    return <span className={`${chipCls} bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}><BadgeCheck size={13} /> {ctx.t("verified")} · {fmtDate(offer.lastVerified)}</span>;
+  }
+  if (s.includes("expir")) {
+    return <span className={`${chipCls} bg-red-500/15 text-[var(--bad)]`}>Expired</span>;
+  }
+  if (s.includes("review") || s.includes("pending")) {
+    return <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>Under review</span>;
+  }
+  if (s.includes("source")) {
+    return <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>Source changed — re-check</span>;
+  }
+  return <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>{ctx.t("notVerified")}</span>;
+}
+
+/**
+ * "Add my starter cards" — explicit, confirmed, never auto-injected.
+ * Adds STARTER_CARDS the user doesn't already have, with last4 blank
+ * (prompting edit) and benefits labelled Not Verified.
+ */
+function StarterCardsButton({ ctx, className }: { ctx: AppCtx; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const missing = STARTER_CARDS.filter((s) => !ctx.cards.some((c) =>
+    String(c.data.bank).toLowerCase() === s.bank.toLowerCase()
+    && String(c.data.name).toLowerCase() === s.name.toLowerCase()));
+  return (
+    <>
+      <button type="button" className={className ?? btnGhost} onClick={() => setOpen(true)}>
+        <Sparkles size={15} /> {ctx.t("starterCards")}
+      </button>
+      {open && (
+        <Sheet title={ctx.t("starterCards")} onClose={() => setOpen(false)}>
+          {missing.length === 0 ? (
+            <p className="text-sm text-[var(--dim)]">All starter cards are already in your wallet — nothing to add.</p>
+          ) : (
+            <>
+              <p className="text-sm text-[var(--dim)]">
+                These cards will be added with no last-4 digits — edit each one to add its last 4
+                and expiry. Their benefits are <strong className="text-[var(--text)]">Not Verified</strong> until
+                matched against the verified catalogue; nothing is assumed.
+              </p>
+              <ul className="mt-3 space-y-2">
+                {missing.map((s) => (
+                  <li key={`${s.bank}-${s.name}`} className="flex items-center gap-3 rounded-2xl bg-[var(--surface2)] px-4 py-3">
+                    <CreditCard size={18} className="shrink-0 text-[var(--accent)]" />
+                    <span className="flex-1 text-sm font-medium text-[var(--text)]">{s.bank} {s.name}</span>
+                    <span className="text-xs text-[var(--dim)]">{s.type} · {s.network}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button type="button" className={btnPrimary} onClick={() => {
+                  for (const s of missing) {
+                    ctx.save("card", uid("card"), {
+                      bank: s.bank, name: s.name, type: s.type, network: s.network,
+                      last4: "", expiry: "", points: 0, rewardPoints: 0, rewardRate: 0,
+                      annualFee: 0, baseRewardPercent: 0, benefits: [],
+                      starter: true, benefitsVerified: false, archived: false, inactive: false,
+                      profileId: ctx.settings.activeProfileId, shared: false,
+                    });
+                  }
+                  setOpen(false);
+                  ctx.toast(`${missing.length} starter card(s) added — edit each to add its last 4 digits`);
+                  ctx.go("cards");
+                }}><Plus size={15} /> Add {missing.length} card{missing.length === 1 ? "" : "s"}</button>
+                <button type="button" className={btnGhost} onClick={() => setOpen(false)}>Cancel</button>
+              </div>
+            </>
+          )}
+        </Sheet>
+      )}
+    </>
+  );
+}
+
 /** Cards in the user's saved order (settings.cardOrder), new cards last. */
 function orderedCards(cards: Rec[], ctx: AppCtx): Rec[] {
   const order: string[] = ctx.settings.cardOrder ?? [];
@@ -448,13 +576,15 @@ function CardTile({ rec, ctx, onClick, flippable = false, onOffers, size = "md" 
     nickname: String(d.nickname ?? ""), size, hideDetails: hide,
     photoUrl: photo,
   };
-  const archivedOverlay = d.archived && (
+  const archivedOverlay = d.archived ? (
     <span className="absolute inset-0 z-10 flex items-center justify-center rounded-[18px] bg-black/55 font-bold text-white">Archived</span>
-  );
+  ) : d.inactive ? (
+    <span className="absolute right-3 top-3 z-10 rounded-full bg-black/65 px-3 py-1 text-xs font-bold text-[#e9d8a6] ring-1 ring-inset ring-[rgba(212,175,55,.5)]">{ctx.t("inactive")}</span>
+  ) : null;
   if (flippable) {
     const benefits: D[] = Array.isArray(d.benefits) ? d.benefits : [];
     return (
-      <div className="relative">
+      <div className={`relative ${d.inactive ? "opacity-60 saturate-50" : ""}`}>
         <FlippableCardVisual
           {...visualProps}
           flipped={flipped}
@@ -498,7 +628,7 @@ function CardTile({ rec, ctx, onClick, flippable = false, onOffers, size = "md" 
   return (
     <button type="button" onClick={onClick}
       aria-label={`${d.bank} ${d.name} ${String(d.type ?? "credit").toLowerCase()} card ending ${hide ? "hidden" : d.last4}`}
-      className="anim-card-in relative block w-full text-left">
+      className={`anim-card-in relative block w-full text-left ${d.inactive ? "opacity-60 saturate-50" : ""}`}>
       <CardVisual {...visualProps} style={{ width: "100%" }} />
       {archivedOverlay}
     </button>
@@ -602,8 +732,8 @@ function OfferCard({ rec, ctx, selectable, selected, onSelect, index = 0 }: {
             <span className={`${chipCls} ${badge.cls}`}>{used ? "Used" : notStarted ? `Starts ${fmtDate(d.startDate)}` : badge.label}</span>
             <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>{d.category}</span>
             {d.source === "Verified catalogue"
-              ? <span className={`${chipCls} bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}><BadgeCheck size={13} /> Verified {fmtDate(d.lastVerified)}</span>
-              : <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>Added by you</span>}
+              ? <span className={`${chipCls} bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}><BadgeCheck size={13} /> {ctx.t("verified")} {fmtDate(d.lastVerified)}</span>
+              : <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>{ctx.t("notVerified")} · added by you</span>}
             {d.emiOnly && <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>EMI only</span>}
             {d.snoozedUntil && daysLeft(d.snoozedUntil) > 0 && <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>Snoozed</span>}
           </div>
@@ -625,6 +755,12 @@ function OfferCard({ rec, ctx, selectable, selected, onSelect, index = 0 }: {
             {d.maxBenefit > 0 && ` · Max benefit ${money(d.maxBenefit, ctx.cur)}`}
             {d.expiry ? ` · Till ${fmtDate(d.expiry)}` : " · No end date stated"}
           </p>
+          <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-[var(--dim)]">
+            <div><dt className="font-semibold">Eligibility</dt><dd>{(d.cardIds ?? []).map((id: string) => ctx.cardName(id)).join(", ") || d.bank || "Not stated"}</dd></div>
+            <div><dt className="font-semibold">Caps</dt><dd>{d.maxBenefit > 0 ? `Max benefit ${money(d.maxBenefit, ctx.cur)}` : "Not stated"}{d.minSpend > 0 ? ` · Min spend ${money(d.minSpend, ctx.cur)}` : ""}</dd></div>
+            <div><dt className="font-semibold">Exclusions</dt><dd>{d.exclusions || "Not stated — check official terms"}</dd></div>
+            <div><dt className="font-semibold">Last verified</dt><dd>{d.lastVerified ? fmtDate(d.lastVerified) : "Not verified"}</dd></div>
+          </dl>
           {d.notes && <p className="mt-1 text-xs italic text-[var(--dim)]">{d.notes}</p>}
           {(d.tags ?? []).length > 0 && <p className="mt-1 text-xs text-[var(--accent)]">{(d.tags as string[]).map((x) => `#${x}`).join(" ")}</p>}
         </div>
@@ -666,7 +802,7 @@ function OfferCard({ rec, ctx, selectable, selected, onSelect, index = 0 }: {
 function CatalogueCard({ offer, ctx, index = 0 }: { offer: CatalogueOffer; ctx: AppCtx; index?: number }) {
   const badge = expiryBadge(offer.validTill);
   const live = isCatalogueLive(offer);
-  const matching = ctx.cards.filter((c) => !c.data.archived && catalogueMatchesCard(offer, c.data));
+  const matching = ctx.cards.filter((c) => cardIsActive(c) && catalogueMatchesCard(offer, c.data));
   const alreadySaved = ctx.offers.some((o) => o.data.catalogueId === offer.id && o.data.status !== "used");
   return (
     <article style={stagger(index)} className={`${cardCls} anim-stagger hover-lift p-4 ${live ? "" : "opacity-60"}`}>
@@ -679,9 +815,8 @@ function CatalogueCard({ offer, ctx, index = 0 }: { offer: CatalogueOffer; ctx: 
             <span className="font-display anim-pill pill-glow gold-text inline-block rounded-full border border-[var(--gold)]/60 px-3.5 py-1 text-[16px] font-semibold tracking-wide">{offerValue(offer as unknown as D)}</span>
             <span className={`${chipCls} ${badge.cls}`}>{live ? badge.label : "Expired"}</span>
             <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>{offer.category}</span>
-            {offer.verified
-              ? <span className={`${chipCls} bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}><BadgeCheck size={13} /> {offer.issuer}</span>
-              : <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>Unverified · {offer.issuer}</span>}
+            <VerificationBadge offer={offer} ctx={ctx} />
+            <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>{offer.issuer}</span>
             {offer.emiOnly && <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>EMI only</span>}
             {matching.length > 0 && (
               <span className="flex items-center gap-2">
@@ -705,6 +840,14 @@ function CatalogueCard({ offer, ctx, index = 0 }: { offer: CatalogueOffer; ctx: 
             {offer.timing && ` · ${offer.timing}`}
             {` · ${offer.scope === "card" ? "Specific card" : offer.scope === "network" ? "Network-wide" : "Bank-wide"}`}
           </p>
+          <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-[var(--dim)]">
+            <div><dt className="font-semibold">Eligibility</dt><dd>{offer.eligibleCards || "Not stated"}</dd></div>
+            <div><dt className="font-semibold">Caps</dt><dd>{offer.maxBenefit != null ? `Max benefit ${money(offer.maxBenefit, ctx.cur)}` : "Not stated"}{offer.minSpend != null ? ` · Min spend ${money(offer.minSpend, ctx.cur)}` : ""}</dd></div>
+            <div><dt className="font-semibold">Exclusions / terms</dt><dd>{offer.terms || "Not stated"}</dd></div>
+            <div><dt className="font-semibold">Channel / timing</dt><dd>{offer.timing || "Not stated"}</dd></div>
+            <div><dt className="font-semibold">Source</dt><dd>{offer.sourceUrl ? <a href={offer.sourceUrl} target="_blank" rel="noreferrer" className="font-semibold text-[var(--accent)]">Official page</a> : "Not stated"}</dd></div>
+            <div><dt className="font-semibold">Last verified</dt><dd>{offer.lastVerified ? fmtDate(offer.lastVerified) : "Not stated"}</dd></div>
+          </dl>
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -743,16 +886,40 @@ function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; index?: nu
   const [showHistory, setShowHistory] = useState(false);
   useEffect(() => {
     if (!revealed) return;
-    const t = setTimeout(() => setRevealed(false), 10000);
+    const t = setTimeout(() => setRevealed(false), 15000);
     return () => clearTimeout(t);
   }, [revealed]);
   const badge = expiryBadge(d.expiry || null);
   const history = ctx.savings.filter((s) => s.data.walletId === rec.id);
   const expired = !!d.expiry && daysLeft(d.expiry) < 0;
   const statusLabel = d.status === "used" ? "Used" : expired || d.status === "expired" ? "Expired" : d.status === "partial" ? "Partially used" : "Active";
+  const usageHistory: D[] = Array.isArray(d.usageHistory) ? d.usageHistory : [];
+  const [partialAmt, setPartialAmt] = useState("");
+  const [showPartial, setShowPartial] = useState(false);
+  const logUse = (amt: number, note: string) => {
+    if (amt > 0) ctx.save("saving", uid("saving"), {
+      amount: amt, merchant: d.brand, category: d.category, cardId: "", offerId: "",
+      walletId: rec.id, date: todayISO(), note,
+    });
+  };
+  const usePartial = () => {
+    const amt = Math.min(Number(d.balance ?? 0), Math.max(0, Number(partialAmt) || 0));
+    if (amt <= 0) { ctx.toast("Enter an amount above 0"); return; }
+    const nb = Number(d.balance ?? 0) - amt;
+    ctx.save("wallet", rec.id, {
+      ...d, balance: nb, status: nb === 0 ? "used" : "partial",
+      usageHistory: [...usageHistory, { date: todayISO(), amount: amt, note: "Partial use" }],
+    });
+    logUse(amt, d.kind2 === "gift" ? "Gift card partial spend" : "Coupon partial use");
+    setPartialAmt(""); setShowPartial(false);
+    ctx.toast(`${money(amt, ctx.cur)} used · ${money(nb, ctx.cur)} left`);
+  };
   const markUsed = () => {
     const remaining = Number(d.balance ?? 0);
-    ctx.save("wallet", rec.id, { ...d, balance: 0, status: "used" });
+    ctx.save("wallet", rec.id, {
+      ...d, balance: 0, status: "used",
+      usageHistory: remaining > 0 ? [...usageHistory, { date: todayISO(), amount: remaining, note: "Marked used" }] : usageHistory,
+    });
     if (remaining > 0) {
       ctx.save("saving", uid("saving"), {
         amount: remaining, merchant: d.brand, category: d.category, cardId: "", offerId: "",
@@ -781,21 +948,30 @@ function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; index?: nu
       </div>
       <div className="mt-3 flex items-center gap-2 rounded-xl bg-[var(--surface2)] px-3 py-2">
         <span className="flex-1 break-all font-mono text-sm font-bold text-[var(--text)]">
-          {revealed || !ctx.settings.hideCodes ? d.code : "•••• •••• ••••"}
-          {d.pin ? <span className="ml-2 text-[var(--dim)]">PIN {revealed || !ctx.settings.hideCodes ? d.pin : "••••"}</span> : null}
+          {revealed ? d.code : maskCode(String(d.code ?? ""))}
+          {d.pin ? <span className="ml-2 text-[var(--dim)]">PIN {revealed ? d.pin : maskCode(String(d.pin))}</span> : null}
         </span>
         <button type="button" aria-label={revealed ? `Hide ${d.brand} code` : `Reveal ${d.brand} code`} onClick={() => setRevealed(!revealed)} className="p-1.5 text-[var(--dim)]">
           {revealed ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
         <button type="button" aria-label={`Copy ${d.brand} code`} onClick={() => copyText(d.code, ctx.toast, "Code copied")} className="p-1.5 text-[var(--dim)]"><Copy size={18} /></button>
       </div>
-      {revealed && <p className="mt-1 text-[11px] text-[var(--dim)]">Code hides again in 10 seconds.</p>}
+      {revealed && <p className="mt-1 text-[11px] text-[var(--dim)]">Code hides again in 15 seconds.</p>}
+      {d.pin ? <p className="mt-1 flex items-center gap-1 text-[11px] text-[var(--dim)]"><Lock size={11} /> PIN stays on this device only — never synced.</p> : null}
+      {(d.purchasePrice > 0 || d.purchasePlatform || d.purchaseDate) && (
+        <p className="mt-1 text-xs text-[var(--dim)]">
+          {d.purchasePrice > 0 && <>Bought for {money(Number(d.purchasePrice), ctx.cur)}{Number(d.initialBalance) > Number(d.purchasePrice) ? ` (${(((Number(d.initialBalance) - Number(d.purchasePrice)) / Number(d.initialBalance)) * 100).toFixed(1)}% discount)` : ""}</>}
+          {d.purchasePlatform ? ` · ${d.purchasePlatform}` : ""}
+          {d.purchaseDate ? ` · ${fmtDate(d.purchaseDate)}` : ""}
+        </p>
+      )}
       {editingBalance && (
         <form className="mt-3 flex items-end gap-2" onSubmit={(e) => {
           e.preventDefault();
           const nb = Math.max(0, Number(balance) || 0);
           const spent = Number(d.balance ?? 0) - nb;
-          ctx.save("wallet", rec.id, { ...d, balance: nb, status: nb === 0 ? "used" : nb < Number(d.initialBalance ?? nb) ? "partial" : "active" });
+          ctx.save("wallet", rec.id, { ...d, balance: nb, status: nb === 0 ? "used" : nb < Number(d.initialBalance ?? nb) ? "partial" : "active",
+            usageHistory: spent > 0 ? [...usageHistory, { date: todayISO(), amount: spent, note: "Balance update" }] : usageHistory });
           if (spent > 0) ctx.save("saving", uid("saving"), { amount: spent, merchant: d.brand, category: d.category, cardId: "", offerId: "", walletId: rec.id, date: todayISO(), note: "Gift card spend" });
           setEditingBalance(false); ctx.toast("Balance updated");
         }}>
@@ -806,6 +982,9 @@ function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; index?: nu
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={btnPrimary} onClick={() => ctx.openCheckout(rec)}><ScanBarcode size={16} /> Show at checkout</button>
         <button type="button" className={btnGhost} onClick={() => { setBalance(String(d.balance ?? 0)); setEditingBalance(!editingBalance); }}>Update balance</button>
+        {d.status !== "used" && !expired && Number(d.balance ?? 0) > 0 && (
+          <button type="button" className={btnGhost} aria-expanded={showPartial} onClick={() => setShowPartial(!showPartial)}>Use part</button>
+        )}
         {d.status !== "used" && !expired && (
           <button type="button" className={btnGhost} onClick={markUsed}><Check size={15} /> Mark used</button>
         )}
@@ -813,14 +992,24 @@ function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; index?: nu
           onClick={() => copyText(`Here's a ${d.brand} ${d.kind2 === "gift" ? "gift card" : "coupon"} for you: ${d.code}${d.pin ? ` (PIN ${d.pin})` : ""}${d.expiry ? ` — valid till ${fmtDate(d.expiry)}` : ""}. Enjoy!`, ctx.toast, "Share message copied")}>
           <Share2 size={15} /> Gift it
         </button>
-        <button type="button" className={btnGhost} onClick={() => setShowHistory(!showHistory)}>History ({history.length})</button>
+        <button type="button" className={btnGhost} onClick={() => setShowHistory(!showHistory)}>History ({usageHistory.length || history.length})</button>
         <button type="button" className={btnGhost} aria-label={`Edit ${d.brand}`} onClick={() => ctx.openForm("wallet", rec)}><Pencil size={15} /></button>
         <button type="button" className={btnGhost} aria-label={`Delete ${d.brand}`} onClick={() => ctx.remove(rec)}><Trash2 size={15} /></button>
       </div>
+      {showPartial && (
+        <form className="mt-3 flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); usePartial(); }}>
+          <Field label={`Amount used (₹, max ${money(Number(d.balance ?? 0), ctx.cur)})`}>
+            <input aria-label="Partial amount used" type="number" min={0} max={Number(d.balance ?? 0)} className={inputCls}
+              value={partialAmt} onChange={(e) => setPartialAmt(e.target.value)} placeholder="e.g. 250" />
+          </Field>
+          <button type="submit" className={btnPrimary}>Use</button>
+        </form>
+      )}
       {showHistory && (
         <ul className="mt-3 space-y-1 border-t border-[var(--border)] pt-3 text-sm text-[var(--dim)]">
-          {history.length === 0 && <li>No usage yet.</li>}
-          {history.map((h) => <li key={h.id} className="flex justify-between"><span>{fmtDate(h.data.date)} · {h.data.note || "Spent"}</span><span className="font-semibold text-[var(--text)]">−{money(h.data.amount, ctx.cur)}</span></li>)}
+          {usageHistory.length === 0 && history.length === 0 && <li>No usage yet.</li>}
+          {usageHistory.map((h, i) => <li key={`u-${i}`} className="flex justify-between"><span>{fmtDate(h.date)} · {h.note || "Used"}</span><span className="font-semibold text-[var(--text)]">−{money(Number(h.amount ?? 0), ctx.cur)}</span></li>)}
+          {usageHistory.length === 0 && history.map((h) => <li key={h.id} className="flex justify-between"><span>{fmtDate(h.data.date)} · {h.data.note || "Spent"}</span><span className="font-semibold text-[var(--text)]">−{money(h.data.amount, ctx.cur)}</span></li>)}
         </ul>
       )}
     </article>
@@ -953,7 +1142,7 @@ function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx:
     return (
       <GenericForm submitLabel={rec ? "Save card" : "Add card"}
         onValuesChange={setLiveValues}
-        initial={{ bank: d.bank ?? "", name: d.name ?? "", network: d.network ?? "Visa", last4: d.last4 ?? "", expiry: d.expiry ?? "", type: d.type ?? "Credit", points: d.points ?? 0, annualFee: d.annualFee ?? 0, creditLimit: d.creditLimit ?? 0, creditUsed: d.creditUsed ?? 0, baseRewardPercent: d.baseRewardPercent ?? 0, feeWaiverTarget: d.feeWaiverTarget ?? 0, feeWaiverSpent: d.feeWaiverSpent ?? 0, billingDay: d.billingDay ?? 1, dueDay: d.dueDay ?? 21 }}
+        initial={{ bank: d.bank ?? "", name: d.name ?? "", network: d.network ?? "Visa", last4: d.last4 ?? "", expiry: d.expiry ?? "", type: d.type ?? "Credit", rewardPoints: d.rewardPoints ?? d.points ?? 0, rewardRate: d.rewardRate ?? 0, annualFee: d.annualFee ?? 0, creditLimit: d.creditLimit ?? 0, creditUsed: d.creditUsed ?? 0, baseRewardPercent: d.baseRewardPercent ?? 0, feeWaiverTarget: d.feeWaiverTarget ?? 0, feeWaiverSpent: d.feeWaiverSpent ?? 0, billingDay: d.billingDay ?? 1, dueDay: d.dueDay ?? 21 }}
         fields={[
           { key: "bank", label: "Bank", placeholder: "HDFC Bank" },
           { key: "name", label: "Card name", placeholder: "Regalia Gold" },
@@ -962,7 +1151,8 @@ function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx:
           { key: "last4", label: "Last 4 digits only", placeholder: "4821" },
           { key: "expiry", label: "Expiry (MM/YY)", placeholder: "08/28" },
           { key: "baseRewardPercent", label: "Everyday cashback/rewards % (optional)", type: "number", optional: true, min: 0, max: 50, step: "0.1" },
-          { key: "points", label: "Reward points", type: "number", optional: true },
+          { key: "rewardPoints", label: "Reward points balance", type: "number", optional: true },
+          { key: "rewardRate", label: "Value per point (₹, optional — from your bank)", type: "number", optional: true, min: 0, step: "0.01" },
           { key: "annualFee", label: "Annual fee (₹)", type: "number", optional: true },
           { key: "creditLimit", label: "Credit limit (₹)", type: "number", optional: true },
           { key: "creditUsed", label: "Limit used (₹)", type: "number", optional: true },
@@ -993,7 +1183,7 @@ function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx:
           if (v.billingDay < 1 || v.billingDay > 28 || v.dueDay < 1 || v.dueDay > 28) return "Billing/due days must be between 1 and 28.";
           if (v.baseRewardPercent > 50) return "Everyday rewards % looks too high — check the value.";
           ctx.save("card", rec?.id ?? uid("card"), {
-            ...d, ...v, design, gradient: [design.primaryColor, design.secondaryColor],
+            ...d, ...v, points: v.rewardPoints, design, gradient: [design.primaryColor, design.secondaryColor],
             archived: d.archived ?? false, benefits: d.benefits ?? [],
             profileId: d.profileId ?? ctx.settings.activeProfileId, shared: d.shared ?? false,
           });
@@ -1068,8 +1258,8 @@ function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx:
 
   // wallet (gift card / coupon)
   return (
-    <GenericForm submitLabel={rec ? "Save" : "Add to wallet"} patch={patch}
-      initial={{ kind2: d.kind2 ?? "gift", brand: d.brand ?? "", category: d.category ?? "Shopping", balance: d.balance ?? 500, code: d.code ?? "", pin: d.pin ?? "", expiry: d.expiry ?? "", notes: d.notes ?? "" }}
+    <GenericForm submitLabel={rec ? "Save" : "Add to wallet"} patch={patch} onValuesChange={setLiveValues}
+      initial={{ kind2: d.kind2 ?? "gift", brand: d.brand ?? "", category: d.category ?? "Shopping", balance: d.balance ?? 500, code: d.code ?? "", pin: d.pin ?? "", expiry: d.expiry ?? "", notes: d.notes ?? "", purchasePrice: d.purchasePrice ?? 0, purchasePlatform: d.purchasePlatform ?? "", purchaseDate: d.purchaseDate ?? "" }}
       fields={[
         { key: "kind2", label: "Type", options: ["gift", "coupon"] },
         { key: "brand", label: "Brand", placeholder: "Amazon" },
@@ -1078,10 +1268,25 @@ function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx:
         { key: "code", label: "Code", placeholder: "AMZN-XXXX-XXXX" },
         { key: "pin", label: "PIN (optional)", optional: true },
         { key: "expiry", label: "Expiry date (blank = none)", type: "date", optional: true },
+        { key: "purchasePrice", label: "Purchase price paid (₹, optional)", type: "number", optional: true },
+        { key: "purchasePlatform", label: "Bought from (platform, optional)", optional: true, placeholder: "e.g. Amazon, Gyftr" },
+        { key: "purchaseDate", label: "Purchase date (optional)", type: "date", optional: true },
         { key: "notes", label: "Notes", optional: true },
       ]}
       extra={
         <div className="space-y-3">
+          {(() => {
+            const face = Number(liveValues.balance ?? d.balance ?? 0);
+            const paid = Number(liveValues.purchasePrice ?? d.purchasePrice ?? 0);
+            return face > 0 && paid > 0 ? (
+              <p className="rounded-xl bg-[var(--surface2)] px-3 py-2 text-sm text-[var(--text)]" role="status">
+                {paid < face
+                  ? <>Discount: <strong className="text-[var(--good)]">{(((face - paid) / face) * 100).toFixed(1)}%</strong> — you save {money(face - paid, ctx.cur)} on {money(face, ctx.cur)} face value.</>
+                  : "Purchase price is not below face value — no discount."}
+              </p>
+            ) : null;
+          })()}
+          <p className="flex items-center gap-1.5 text-xs text-[var(--dim)]"><Lock size={12} /> PIN stays on this device only — never synced.</p>
           <div className="flex flex-wrap gap-2">
             <label className={`${btnGhost} cursor-pointer`}>
               <Camera size={15} /> Preview screenshot
@@ -1121,7 +1326,7 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
   const activeOffers = ctx.offers.filter((o) => o.data.status === "active" && (!o.data.expiry || daysLeft(o.data.expiry) >= 0)
     && (!o.data.startDate || daysLeft(o.data.startDate) <= 0));
   const liveCatalogue = ctx.allCatalogue.filter((o) => isCatalogueLive(o));
-  const matchedCatalogue = liveCatalogue.filter((o) => ctx.cards.some((c) => !c.data.archived && catalogueMatchesCard(o, c.data)));
+  const matchedCatalogue = liveCatalogue.filter((o) => ctx.cards.some((c) => cardIsActive(c) && catalogueMatchesCard(o, c.data)));
   const giftBalance = ctx.wallet
     .filter((w) => w.data.kind2 === "gift" && w.data.status !== "used" && (!w.data.expiry || daysLeft(w.data.expiry) >= 0))
     .reduce((s, w) => s + Number(w.data.balance ?? 0), 0);
@@ -1155,7 +1360,7 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
       if (!catOk(o.category) || !merchOk(o.merchant)) continue;
       if (ctx.offers.some((x) => x.data.catalogueId === o.id)) continue; // already counted as saved
       const b = offerBenefit(o, bestAmt);
-      const cards = ctx.cards.filter((c) => !c.data.archived && catalogueMatchesCard(o, c.data));
+      const cards = ctx.cards.filter((c) => cardIsActive(c) && catalogueMatchesCard(o, c.data));
       out.push({
         key: `cat-${o.id}`, merchant: o.merchant, title: o.title,
         cardLabel: cards.map((c) => `${c.data.bank} ${c.data.name}`).join(" or "),
@@ -1165,7 +1370,7 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
         sourceUrl: o.sourceUrl, code: o.code || undefined,
       });
     }
-    for (const c of ctx.cards.filter((x) => !x.data.archived && Number(x.data.baseRewardPercent) > 0)) {
+    for (const c of ctx.cards.filter((x) => cardIsActive(x) && Number(x.data.baseRewardPercent) > 0)) {
       const value = Math.round((bestAmt * Number(c.data.baseRewardPercent)) / 100);
       out.push({
         key: `base-${c.id}`, merchant: "Everyday rewards", title: `${c.data.baseRewardPercent}% base cashback/rewards`,
@@ -1204,11 +1409,19 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
     return [...map.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
   }, [ctx.savings]);
 
-  const tiles = [
-    { label: ctx.t("activeOffers"), num: activeOffers.length + matchedCatalogue.length, fmt: (n: number) => String(Math.round(n)), icon: <Ticket size={18} />, tab: "offers" as Tab },
-    { label: ctx.t("giftBalance"), num: giftBalance, fmt: (n: number) => money(n, ctx.cur, ctx.hideBal), icon: <Gift size={18} />, tab: "wallet" as Tab },
-    { label: ctx.t("expiringSoon"), num: expiring.length, fmt: (n: number) => String(Math.round(n)), icon: <AlarmClock size={18} />, tab: "offers" as Tab },
-    { label: ctx.t("totalSavings"), num: totalSaved, fmt: (n: number) => money(n, ctx.cur, ctx.hideBal), icon: <TrendingUp size={18} />, tab: "profile" as Tab },
+  const activeCardCount = ctx.cards.filter(cardIsActive).length;
+  const rewardValueKnown = ctx.cards.filter((c) => Number(c.data.rewardRate) > 0)
+    .reduce((sum, c) => sum + pointsValue(cardPoints(c.data), Number(c.data.rewardRate)), 0);
+  const totalPoints = ctx.cards.reduce((sum, c) => sum + cardPoints(c.data), 0);
+  const tiles: { label: string; num: number; fmt: (n: number) => string; icon: ReactNode; go: () => void }[] = [
+    { label: ctx.t("myCards"), num: activeCardCount, fmt: (n) => String(Math.round(n)), icon: <CreditCard size={18} />, go: () => ctx.goView("cards") },
+    { label: ctx.t("activeOffers"), num: activeOffers.length + matchedCatalogue.length, fmt: (n) => String(Math.round(n)), icon: <Ticket size={18} />, go: () => ctx.goView("allOffers") },
+    { label: ctx.t("giftBalance"), num: giftBalance, fmt: (n) => money(n, ctx.cur, ctx.hideBal), icon: <Gift size={18} />, go: () => ctx.goView("gift") },
+    { label: ctx.t("availableRewards"), num: rewardValueKnown > 0 ? rewardValueKnown : totalPoints,
+      fmt: rewardValueKnown > 0 ? (n) => money(n, ctx.cur, ctx.hideBal)
+        : totalPoints > 0 ? (n) => `${Math.round(n).toLocaleString("en-IN")} pts` : () => "—",
+      icon: <Coins size={18} />, go: () => ctx.goView("points") },
+    { label: ctx.t("totalSavings"), num: totalSaved, fmt: (n) => money(n, ctx.cur, ctx.hideBal), icon: <TrendingUp size={18} />, go: () => ctx.goView("analytics") },
   ];
 
   return (
@@ -1217,6 +1430,7 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
         <div className="flex-1">
           <p className="eyebrow text-[var(--accent2)]">{ctx.t("greeting")}</p>
           <h1 className="font-display mt-0.5 text-[38px] font-semibold leading-none text-[var(--text)]">{ctx.settings.user?.name || "there"}</h1>
+          <p className="mt-1.5 text-sm text-[var(--dim)]">{ctx.t("tagline")}</p>
         </div>
         {ctx.settings.sampleData && <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>Demo data</span>}
         <button type="button" aria-label="Search" onClick={openSearch} className="rounded-full border border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--text)] shadow-[var(--shadow-card)] transition hover:border-[var(--gold)]"><Search size={20} /></button>
@@ -1225,6 +1439,15 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
           {unread > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--bad)] text-[11px] font-bold text-white">{unread}</span>}
         </button>
       </header>
+
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={`${btnPrimary} min-h-11`} onClick={() => ctx.goView("finder")}>
+          <Sparkles size={16} /> {ctx.t("findBestCard")}
+        </button>
+        <button type="button" className={`${btnGhost} min-h-11`} onClick={() => ctx.openForm("card")}>
+          <Plus size={16} /> {ctx.t("addCard")}
+        </button>
+      </div>
 
       {ctx.cards.length === 0 && (
         <section className={`${cardCls} p-5`} aria-label="Get started">
@@ -1235,14 +1458,15 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> Add my card</button>
+            <StarterCardsButton ctx={ctx} />
             <button type="button" className={btnGhost} onClick={() => ctx.go("offers")}>Browse verified offers</button>
           </div>
         </section>
       )}
 
-      <section aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section aria-label="Summary" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {tiles.map((tile, i) => (
-          <button key={tile.label} type="button" onClick={() => ctx.go(tile.tab)} style={stagger(i)} className={`${cardCls} anim-stagger hover-lift group p-4 text-left hover:border-[var(--gold)]/60 ${i === 0 ? "bento-hero card-gloss relative overflow-hidden" : ""}`}>
+          <button key={tile.label} type="button" onClick={tile.go} style={stagger(i)} className={`${cardCls} anim-stagger hover-lift group p-4 text-left hover:border-[var(--gold)]/60 ${i === 0 ? "bento-hero card-gloss relative overflow-hidden" : ""}`}>
             <span className="flex items-center gap-2">
               <span className="bento-icon rounded-full bg-[var(--accent)]/10 p-1.5 text-[var(--accent)] ring-1 ring-inset ring-[var(--gold)]/30">{tile.icon}</span>
               <span className="eyebrow text-[var(--dim)]">{tile.label}</span>
@@ -1351,6 +1575,86 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
       </div>
       </Reveal>
 
+      <section aria-label={ctx.t("quickTools")}>
+        <h2 className="mb-3 font-display text-[21px] font-semibold tracking-tight text-[var(--text)]">{ctx.t("quickTools")}</h2>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {([
+            ["finder", ctx.t("bestCardFinder"), <Sparkles key="i" size={20} />],
+            ["emi", ctx.t("emiCalculator"), <Calculator key="i" size={20} />],
+            ["points", ctx.t("rewardPoints"), <Coins key="i" size={20} />],
+            ["analytics", ctx.t("savingsAnalytics"), <TrendingUp key="i" size={20} />],
+          ] as [NavTarget, string, ReactNode][]).map(([target, label, icon], i) => (
+            <button key={target} type="button" style={stagger(i)} onClick={() => ctx.goView(target)}
+              className={`${cardCls} anim-stagger hover-lift flex min-h-11 items-center gap-3 p-4 text-left font-semibold text-[var(--text)] hover:border-[var(--gold)]/60`}>
+              <span className="text-[var(--accent)]">{icon}</span> {label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {matchedCatalogue.length > 0 && (
+        <section aria-label={ctx.t("recommendedOffers")}>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-display text-[21px] font-semibold tracking-tight text-[var(--text)]">{ctx.t("recommendedOffers")}</h2>
+            <button type="button" className="min-h-11 text-sm font-semibold text-[var(--accent)]" onClick={() => ctx.goView("allOffers")}>{ctx.t("seeAll")}</button>
+          </div>
+          <p className="mb-3 text-sm text-[var(--dim)]">Verified offers matching your active cards.</p>
+          <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
+            {matchedCatalogue.slice(0, 3).map((o, i) => <CatalogueCard key={o.id} offer={o} ctx={ctx} index={i} />)}
+          </div>
+        </section>
+      )}
+
+      {liveCatalogue.length > 0 && (
+        <section aria-label={ctx.t("bestDeals")}>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-display text-[21px] font-semibold tracking-tight text-[var(--text)]">{ctx.t("bestDeals")}</h2>
+            <button type="button" className="min-h-11 text-sm font-semibold text-[var(--accent)]" onClick={() => ctx.goView("allOffers")}>{ctx.t("seeAll")}</button>
+          </div>
+          <p className="mb-3 text-sm text-[var(--dim)]">Highest stated benefit among live verified offers — caps apply, check terms.</p>
+          <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
+            {[...liveCatalogue]
+              .sort((a, b) => Number(b.maxBenefit ?? 0) - Number(a.maxBenefit ?? 0))
+              .slice(0, 3).map((o, i) => <CatalogueCard key={o.id} offer={o} ctx={ctx} index={i} />)}
+          </div>
+        </section>
+      )}
+
+      <section aria-label={ctx.t("recentActivity")} className={`${cardCls} p-5`}>
+        <h2 className="mb-2 font-display text-[21px] font-semibold tracking-tight text-[var(--text)]">{ctx.t("recentActivity")}</h2>
+        {(() => {
+          const activity = [
+            ...ctx.savings.map((s) => ({
+              id: `s-${s.id}`, when: s.data.date ?? s.updatedAt?.slice(0, 10) ?? "",
+              title: `Saved ${money(Number(s.data.amount ?? 0), ctx.cur, ctx.hideBal)}${s.data.merchant ? ` at ${s.data.merchant}` : ""}`,
+              sub: s.data.note || s.data.category || "Saving logged",
+            })),
+            ...[...ctx.cards, ...ctx.offers, ...ctx.wallet]
+              .filter((r) => r.updatedAt)
+              .map((r) => ({
+                id: `r-${r.id}`, when: r.updatedAt.slice(0, 10),
+                title: r.kind === "card" ? `${r.data.bank} ${r.data.name}` : r.kind === "offer" ? `${r.data.merchant} offer` : `${r.data.brand} ${r.data.kind2 === "gift" ? "gift card" : "coupon"}`,
+                sub: "Updated in your wallet",
+              })),
+          ].sort((a, b) => b.when.localeCompare(a.when)).slice(0, 5);
+          return activity.length === 0
+            ? <p className="text-sm text-[var(--dim)]">Nothing yet — add a card or log your first saving and it will appear here.</p>
+            : (
+              <ul className="divide-y divide-[var(--border)]">
+                {activity.map((a) => (
+                  <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium text-[var(--text)]">{a.title}</span>
+                      <span className="block truncate text-sm text-[var(--dim)]">{a.sub}</span>
+                    </span>
+                    <span className="shrink-0 text-xs text-[var(--dim)]">{a.when ? fmtDate(a.when) : ""}</span>
+                  </li>
+                ))}
+              </ul>
+            );
+        })()}
+      </section>
+
       <Reveal><OnboardingChecklist ctx={ctx} /></Reveal>
       <Reveal><MoneyTools ctx={ctx} /></Reveal>
 
@@ -1375,11 +1679,170 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
   );
 }
 
+/* --------------------------------------------------------- best card finder */
+/**
+ * Best Card Finder: ranks every real way to pay (your active cards +
+ * verified catalogue offers, gift cards and coupons in your wallet) via
+ * rankPaymentOptions. Guaranteed vs estimated savings are labelled;
+ * nothing is invented — reward values use only rates you entered.
+ */
+function BestCardFinder({ ctx }: { ctx: AppCtx }) {
+  const [merchant, setMerchant] = useState("");
+  const [amount, setAmount] = useState(2000);
+  const [category, setCategory] = useState("Any");
+  const [channel, setChannel] = useState<"online" | "offline">("online");
+  const [fee, setFee] = useState(0);
+  const activeCards = ctx.cards.filter(cardIsActive);
+  const options = useMemo<FinderOption[]>(() => {
+    if (amount <= 0) return [];
+    try {
+      return rankPaymentOptions(
+        { amount, merchant: merchant.trim() || undefined, category: category === "Any" ? undefined : category, channel, fee: fee || undefined },
+        activeCards, ctx.allCatalogue.filter((o) => isCatalogueLive(o)), ctx.wallet,
+      );
+    } catch { return []; }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [amount, merchant, category, channel, fee, ctx.cards, ctx.wallet, ctx.allCatalogue]);
+  const eligible = options.filter((o) => o.eligible);
+  const nearMisses = options.filter((o) => !o.eligible && o.nearMiss);
+  const breakdown = (o: FinderOption): [string, number, string][] => ([
+    ["Bill amount", o.gross, ""],
+    ["Instant discount", -o.instantDiscount, "good"],
+    ["Coupon discount", -o.couponDiscount, "good"],
+    ["Cashback", -o.cashback, "good"],
+    ["Reward value (estimated)", -o.rewardValue, "good"],
+    ["Gift card value used", -o.giftCardValue, "good"],
+    ["Gift card discount realised", -o.giftCardDiscountRealised, "good"],
+    ["Fees", o.fees, "bad"],
+  ] as [string, number, string][]).filter(([, v]) => v !== 0);
+  return (
+    <section aria-label={ctx.t("bestCardFinder")} className={`${cardCls} p-5`}>
+      <h2 className="flex items-center gap-2 font-display text-[21px] font-semibold tracking-tight text-[var(--text)]">
+        <Sparkles size={19} className="text-[var(--accent)]" /> {ctx.t("bestCardFinder")}
+      </h2>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        Compares your active cards, verified offers, gift cards and coupons for this purchase.
+        Inactive/archived cards are excluded.
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <Field label="Merchant (optional)">
+          <input aria-label="Merchant" className={inputCls} placeholder="e.g. Amazon" value={merchant} onChange={(e) => setMerchant(e.target.value)} />
+        </Field>
+        <Field label="Amount (₹)">
+          <input aria-label="Purchase amount" type="number" min={0} className={inputCls} value={amount}
+            onChange={(e) => setAmount(Math.max(0, Number(e.target.value) || 0))} />
+        </Field>
+        <Field label="Category">
+          <select aria-label="Purchase category" className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option>Any</option>
+            {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </Field>
+        <Field label="Channel">
+          <SegTabs label="Channel" value={channel} onChange={setChannel}
+            options={[["online", "Online"], ["offline", "Offline"]] as const} />
+        </Field>
+        <Field label="Extra fee (₹, optional)">
+          <input aria-label="Extra fee" type="number" min={0} className={inputCls} value={fee}
+            onChange={(e) => setFee(Math.max(0, Number(e.target.value) || 0))} />
+        </Field>
+      </div>
+      {activeCards.length === 0 && ctx.wallet.length === 0 && (
+        <div className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]">
+          <p>Add a card or gift card first — the finder only ranks payment methods you actually have.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={15} /> {ctx.t("addCard")}</button>
+            <StarterCardsButton ctx={ctx} />
+          </div>
+        </div>
+      )}
+      {eligible.length > 0 ? (
+        <ol className="mt-4 space-y-3">
+          {eligible.map((o, i) => (
+            <li key={o.id} style={stagger(i)} className={`anim-stagger rounded-2xl p-4 ${i === 0 ? "bg-[var(--accent)]/[0.08] ring-1 ring-inset ring-[var(--gold)]/60" : "bg-[var(--surface2)]"}`}>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-2 font-bold text-[var(--text)]">
+                    {o.label}
+                    {i === 0 && <span className={`${chipCls} bg-[var(--gold)] text-black`}>{ctx.t("bestValue")}</span>}
+                  </p>
+                  {o.sublabel && <p className="text-sm text-[var(--dim)]">{o.sublabel}</p>}
+                </div>
+                <div className="text-right">
+                  <p className="font-display text-[22px] font-bold leading-none text-[var(--good)]">Save {money(o.netSavings, ctx.cur)}</p>
+                  <p className="mt-1 text-xs text-[var(--dim)]">You pay {money(o.finalPayable, ctx.cur)}</p>
+                </div>
+              </div>
+              <dl className="mt-3 space-y-1 text-sm">
+                {breakdown(o).map(([label, v, tone]) => (
+                  <div key={label} className="flex justify-between">
+                    <dt className="text-[var(--dim)]">{label}</dt>
+                    <dd className={`font-semibold ${tone === "good" ? "text-[var(--good)]" : tone === "bad" ? "text-[var(--bad)]" : "text-[var(--text)]"}`}>
+                      {v < 0 ? `−${money(-v, ctx.cur)}` : money(v, ctx.cur)}
+                    </dd>
+                  </div>
+                ))}
+                <div className="flex justify-between border-t border-[var(--border)] pt-1.5">
+                  <dt className="font-semibold text-[var(--text)]">Final payable</dt>
+                  <dd className="font-extrabold text-[var(--text)]">{money(o.finalPayable, ctx.cur)}</dd>
+                </div>
+              </dl>
+              <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
+                <span className={`${chipCls} bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}>{ctx.t("guaranteed")}: {money(o.guaranteedSavings, ctx.cur)}</span>
+                {o.estimatedSavings > 0 && <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>{ctx.t("estimated")}: {money(o.estimatedSavings, ctx.cur)}</span>}
+              </p>
+              {o.reasons.length > 0 && (
+                <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm text-[var(--dim)]">
+                  {o.reasons.map((r, j) => <li key={j}>{r}</li>)}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ol>
+      ) : amount > 0 && (activeCards.length > 0 || ctx.wallet.length > 0) ? (
+        <p className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]">
+          No eligible payment method beats paying {money(amount, ctx.cur)} in full
+          {merchant.trim() ? ` at ${merchant.trim()}` : ""} right now.
+        </p>
+      ) : null}
+      {nearMisses.length > 0 && (
+        <div className="mt-4">
+          <h3 className="font-bold text-[var(--text)]">Near misses</h3>
+          <ul className="mt-1 space-y-1 text-sm text-[var(--dim)]">
+            {nearMisses.map((o) => (
+              <li key={o.id}>
+                <strong className="text-[var(--text)]">{o.label}</strong> — spend {money(o.nearMiss!.shortfall, ctx.cur)} more
+                to unlock {o.nearMiss!.offerLabel} (save about {money(o.nearMiss!.potentialSaving, ctx.cur)}).
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="mt-4 text-xs leading-relaxed text-[var(--dim)]">
+        Assumptions: verified catalogue offers only, with their stated caps and minimum spends;
+        “up to” discounts and reward-point values are estimates (labelled above), never guaranteed.
+        Gift-card discount is counted only on the portion you would spend. Re-check the official
+        offer page before paying — banks can change or withdraw offers.
+      </p>
+    </section>
+  );
+}
+
 /* ------------------------------------------------------------- money tools */
-function MoneyTools({ ctx }: { ctx: AppCtx }) {
-  const [emi, setEmi] = useState({ amount: 50000, rate: 14, months: 12, fee: 0, discount: 5000 });
+function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
+  const [emi, setEmi] = useState({ amount: 50000, rate: 14, months: 12, fee: 0, discount: 5000, gstPercent: 18, cashback: 0, noCost: false });
   const [points, setPoints] = useState({ balance: 10000, perPoint: 0.25, target: 5000 });
-  const result = emiCost({ amount: emi.amount, annualRatePercent: emi.rate, months: emi.months, processingFee: emi.fee, discount: emi.discount });
+  const result = emiCost({
+    amount: emi.amount, annualRatePercent: emi.rate, months: emi.months,
+    processingFee: emi.fee, discount: emi.discount,
+    gstPercentOnFees: emi.gstPercent, cashback: emi.cashback, noCost: emi.noCost,
+  });
+  const gstOnFees = result.gstOnFees;
+  const totalCharges = result.totalCharges;
+  useEffect(() => {
+    if (!focus || focus === "finder") return;
+    document.getElementById(`tool-${focus}`)?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+  }, [focus]);
   const num = (label: string, value: number, set: (n: number) => void, step = "1") => (
     <Field label={label}>
       <input aria-label={label} type="number" min={0} step={step} className={inputCls} value={value}
@@ -1401,7 +1864,7 @@ function MoneyTools({ ctx }: { ctx: AppCtx }) {
         <Calculator size={19} className="text-[var(--accent)]" /> Money tools
       </h2>
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className={`${cardCls} p-5`}>
+        <div id="tool-emi" className={`${cardCls} scroll-mt-24 p-5`}>
           <h3 className="font-bold text-[var(--text)]">EMI true-cost calculator</h3>
           <p className="mt-1 text-sm text-[var(--dim)]">
             Many bank offers are EMI-only. Enter your bank's actual rate and fees to see whether the
@@ -1413,12 +1876,24 @@ function MoneyTools({ ctx }: { ctx: AppCtx }) {
             {num("Interest rate (% / year)", emi.rate, (n) => setEmi({ ...emi, rate: n }), "0.1")}
             {num("Tenure (months)", emi.months, (n) => setEmi({ ...emi, months: Math.max(1, Math.round(n)) }))}
             {num("Processing fee (₹)", emi.fee, (n) => setEmi({ ...emi, fee: n }))}
+            {num("GST on fees (%)", emi.gstPercent, (n) => setEmi({ ...emi, gstPercent: n }), "0.1")}
+            {num("Cashback on EMI (₹)", emi.cashback, (n) => setEmi({ ...emi, cashback: n }))}
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <span className="text-sm font-medium text-[var(--text)]">
+              No-cost EMI {emi.noCost ? <span className={`${chipCls} ml-1 bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}>No-cost</span> : <span className={`${chipCls} ml-1 bg-[var(--surface2)] text-[var(--dim)]`}>Regular EMI</span>}
+              <span className="block text-xs font-normal text-[var(--dim)]">Interest offset by an upfront discount from the merchant/bank.</span>
+            </span>
+            <Toggle label="No-cost EMI" checked={emi.noCost} onChange={(v) => setEmi({ ...emi, noCost: v })} />
           </div>
           <dl className="mt-4 space-y-1.5 text-sm">
             <div className="flex justify-between"><dt className="text-[var(--dim)]">Monthly EMI</dt><dd className="font-bold text-[var(--text)]">{money(result.monthly, ctx.cur)}</dd></div>
             <div className="flex justify-between"><dt className="text-[var(--dim)]">Total interest</dt><dd className="font-semibold text-[var(--bad)]">+{money(result.totalInterest, ctx.cur)}</dd></div>
-            <div className="flex justify-between"><dt className="text-[var(--dim)]">Fees</dt><dd className="font-semibold text-[var(--text)]">+{money(result.fees, ctx.cur)}</dd></div>
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">Processing fee</dt><dd className="font-semibold text-[var(--text)]">+{money(result.fees, ctx.cur)}</dd></div>
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">GST on fees ({emi.gstPercent}%)</dt><dd className="font-semibold text-[var(--text)]">+{money(gstOnFees, ctx.cur)}</dd></div>
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">Total charges (interest + fees + GST)</dt><dd className="font-semibold text-[var(--bad)]">+{money(totalCharges, ctx.cur)}</dd></div>
             <div className="flex justify-between"><dt className="text-[var(--dim)]">Discount</dt><dd className="font-semibold text-[var(--good)]">−{money(result.discount, ctx.cur)}</dd></div>
+            {emi.cashback > 0 && <div className="flex justify-between"><dt className="text-[var(--dim)]">Cashback</dt><dd className="font-semibold text-[var(--good)]">−{money(emi.cashback, ctx.cur)}</dd></div>}
             <div className="flex justify-between border-t border-[var(--border)] pt-2"><dt className="font-semibold text-[var(--text)]">True cost</dt><dd className="font-extrabold text-[var(--text)]">{money(result.netCost, ctx.cur)}</dd></div>
           </dl>
           <p className={`mt-3 rounded-2xl px-4 py-3 text-sm font-medium ${result.netExtraVsCash <= 0 ? "bg-[var(--surface2)] text-[var(--good)]" : "bg-red-500/10 text-[var(--bad)]"}`}>
@@ -1427,7 +1902,7 @@ function MoneyTools({ ctx }: { ctx: AppCtx }) {
               : `Not worth it: EMI costs ${money(result.netExtraVsCash, ctx.cur)} more than paying cash — the interest eats the discount.`}
           </p>
         </div>
-        <div className={`${cardCls} p-5`}>
+        <div id="tool-points" className={`${cardCls} scroll-mt-24 p-5`}>
           <h3 className="flex items-center gap-2 font-bold text-[var(--text)]"><Coins size={18} className="text-[var(--accent)]" /> Reward-points calculator</h3>
           <p className="mt-1 text-sm text-[var(--dim)]">
             Point values differ by bank and redemption type, so enter the value from your bank's
@@ -1444,15 +1919,26 @@ function MoneyTools({ ctx }: { ctx: AppCtx }) {
             <div className="flex justify-between"><dt className="text-[var(--dim)]">Points needed for {money(points.target, ctx.cur)}</dt>
               <dd className="font-bold text-[var(--text)]">{points.perPoint > 0 ? pointsNeededFor(points.target, points.perPoint).toLocaleString("en-IN") : "Enter a value per point"}</dd></div>
           </dl>
-          {ctx.cards.filter((c) => Number(c.data.points) > 0).length > 0 && (
+          {ctx.cards.filter((c) => cardPoints(c.data) > 0).length > 0 ? (
             <div className="mt-3 border-t border-[var(--border)] pt-3">
-              <p className={labelCls}>At your entered value, your cards' points</p>
-              {ctx.cards.filter((c) => Number(c.data.points) > 0).map((c) => (
-                <Row key={c.id} title={`${c.data.bank} ${c.data.name}`}
-                  sub={`${Number(c.data.points).toLocaleString("en-IN")} points`}
-                  right={<span className="font-bold text-[var(--good)]">{money(pointsValue(Number(c.data.points), points.perPoint), ctx.cur)}</span>} />
-              ))}
+              <p className={labelCls}>Your cards' points balances</p>
+              {ctx.cards.filter((c) => cardPoints(c.data) > 0).map((c) => {
+                const rate = Number(c.data.rewardRate) > 0 ? Number(c.data.rewardRate) : points.perPoint;
+                return (
+                  <Row key={c.id} title={`${c.data.bank} ${c.data.name}`}
+                    sub={`${cardPoints(c.data).toLocaleString("en-IN")} points · ₹${rate}/point${Number(c.data.rewardRate) > 0 ? " (your card's rate)" : " (calculator value)"}`}
+                    right={<span className="font-bold text-[var(--good)]">{money(pointsValue(cardPoints(c.data), rate), ctx.cur)}</span>} />
+                );
+              })}
+              <p className="mt-1 text-sm text-[var(--dim)]">
+                Total available rewards: <strong className="text-[var(--text)]">{money(ctx.cards.reduce((sum, c) => sum + pointsValue(cardPoints(c.data), Number(c.data.rewardRate) > 0 ? Number(c.data.rewardRate) : points.perPoint), 0), ctx.cur)}</strong>
+                {" "}(estimated — point values vary by redemption).
+              </p>
             </div>
+          ) : (
+            <p className="mt-3 border-t border-[var(--border)] pt-3 text-sm text-[var(--dim)]">
+              No points balances yet — add reward points and value-per-point when editing a card.
+            </p>
           )}
         </div>
       </div>
@@ -1489,6 +1975,7 @@ function OnboardingChecklist({ ctx }: { ctx: AppCtx }) {
   if (ctx.settings.checklistDismissed) return null;
   const steps = [
     { done: ctx.cards.length > 0, label: "Add your first card (last 4 only)", action: () => ctx.openForm("card") },
+    { done: ctx.cards.length > 0, label: "Or add your starter cards in one tap", action: () => ctx.go("cards") },
     { done: ctx.offers.length > 0, label: "Save a verified offer for your card", action: () => ctx.go("offers") },
     { done: ctx.wallet.length > 0, label: "Add a gift card or coupon", action: () => ctx.go("wallet") },
     { done: ctx.savings.length > 0, label: "Log your first saving", action: () => ctx.go("offers") },
@@ -1560,7 +2047,20 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
   const [showCompare, setShowCompare] = useState(false);
   const [frontId, setFrontId] = useState<string | null>(null);
   const view: "carousel" | "stacked" = ctx.settings.cardView === "stacked" ? "stacked" : "carousel";
-  const cards = orderedCards(ctx.cards, ctx);
+  const [cardQuery, setCardQuery] = useState("");
+  const [fBank, setFBank] = useState("all");
+  const [fNetwork, setFNetwork] = useState("all");
+  const [fType, setFType] = useState("all");
+  const allCards = orderedCards(ctx.cards, ctx);
+  const banks = [...new Set(allCards.map((c) => String(c.data.bank)).filter(Boolean))];
+  const networks = [...new Set(allCards.map((c) => String(c.data.network)).filter(Boolean))];
+  const cards = allCards.filter((c) => {
+    if (fBank !== "all" && c.data.bank !== fBank) return false;
+    if (fNetwork !== "all" && c.data.network !== fNetwork) return false;
+    if (fType !== "all" && c.data.type !== fType) return false;
+    if (cardQuery && !`${c.data.bank} ${c.data.name} ${c.data.network} ${c.data.type} ${c.data.last4}`.toLowerCase().includes(cardQuery.toLowerCase())) return false;
+    return true;
+  });
   const live = detail ? ctx.cards.find((c) => c.id === detail.id) ?? null : null;
   useEffect(() => {
     if (detailId) {
@@ -1618,9 +2118,33 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
           <button type="button" className={btnGhost} disabled={compare.length !== 2} onClick={() => setShowCompare(true)}>
             <ArrowLeftRight size={15} /> Compare{compare.length ? ` (${compare.length}/2)` : ""}
           </button>
+          <StarterCardsButton ctx={ctx} />
           <button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> Add</button>
         </div>
       </header>
+      {allCards.length > 0 && (
+        <div className="space-y-3">
+          <div className="relative">
+            <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--dim)]" />
+            <input aria-label={ctx.t("searchCards")} className={`${inputCls} min-h-11 pl-10`} placeholder={ctx.t("searchCards")}
+              value={cardQuery} onChange={(e) => setCardQuery(e.target.value)} />
+          </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter cards">
+            {([["all", "All"], ["Credit", "Credit"], ["Debit", "Debit"]] as const).map(([v, label]) => (
+              <button key={v} type="button" aria-pressed={fType === v} onClick={() => setFType(v)}
+                className={`${chipCls} min-h-11 border px-4 ${fType === v ? "border-[var(--gold)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{label}</button>
+            ))}
+            {banks.map((b) => (
+              <button key={b} type="button" aria-pressed={fBank === b} onClick={() => setFBank(fBank === b ? "all" : b)}
+                className={`${chipCls} min-h-11 border px-4 ${fBank === b ? "border-[var(--gold)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{b}</button>
+            ))}
+            {networks.map((n) => (
+              <button key={n} type="button" aria-pressed={fNetwork === n} onClick={() => setFNetwork(fNetwork === n ? "all" : n)}
+                className={`${chipCls} min-h-11 border px-4 ${fNetwork === n ? "border-[var(--gold)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{n}</button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-[var(--dim)]">Tap a card to flip it for benefits and offers. {ctx.t("dragToReorder")} with the handle.</p>
         <SegTabs label="Card view" value={view}
@@ -1628,16 +2152,25 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
           onChange={(v) => ctx.patchSettings({ cardView: v })} />
       </div>
       {cards.length === 0
-        ? <Empty icon={<CreditCard size={26} />} title="No cards yet" sub="Add a debit or credit card — verified offers for its bank/network will match automatically."
-            action={<button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> Add card</button>} />
+        ? allCards.length === 0
+          ? <Empty icon={<CreditCard size={26} />} title="No cards yet" sub="Add a debit or credit card — verified offers for its bank/network will match automatically."
+              action={<span className="flex flex-wrap justify-center gap-2"><button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> Add card</button><StarterCardsButton ctx={ctx} /></span>} />
+          : <Empty icon={<Search size={26} />} title="No cards match" sub="Try clearing the search or filters."
+              action={<button type="button" className={btnGhost} onClick={() => { setCardQuery(""); setFBank("all"); setFNetwork("all"); setFType("all"); }}>Clear filters</button>} />
         : view === "carousel" ? (
           <div className="no-scrollbar snap-row -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0">
             {cards.map((c, i) => (
               <div key={c.id} style={stagger(i)} className="anim-stagger w-[86%] max-w-md shrink-0 snap-center lg:w-full">
                 <CardTile rec={c} ctx={ctx} size="lg" flippable
                   onClick={() => setDetail(c)} onOffers={() => setDetail(c)} />
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   {compareBox(c)}
+                  <span className="mt-2 flex items-center gap-2 text-sm text-[var(--dim)]">
+                    {c.data.inactive ? ctx.t("inactive") : ctx.t("active")}
+                    <Toggle label={`${c.data.inactive ? "Activate" : "Deactivate"} ${c.data.bank} ${c.data.name}`}
+                      checked={!c.data.inactive}
+                      onChange={(v) => { ctx.save("card", c.id, { ...c.data, inactive: !v }); ctx.toast(v ? "Card activated" : "Card deactivated — excluded from finder & matching"); }} />
+                  </span>
                   <button type="button" aria-label={`${ctx.t("dragToReorder")}: ${c.data.bank} ${c.data.name}`}
                     title={ctx.t("dragToReorder")}
                     className="mt-2 cursor-grab touch-none rounded-full border border-[var(--border)] p-2 text-[var(--dim)] active:cursor-grabbing"
@@ -1701,9 +2234,9 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
               <tbody>
                 {([
                   ["Type", (d: D) => d.type], ["Network", (d: D) => d.network],
-                  ["Annual fee", (d: D) => money(d.annualFee ?? 0, ctx.cur)],
+                  ["Annual fee", (d: D) => Number(d.annualFee) > 0 ? money(d.annualFee, ctx.cur) : "Not verified"],
                   ["Everyday rewards", (d: D) => d.baseRewardPercent ? `${d.baseRewardPercent}%` : "—"],
-                  ["Reward points", (d: D) => Number(d.points ?? 0).toLocaleString("en-IN")],
+                  ["Reward points", (d: D) => cardPoints(d).toLocaleString("en-IN")],
                   ["Credit limit", (d: D) => d.creditLimit ? money(d.creditLimit, ctx.cur) : "—"],
                   ["Verified offers matching", (d: D) => String(ctx.allCatalogue.filter((o) => isCatalogueLive(o) && catalogueMatchesCard(o, d)).length)],
                   ["Saved offers linked", (_d: D, id: string) => String(ctx.offers.filter((o) => (o.data.cardIds ?? []).includes(id) && o.data.status === "active").length)],
@@ -1792,8 +2325,8 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 text-sm">
-        <div className={`${cardCls} p-4`}><p className="text-[var(--dim)]">Reward points</p><p className="text-xl font-extrabold text-[var(--text)]">{Number(d.points ?? 0).toLocaleString("en-IN")}</p></div>
-        <div className={`${cardCls} p-4`}><p className="text-[var(--dim)]">Annual fee</p><p className="text-xl font-extrabold text-[var(--text)]">{d.annualFee ? money(d.annualFee, ctx.cur) : "Free / not set"}</p></div>
+        <div className={`${cardCls} p-4`}><p className="text-[var(--dim)]">Reward points</p><p className="text-xl font-extrabold text-[var(--text)]">{cardPoints(d).toLocaleString("en-IN")}</p>{Number(d.rewardRate) > 0 && <p className="text-sm text-[var(--dim)]">≈ {money(pointsValue(cardPoints(d), Number(d.rewardRate)), ctx.cur)} at your ₹{d.rewardRate}/point</p>}</div>
+        <div className={`${cardCls} p-4`}><p className="text-[var(--dim)]">Annual fee</p><p className="text-xl font-extrabold text-[var(--text)]">{Number(d.annualFee) > 0 ? money(d.annualFee, ctx.cur) : ctx.t("notVerified")}</p>{!(Number(d.annualFee) > 0) && <p className="text-sm text-[var(--dim)]">Not stated — add it when editing if your bank charges one.</p>}</div>
         {d.type === "Credit" && (
           <>
             <div className={`${cardCls} p-4`}><p className="text-[var(--dim)]">Billing date</p><p className="font-bold text-[var(--text)]">Day {d.billingDay} of month</p>
@@ -1817,9 +2350,20 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
           <div className="mt-2"><Progress value={d.feeWaiverSpent} max={d.feeWaiverTarget} color="var(--good)" /></div>
         </div>
       )}
-      {(d.benefits ?? []).length > 0 && (
-        <div className={`${cardCls} p-4`}>
-          <p className="mb-1 font-bold text-[var(--text)]">Benefits</p>
+      <div className={`${cardCls} p-4`}>
+          <p className="mb-1 flex flex-wrap items-center gap-2 font-bold text-[var(--text)]">
+            Card benefits
+            <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>{ctx.t("notVerified")}</span>
+          </p>
+          <p className="mb-2 text-sm text-[var(--dim)]">
+            {d.starter ? "Starter card — benefits are not verified yet. " : ""}
+            Anything you entered yourself (everyday rewards %, points, fee) is shown as entered and
+            is not checked against your bank. Verified offers for this card are listed below.
+          </p>
+          {Number(d.baseRewardPercent) > 0 && <p className="text-sm text-[var(--text)]">Everyday rewards: {d.baseRewardPercent}% <span className="text-[var(--dim)]">(entered by you)</span></p>}
+          {(d.benefits ?? []).length === 0 && !(Number(d.baseRewardPercent) > 0) && (
+            <p className="text-sm text-[var(--dim)]">No benefits entered for this card.</p>
+          )}
           {(d.benefits as D[]).map((b, i) => (
             <div key={i} className="py-2">
               <div className="flex justify-between text-sm"><span className="text-[var(--text)]">{b.label}</span>
@@ -1827,8 +2371,18 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
               <div className="mt-1"><Progress value={b.total - b.used} max={b.total} color="var(--accent2)" /></div>
             </div>
           ))}
-        </div>
-      )}
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-bold text-[var(--text)]">
+          {ctx.t("verified")} offers for this card
+          <span className={`${chipCls} ml-2 bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}><BadgeCheck size={13} /> {ctx.t("verified")}</span>
+        </p>
+        <span className="flex items-center gap-2 text-sm text-[var(--dim)]">
+          {d.inactive ? ctx.t("inactive") : ctx.t("active")}
+          <Toggle label={`${d.inactive ? "Activate" : "Deactivate"} this card`} checked={!d.inactive}
+            onChange={(v) => { ctx.save("card", rec.id, { ...d, inactive: !v }); ctx.toast(v ? "Card activated" : "Card deactivated — excluded from finder & matching"); }} />
+        </span>
+      </div>
       {(["card", "bank", "network"] as const).map((scope) => {
         const scoped = matched.filter((o) => o.scope === scope);
         if (scoped.length === 0) return null;
@@ -1880,6 +2434,15 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
   const [view, setView] = useState<"list" | "calendar">("list");
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  // Sidebar presets (Saved / Bank / Shopping offers) land here pre-filtered.
+  useEffect(() => {
+    const preset = ctx.offersPreset;
+    if (!preset.nonce) return;
+    setTab(preset.tab);
+    setFSourceType(preset.sourceType ?? "all");
+    setFCategory(preset.category ?? "all");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ctx.offersPreset.nonce]);
 
   const issuers = [...new Set(ctx.allCatalogue.map((o) => o.issuer))];
   const discover = useMemo(() => ctx.allCatalogue.filter((o) => {
@@ -1887,7 +2450,7 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
     if (fIssuer !== "all" && o.issuer !== fIssuer) return false;
     if (fCategory !== "all" && o.category !== fCategory) return false;
     if (fSourceType !== "all" && o.sourceType !== fSourceType) return false;
-    if (matchesOnly && !ctx.cards.some((c) => !c.data.archived && catalogueMatchesCard(o, c.data))) return false;
+    if (matchesOnly && !ctx.cards.some((c) => cardIsActive(c) && catalogueMatchesCard(o, c.data))) return false;
     if (query && !`${o.merchant} ${o.title} ${o.code} ${o.issuer} ${o.category}`.toLowerCase().includes(query.toLowerCase())) return false;
     return true;
   }).sort((a, b) => {
@@ -1966,6 +2529,14 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
 
       {tab === "discover" ? (
         <>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
+            {["all", ...CATEGORIES.filter((c) => ctx.allCatalogue.some((o) => o.category === c))].map((c) => (
+              <button key={c} type="button" aria-pressed={fCategory === c} onClick={() => setFCategory(c)}
+                className={`${chipCls} min-h-11 border px-4 ${fCategory === c ? "border-[var(--gold)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
+                {c === "all" ? "All categories" : c}
+              </button>
+            ))}
+          </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <label className="block"><span className={labelCls}>Bank / network</span>
               <select aria-label="Filter by bank" className={inputCls} value={fIssuer} onChange={(e) => setFIssuer(e.target.value)}>
@@ -2114,10 +2685,19 @@ function OffersCalendar({ offers, ctx }: { offers: Rec[]; ctx: AppCtx }) {
 
 /* ------------------------------------------------------------------ wallet */
 function WalletScreen({ ctx }: { ctx: AppCtx }) {
-  const [tab, setTab] = useState<"gift" | "coupon" | "history">("gift");
+  const tab = ctx.walletView;
+  const setTab = ctx.setWalletView;
   const [wishBrand, setWishBrand] = useState("");
+  const [couponStatus, setCouponStatus] = useState<"all" | "active" | "used" | "expired">("all");
   const isDone = (w: Rec) => w.data.status === "used" || w.data.status === "expired" || (!!w.data.expiry && daysLeft(w.data.expiry) < 0);
-  const list = ctx.wallet.filter((w) => tab === "history" ? isDone(w) : w.data.kind2 === tab && !isDone(w));
+  const couponState = (w: Rec) => w.data.status === "used" ? "used"
+    : w.data.status === "expired" || (!!w.data.expiry && daysLeft(w.data.expiry) < 0) ? "expired" : "active";
+  const list = ctx.wallet.filter((w) => {
+    if (tab === "history") return isDone(w);
+    if (tab === "coupon") return w.data.kind2 === "coupon" && (couponStatus === "all" || couponState(w) === couponStatus);
+    return w.data.kind2 === tab && !isDone(w);
+  });
+  const gm = giftMetrics(ctx.wallet);
   const totalBalance = ctx.wallet.filter((w) => !isDone(w)).reduce((s, w) => s + Number(w.data.balance ?? 0), 0);
   return (
     <div className="space-y-4">
@@ -2130,6 +2710,33 @@ function WalletScreen({ ctx }: { ctx: AppCtx }) {
       </header>
       <SegTabs label="Wallet sections" value={tab} onChange={setTab}
         options={[["gift", ctx.t("giftCards")], ["coupon", ctx.t("coupons")], ["history", ctx.t("usedExpired")]] as const} />
+      {tab === "gift" && (
+        <section aria-label="Gift card summary" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {([
+            ["Purchased", money(gm.purchased, ctx.cur, ctx.hideBal)],
+            ["Remaining", money(gm.remaining, ctx.cur, ctx.hideBal)],
+            ["Discount received", money(gm.discountReceived, ctx.cur, ctx.hideBal)],
+            ["Used", String(gm.usedCount)],
+            ["Expiring soon", String(gm.expiringCount)],
+            ["Total gift cards", String(gm.totalCount)],
+          ] as [string, string][]).map(([label, value]) => (
+            <div key={label} className={`${cardCls} p-3.5`}>
+              <p className="eyebrow text-[var(--dim)]">{label}</p>
+              <p className="font-display mt-1 text-[22px] font-semibold leading-none text-[var(--text)]">{value}</p>
+            </div>
+          ))}
+        </section>
+      )}
+      {tab === "coupon" && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter coupons by status">
+          {([["all", "All"], ["active", "Active"], ["used", "Used"], ["expired", "Expired"]] as const).map(([v, label]) => (
+            <button key={v} type="button" aria-pressed={couponStatus === v} onClick={() => setCouponStatus(v)}
+              className={`${chipCls} min-h-11 border px-4 ${couponStatus === v ? "border-[var(--gold)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
+              {label} ({ctx.wallet.filter((w) => w.data.kind2 === "coupon" && (v === "all" || couponState(w) === v)).length})
+            </button>
+          ))}
+        </div>
+      )}
       {list.length === 0
         ? <Empty icon={<Wallet size={26} />} title={tab === "history" ? "Nothing used or expired yet" : "Nothing here yet"}
             sub={tab === "history" ? "Finished gift cards and coupons will land here." : "Add a gift card or coupon — scan it or type it in."}
@@ -2190,6 +2797,8 @@ function Analytics({ ctx }: { ctx: AppCtx }) {
   const byCard = group((s) => (s.data.cardId ? ctx.cardName(s.data.cardId) : ""));
   const byCategory = group((s) => s.data.category);
   const byMerchant = group((s) => s.data.merchant).slice(0, 6);
+  const byMethod = group((s) => s.data.method
+    ?? (s.data.walletId ? "Gift card / coupon" : s.data.offerId ? "Card offer" : s.data.cardId ? "Card" : "Other"));
   const monthly = useMemo(() => {
     const map = new Map<string, { label: string; saved: number }>();
     for (let i = 5; i >= 0; i--) {
@@ -2259,7 +2868,14 @@ function Analytics({ ctx }: { ctx: AppCtx }) {
         </section>
         <section className={`${cardCls} p-5`} aria-label="Savings by merchant">
           <h3 className="mb-3 font-bold text-[var(--text)]">By merchant</h3>
-          <Suspense fallback={<ChartFallback />}><MerchantBar data={byMerchant} cur={ctx.cur} /></Suspense>
+          {byMerchant.length === 0
+            ? <p className="text-sm text-[var(--dim)]">No savings in this range yet.</p>
+            : <Suspense fallback={<ChartFallback />}><MerchantBar data={byMerchant} cur={ctx.cur} /></Suspense>}
+        </section>
+        <section className={`${cardCls} p-5`} aria-label="Savings by payment method">
+          <h3 className="mb-2 font-bold text-[var(--text)]">By payment method</h3>
+          {byMethod.length === 0 && <p className="text-sm text-[var(--dim)]">Nothing yet.</p>}
+          {byMethod.map((c) => <Row key={c.name} title={c.name} right={<span className="font-bold text-[var(--good)]">{money(c.value, ctx.cur, ctx.hideBal)}</span>} />)}
         </section>
       </div>
     </div>
@@ -2396,7 +3012,8 @@ function Checkout({ items, startId, ctx, onClose }: { items: Rec[]; startId: str
         <button type="button" className="flex-1 rounded-full bg-neutral-900 py-3.5 font-bold text-white"
           onClick={() => {
             const remaining = Number(d.balance ?? 0);
-            ctx.save("wallet", item.id, { ...d, balance: 0, status: "used" });
+            ctx.save("wallet", item.id, { ...d, balance: 0, status: "used",
+              usageHistory: remaining > 0 ? [...(Array.isArray(d.usageHistory) ? d.usageHistory : []), { date: todayISO(), amount: remaining, note: "Marked used at checkout" }] : d.usageHistory });
             if (remaining > 0) {
               ctx.save("saving", uid("saving"), {
                 amount: remaining, merchant: d.brand, category: d.category, cardId: "", offerId: "",
@@ -2512,6 +3129,55 @@ function download(name: string, content: string, type: string) {
   const a = document.createElement("a");
   a.href = url; a.download = name; a.click();
   URL.revokeObjectURL(url);
+}
+
+/* ------------------------------------------------------------------- help */
+function HelpScreen({ ctx }: { ctx: AppCtx }) {
+  const faqs: [string, string][] = [
+    ["How do verified offers work?", "Offers in Discover were checked on official bank, network or merchant pages, with the source link and last-verified date on each card. It is a curated catalogue, not a live bank feed — always re-check the official page before paying."],
+    ["What card details do you store?", "Only the last 4 digits, bank, card name, network and expiry you enter. Never a full card number, CVV or card PIN — the app never asks for them."],
+    ["How does Best Card Finder rank options?", "It compares your active cards, verified offers, gift cards and coupons, applying stated caps and minimum spends. Guaranteed and estimated savings (\"up to\" discounts, reward-point values) are labelled separately."],
+    ["Are gift card PINs synced?", "PIN stays on this device only — never synced. Codes are masked by default and auto-hide 15 seconds after you reveal them."],
+    ["What does Not Verified mean?", "Benefits, fees or offers you entered yourself, or starter cards, have not been checked against your bank. They are labelled Not Verified so you never mistake them for confirmed benefits."],
+    ["An offer looks wrong or expired. What can I do?", "Use \"Report wrong/expired\" on the offer, or suggest a new offer from the Offers tab. Reports land in the admin review queue."],
+  ];
+  return (
+    <div className="space-y-5">
+      <header>
+        <h1 className="font-display text-[32px] font-semibold leading-tight text-[var(--text)]">{ctx.t("help")}</h1>
+        <p className="mt-1 text-sm text-[var(--dim)]">{ctx.t("tagline")}</p>
+      </header>
+      <section className={`${cardCls} p-5`} aria-label="Help and FAQ">
+        <h2 className="mb-2 font-bold text-[var(--text)]">Help & FAQ</h2>
+        <div className="divide-y divide-[var(--border)]">
+          {faqs.map(([q, a]) => (
+            <details key={q} className="group py-3">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-medium text-[var(--text)]">
+                {q}
+                <ChevronRight size={18} className="shrink-0 text-[var(--dim)] transition-transform group-open:rotate-90" />
+              </summary>
+              <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+      <section className={`${cardCls} p-5`} aria-label="Support">
+        <h2 className="mb-2 font-bold text-[var(--text)]">Support</h2>
+        <div className="divide-y divide-[var(--border)]">
+          <Row title={ctx.t("suggestOffer")} sub="Spotted an offer we don't list? Send it for verification"
+            onClick={ctx.openSuggest} right={<ChevronRight size={18} className="text-[var(--dim)]" />} />
+          <Row title="Browse verified offers" sub="Check the official page linked on each offer"
+            onClick={() => ctx.goView("allOffers")} right={<ChevronRight size={18} className="text-[var(--dim)]" />} />
+          <Row title={ctx.t("settingsProfile")} sub="Theme, language, privacy, your data and account"
+            onClick={() => ctx.goView("profile")} right={<ChevronRight size={18} className="text-[var(--dim)]" />} />
+        </div>
+        <p className="mt-3 text-xs leading-relaxed text-[var(--dim)]">
+          My Card Offers never asks for your full card number, CVV, card PIN or bank login.
+          If anyone asks for those claiming to be us, do not share them.
+        </p>
+      </section>
+    </div>
+  );
 }
 
 function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
@@ -3108,6 +3774,10 @@ export function App() {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["state"] });
 
   const [tab, setTab] = useState<Tab>("home");
+  const [walletView, setWalletView] = useState<WalletView>("gift");
+  const [offersPreset, setOffersPreset] = useState<AppCtx["offersPreset"]>({ tab: "discover", nonce: 0 });
+  const [toolsView, setToolsView] = useState<ToolsView>("finder");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const tabOrder: Tab[] = ["home", "cards", "offers", "wallet", "profile"];
   const prevTab = useRef<Tab>("home");
   const [pageX, setPageX] = useState(0);
@@ -3273,11 +3943,32 @@ export function App() {
     }),
     toast,
     go: setTab,
+    walletView, setWalletView, offersPreset, toolsView,
+    goView: (target: NavTarget) => {
+      switch (target) {
+        case "dashboard": setTab("home"); break;
+        case "cards": setTab("cards"); break;
+        case "gift": setWalletView("gift"); setTab("wallet"); break;
+        case "coupons": setWalletView("coupon"); setTab("wallet"); break;
+        case "savedOffers": setOffersPreset({ tab: "mine", nonce: Date.now() }); setTab("offers"); break;
+        case "allOffers": setOffersPreset({ tab: "discover", nonce: Date.now() }); setTab("offers"); break;
+        case "bankOffers": setOffersPreset({ tab: "discover", sourceType: "bank", nonce: Date.now() }); setTab("offers"); break;
+        case "shoppingOffers": setOffersPreset({ tab: "discover", category: "Shopping", nonce: Date.now() }); setTab("offers"); break;
+        case "finder": setToolsView("finder"); setTab("tools"); break;
+        case "emi": setToolsView("emi"); setTab("tools"); break;
+        case "points": setToolsView("points"); setTab("tools"); break;
+        case "analytics": setTab("analytics"); break;
+        case "notifications": setNotifOpen(true); break;
+        case "profile": setTab("profile"); break;
+        case "help": setTab("help"); break;
+        case "admin": setTab("admin"); break;
+      }
+    },
     openForm: (kind, rec) => setForm({ kind, rec }),
     openCheckout: (rec) => setCheckoutId(rec.id),
     markOfferUsed: (rec) => setMarkUsedRec(rec),
     saveCatalogueOffer: (offer) => {
-      const matching = ctx.cards.filter((c) => !c.data.archived && catalogueMatchesCard(offer, c.data));
+      const matching = ctx.cards.filter((c) => cardIsActive(c) && catalogueMatchesCard(offer, c.data));
       ctx.save("offer", uid("offer"), {
         merchant: offer.merchant, title: offer.title, category: offer.category,
         discountType: offer.discountType, discountValue: offer.discountValue, upTo: offer.upTo,
@@ -3531,6 +4222,40 @@ export function App() {
 
   const checkoutItems = ctx.wallet.filter((w) => (w.data.status === "active" || w.data.status === "partial")
     && (!w.data.expiry || daysLeft(w.data.expiry) >= 0));
+  const isAdmin = cloudRole === "admin" || !!settings.adminHash;
+  const unreadCount = ctx.reminders.filter((r) => !(settings.readReminderIds ?? []).includes(r.id)).length;
+  const sidebarGroups: { label: string; items: { target: NavTarget; label: string; icon: ReactNode; active: boolean }[] }[] = [
+    { label: ctx.t("overview"), items: [
+      { target: "dashboard", label: ctx.t("dashboard"), icon: <Home size={19} />, active: tab === "home" },
+    ] },
+    { label: ctx.t("myWallet"), items: [
+      { target: "cards", label: ctx.t("myCards"), icon: <CreditCard size={19} />, active: tab === "cards" },
+      { target: "gift", label: ctx.t("giftCards"), icon: <Gift size={19} />, active: tab === "wallet" && walletView === "gift" },
+      { target: "coupons", label: ctx.t("coupons"), icon: <Ticket size={19} />, active: tab === "wallet" && walletView === "coupon" },
+      { target: "savedOffers", label: ctx.t("savedOffers"), icon: <Heart size={19} />, active: tab === "offers" && offersPreset.tab === "mine" },
+    ] },
+    { label: ctx.t("discover"), items: [
+      { target: "allOffers", label: ctx.t("allOffers"), icon: <LayoutGrid size={19} />, active: tab === "offers" && offersPreset.tab === "discover" && !offersPreset.sourceType && !offersPreset.category },
+      { target: "bankOffers", label: ctx.t("bankOffers"), icon: <Landmark size={19} />, active: tab === "offers" && offersPreset.sourceType === "bank" },
+      { target: "shoppingOffers", label: ctx.t("shoppingOffers"), icon: <ShoppingBag size={19} />, active: tab === "offers" && offersPreset.category === "Shopping" },
+    ] },
+    { label: ctx.t("tools"), items: [
+      { target: "finder", label: ctx.t("bestCardFinder"), icon: <Sparkles size={19} />, active: tab === "tools" && toolsView === "finder" },
+      { target: "emi", label: ctx.t("emiCalculator"), icon: <Calculator size={19} />, active: tab === "tools" && toolsView === "emi" },
+      { target: "points", label: ctx.t("rewardPoints"), icon: <Coins size={19} />, active: tab === "tools" && toolsView === "points" },
+      { target: "analytics", label: ctx.t("savingsAnalytics"), icon: <TrendingUp size={19} />, active: tab === "analytics" },
+    ] },
+    { label: ctx.t("account"), items: [
+      { target: "notifications", label: ctx.t("notifications"), icon: <Bell size={19} />, active: false },
+      { target: "profile", label: ctx.t("settingsProfile"), icon: <Settings size={19} />, active: tab === "profile" },
+      { target: "help", label: ctx.t("help"), icon: <HelpCircle size={19} />, active: tab === "help" },
+    ] },
+    ...(isAdmin ? [{ label: ctx.t("admin"), items: [
+      { target: "admin" as NavTarget, label: ctx.t("admin"), icon: <ShieldCheck size={19} />, active: tab === "admin" },
+    ] }] : []),
+  ];
+  const pageTitle = sidebarGroups.flatMap((g) => g.items).find((i) => i.active)?.label
+    ?? (tab === "wallet" ? ctx.t("wallet") : ctx.t("dashboard"));
   const nav: { key: Tab; label: string; icon: ReactNode }[] = [
     { key: "home", label: ctx.t("home"), icon: <Home size={21} /> },
     { key: "cards", label: ctx.t("cards"), icon: <CreditCard size={21} /> },
@@ -3650,26 +4375,86 @@ export function App() {
           }} />
         </main>
       ) : (
-        <div className="mx-auto flex max-w-6xl">
-          <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 p-5 lg:flex" aria-label="Main">
-            <p className="font-display mb-6 flex items-center gap-2.5 text-[21px] font-semibold">
-              <span className="hero-panel flex rounded-[10px] p-2 text-[#e9d8a6]"><Wallet size={20} /></span>
-              My Card Offers
-            </p>
-            {nav.map((n) => (
-              <button key={n.key} type="button" aria-current={tab === n.key ? "page" : undefined} onClick={() => setTab(n.key)}
-                className={`flex items-center gap-3 rounded-[12px] px-4 py-3 text-sm font-medium tracking-wide transition-colors duration-300 ${tab === n.key ? "bg-[var(--surface2)] text-[var(--accent)] ring-1 ring-inset ring-[var(--gold)]/45" : "text-[var(--dim)] hover:bg-[var(--surface2)] hover:text-[var(--text)]"}`}>
-                <span key={String(tab === n.key)} className={tab === n.key ? "anim-pop flex" : "flex"}>{n.icon}</span> {n.label}
+        <div className="mx-auto flex w-full max-w-[1440px]">
+          <aside className={`sidebar sticky top-0 hidden h-dvh shrink-0 flex-col overflow-y-auto border-r border-[var(--border)] p-4 lg:flex ${sidebarCollapsed ? "w-[76px]" : "w-64"}`} aria-label="Main">
+            <div className={`mb-4 flex items-center gap-2.5 ${sidebarCollapsed ? "flex-col" : ""}`}>
+              <span className="hero-panel flex shrink-0 rounded-[10px] p-2 text-[#e9d8a6]"><Wallet size={20} /></span>
+              {!sidebarCollapsed && <span className="font-display flex-1 text-[19px] font-semibold">My Card Offers</span>}
+              <button type="button" aria-label={sidebarCollapsed ? ctx.t("expandSidebar") : ctx.t("collapseSidebar")}
+                title={sidebarCollapsed ? ctx.t("expandSidebar") : ctx.t("collapseSidebar")}
+                aria-expanded={!sidebarCollapsed}
+                onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-[var(--dim)] transition hover:bg-[var(--surface2)] hover:text-[var(--text)]">
+                {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
               </button>
-            ))}
-            <button type="button" className={`${btnPrimary} mt-4`} onClick={() => setQuickAdd(true)}><Plus size={16} /> Quick add</button>
-            <div className="mt-auto flex items-center gap-2 text-sm text-[var(--dim)]">
+            </div>
+            <nav aria-label="Primary" className="flex flex-col gap-4">
+              {sidebarGroups.map((group) => (
+                <div key={group.label}>
+                  {!sidebarCollapsed && <p className="eyebrow mb-1.5 px-3 text-[var(--dim)]">{group.label}</p>}
+                  <div className="flex flex-col gap-0.5">
+                    {group.items.map((item) => (
+                      <button key={item.target} type="button"
+                        aria-current={item.active ? "page" : undefined}
+                        aria-label={item.label} title={sidebarCollapsed ? item.label : undefined}
+                        onClick={() => ctx.goView(item.target)}
+                        className={`flex min-h-11 items-center gap-3 rounded-[12px] px-3 py-2.5 text-sm font-medium tracking-wide transition-colors duration-300 ${sidebarCollapsed ? "justify-center" : ""} ${item.active ? "bg-[var(--surface2)] text-[var(--accent)] ring-1 ring-inset ring-[var(--gold)]/45" : "text-[var(--dim)] hover:bg-[var(--surface2)] hover:text-[var(--text)]"}`}>
+                        <span className="relative flex shrink-0">
+                          {item.icon}
+                          {item.target === "notifications" && unreadCount > 0 && (
+                            <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--bad)] px-0.5 text-[10px] font-bold text-white">{unreadCount}</span>
+                          )}
+                        </span>
+                        {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </nav>
+            <button type="button" className={`${btnPrimary} mt-5 min-h-11`} aria-label={ctx.t("quickAdd")}
+              title={sidebarCollapsed ? ctx.t("quickAdd") : undefined} onClick={() => setQuickAdd(true)}>
+              <Plus size={16} /> {!sidebarCollapsed && ctx.t("quickAdd")}
+            </button>
+            <div className={`mt-auto flex items-center gap-2 pt-4 text-sm text-[var(--dim)] ${sidebarCollapsed ? "justify-center" : ""}`}>
               {settings.theme === "dark" ? <Moon size={15} /> : <Sun size={15} />}
-              {settings.user?.name || "My wallet"} · {ctx.profiles.find((p) => p.id === settings.activeProfileId)?.data.name ?? "Personal"}
+              {!sidebarCollapsed && <span className="truncate">{settings.user?.name || "My wallet"} · {ctx.profiles.find((p) => p.id === settings.activeProfileId)?.data.name ?? "Personal"}</span>}
             </div>
           </aside>
 
-          <main className="min-w-0 flex-1 px-4 pb-32 pt-4 lg:pb-10">
+          <main className="min-w-0 flex-1 px-4 pb-32 pt-4 lg:px-8 lg:pb-10">
+            <header className="mb-5 hidden items-center gap-2 lg:flex">
+              <h2 className="font-display flex-1 truncate text-[24px] font-semibold text-[var(--text)]">{pageTitle}</h2>
+              <button type="button" aria-label={ctx.t("search")} title={ctx.t("search")} onClick={() => setSearchOpen(true)}
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] transition hover:border-[var(--gold)]">
+                <Search size={19} />
+              </button>
+              <button type="button" className={`${btnPrimary} min-h-11`} onClick={() => setQuickAdd(true)}>
+                <Plus size={16} /> {ctx.t("quickAdd")}
+              </button>
+              <button type="button" aria-label={`${ctx.t("notifications")}${unreadCount ? `, ${unreadCount} unread` : ""}`}
+                title={ctx.t("notifications")} onClick={() => setNotifOpen(true)}
+                className="relative flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] transition hover:border-[var(--gold)]">
+                <Bell size={19} />
+                {unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--bad)] px-1 text-[11px] font-bold text-white">{unreadCount}</span>}
+              </button>
+              <button type="button" aria-label={settings.language === "hi" ? "Switch to English" : "हिंदी में बदलें"}
+                title={settings.language === "hi" ? "English" : "हिंदी"}
+                onClick={() => ctx.patchSettings({ language: settings.language === "hi" ? "en" : "hi" })}
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 text-sm font-bold text-[var(--text)] transition hover:border-[var(--gold)]">
+                {settings.language === "hi" ? "EN" : "हिं"}
+              </button>
+              <button type="button" aria-label={settings.theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+                title={settings.theme === "dark" ? "Light theme" : "Dark theme"}
+                onClick={() => ctx.patchSettings({ theme: settings.theme === "dark" ? "light" : "dark" })}
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] transition hover:border-[var(--gold)]">
+                {settings.theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}
+              </button>
+              <button type="button" aria-label={ctx.t("settingsProfile")} title={ctx.t("settingsProfile")} onClick={() => setTab("profile")}
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-full transition hover:ring-2 hover:ring-[var(--gold)]/60">
+                <Avatar name={settings.user?.name || "Me"} size={40} />
+              </button>
+            </header>
             {migration && cloudUser && (
               <section className={`${cardCls} mb-5 p-5`} aria-label="Upload local wallet">
                 <h2 className="font-bold text-[var(--text)]">Upload your on-device wallet?</h2>
@@ -3709,6 +4494,34 @@ export function App() {
             {tab === "cards" && <CardsScreen ctx={ctx} detailId={detailCardId} onDetailConsumed={() => setDetailCardId(null)} />}
             {tab === "offers" && <OffersScreen ctx={ctx} />}
             {tab === "wallet" && <WalletScreen ctx={ctx} />}
+            {tab === "tools" && (
+              <div className="space-y-6">
+                <header>
+                  <h1 className="font-display text-[32px] font-semibold leading-tight text-[var(--text)]">{ctx.t("tools")}</h1>
+                  <p className="mt-1 text-sm text-[var(--dim)]">{ctx.t("tagline")}</p>
+                </header>
+                <BestCardFinder ctx={ctx} />
+                <MoneyTools ctx={ctx} focus={toolsView} />
+              </div>
+            )}
+            {tab === "analytics" && (
+              <div className="space-y-5">
+                <header>
+                  <h1 className="font-display text-[32px] font-semibold leading-tight text-[var(--text)]">{ctx.t("savingsAnalytics")}</h1>
+                  <p className="mt-1 text-sm text-[var(--dim)]">Real logged savings only — nothing estimated.</p>
+                </header>
+                <Analytics ctx={ctx} />
+              </div>
+            )}
+            {tab === "help" && <HelpScreen ctx={ctx} />}
+            {tab === "admin" && (
+              <div className="space-y-5">
+                <header>
+                  <h1 className="font-display text-[32px] font-semibold leading-tight text-[var(--text)]">{ctx.t("admin")}</h1>
+                </header>
+                <AdminPanel ctx={ctx} />
+              </div>
+            )}
             {tab === "profile" && (
               <ProfileScreen ctx={ctx} allRecords={allRecords}
                 onImport={(records, importedSettings) => mutate(async () => {
@@ -4209,6 +5022,56 @@ function AdminPanel({ ctx }: { ctx: AppCtx }) {
             )} />
         ))}
       </div>
+
+      {(() => {
+        const queue = ctx.allCatalogue.filter((o) => {
+          const st = String(offerVerificationStatus(o)).toLowerCase();
+          return !(st.includes("verif") && !st.includes("un") && !st.includes("review") && !st.includes("pending")) && !st.includes("expir");
+        });
+        const expired = ctx.allCatalogue.filter((o) => !isCatalogueLive(o));
+        return (
+          <>
+            <h3 className="mt-5 font-bold text-[var(--text)]">Verification queue ({queue.length})</h3>
+            <p className="mt-1 text-sm text-[var(--dim)]">
+              Offers that are unverified or under review. Admin-added offers can be verified here;
+              bundled catalogue entries need a data update in code. Reports and suggestions are in
+              the review queue above.
+            </p>
+            {queue.length === 0 && <p className="py-2 text-sm text-[var(--dim)]">Everything live is verified.</p>}
+            <div className="divide-y divide-[var(--border)]">
+              {queue.map((o) => {
+                const rec = ctx.adminOffers.find((r) => r.id === o.id);
+                return (
+                  <Row key={o.id} title={`${o.merchant} — ${o.title}`}
+                    sub={`${o.issuer} · ${String(offerVerificationStatus(o))} · last verified ${o.lastVerified ? fmtDate(o.lastVerified) : "not stated"}`}
+                    right={rec ? (
+                      <span className="flex gap-2">
+                        <button type="button" className={btnGhost} onClick={() => {
+                          ctx.save("adminOffer", rec.id, { ...rec.data, verified: true, lastVerified: todayISO() });
+                          ctx.toast("Offer marked verified");
+                        }}>Approve / verify</button>
+                        <button type="button" className={btnGhost} onClick={() => {
+                          ctx.save("adminOffer", rec.id, { ...rec.data, validTill: "2000-01-01", status: "expired" });
+                          ctx.toast("Offer rejected (expired)");
+                        }}>Reject</button>
+                      </span>
+                    ) : <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>Bundled catalogue</span>} />
+                );
+              })}
+            </div>
+            <h3 className="mt-5 font-bold text-[var(--text)]">Expired offers ({expired.length})</h3>
+            {expired.length === 0 && <p className="py-2 text-sm text-[var(--dim)]">No expired offers in the catalogue.</p>}
+            <div className="divide-y divide-[var(--border)]">
+              {expired.slice(0, 20).map((o) => (
+                <Row key={o.id} title={`${o.merchant} — ${o.title}`}
+                  sub={`${o.issuer} · till ${o.validTill ? fmtDate(o.validTill) : "not stated"}`}
+                  right={<span className={`${chipCls} bg-red-500/15 text-[var(--bad)]`}>Expired</span>} />
+              ))}
+            </div>
+            {expired.length > 20 && <p className="py-2 text-xs text-[var(--dim)]">+{expired.length - 20} more expired offers.</p>}
+          </>
+        );
+      })()}
 
       <h3 className="mt-5 font-bold text-[var(--text)]">Admin offers ({ctx.adminOffers.length})</h3>
       <div className="mt-2 flex flex-wrap gap-2">
