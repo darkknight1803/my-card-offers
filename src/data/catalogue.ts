@@ -76,6 +76,21 @@ export interface CatalogueOffer {
 
 export const CATALOGUE_VERIFIED_ON = "2026-12-18";
 
+/**
+ * Latest lastVerified date across a catalogue (ISO yyyy-mm-dd). Banners must
+ * use this instead of CATALOGUE_VERIFIED_ON so newly verified offers never
+ * leave the header date stale. Falls back to the seed date when empty.
+ */
+export function latestCatalogueVerifiedOn(
+  offers: readonly { lastVerified?: string }[] = CATALOGUE,
+): string {
+  const dates = offers
+    .map((o) => o.lastVerified ?? "")
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort();
+  return dates.length ? dates[dates.length - 1]! : CATALOGUE_VERIFIED_ON;
+}
+
 export const CATALOGUE: CatalogueOffer[] = [
   {
     id: "hdfc-ajio-emi-dec26",
@@ -368,7 +383,7 @@ export const CATALOGUE: CatalogueOffer[] = [
   },
   {
     id: "rupay-ixigo-2027",
-    merchant: "Ixigo",
+    merchant: "ixigo",
     category: "Travel",
     title: "Flat 8% off flights up to ₹1,000 with code IXIADN",
     terms: "Get flat 8% off on flights, maximum discount ₹1,000 per transaction, no minimum booking amount. Coupon code IXIADN. Pay via RuPay Platinum, Select & EKAA cards only.",

@@ -2,13 +2,19 @@
 // every value derives from the user's own records / verified catalogue.
 import { daysLeft } from "./logic";
 
-export type GreetingPeriod = "morning" | "afternoon" | "evening";
+export type GreetingPeriod = "morning" | "afternoon" | "evening" | "night";
 
-/** Time-aware greeting period from a local hour (0–23). */
+/**
+ * Time-aware greeting period from the user's LOCAL hour (0–23, i.e.
+ * `new Date().getHours()` in the browser — never UTC). Late night
+ * (23:00–04:59) gets its own label instead of "Good Evening" at 3am.
+ */
 export function greetingPeriod(hour: number): GreetingPeriod {
-  if (hour >= 5 && hour < 12) return "morning";
-  if (hour >= 12 && hour < 17) return "afternoon";
-  return "evening";
+  const h = ((Math.floor(hour) % 24) + 24) % 24;
+  if (h >= 5 && h < 12) return "morning";
+  if (h >= 12 && h < 17) return "afternoon";
+  if (h >= 17 && h < 23) return "evening";
+  return "night";
 }
 
 export interface ExpiringCounts { offers: number; giftCards: number; coupons: number; total: number }

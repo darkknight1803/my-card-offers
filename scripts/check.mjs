@@ -636,11 +636,12 @@ check("bank-wide SBI offer applies to SBI Card credit",
 
 // --- reference dashboard: greeting, expiring counts, savings, honesty -----
 {
-  check("greeting: morning/afternoon/evening boundaries",
+  check("greeting: morning/afternoon/evening/night local-hour boundaries",
     dashboard.greetingPeriod(5) === "morning" && dashboard.greetingPeriod(11) === "morning"
     && dashboard.greetingPeriod(12) === "afternoon" && dashboard.greetingPeriod(16) === "afternoon"
-    && dashboard.greetingPeriod(17) === "evening" && dashboard.greetingPeriod(23) === "evening"
-    && dashboard.greetingPeriod(0) === "evening");
+    && dashboard.greetingPeriod(17) === "evening" && dashboard.greetingPeriod(22) === "evening"
+    && dashboard.greetingPeriod(23) === "night" && dashboard.greetingPeriod(0) === "night"
+    && dashboard.greetingPeriod(3) === "night" && dashboard.greetingPeriod(4) === "night");
   const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const counts = dashboard.expiringSoonCounts(
@@ -1511,6 +1512,43 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("safari: backdrop prefix + dvh/color-mix/has fallbacks + overflow guard",
     css.includes("-webkit-backdrop-filter") && css.includes("@supports not (height: 100dvh)")
     && css.includes("overflow-x: clip"));
+}
+
+
+// --- live-verified minors: banner date, merchant dedupe, expired note ----
+{
+  const latest = cat.latestCatalogueVerifiedOn();
+  check("banner date: latest lastVerified computed from catalogue",
+    latest === [...cat.CATALOGUE].map((o) => o.lastVerified).sort().at(-1)
+    && latest >= cat.CATALOGUE_VERIFIED_ON
+    && cat.latestCatalogueVerifiedOn([{ lastVerified: "2026-12-18" }, { lastVerified: "2027-01-05" }, { lastVerified: "" }]) === "2027-01-05"
+    && cat.latestCatalogueVerifiedOn([]) === cat.CATALOGUE_VERIFIED_ON);
+  const appSrc = readFileSync(join(root, "src/App.tsx"), "utf8");
+  check("banner date: offers header uses dynamic date, no stale constant in UI",
+    appSrc.includes('ctx.t("offersBannerVerified").replace("{date}", fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue)))')
+    && !appSrc.includes("CATALOGUE_VERIFIED_ON")
+    && appSrc.includes("offersBannerVerified:") && appSrc.includes("सत्यापित असली ऑफ़र"));
+  check("expired note: banner text follows Show expired toggle (en+hi)",
+    appSrc.includes('showExpired ? ctx.t("expiredShownNote") : ctx.t("expiredHiddenNote")')
+    && appSrc.includes('expiredHiddenNote: "Expired offers are hidden."')
+    && appSrc.includes("समाप्त ऑफ़र छिपे हैं")
+    && appSrc.includes('ctx.t("showExpired")'));
+  const merchantOpts = offerFilters.merchantFilterOptions(cat.CATALOGUE);
+  check("merchant filter: Ixigo/ixigo deduped to one option",
+    merchantOpts.filter((m) => m.toLowerCase() === "ixigo").length === 1
+    && merchantOpts.includes("ixigo")
+    && new Set(merchantOpts.map((m) => offerFilters.normalizeMerchantName(m))).size === merchantOpts.length
+    && !cat.CATALOGUE.some((o) => o.merchant === "Ixigo"));
+  check("merchant filter: case-variant synthetic rows collapse + filter matches both",
+    JSON.stringify(offerFilters.merchantFilterOptions([{ merchant: "Ixigo" }, { merchant: "ixigo" }, { merchant: "Amazon" }])) === JSON.stringify(["Amazon", "ixigo"])
+    && offerFilters.filterCatalogueOffers(
+      [{ ...cat.CATALOGUE[0], id: "t1", merchant: "Ixigo" }, { ...cat.CATALOGUE[0], id: "t2", merchant: "ixigo" }],
+      { merchant: "IXIGO" }, [], "2026-12-18").length === 2);
+  check("greeting: night label wired en+hi, local time used",
+    appSrc.includes('night: "goodNight"') && appSrc.includes('goodNight: "Good Night"')
+    && appSrc.includes('goodNight: "शुभ रात्रि"')
+    && appSrc.includes("greetingPeriod(new Date().getHours())")
+    && !appSrc.includes("getUTCHours"));
 }
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }

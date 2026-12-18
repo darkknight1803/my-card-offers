@@ -42,7 +42,7 @@ import {
 import type { User as CloudUser } from "@supabase/supabase-js";
 import { CARD_CATALOG, CATALOG_BANKS, CATALOG_BRANDS, STARTER_CARDS, brandOf, searchCatalog, type CatalogCard } from "./data/cardCatalog";
 import {
-  CATALOGUE, CATALOGUE_VERIFIED_ON, catalogueMatchesCard, isCatalogueLive, offerVerificationStatus,
+  CATALOGUE, catalogueMatchesCard, latestCatalogueVerifiedOn, isCatalogueLive, offerVerificationStatus,
   type CatalogueOffer, type VerificationStatus,
 } from "./data/catalogue";
 import {
@@ -50,7 +50,7 @@ import {
   rankPaymentOptions, type FinderOption, type PaymentMethodKind,
 } from "./lib/finder";
 import { buildInsights } from "./lib/insights";
-import { filterCatalogueOffers } from "./lib/offerFilters";
+import { filterCatalogueOffers, merchantFilterOptions } from "./lib/offerFilters";
 import {
   RESEARCH_CAPABILITIES, SOURCE_DIRECTORY, candidateToAdminOffer, emptyResearchState,
   nextRunISO, normaliseCandidate, normaliseResearchState, qualityAudit, researchStats,
@@ -156,7 +156,7 @@ const STR: Record<string, Record<string, string>> = {
     bestValue: "BEST VALUE", guaranteed: "Guaranteed", estimated: "Estimated",
     notVerified: "Not Verified", verified: "Verified", active: "Active", inactive: "Inactive",
     searchCards: "Search your cards…",
-    goodMorning: "Good Morning", goodAfternoon: "Good Afternoon", goodEvening: "Good Evening",
+    goodMorning: "Good Morning", goodAfternoon: "Good Afternoon", goodEvening: "Good Evening", goodNight: "Good Night",
     findMyBestCard: "Find My Best Card", addNewCard: "Add New Card",
     saveMore: "Save More.", spendSmarter: "Spend Smarter.",
     brandTagline: "Know Your Cards. Maximise Your Savings.",
@@ -239,6 +239,12 @@ const STR: Record<string, Record<string, string>> = {
     researchNextRun: "Next scheduled run", researchHistory: "Research history",
     researchEvidence: "Source evidence", researchApprove: "Approve & publish",
     researchReject: "Reject", researchPausedNote: "Scheduled research is paused on this device.",
+    offersBannerVerified: "Real offers verified on official bank/network/merchant pages on {date} (bundled catalogue).",
+    offersBannerSupabase: "Real offers verified on official bank/network/merchant pages — loaded from the Supabase catalogue published by the admin.",
+    offersBannerCurated: "This is a curated catalogue, not a live bank feed — always re-check the official page before paying.",
+    expiredHiddenNote: "Expired offers are hidden.",
+    expiredShownNote: "Expired offers are shown below — untick Show expired to hide them again.",
+    showExpired: "Show expired",
   },
   hi: {
     home: "होम", cards: "कार्ड", offers: "ऑफ़र", wallet: "वॉलेट", profile: "प्रोफ़ाइल",
@@ -273,7 +279,7 @@ const STR: Record<string, Record<string, string>> = {
     bestValue: "सर्वश्रेष्ठ मूल्य", guaranteed: "निश्चित", estimated: "अनुमानित",
     notVerified: "असत्यापित", verified: "सत्यापित", active: "सक्रिय", inactive: "निष्क्रिय",
     searchCards: "अपने कार्ड खोजें…",
-    goodMorning: "शुभ प्रभात", goodAfternoon: "शुभ दोपहर", goodEvening: "शुभ संध्या",
+    goodMorning: "शुभ प्रभात", goodAfternoon: "शुभ दोपहर", goodEvening: "शुभ संध्या", goodNight: "शुभ रात्रि",
     findMyBestCard: "मेरा सर्वश्रेष्ठ कार्ड खोजें", addNewCard: "नया कार्ड जोड़ें",
     saveMore: "ज़्यादा बचाएं।", spendSmarter: "समझदारी से खर्च करें।",
     brandTagline: "अपने कार्ड जानें। अपनी बचत बढ़ाएं।",
@@ -356,6 +362,12 @@ const STR: Record<string, Record<string, string>> = {
     researchNextRun: "अगला निर्धारित रन", researchHistory: "रिसर्च इतिहास",
     researchEvidence: "स्रोत प्रमाण", researchApprove: "स्वीकृत करें और प्रकाशित करें",
     researchReject: "अस्वीकार करें", researchPausedNote: "इस डिवाइस पर निर्धारित रिसर्च रुकी हुई है।",
+    offersBannerVerified: "आधिकारिक बैंक/नेटवर्क/मर्चेंट पेजों पर {date} को सत्यापित असली ऑफ़र (बंडल कैटलॉग)।",
+    offersBannerSupabase: "आधिकारिक बैंक/नेटवर्क/मर्चेंट पेजों पर सत्यापित असली ऑफ़र — एडमिन द्वारा प्रकाशित Supabase कैटलॉग से लोड किए गए।",
+    offersBannerCurated: "यह एक क्यूरेटेड कैटलॉग है, लाइव बैंक फ़ीड नहीं — भुगतान से पहले हमेशा आधिकारिक पेज दोबारा जांचें।",
+    expiredHiddenNote: "समाप्त ऑफ़र छिपे हैं।",
+    expiredShownNote: "समाप्त ऑफ़र नीचे दिखाए जा रहे हैं — उन्हें फिर छिपाने के लिए समाप्त दिखाएं बंद करें।",
+    showExpired: "समाप्त दिखाएं",
   },
 };
 const cardCls = "glass-card rounded-[var(--radius)] bg-[var(--surface)] shadow-[var(--shadow-card)] border border-[var(--border)]";
@@ -1879,7 +1891,7 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
   const expText = expParts.length > 1
     ? `${expParts.slice(0, -1).join(", ")} ${ctx.t("andWord")} ${expParts[expParts.length - 1]}`
     : expParts[0] ?? "";
-  const greetKey = { morning: "goodMorning", afternoon: "goodAfternoon", evening: "goodEvening" }[greetingPeriod(new Date().getHours())];
+  const greetKey = { morning: "goodMorning", afternoon: "goodAfternoon", evening: "goodEvening", night: "goodNight" }[greetingPeriod(new Date().getHours())]; // local device time, not UTC
   const firstName = (ctx.settings.user?.name || "").trim().split(/\s+/)[0] || "";
   const walletStack = orderedCards(ctx.cards.filter((c) => !c.data.archived), ctx).slice(0, 3);
 
@@ -1977,7 +1989,7 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
           <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><Sparkles size={18} className="text-[var(--accent)]" /> Start with your real cards</h2>
           <p className="mt-1 text-sm text-[var(--dim)]">
             Add a card (last 4 digits only) and we'll match it against {liveCatalogue.length} live verified offers
-            from {new Set(ctx.allCatalogue.map((o) => o.issuer)).size} banks & networks — checked on official pages on {fmtDate(CATALOGUE_VERIFIED_ON)}.
+            from {new Set(ctx.allCatalogue.map((o) => o.issuer)).size} banks & networks — checked on official pages on {fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue))}.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> Add my card</button>
@@ -3654,7 +3666,7 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
         );
       })}
       {matched.length === 0 && (
-        <p className="text-sm text-[var(--dim)]">No live catalogue offers match this card/bank/network right now. The catalogue was verified on {fmtDate(CATALOGUE_VERIFIED_ON)} — suggest an offer from the Offers tab if you spot one.</p>
+        <p className="text-sm text-[var(--dim)]">No live catalogue offers match this card/bank/network right now. The catalogue was verified on {fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue))} — suggest an offer from the Offers tab if you spot one.</p>
       )}
       <div>
         <p className="mb-2 font-bold text-[var(--text)]">Your saved offers linked to this card ({linked.length})</p>
@@ -3708,7 +3720,7 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
   }, [ctx.offersPreset.nonce]);
 
   const issuers = [...new Set(ctx.allCatalogue.map((o) => o.issuer))];
-  const merchants = [...new Set(ctx.allCatalogue.map((o) => o.merchant))].sort();
+  const merchants = merchantFilterOptions(ctx.allCatalogue);
   const networks = [...new Set(ctx.allCatalogue.flatMap((o) => o.matchNetworks))].sort();
   const discover = useMemo(() => filterCatalogueOffers(ctx.allCatalogue, {
     query, issuer: fIssuer, category: fCategory, merchant: fMerchant,
@@ -3775,11 +3787,11 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
       {tab === "discover" && (
         <p className="rounded-2xl bg-[var(--surface2)] px-4 py-3 text-sm text-[var(--text)]">
           <BadgeCheck size={16} className="mr-1 inline text-[var(--good)]" />
-          Real offers verified on official bank/network/merchant pages
           {ctx.catalogueSource === "supabase"
-            ? <> — loaded from the <strong>Supabase catalogue</strong> published by the admin</>
-            : <> on <strong>{fmtDate(CATALOGUE_VERIFIED_ON)}</strong> (bundled catalogue)</>}.
-          This is a curated catalogue, not a live bank feed — always re-check the official page before paying. Expired offers are hidden.
+            ? ctx.t("offersBannerSupabase")
+            : ctx.t("offersBannerVerified").replace("{date}", fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue)))}{" "}
+          {ctx.t("offersBannerCurated")}{" "}
+          {showExpired ? ctx.t("expiredShownNote") : ctx.t("expiredHiddenNote")}
         </p>
       )}
 
@@ -3869,7 +3881,7 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
             </label>
             <label className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
               <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={showExpired} onChange={(e) => setShowExpired(e.target.checked)} />
-              Show expired
+              {ctx.t("showExpired")}
             </label>
             <button type="button" className={btnGhost} onClick={ctx.openSuggest}><Plus size={15} /> {ctx.t("suggestOffer")}</button>
           </div>
@@ -5046,7 +5058,7 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
         <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><Landmark size={18} className="text-[var(--accent)]" /> Verified offer sources</h2>
         <p className="mt-1 text-sm text-[var(--dim)]">
           No bank account is connected and nothing is auto-fetched. The catalogue holds {ctx.allCatalogue.length} offers
-          ({ctx.catalogueSource === "supabase" ? "from Supabase" : `bundled, verified ${fmtDate(CATALOGUE_VERIFIED_ON)}`};
+          ({ctx.catalogueSource === "supabase" ? "from Supabase" : `bundled, verified ${fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue))}`};
           {" "}{ctx.allCatalogue.filter((o) => isCatalogueLive(o)).length} currently live).
         </p>
         <div className="divide-y divide-[var(--border)]">
@@ -5173,7 +5185,7 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
         <Sheet title="Help & FAQ" onClose={() => setPanel(null)}>
           {[
             ["Do you store my full card number?", "Never. Only the last 4 digits, so you can recognise the card. No CVV, no card PIN."],
-            ["Are the offers real?", `Yes — each catalogue offer was verified on an official bank/network/merchant page on ${fmtDate(CATALOGUE_VERIFIED_ON)}, with the source link on the offer. Banks can change offers, so re-check the official page before paying.`],
+            ["Are the offers real?", `Yes — each catalogue offer was verified on an official bank/network/merchant page on ${fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue))}, with the source link on the offer. Banks can change offers, so re-check the official page before paying.`],
             ["Is my bank connected?", "No. There is no bank login or auto-fetch. Add your cards (last-4 only) and matching verified offers are picked out by bank/network."],
             ["How does 'Best card' work?", "It ranks your saved offers, verified offers matching your cards, and each card's everyday rewards %, applying min-spend and caps. EMI-only and 'up to' offers are labelled."],
             ["Where is my data?", "In this browser's local storage, and — if you sign in with Supabase — synced to your private rows there (row-level security). Export a JSON backup from Profile → Your data to move devices."],
@@ -5207,7 +5219,7 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
           <div className="space-y-3 text-sm leading-relaxed text-[var(--dim)]">
             {panel === "about" && <>
               <p>My Card Offers keeps your debit and credit card offers, gift cards and coupons in one place, reminds you before they expire, and tracks how much you save. Version 2.1.</p>
-              <p>Real offers are a curated catalogue verified on official pages on {fmtDate(CATALOGUE_VERIFIED_ON)} — not a live bank feed. Wallet data stays on this device unless you sign in with Supabase, in which case it syncs to your private account rows.</p>
+              <p>Real offers are a curated catalogue verified on official pages on {fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue))} — not a live bank feed. Wallet data stays on this device unless you sign in with Supabase, in which case it syncs to your private account rows.</p>
             </>}
             {panel === "privacy" && <>
               <p>Your wallet data belongs to you. In guest/local mode it stays in this browser; with Supabase sign-in it syncs to your private rows protected by row-level security. Card numbers are never collected — only last 4 digits, never CVV or card PIN. Gift card codes stay hidden until you reveal them, and are never shared by the Share button.</p>
@@ -5255,7 +5267,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
   const supabaseConfigured = isSupabaseConfigured;
   const slides = [
     { icon: <LayoutGrid size={44} />, title: "Every offer, one wallet", body: "Debit and credit card offers, gift cards and coupons — together at last, instead of scattered across bank apps and screenshots." },
-    { icon: <BadgeCheck size={44} />, title: "Real, verified offers", body: `Offers from HDFC, SBI Card, ICICI, Axis, Kotak, Amex and RuPay, checked on official pages on ${fmtDate(CATALOGUE_VERIFIED_ON)} — with source links, never invented.` },
+    { icon: <BadgeCheck size={44} />, title: "Real, verified offers", body: `Offers from HDFC, SBI Card, ICICI, Axis, Kotak, Amex and RuPay, checked on official pages on ${fmtDate(latestCatalogueVerifiedOn())} — with source links, never invented.` },
     { icon: <Sparkles size={44} />, title: "Always pay with the best card", body: "Pick a category and amount; we rank your offers and card reward rates, respecting min-spend and caps." },
   ];
   if (step < 3) {

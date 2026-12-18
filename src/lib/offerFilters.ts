@@ -24,6 +24,35 @@ export interface OfferFilterState {
 
 export interface FilterCard { data: Record<string, any> }
 
+/** Case/punctuation-insensitive merchant key ("Ixigo" === "ixigo"). */
+export function normalizeMerchantName(name: string): string {
+  return String(name ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+
+/**
+ * Merchant filter options with case-variant duplicates removed
+ * (e.g. catalogue rows "Ixigo" + "ixigo" collapse to one "ixigo").
+ * Display name = most frequent variant; ties prefer the all-lowercase
+ * brand styling, then alphabetical, so the result is deterministic.
+ */
+export function merchantFilterOptions(offers: readonly { merchant: string }[]): string[] {
+  const groups = new Map<string, Map<string, number>>();
+  for (const o of offers ?? []) {
+    const name = String(o.merchant ?? "").trim();
+    if (!name) continue;
+    const key = normalizeMerchantName(name);
+    if (!groups.has(key)) groups.set(key, new Map());
+    const variants = groups.get(key)!;
+    variants.set(name, (variants.get(name) ?? 0) + 1);
+  }
+  return [...groups.values()].map((variants) =>
+    [...variants.entries()].sort((a, b) =>
+      b[1] - a[1]
+      || Number(a[0] !== a[0].toLowerCase()) - Number(b[0] !== b[0].toLowerCase())
+      || a[0].localeCompare(b[0]))[0]![0],
+  ).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+}
+
 export function filterCatalogueOffers(
   offers: CatalogueOffer[],
   f: OfferFilterState,
@@ -35,7 +64,7 @@ export function filterCatalogueOffers(
     if (!f.showExpired && !isCatalogueLive(o, today)) return false;
     if (f.issuer && f.issuer !== "all" && o.issuer !== f.issuer) return false;
     if (f.category && f.category !== "all" && o.category !== f.category) return false;
-    if (f.merchant && f.merchant !== "all" && o.merchant !== f.merchant) return false;
+    if (f.merchant && f.merchant !== "all" && normalizeMerchantName(o.merchant) !== normalizeMerchantName(f.merchant)) return false;
     if (f.sourceType && f.sourceType !== "all" && o.sourceType !== f.sourceType) return false;
     if (f.network && f.network !== "all") {
       // Empty matchNetworks = network not restricted, so it passes.
