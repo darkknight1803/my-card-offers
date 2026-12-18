@@ -20,6 +20,11 @@ const MonthlyLine = lazy(() => import("./components/Charts").then((m) => ({ defa
 const CategoryPie = lazy(() => import("./components/Charts").then((m) => ({ default: m.CategoryPie })));
 const MerchantBar = lazy(() => import("./components/Charts").then((m) => ({ default: m.MerchantBar })));
 const ChartFallback = () => <div className="skeleton h-[200px] rounded-2xl" aria-label="Loading chart" />;
+// Landing page is lazy-loaded: returning users go straight into the app
+// and never download it; new/guest visitors get it as the entry screen.
+const Landing = lazy(() => import("./components/Landing"));
+import type { LandingAction } from "./components/Landing";
+import { shouldShowLanding } from "./lib/landing";
 import {
   AlarmClock, ArrowLeftRight, BadgeCheck, Bell, BellOff, Calculator, CalendarDays, Camera, Coins,
   Check, ChevronLeft, ChevronRight, Copy, CreditCard, Download, ExternalLink,
@@ -104,6 +109,7 @@ const STR: Record<string, Record<string, string>> = {
     uploadCardPhoto: "Upload my card photo", removePhoto: "Remove photo",
     exportPng: "Export PNG", shareImage: "Share image",
     carouselView: "Carousel", stackedView: "Stacked wallet", dragToReorder: "Drag to reorder",
+    landingPage: "Landing page",
   },
   hi: {
     home: "होम", cards: "कार्ड", offers: "ऑफ़र", wallet: "वॉलेट", profile: "प्रोफ़ाइल",
@@ -123,6 +129,7 @@ const STR: Record<string, Record<string, string>> = {
     uploadCardPhoto: "मेरे कार्ड की फोटो अपलोड करें", removePhoto: "फोटो हटाएं",
     exportPng: "PNG निर्यात करें", shareImage: "छवि साझा करें",
     carouselView: "कैराउज़ल", stackedView: "स्टैक्ड वॉलेट", dragToReorder: "क्रम बदलने के लिए खींचें",
+    landingPage: "लैंडिंग पेज",
   },
 };
 const cardCls = "glass-card rounded-[var(--radius)] bg-[var(--surface)] shadow-[var(--shadow-card)] border border-[var(--border)]";
@@ -365,6 +372,7 @@ interface AppCtx {
   catalogueSource: "supabase" | "bundled";
   remoteCatalogCards: CatalogCard[];
   openReport: (offer: CatalogueOffer) => void;
+  openLanding: () => void;
   openSuggest: () => void;
   cur: string; hideBal: boolean; t: (k: string) => string;
   save: (kind: string, id: string, data: D) => void;
@@ -2623,6 +2631,10 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
             right={<button type="button" className={btnGhost} onClick={() => setShowDesignPreview(true)}>
               <Layers size={15} /> {ctx.t("cardDesignPreview")}
             </button>} />
+          <Row title={ctx.t("landingPage")} sub="Revisit the public landing page"
+            right={<button type="button" className={btnGhost} onClick={() => ctx.openLanding()}>
+              <Sparkles size={15} /> {ctx.t("landingPage")}
+            </button>} />
           <Row title="App lock (PIN)" sub={s.appLock?.enabled ? `On · auto-lock after ${s.appLock.autoLockMins} min` : "Off — local PIN, stored as a salted hash"}
             right={<Toggle label="App lock" checked={!!s.appLock?.enabled} onChange={(v) => {
               if (v && !s.appLock?.pinHash) { ctx.toast("Set a 4-digit PIN below first"); return; }
@@ -2892,15 +2904,18 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
 }
 
 /* ------------------------------------------------------------- onboarding */
-function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning }: {
+function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialStep, initialAuthMode }: {
   onStart: (name: string) => void; onLoadDemo: () => void;
   onAuth: (mode: "login" | "register", email: string, password: string, name: string, localOnly: boolean) => Promise<string | null>;
   onGoogle: () => Promise<string | null>;
   returning?: boolean;
+  /** Landing CTAs land directly on the auth/guest step. */
+  initialStep?: number;
+  initialAuthMode?: "guest" | "login" | "register";
 }) {
-  const [step, setStep] = useState(returning ? 3 : 0);
+  const [step, setStep] = useState(returning ? 3 : initialStep ?? 0);
   const [name, setName] = useState("");
-  const [authMode, setAuthMode] = useState<"guest" | "login" | "register">("guest");
+  const [authMode, setAuthMode] = useState<"guest" | "login" | "register">(initialAuthMode ?? "guest");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
@@ -3112,6 +3127,16 @@ export function App() {
   const [reportOffer, setReportOffer] = useState<CatalogueOffer | null>(null);
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [detailCardId, setDetailCardId] = useState<string | null>(null);
+  const [landingDismissed, setLandingDismissed] = useState(false);
+  const [hash, setHash] = useState(() => (typeof window !== "undefined" ? window.location.hash : ""));
+  const [pendingLandingAction, setPendingLandingAction] = useState<LandingAction | null>(null);
+  const [onboardingStart, setOnboardingStart] = useState<{ step: number; mode: "guest" | "login" | "register"; nonce: number }>(
+    { step: 0, mode: "guest", nonce: 0 });
+  useEffect(() => {
+    const onHash = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   const [session, setSession] = useState(() => api.session());
   const [cloudUser, setCloudUser] = useState<CloudUser | null>(null);
   const [cloudRole, setCloudRole] = useState<"user" | "admin">("user");
@@ -3200,6 +3225,12 @@ export function App() {
     catalogueSource: remoteOffers ? "supabase" : "bundled",
     remoteCatalogCards: remoteCards,
     openReport: (offer) => setReportOffer(offer),
+    openLanding: () => {
+      setLandingDismissed(false);
+      if (window.location.hash !== "#landing") window.location.hash = "landing";
+      setHash("#landing");
+      window.scrollTo({ top: 0 });
+    },
     openSuggest: () => setSuggestOpen(true),
     cur: settings.currency ?? "INR",
     hideBal: !!settings.hideBalances,
@@ -3437,6 +3468,46 @@ export function App() {
 
   const themeAttr = settings.theme === "dark" ? "dark" : settings.theme === "light" ? "light" : undefined;
 
+  // Landing gating (src/lib/landing.ts): new/guest visitors see the
+  // landing page first; returning users go straight into the app;
+  // #landing (Profile link / shared URL) revisits it anytime.
+  const showLanding = shouldShowLanding({
+    onboarded: !!settings.onboarded, loggedIn: !!session.loggedIn,
+    cloud: !!cloudUser, hash, dismissed: landingDismissed,
+  }) && !locked;
+  const dismissLanding = () => {
+    setLandingDismissed(true);
+    if (window.location.hash === "#landing") {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      setHash("");
+    }
+    window.scrollTo({ top: 0 });
+  };
+  const runLandingAction = (action: LandingAction) => {
+    if (action === "add") setForm({ kind: "card" });
+    else if (action === "offers") setTab("offers");
+    else if (action === "wallet") setTab("wallet");
+    else if (action === "tools") setTab("home"); // money tools live on the dashboard
+  };
+  const handleLandingAction = (action: LandingAction) => {
+    const inApp = !!cloudUser || (!!settings.onboarded && !!session.loggedIn);
+    dismissLanding();
+    if (inApp) { runLandingAction(action); return; }
+    // Guest: go through onboarding/auth first, then run the action.
+    setPendingLandingAction(action === "open" ? null : action);
+    setOnboardingStart((prev) => ({
+      step: 3, mode: action === "signin" ? "login" : "guest", nonce: prev.nonce + 1,
+    }));
+  };
+  useEffect(() => {
+    if (!pendingLandingAction) return;
+    if (cloudUser || (settings.onboarded && session.loggedIn)) {
+      runLandingAction(pendingLandingAction);
+      setPendingLandingAction(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingLandingAction, settings.onboarded, session.loggedIn, cloudUser]);
+
   if (state.isPending) {
     return (
       <div className="min-h-screen bg-[var(--bg)] p-4" data-theme={themeAttr}>
@@ -3477,9 +3548,28 @@ export function App() {
         </div>
       )}
 
-      {(!settings.onboarded || !session.loggedIn) && !cloudUser ? (
+      {showLanding ? (
+        <main>
+          <Suspense fallback={<div className="mx-auto max-w-3xl space-y-4 px-4 pt-16" aria-label="Loading">
+            <div className="skeleton mx-auto h-14 w-72 rounded-2xl" />
+            <div className="skeleton mx-auto h-52 max-w-xl rounded-[20px]" />
+          </div>}>
+            <Landing
+              offers={ctx.allCatalogue}
+              language={settings.language ?? "en"}
+              onToggleLanguage={() => ctx.patchSettings({ language: settings.language === "hi" ? "en" : "hi" })}
+              onAction={handleLandingAction}
+              returning={!!cloudUser || (!!settings.onboarded && !!session.loggedIn)}
+              userCards={ctx.cards.filter((c) => !c.data.archived).map((c) => ({
+                bank: c.data.bank, name: c.data.name, network: c.data.network, last4: c.data.last4,
+              }))}
+            />
+          </Suspense>
+        </main>
+      ) : (!settings.onboarded || !session.loggedIn) && !cloudUser ? (
         <main className="mx-auto max-w-3xl px-4 pb-10">
-          <Onboarding returning={!session.loggedIn}
+          <Onboarding key={onboardingStart.nonce} returning={!session.loggedIn}
+            initialStep={onboardingStart.step} initialAuthMode={onboardingStart.mode}
             onStart={(name) => {
               const profileId = "profile-main";
               mutate(async () => {
@@ -3645,7 +3735,7 @@ export function App() {
         </div>
       )}
 
-      {settings.onboarded && session.loggedIn && !locked && (
+      {settings.onboarded && session.loggedIn && !locked && !showLanding && (
         <>
           <button type="button" aria-label="Quick add" onClick={() => setQuickAdd(true)}
             className="btn-glow anim-fab group fixed bottom-[calc(7.25rem+env(safe-area-inset-bottom))] right-4 z-40 rounded-full p-4 transition lg:hidden">

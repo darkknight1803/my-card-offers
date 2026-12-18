@@ -29,11 +29,17 @@ transpile("src/data/cardDesigns.ts", "cardDesigns.mjs",
 transpile("src/services/supabaseMapping.ts", "supabaseMapping.mjs", (src) => src
   .replace("../data/catalogue", "./catalogue.mjs")
   .replace("../data/cardCatalog", "./cardCatalog.mjs"));
+transpile("src/lib/landing.ts", "landing.mjs", (src) => src
+  .replace("../data/catalogue", "./catalogue.mjs")
+  .replace("./logic", "./logic.mjs"));
+transpile("src/components/landingStrings.ts", "landingStrings.mjs");
 
 const cat = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
 const logic = await import(pathToFileURL(join(tmp, "logic.mjs")).href);
 const cards = await import(pathToFileURL(join(tmp, "cardCatalog.mjs")).href);
 const designs = await import(pathToFileURL(join(tmp, "cardDesigns.mjs")).href);
+const landing = await import(pathToFileURL(join(tmp, "landing.mjs")).href);
+const landingStrings = await import(pathToFileURL(join(tmp, "landingStrings.mjs")).href);
 
 let failures = 0;
 const check = (name, cond) => {
@@ -365,6 +371,64 @@ check("bank-wide SBI offer applies to SBI Card credit",
     cards.CARD_CATALOG.every((c) => designs.designForCatalogCard(c).primaryColor));
   check("IDFC extra cards keep vertical layout",
     designs.designForCatalogCard(cards.CARD_CATALOG.find((c) => c.name === "Mayura Metal")).layout === "vertical");
+}
+
+// --- landing page: gating, live counts, ticker, demo, i18n ----------------
+{
+  const gate = landing.shouldShowLanding;
+  check("landing: new guest sees landing",
+    gate({ onboarded: false, loggedIn: false, cloud: false, hash: "", dismissed: false }) === true);
+  check("landing: onboarded but logged out sees landing",
+    gate({ onboarded: true, loggedIn: false, cloud: false, hash: "", dismissed: false }) === true);
+  check("landing: returning user goes straight to app",
+    gate({ onboarded: true, loggedIn: true, cloud: false, hash: "", dismissed: false }) === false);
+  check("landing: cloud user goes straight to app",
+    gate({ onboarded: false, loggedIn: false, cloud: true, hash: "", dismissed: false }) === false);
+  check("landing: #landing revisits for returning user",
+    gate({ onboarded: true, loggedIn: true, cloud: false, hash: "#landing", dismissed: false }) === true);
+  check("landing: dismissed stays dismissed",
+    gate({ onboarded: false, loggedIn: false, cloud: false, hash: "#landing", dismissed: true }) === false);
+
+  const stats = landing.landingStats(cat.CATALOGUE, "2026-12-18");
+  const liveOn18 = cat.CATALOGUE.filter((o) => cat.isCatalogueLive(o, "2026-12-18"));
+  check("landing stats computed from live catalogue",
+    stats.liveOffers === liveOn18.length
+    && stats.issuers === new Set(liveOn18.map((o) => o.issuer)).size
+    && stats.lastVerified === "2026-12-18" && stats.categories.length >= 3);
+  check("landing stats shrink as offers expire",
+    landing.landingStats(cat.CATALOGUE, "2027-06-01").liveOffers < stats.liveOffers);
+
+  const ticker = landing.tickerOffers(cat.CATALOGUE, "2026-12-19");
+  check("ticker excludes expired offers",
+    ticker.every((o) => cat.isCatalogueLive(o, "2026-12-19"))
+    && !ticker.some((o) => o.id === "sbi-lulu-dec26"));
+  check("ticker soonest expiry first",
+    ticker[0].validTill <= ticker[ticker.length - 1].validTill || ticker[ticker.length - 1].validTill === null);
+
+  const chips = landing.landingBankChips(cat.CATALOGUE, "2026-12-18");
+  check("hero bank chips all have live offers",
+    chips.length >= 3 && chips.every((c) => landing.offersForIssuer(cat.CATALOGUE, c, "2026-12-18").length > 0));
+
+  const demo = landing.bestCardDemo(cat.CATALOGUE, "Shopping", 4999, [], "2026-12-18");
+  check("best-card demo is labelled example without user cards",
+    demo.example === true && demo.rows.length > 0 && demo.rows[0].saving >= demo.rows[demo.rows.length - 1].saving);
+  const real = landing.bestCardDemo(cat.CATALOGUE, "Shopping", 4999,
+    [{ bank: "HDFC Bank", name: "Regalia Gold", network: "Visa", last4: "4821" }], "2026-12-18");
+  check("best-card demo ranks user's own card when present",
+    real.example === false && real.rows.length === 1 && real.rows[0].label.includes("4821"));
+
+  const enKeys = Object.keys(landingStrings.LANDING_STR.en).sort();
+  const hiKeys = Object.keys(landingStrings.LANDING_STR.hi).sort();
+  check("landing Hindi/English keys match", JSON.stringify(enKeys) === JSON.stringify(hiKeys));
+  check("landing copy has no hard-coded offer/bank counts",
+    !Object.values(landingStrings.LANDING_STR.en).some((v) => /\b\d+\s+(live\s+)?(verified\s+)?offers\b|\b\d+\s+banks\b/i.test(v)));
+  const landingSrc = readFileSync(join(root, "src/components/Landing.tsx"), "utf8");
+  check("landing component uses live stats, not literals",
+    landingSrc.includes("landingStats") && landingSrc.includes("tickerOffers")
+    && !/\b29 live\b|\b14 banks\b/.test(landingSrc));
+  const appSrc = readFileSync(join(root, "src/App.tsx"), "utf8");
+  check("app gates landing via shouldShowLanding + lazy chunk",
+    appSrc.includes("shouldShowLanding") && appSrc.includes('lazy(() => import("./components/Landing"))'));
 }
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
