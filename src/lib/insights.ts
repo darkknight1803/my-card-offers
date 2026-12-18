@@ -1,0 +1,184 @@
+// Card Intelligence (Phase 3) — pure insight generation from REAL data
+// only: the user's cards/wallet/saved offers + the verified catalogue.
+// Nothing is invented: every number in an insight comes from a record or
+// a catalogue offer, and reference-spend maths is labelled with the exact
+// amount used. Points-expiry insights appear only when the user actually
+// entered a points expiry date on the card.
+
+import {
+  catalogueMatchesCard, isCatalogueLive, localTodayISO,
+  type CatalogueOffer,
+} from "../data/catalogue";
+import { daysLeft } from "./logic";
+import { rankPaymentOptions, type FinderRec } from "./finder";
+
+export type InsightKind =
+  | "unused-matched" | "offer-expiring" | "gift-expiring" | "coupon-expiring"
+  | "points-expiring" | "category-offer" | "better-card" | "fee-waiver";
+
+export interface Insight {
+  id: string;
+  kind: InsightKind;
+  title: string;
+  body: string;
+  actionLabel: string;
+  /** App navigation target (NavTarget in App.tsx). */
+  target: string;
+  /** Higher = more urgent. */
+  priority: number;
+}
+
+export interface InsightsInput {
+  cards: FinderRec[];
+  savedOffers: FinderRec[];
+  wallet: FinderRec[];
+  catalogue: CatalogueOffer[];
+  /** Category the user cares about (favourite/default), if set. */
+  focusCategory?: string;
+  today?: string;
+}
+
+const num = (v: any) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const inr = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
+const cardLabel = (d: Record<string, any>) => [d.bank, d.name].filter(Boolean).join(" ") || "Card";
+const cardPoints = (d: Record<string, any>) => num(d.rewardPoints ?? d.points);
+const isActiveCard = (c: FinderRec) => !c.deletedAt && !c.data.archived && !c.data.inactive;
+const when = (d: number) => (d === 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`);
+
+/** Reference spend for better-card comparisons — always stated in copy. */
+export const INSIGHT_REFERENCE_SPEND = 2000;
+
+export function buildInsights(input: InsightsInput): Insight[] {
+  const today = input.today ?? localTodayISO();
+  const cards = (input.cards ?? []).filter(isActiveCard);
+  const saved = (input.savedOffers ?? []).filter((r) => r && !r.deletedAt);
+  const wallet = (input.wallet ?? []).filter((r) => r && !r.deletedAt);
+  const live = (input.catalogue ?? []).filter((o) => isCatalogueLive(o, today));
+  const matched = live.filter((o) => cards.some((c) => catalogueMatchesCard(o, c.data)));
+  const out: Insight[] = [];
+
+  // 1) Matched verified offers the user hasn't saved yet ("unused").
+  const savedCatalogueIds = new Set(saved.map((r) => r.data.catalogueId).filter(Boolean));
+  const unused = matched.filter((o) => !savedCatalogueIds.has(o.id));
+  if (cards.length > 0 && unused.length > 0) {
+    const merchants = [...new Set(unused.map((o) => o.merchant))].slice(0, 3).join(", ");
+    out.push({
+      id: "unused-matched", kind: "unused-matched", priority: 40,
+      title: `${unused.length} verified offer${unused.length === 1 ? "" : "s"} match your cards`,
+      body: `Live right now at ${merchants}${unused.length > 3 ? " and more" : ""} — matched to cards you already hold, but not saved to My Offers yet.`,
+      actionLabel: "See matched offers", target: "allOffers",
+    });
+  }
+
+  // 2) Matched offers expiring within 7 days (soonest first, max 2).
+  const expiringOffers = matched
+    .filter((o) => o.validTill && daysLeft(o.validTill, today) >= 0 && daysLeft(o.validTill, today) <= 7)
+    .sort((a, b) => daysLeft(a.validTill!, today) - daysLeft(b.validTill!, today))
+    .slice(0, 2);
+  for (const o of expiringOffers) {
+    const d = daysLeft(o.validTill!, today);
+    const holders = cards.filter((c) => catalogueMatchesCard(o, c.data)).map((c) => cardLabel(c.data));
+    out.push({
+      id: `offer-expiring-${o.id}`, kind: "offer-expiring", priority: 90 - d,
+      title: `${o.merchant} offer ends ${when(d)}`,
+      body: `${o.title} — works with your ${holders[0] ?? "card"}${holders.length > 1 ? ` (+${holders.length - 1} more)` : ""}. Valid till ${o.validTill}.`,
+      actionLabel: "View offer", target: "allOffers",
+    });
+  }
+
+  // 3) Gift cards / coupons with balance expiring within 30 days.
+  for (const r of wallet) {
+    const d = r.data;
+    const balance = num(d.balance);
+    if (balance <= 0 || d.status === "used" || d.status === "expired" || !d.expiry) continue;
+    const left = daysLeft(d.expiry, today);
+    if (left < 0 || left > 30) continue;
+    const isGift = d.kind2 === "gift";
+    out.push({
+      id: `${isGift ? "gift" : "coupon"}-expiring-${r.id}`,
+      kind: isGift ? "gift-expiring" : "coupon-expiring",
+      priority: 85 - Math.min(left, 30),
+      title: `${inr(balance)} on your ${d.brand ?? "wallet"} ${isGift ? "gift card" : "coupon"} expires ${when(left)}`,
+      body: `Use it before ${d.expiry} or the balance is lost.`,
+      actionLabel: isGift ? "Open gift wallet" : "Open coupons",
+      target: isGift ? "gift" : "coupons",
+    });
+  }
+
+  // 4) Points expiring — ONLY when the user entered a points expiry date.
+  for (const c of cards) {
+    const expiry = c.data.pointsExpiry ?? c.data.pointsExpiryDate;
+    const points = cardPoints(c.data);
+    if (!expiry || points <= 0) continue;
+    const left = daysLeft(String(expiry), today);
+    if (left < 0 || left > 60) continue;
+    const rate = num(c.data.rewardRate);
+    out.push({
+      id: `points-expiring-${c.id}`, kind: "points-expiring", priority: 80 - Math.min(left, 60) / 2,
+      title: `${points.toLocaleString("en-IN")} points on ${cardLabel(c.data)} expire ${when(left)}`,
+      body: rate > 0
+        ? `Worth about ${inr(points * rate)} at your entered ₹${rate}/point. Redeem before ${expiry}.`
+        : `Redeem before ${expiry} — add a value-per-point on the card to see what they're worth.`,
+      actionLabel: "Reward points", target: "points",
+    });
+  }
+
+  // 5) A live matched offer in the user's focus category.
+  const focus = (input.focusCategory ?? "").trim();
+  if (focus) {
+    const inFocus = matched
+      .filter((o) => o.category.toLowerCase() === focus.toLowerCase())
+      .sort((a, b) => num(b.maxBenefit) - num(a.maxBenefit))[0];
+    if (inFocus) {
+      out.push({
+        id: `category-offer-${inFocus.id}`, kind: "category-offer", priority: 50,
+        title: `${focus}: ${inFocus.merchant} — ${inFocus.title}`,
+        body: `A verified ${focus} offer that matches your cards${inFocus.validTill ? `, valid till ${inFocus.validTill}` : ""}.`,
+        actionLabel: "See offer", target: "allOffers",
+      });
+    }
+  }
+
+  // 6) Better card for a category, via the finder engine at a stated
+  //    reference spend. Only when two of the user's cards genuinely differ.
+  if (cards.length >= 2) {
+    const categories = [...new Set(matched.map((o) => o.category))];
+    let best: { category: string; winner: string; runner: string; diff: number; saving: number } | null = null;
+    for (const category of categories) {
+      const options = rankPaymentOptions(
+        { amount: INSIGHT_REFERENCE_SPEND, category },
+        cards, live, [], { today, stackCoupon: false },
+      ).filter((o) => o.kind === "card" && o.eligible);
+      const [first, second] = options;
+      if (!first || !second) continue;
+      const diff = first.netSavings - second.netSavings;
+      if (diff > 0 && first.netSavings > 0 && (!best || diff > best.diff)) {
+        best = { category, winner: first.label, runner: second.label, diff, saving: first.netSavings };
+      }
+    }
+    if (best) {
+      out.push({
+        id: `better-card-${best.category}`, kind: "better-card", priority: 60,
+        title: `For ${best.category}, your ${best.winner} wins`,
+        body: `On a ${inr(INSIGHT_REFERENCE_SPEND)} ${best.category} purchase it saves ${inr(best.saving)} — ${inr(best.diff)} more than your ${best.runner}, using live verified offers and your entered reward rates.`,
+        actionLabel: "Try the finder", target: "finder",
+      });
+    }
+  }
+
+  // 7) Fee-waiver progress (only from user-entered target/spent).
+  for (const c of cards) {
+    const target = num(c.data.feeWaiverTarget);
+    const spent = num(c.data.feeWaiverSpent);
+    if (target <= 0 || spent >= target) continue;
+    const fee = num(c.data.annualFee);
+    out.push({
+      id: `fee-waiver-${c.id}`, kind: "fee-waiver", priority: 30,
+      title: `${inr(target - spent)} more on ${cardLabel(c.data)} waives its annual fee`,
+      body: `You've entered ${inr(spent)} of the ${inr(target)} waiver target${fee > 0 ? ` for the ${inr(fee)} fee` : ""}.`,
+      actionLabel: "View card", target: "cards",
+    });
+  }
+
+  return out.sort((a, b) => b.priority - a.priority).slice(0, 6);
+}

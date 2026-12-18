@@ -31,6 +31,7 @@ import {
   GripVertical, ImagePlus, Layers, Pin, Plus, RefreshCw, ScanBarcode, Search, Settings, Share2, ShieldCheck, ShoppingBag, Sparkles,
   Star, Sun, Ticket, Trash2, TrendingUp, Upload, User, Wallet, WifiOff, X,
   ArrowRight, BarChart3, Crown, Flame, Receipt, Users, Zap,
+  ArrowDown, ArrowUp, ChevronDown, Command, SlidersHorizontal,
 } from "lucide-react";
 import { api, validateBackup } from "./services/api";
 import {
@@ -44,7 +45,19 @@ import {
   CATALOGUE, CATALOGUE_VERIFIED_ON, catalogueMatchesCard, isCatalogueLive, offerVerificationStatus,
   type CatalogueOffer, type VerificationStatus,
 } from "./data/catalogue";
-import { giftMetrics, maskCode, rankPaymentOptions, type FinderOption } from "./lib/finder";
+import {
+  SMART_CATEGORIES, bestByCategory, compareWinner, giftMetrics, maskCode,
+  rankPaymentOptions, type FinderOption, type PaymentMethodKind,
+} from "./lib/finder";
+import { buildInsights } from "./lib/insights";
+import { savingsJourney } from "./lib/savingsJourney";
+import { buildSearchIndex, searchIndex, searchSuggestions } from "./lib/searchIndex";
+import {
+  WIDGET_IDS, filterPaletteActions, moveWidget, normalisePersonalisation,
+  personalisationPatch, pushRecentSearch, recordMerchantSearch, toggleFavourite,
+  toggleWidgetHidden, topMerchants, type Personalisation, type WidgetId,
+} from "./lib/prefs";
+import { keyActionFeedback, setFeedbackPrefs } from "./lib/feedback";
 import { expiringSoonCounts, greetingPeriod, merchantInitial, savingsSeries, shouldShowIntro } from "./lib/dashboard";
 import { CardVisual, FlippableCardVisual } from "./components/CardVisual";
 import {
@@ -142,7 +155,7 @@ const STR: Record<string, Record<string, string>> = {
     familyProfiles: "Family Profiles", helpSupport: "Help & Support",
     activeCardsSub: "Active Cards", greatDealsSub: "Great Deals", acrossCardsSub: "Across {n} Cards",
     pointsSub: "Points", thisYearSub: "This Year", addCardSub: "Add a card to start",
-    matchOffersSub: "Add a card to match offers", addGiftSub: "Add a gift card",
+    matchOffersSub: "Add a card for offers", addGiftSub: "Add a gift card",
     trackPointsSub: "Add points to track", logSavingSub: "Log your first saving",
     myWalletPanel: "My Wallet", savingsOverview: "Savings Overview", recommendedOffer: "Recommended Offer",
     viewAll: "View All", viewDeal: "View Deal", viewDetails: "View Details", shopNow: "Shop Now",
@@ -161,6 +174,47 @@ const STR: Record<string, Record<string, string>> = {
     addGiftCardTool: "Add Gift Card", rewardPointsCalc: "Reward Points Calculator",
     introAnimation: "Intro animation", whichCardToday: "Which card should I use today?",
     milestoneSaved: "Milestone — over {amount} saved with your cards",
+    heroLine1: "Your Cards. Your Benefits. Your Money.",
+    heroLine2: "Every card has hidden benefits. Discover yours.",
+    cardIntelligence: "Card Intelligence",
+    insightsEmpty: "No insights yet. Add a card, gift card or points balance and real, data-backed insights will appear here.",
+    commandCentre: "Command Centre", customise: "Customise", doneCustomising: "Done",
+    widgetCards: "Cards", widgetCreditLimits: "Credit limits (entered by you)",
+    widgetPoints: "Reward points", widgetGiftBalance: "Gift balance",
+    widgetMonthlySavings: "Saved this month", widgetCashback: "Cashback earned",
+    widgetExpiries: "Upcoming expiries", widgetDiscounts: "Available discounts",
+    smartestPayment: "Find Your Smartest Payment",
+    paySmarter: "Don't just pay. Pay smarter.",
+    findBestDeal: "Find My Best Deal",
+    bestPaymentMethod: "Your Best Payment Method",
+    conditional: "Conditional", totalBenefit: "Total benefit",
+    finalEffectiveCost: "Final effective cost",
+    whatIfSpend: "What if I spend",
+    bestByCategory: "Best card by category",
+    merchantIntelligence: "Merchant Intelligence",
+    frequentlySearched: "Frequently searched",
+    iPaidWithThis: "I paid with this",
+    shareResult: "Share result",
+    savingsJourney: "My Savings Journey",
+    realisedSavings: "Realised savings",
+    potentialSavings: "Potential (not yet realised)",
+    personalisation: "Personalisation",
+    goldIntensity: "Gold intensity", goldSubtle: "Subtle", goldStandard: "Standard",
+    soundEffects: "Sound effects", hapticsLabel: "Haptics (vibration)",
+    defaultCategory: "Default purchase category",
+    favouriteMerchants: "Favourite merchants",
+    favouriteCard: "Favourite card",
+    paletteAddCard: "Add a card", paletteFinder: "Find my smartest payment",
+    paletteOffers: "Search verified offers", paletteGift: "Gift card wallet",
+    paletteCoupons: "Coupons", paletteRewards: "Reward points",
+    paletteAnalytics: "Savings analytics", paletteAddGift: "Add gift card or coupon",
+    paletteNotifications: "Reminders", paletteTheme: "Toggle theme",
+    paletteLanguage: "Switch language", paletteSettings: "Settings and personalisation",
+    recentSearches: "Recent searches", suggestionsLabel: "Suggestions",
+    searchEverything: "Search cards, banks, merchants, offers…",
+    selectedCard: "Selected card", paymentHistory: "Payment history",
+    noPaymentHistory: "No payment history recorded yet. Confirm a payment in the finder and it will appear here.",
+    copiedLabel: "Copied",
   },
   hi: {
     home: "होम", cards: "कार्ड", offers: "ऑफ़र", wallet: "वॉलेट", profile: "प्रोफ़ाइल",
@@ -203,7 +257,7 @@ const STR: Record<string, Record<string, string>> = {
     familyProfiles: "परिवार प्रोफ़ाइल", helpSupport: "सहायता और समर्थन",
     activeCardsSub: "सक्रिय कार्ड", greatDealsSub: "बेहतरीन डील", acrossCardsSub: "{n} कार्डों में",
     pointsSub: "पॉइंट्स", thisYearSub: "इस वर्ष", addCardSub: "शुरू करने के लिए कार्ड जोड़ें",
-    matchOffersSub: "ऑफ़र मैच करने के लिए कार्ड जोड़ें", addGiftSub: "गिफ्ट कार्ड जोड़ें",
+    matchOffersSub: "ऑफ़र के लिए कार्ड जोड़ें", addGiftSub: "गिफ्ट कार्ड जोड़ें",
     trackPointsSub: "ट्रैक करने के लिए पॉइंट्स जोड़ें", logSavingSub: "अपनी पहली बचत दर्ज करें",
     myWalletPanel: "मेरा वॉलेट", savingsOverview: "बचत अवलोकन", recommendedOffer: "अनुशंसित ऑफ़र",
     viewAll: "सभी देखें", viewDeal: "डील देखें", viewDetails: "विवरण देखें", shopNow: "अभी खरीदें",
@@ -222,6 +276,47 @@ const STR: Record<string, Record<string, string>> = {
     addGiftCardTool: "गिफ्ट कार्ड जोड़ें", rewardPointsCalc: "रिवॉर्ड पॉइंट्स कैलकुलेटर",
     introAnimation: "इंट्रो एनिमेशन", whichCardToday: "आज मुझे कौन सा कार्ड उपयोग करना चाहिए?",
     milestoneSaved: "मील का पत्थर — आपके कार्डों से {amount} से ज़्यादा बचत",
+    heroLine1: "आपके कार्ड। आपके लाभ। आपका पैसा।",
+    heroLine2: "हर कार्ड में छिपे लाभ हैं। अपने लाभ खोजें।",
+    cardIntelligence: "कार्ड इंटेलिजेंस",
+    insightsEmpty: "अभी कोई इनसाइट नहीं। कार्ड, गिफ्ट कार्ड या पॉइंट्स जोड़ें और असली डेटा पर आधारित इनसाइट यहाँ दिखेंगी।",
+    commandCentre: "कमांड सेंटर", customise: "कस्टमाइज़ करें", doneCustomising: "हो गया",
+    widgetCards: "कार्ड", widgetCreditLimits: "क्रेडिट लिमिट (आपके द्वारा दर्ज)",
+    widgetPoints: "रिवॉर्ड पॉइंट्स", widgetGiftBalance: "गिफ्ट बैलेंस",
+    widgetMonthlySavings: "इस महीने की बचत", widgetCashback: "अर्जित कैशबैक",
+    widgetExpiries: "आने वाली समाप्तियाँ", widgetDiscounts: "उपलब्ध छूट",
+    smartestPayment: "अपना सबसे स्मार्ट भुगतान खोजें",
+    paySmarter: "सिर्फ़ भुगतान न करें। स्मार्ट भुगतान करें।",
+    findBestDeal: "मेरी सर्वश्रेष्ठ डील खोजें",
+    bestPaymentMethod: "आपका सर्वश्रेष्ठ भुगतान तरीका",
+    conditional: "शर्तों के अधीन", totalBenefit: "कुल लाभ",
+    finalEffectiveCost: "अंतिम प्रभावी लागत",
+    whatIfSpend: "अगर मैं खर्च करूँ",
+    bestByCategory: "श्रेणी के अनुसार सर्वश्रेष्ठ कार्ड",
+    merchantIntelligence: "मर्चेंट इंटेलिजेंस",
+    frequentlySearched: "अक्सर खोजे गए",
+    iPaidWithThis: "मैंने इससे भुगतान किया",
+    shareResult: "परिणाम साझा करें",
+    savingsJourney: "मेरी बचत यात्रा",
+    realisedSavings: "वास्तविक बचत",
+    potentialSavings: "संभावित बचत (अभी वास्तविक नहीं)",
+    personalisation: "पर्सनलाइज़ेशन",
+    goldIntensity: "गोल्ड इंटेंसिटी", goldSubtle: "हल्का", goldStandard: "मानक",
+    soundEffects: "साउंड इफ़ेक्ट", hapticsLabel: "हैप्टिक्स (वाइब्रेशन)",
+    defaultCategory: "डिफ़ॉल्ट खरीद श्रेणी",
+    favouriteMerchants: "पसंदीदा मर्चेंट",
+    favouriteCard: "पसंदीदा कार्ड",
+    paletteAddCard: "कार्ड जोड़ें", paletteFinder: "मेरा सबसे स्मार्ट भुगतान खोजें",
+    paletteOffers: "सत्यापित ऑफ़र खोजें", paletteGift: "गिफ्ट कार्ड वॉलेट",
+    paletteCoupons: "कूपन", paletteRewards: "रिवॉर्ड पॉइंट्स",
+    paletteAnalytics: "बचत विश्लेषण", paletteAddGift: "गिफ्ट कार्ड या कूपन जोड़ें",
+    paletteNotifications: "रिमाइंडर", paletteTheme: "थीम बदलें",
+    paletteLanguage: "भाषा बदलें", paletteSettings: "सेटिंग्स और पर्सनलाइज़ेशन",
+    recentSearches: "हाल की खोजें", suggestionsLabel: "सुझाव",
+    searchEverything: "कार्ड, बैंक, मर्चेंट, ऑफ़र खोजें…",
+    selectedCard: "चुना गया कार्ड", paymentHistory: "भुगतान इतिहास",
+    noPaymentHistory: "अभी कोई भुगतान इतिहास दर्ज नहीं है। फ़ाइंडर में भुगतान की पुष्टि करें और वह यहाँ दिखेगा।",
+    copiedLabel: "कॉपी हो गया",
   },
 };
 const cardCls = "glass-card rounded-[var(--radius)] bg-[var(--surface)] shadow-[var(--shadow-card)] border border-[var(--border)]";
@@ -400,9 +495,15 @@ function Marquee() {
 }
 function Empty({ icon, title, sub, action }: { icon: ReactNode; title: string; sub: string; action?: ReactNode }) {
   return (
-    <div className="anim-rise empty-pool flex flex-col items-center gap-2 px-6 py-12 text-center">
-      <span className="anim-pop empty-halo rounded-full border border-[var(--gold)]/60 p-4 text-[var(--accent)]">{icon}</span>
-      <p className="font-display text-lg font-semibold text-[var(--text)]">{title}</p>
+    <div className="anim-rise empty-pool spotlight flex flex-col items-center gap-2 px-6 py-12 text-center"
+      onPointerMove={spotlightMove}>
+      <span className="empty-rings anim-pop empty-halo mt-4 rounded-full border border-[var(--gold)]/60 p-4 text-[var(--accent)]">
+        {icon}
+        <svg aria-hidden viewBox="0 0 100 24" className="pointer-events-none absolute -bottom-7 left-1/2 w-24 -translate-x-1/2">
+          <path d="M4 22 C 34 2, 66 2, 96 22" fill="none" stroke="var(--gold)" strokeWidth="1.2" opacity=".55" />
+        </svg>
+      </span>
+      <p className="font-display mt-5 text-lg font-semibold text-[var(--text)]">{title}</p>
       <p className="max-w-xs text-sm text-[var(--dim)]">{sub}</p>
       {action}
     </div>
@@ -467,6 +568,9 @@ function Codes({ code }: { code: string }) {
 /* ------------------------------------------------------------ app context */
 interface AppCtx {
   settings: D;
+  /** Phase 3 personalisation (normalised from settings, compat defaults). */
+  prefs: Personalisation;
+  patchPrefs: (patch: Partial<Personalisation>) => void;
   cards: Rec[]; offers: Rec[]; wallet: Rec[]; savings: Rec[];
   profiles: Rec[]; wishlist: Rec[]; trash: Rec[]; reminders: ReminderItem[];
   allCatalogue: CatalogueOffer[]; adminOffers: Rec[]; reports: Rec[];
@@ -500,9 +604,64 @@ interface AppCtx {
   cardName: (id: string) => string;
 }
 const copyText = async (text: string, toast: (m: string) => void, label = "Copied") => {
-  try { await navigator.clipboard.writeText(text); toast(`${label}: ${text}`); }
-  catch { toast(text); }
+  try {
+    await navigator.clipboard.writeText(text);
+    keyActionFeedback("copy"); // sound/haptics only if user enabled them
+    toast(`${label}: ${text}`);
+  } catch { toast(text); }
 };
+/** Cursor-light tracking for .spotlight panels (CSS var --mx/--my). */
+const spotlightMove = (e: React.PointerEvent<HTMLElement>) => {
+  const el = e.currentTarget;
+  const r = el.getBoundingClientRect();
+  el.style.setProperty("--mx", `${((e.clientX - r.left) / Math.max(1, r.width)) * 100}%`);
+  el.style.setProperty("--my", `${((e.clientY - r.top) / Math.max(1, r.height)) * 100}%`);
+};
+/** Subtle magnetic pull on desktop (fine pointer, motion allowed). */
+function Magnetic({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const enabled = () => typeof window !== "undefined"
+    && window.matchMedia("(hover: hover) and (pointer: fine)").matches
+    && !prefersReducedMotion();
+  return (
+    <span ref={ref} className={`magnetic inline-block ${className ?? ""}`}
+      onPointerMove={(e) => {
+        const el = ref.current;
+        if (!el || !enabled()) return;
+        const r = el.getBoundingClientRect();
+        const dx = (e.clientX - (r.left + r.width / 2)) / r.width;
+        const dy = (e.clientY - (r.top + r.height / 2)) / r.height;
+        el.dataset.mag = "on";
+        el.style.transform = `translate(${dx * 6}px, ${dy * 4}px)`;
+      }}
+      onPointerLeave={() => {
+        const el = ref.current;
+        if (!el) return;
+        delete el.dataset.mag;
+        el.style.transform = "";
+      }}>
+      {children}
+    </span>
+  );
+}
+/** Copy button with animated check confirmation. */
+function CopyButton({ text, toast, label, className, children }: {
+  text: string; toast: (m: string) => void; label: string;
+  className?: string; children?: ReactNode;
+}) {
+  const [done, setDone] = useState(false);
+  return (
+    <button type="button" aria-label={label}
+      className={`${className ?? ""} ${done ? "copy-flash" : ""}`}
+      onClick={async () => {
+        await copyText(text, toast, label);
+        setDone(true);
+        setTimeout(() => setDone(false), 1600);
+      }}>
+      {done ? <Check size={18} className="copy-done" /> : children ?? <Copy size={18} />}
+    </button>
+  );
+}
 /** Web Share API with clipboard fallback. Never shares wallet codes. */
 const shareOffer = async (
   offer: { merchant: string; title: string; code?: string; validTill?: string | null; expiry?: string | null; sourceUrl?: string },
@@ -834,10 +993,10 @@ function OfferCard({ rec, ctx, selectable, selected, onSelect, index = 0 }: {
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {d.code && (
-          <button type="button" onClick={() => copyText(d.code, ctx.toast, "Code copied")}
+          <CopyButton text={d.code} toast={ctx.toast} label="Code copied"
             className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-[var(--accent)] px-3 py-1.5 font-mono text-sm font-bold text-[var(--accent)]">
             {d.code} <Copy size={14} />
-          </button>
+          </CopyButton>
         )}
         {!used && !expired && !notStarted && (
           <button type="button" className={btnGhost} onClick={() => ctx.markOfferUsed(rec)}><Check size={15} /> Log use</button>
@@ -919,10 +1078,10 @@ function CatalogueCard({ offer, ctx, index = 0 }: { offer: CatalogueOffer; ctx: 
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {offer.code && (
-          <button type="button" onClick={() => copyText(offer.code, ctx.toast, "Code copied")}
+          <CopyButton text={offer.code} toast={ctx.toast} label="Code copied"
             className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-[var(--accent)] px-3 py-1.5 font-mono text-sm font-bold text-[var(--accent)]">
             {offer.code} <Copy size={14} />
-          </button>
+          </CopyButton>
         )}
         <a href={offer.sourceUrl} target="_blank" rel="noreferrer" className={btnGhost}>
           <ExternalLink size={15} /> {ctx.t("officialPage")}
@@ -1021,7 +1180,7 @@ function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; index?: nu
         <button type="button" aria-label={revealed ? `Hide ${d.brand} code` : `Reveal ${d.brand} code`} onClick={() => setRevealed(!revealed)} className="p-1.5 text-[var(--dim)]">
           {revealed ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
-        <button type="button" aria-label={`Copy ${d.brand} code`} onClick={() => copyText(d.code, ctx.toast, "Code copied")} className="p-1.5 text-[var(--dim)]"><Copy size={18} /></button>
+        <CopyButton text={d.code} toast={ctx.toast} label={`Copy ${d.brand} code`} className="p-1.5 text-[var(--dim)]"><Copy size={18} /></CopyButton>
       </div>
       {revealed && <p className="mt-1 text-[11px] text-[var(--dim)]">Code hides again in 15 seconds.</p>}
       {d.pin ? <p className="mt-1 flex items-center gap-1 text-[11px] text-[var(--dim)]"><Lock size={11} /> PIN stays on this device only — never synced.</p> : null}
@@ -1209,7 +1368,7 @@ function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx:
     return (
       <GenericForm submitLabel={rec ? "Save card" : "Add card"}
         onValuesChange={setLiveValues}
-        initial={{ bank: d.bank ?? "", name: d.name ?? "", network: d.network ?? "Visa", last4: d.last4 ?? "", expiry: d.expiry ?? "", type: d.type ?? "Credit", rewardPoints: d.rewardPoints ?? d.points ?? 0, rewardRate: d.rewardRate ?? 0, annualFee: d.annualFee ?? 0, creditLimit: d.creditLimit ?? 0, creditUsed: d.creditUsed ?? 0, baseRewardPercent: d.baseRewardPercent ?? 0, feeWaiverTarget: d.feeWaiverTarget ?? 0, feeWaiverSpent: d.feeWaiverSpent ?? 0, billingDay: d.billingDay ?? 1, dueDay: d.dueDay ?? 21 }}
+        initial={{ bank: d.bank ?? "", name: d.name ?? "", network: d.network ?? "Visa", last4: d.last4 ?? "", expiry: d.expiry ?? "", type: d.type ?? "Credit", rewardPoints: d.rewardPoints ?? d.points ?? 0, rewardRate: d.rewardRate ?? 0, annualFee: d.annualFee ?? 0, creditLimit: d.creditLimit ?? 0, creditUsed: d.creditUsed ?? 0, baseRewardPercent: d.baseRewardPercent ?? 0, feeWaiverTarget: d.feeWaiverTarget ?? 0, feeWaiverSpent: d.feeWaiverSpent ?? 0, billingDay: d.billingDay ?? 1, dueDay: d.dueDay ?? 21, pointsExpiry: d.pointsExpiry ?? "", upiLinked: d.upiLinked === true ? "Yes" : "No" }}
         fields={[
           { key: "bank", label: "Bank", placeholder: "HDFC Bank" },
           { key: "name", label: "Card name", placeholder: "Regalia Gold" },
@@ -1227,6 +1386,8 @@ function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx:
           { key: "feeWaiverSpent", label: "Spent towards waiver (₹)", type: "number", optional: true },
           { key: "billingDay", label: "Billing day of month", type: "number", optional: true, min: 1, max: 28 },
           { key: "dueDay", label: "Payment due day", type: "number", optional: true, min: 1, max: 28 },
+          { key: "pointsExpiry", label: "Points expiry date (optional, if your bank states one)", type: "date", optional: true },
+          { key: "upiLinked", label: "UPI-linked card (RuPay on UPI)?", options: ["No", "Yes"] },
         ]}
         extra={
           <div className="space-y-4">
@@ -1250,7 +1411,9 @@ function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx:
           if (v.billingDay < 1 || v.billingDay > 28 || v.dueDay < 1 || v.dueDay > 28) return "Billing/due days must be between 1 and 28.";
           if (v.baseRewardPercent > 50) return "Everyday rewards % looks too high — check the value.";
           ctx.save("card", rec?.id ?? uid("card"), {
-            ...d, ...v, points: v.rewardPoints, design, gradient: [design.primaryColor, design.secondaryColor],
+            ...d, ...v, points: v.rewardPoints, upiLinked: v.upiLinked === "Yes",
+            pointsExpiry: v.pointsExpiry || undefined,
+            design, gradient: [design.primaryColor, design.secondaryColor],
             archived: d.archived ?? false, benefits: d.benefits ?? [],
             profileId: d.profileId ?? ctx.settings.activeProfileId, shared: d.shared ?? false,
           });
@@ -1389,6 +1552,160 @@ interface BestCandidate {
   value: number; eligible: boolean; shortfall: number;
   note: string; sourceUrl?: string; code?: string;
 }
+
+/* ------------------------------------------- Phase 3: intelligence + centre */
+/** Card Intelligence: insights from real data only (src/lib/insights.ts). */
+function CardIntelligence({ ctx }: { ctx: AppCtx }) {
+  const insights = useMemo(() => buildInsights({
+    cards: ctx.cards, savedOffers: ctx.offers, wallet: ctx.wallet,
+    catalogue: ctx.allCatalogue,
+    focusCategory: ctx.prefs.defaultCategory || undefined,
+  }), [ctx.cards, ctx.offers, ctx.wallet, ctx.allCatalogue, ctx.prefs.defaultCategory]);
+  return (
+    <section aria-label={ctx.t("cardIntelligence")}>
+      <h2 className="mb-3 flex items-center gap-2 text-[19px] font-bold text-[var(--text)]">
+        <Sparkles size={20} className="text-[var(--accent)]" /> {ctx.t("cardIntelligence")}
+      </h2>
+      {insights.length === 0 ? (
+        <div className="ref-panel">
+          <Empty icon={<Sparkles size={26} />} title={ctx.t("cardIntelligence")} sub={ctx.t("insightsEmpty")}
+            action={<button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> {ctx.t("addCard")}</button>} />
+        </div>
+      ) : (
+        <div className="swipe-rail no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
+          {insights.map((ins, i) => (
+            <article key={ins.id} style={stagger(i)} onPointerMove={spotlightMove}
+              className="ref-panel spotlight anim-stagger flex w-[82%] shrink-0 flex-col p-4 sm:w-[52%] lg:w-auto">
+              <h3 className="font-bold leading-snug text-[var(--text)]">{ins.title}</h3>
+              <p className="mt-1 flex-1 text-sm leading-relaxed text-[var(--dim)]">{ins.body}</p>
+              <button type="button" onClick={() => ctx.goView(ins.target as NavTarget)}
+                className="mt-3 flex min-h-11 items-center gap-1 self-start text-sm font-bold text-[var(--accent)]">
+                {ins.actionLabel} <ArrowRight size={15} />
+              </button>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Command Centre: customisable widget grid (show/hide + reorder, persisted). */
+function CommandCentre({ ctx }: { ctx: AppCtx }) {
+  const [customising, setCustomising] = useState(false);
+  const prefs = ctx.prefs;
+  const activeCards = ctx.cards.filter(cardIsActive);
+  const enteredLimits = activeCards.filter((c) => Number(c.data.creditLimit) > 0);
+  const totalLimit = enteredLimits.reduce((sum, c) => sum + Number(c.data.creditLimit), 0);
+  const totalUsed = enteredLimits.reduce((sum, c) => sum + Number(c.data.creditUsed ?? 0), 0);
+  const totalPoints = ctx.cards.reduce((sum, c) => sum + cardPoints(c.data), 0);
+  const pointsValueKnown = ctx.cards.filter((c) => Number(c.data.rewardRate) > 0)
+    .reduce((sum, c) => sum + pointsValue(cardPoints(c.data), Number(c.data.rewardRate)), 0);
+  const giftBalance = ctx.wallet
+    .filter((w) => w.data.kind2 === "gift" && w.data.status !== "used" && (!w.data.expiry || daysLeft(w.data.expiry) >= 0))
+    .reduce((sum, w) => sum + Number(w.data.balance ?? 0), 0);
+  const journey = useMemo(
+    () => savingsJourney(ctx.savings.map((x) => ({ ...x.data }))),
+    [ctx.savings],
+  );
+  const expiringItems = [...ctx.offers.filter((o) => o.data.status === "active"),
+    ...ctx.wallet.filter((w) => w.data.status === "active" || w.data.status === "partial")]
+    .filter((r) => r.data.expiry && daysLeft(r.data.expiry) >= 0 && daysLeft(r.data.expiry) <= 30)
+    .sort((a, b) => daysLeft(a.data.expiry) - daysLeft(b.data.expiry));
+  const matchedCount = ctx.allCatalogue.filter((o) => isCatalogueLive(o)
+    && activeCards.some((c) => catalogueMatchesCard(o, c.data))).length;
+  const savedActive = ctx.offers.filter((o) => o.data.status === "active"
+    && (!o.data.expiry || daysLeft(o.data.expiry) >= 0)).length;
+
+  const widgets: Record<WidgetId, { label: string; value: string; sub: string; icon: ReactNode; go: () => void }> = {
+    cards: { label: ctx.t("widgetCards"), value: String(activeCards.length),
+      sub: activeCards.length ? ctx.t("activeCardsSub") : ctx.t("addCardSub"),
+      icon: <CreditCard size={22} />, go: () => ctx.goView("cards") },
+    creditLimits: { label: ctx.t("widgetCreditLimits"),
+      value: enteredLimits.length ? money(totalLimit, ctx.cur, ctx.hideBal) : "—",
+      sub: enteredLimits.length
+        ? `${money(totalUsed, ctx.cur, ctx.hideBal)} used across ${enteredLimits.length} card${enteredLimits.length === 1 ? "" : "s"}`
+        : "No limit entered yet — add one when editing a card",
+      icon: <Landmark size={22} />, go: () => ctx.goView("cards") },
+    points: { label: ctx.t("widgetPoints"), value: totalPoints.toLocaleString("en-IN"),
+      sub: pointsValueKnown > 0 ? `≈ ${money(pointsValueKnown, ctx.cur, ctx.hideBal)} at your rates` : ctx.t("trackPointsSub"),
+      icon: <Star size={22} />, go: () => ctx.goView("points") },
+    giftBalance: { label: ctx.t("widgetGiftBalance"), value: money(giftBalance, ctx.cur, ctx.hideBal),
+      sub: giftBalance > 0 ? "Waiting to be spent" : ctx.t("addGiftSub"),
+      icon: <Gift size={22} />, go: () => ctx.goView("gift") },
+    monthlySavings: { label: ctx.t("widgetMonthlySavings"), value: money(journey.thisMonth, ctx.cur, ctx.hideBal),
+      sub: journey.thisMonth > 0 ? "Realised, logged by you" : ctx.t("logSavingSub"),
+      icon: <BarChart3 size={22} />, go: () => ctx.goView("analytics") },
+    cashback: { label: ctx.t("widgetCashback"), value: money(journey.cashbackTotal, ctx.cur, ctx.hideBal),
+      sub: journey.cashbackTotal > 0 ? "From your savings history" : "None logged yet",
+      icon: <Coins size={22} />, go: () => ctx.goView("analytics") },
+    expiries: { label: ctx.t("widgetExpiries"), value: String(expiringItems.length),
+      sub: expiringItems.length
+        ? `Next: ${expiringItems[0]!.data.merchant ?? expiringItems[0]!.data.brand} · ${fmtDate(expiringItems[0]!.data.expiry)}`
+        : "Nothing in the next 30 days",
+      icon: <AlarmClock size={22} />, go: () => ctx.go("wallet") },
+    discounts: { label: ctx.t("widgetDiscounts"), value: String(matchedCount + savedActive),
+      sub: `${matchedCount} verified matched · ${savedActive} saved`,
+      icon: <Ticket size={22} />, go: () => ctx.goView("allOffers") },
+  };
+  const visible = prefs.widgets.order.filter((id) => !prefs.widgets.hidden.includes(id)) as WidgetId[];
+
+  return (
+    <section aria-label={ctx.t("commandCentre")}>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="flex items-center gap-2 text-[19px] font-bold text-[var(--text)]">
+          <LayoutGrid size={20} className="text-[var(--accent)]" /> {ctx.t("commandCentre")}
+        </h2>
+        <button type="button" aria-pressed={customising} onClick={() => setCustomising(!customising)}
+          className="flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--gold)]/40 px-4 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--gold)]">
+          <SlidersHorizontal size={15} /> {customising ? ctx.t("doneCustomising") : ctx.t("customise")}
+        </button>
+      </div>
+      {customising ? (
+        <ul className="ref-panel divide-y divide-[var(--border)] px-4" aria-label={ctx.t("customise")}>
+          {(prefs.widgets.order as WidgetId[]).map((id, i) => {
+            const hidden = prefs.widgets.hidden.includes(id);
+            return (
+              <li key={id} className="flex min-h-11 items-center gap-2 py-2">
+                <span className={`flex-1 font-medium ${hidden ? "text-[var(--dim)] line-through" : "text-[var(--text)]"}`}>
+                  {widgets[id].label}
+                </span>
+                <button type="button" aria-label={`Move ${widgets[id].label} up`} disabled={i === 0}
+                  className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-[var(--dim)] disabled:opacity-30"
+                  onClick={() => ctx.patchPrefs(moveWidget(prefs, id, -1))}><ArrowUp size={17} /></button>
+                <button type="button" aria-label={`Move ${widgets[id].label} down`} disabled={i === prefs.widgets.order.length - 1}
+                  className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-[var(--dim)] disabled:opacity-30"
+                  onClick={() => ctx.patchPrefs(moveWidget(prefs, id, 1))}><ArrowDown size={17} /></button>
+                <Toggle label={`Show ${widgets[id].label}`} checked={!hidden}
+                  onChange={() => ctx.patchPrefs(toggleWidgetHidden(prefs, id))} />
+              </li>
+            );
+          })}
+        </ul>
+      ) : visible.length === 0 ? (
+        <p className="ref-panel p-5 text-sm text-[var(--dim)]">
+          All widgets are hidden. Tap {ctx.t("customise")} to bring some back.
+        </p>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {visible.map((id, i) => {
+            const w = widgets[id];
+            return (
+              <button key={id} type="button" onClick={w.go} style={stagger(i)} onPointerMove={spotlightMove}
+                className="ref-panel ref-tile spotlight anim-stagger flex min-h-11 flex-col items-start gap-1 p-4 text-left">
+                <span className="ref-medallion" style={{ width: 42, height: 42 }}>{w.icon}</span>
+                <span className="mt-1 text-[13px] font-medium text-[var(--dim)]">{w.label}</span>
+                <span className="text-[24px] font-bold leading-tight tabular-nums text-[var(--text)]">{w.value}</span>
+                <span className="text-xs leading-snug text-[var(--dim)]">{w.sub}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSearch: () => void; openNotifications: () => void }) {
   const activeOffers = ctx.offers.filter((o) => o.data.status === "active" && (!o.data.expiry || daysLeft(o.data.expiry) >= 0)
     && (!o.data.startDate || daysLeft(o.data.startDate) <= 0));
@@ -1455,7 +1772,9 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
   ];
 
   // Reference hero: user's own cards fanned, else catalog hero cards.
-  const heroUserCards = orderedCards(ctx.cards.filter(cardIsActive), ctx).slice(0, 3);
+  const heroUserCards = orderedCards(ctx.cards.filter(cardIsActive), ctx)
+    .sort((a, b) => Number(ctx.prefs.favouriteCardIds.includes(b.id)) - Number(ctx.prefs.favouriteCardIds.includes(a.id)))
+    .slice(0, 3);
   const heroCatalog = ["SimplyCLICK", "Flipkart Axis", "Regalia Gold"]
     .map((name) => CARD_CATALOG.find((c) => c.name === name)).filter(Boolean) as CatalogCard[];
   const byBenefit = [...liveCatalogue].sort((a, b) => Number(b.maxBenefit ?? 0) - Number(a.maxBenefit ?? 0));
@@ -1481,6 +1800,7 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
     <div className="space-y-5">
       {/* Reference hero band: greeting, CTAs, fanned cards over gold waves */}
       <header className="ref-hero ref-panel anim-rise px-5 py-6 sm:px-7">
+        <span aria-hidden className="hero-glow" />
         <svg aria-hidden className="ref-waves" viewBox="0 0 1200 320" preserveAspectRatio="none">
           <defs>
             <linearGradient id="refWave" x1="0" y1="0" x2="1" y2="0">
@@ -1495,10 +1815,11 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
         </svg>
         <div className="relative grid items-center gap-6 lg:grid-cols-[1.15fr_1fr]">
           <div>
-            <h1 className="text-[32px] font-bold leading-tight tracking-tight text-[var(--text)] sm:text-[40px]">
+            <p className="eyebrow text-[var(--accent)]">{ctx.t("heroLine1")}</p>
+            <h1 className="mt-1.5 text-[32px] font-bold leading-tight tracking-tight text-[var(--text)] sm:text-[40px]">
               {ctx.t(greetKey)}{firstName ? `, ${firstName}` : ""}! <span aria-hidden>👋</span>
             </h1>
-            <p className="mt-1.5 text-[15px] text-[var(--dim)]">{ctx.t("tagline")}.</p>
+            <p className="font-display mt-1.5 text-[17px] italic text-[var(--accent)]">{ctx.t("heroLine2")}</p>
             <p className="mt-1 text-[13px] font-medium text-[var(--accent)]">
               {new Date().toLocaleDateString(ctx.settings.language === "hi" ? "hi-IN" : "en-IN",
                 { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
@@ -1510,12 +1831,16 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
             )}
             {ctx.settings.sampleData && <span className={`${chipCls} mt-2 bg-amber-500/15 text-[var(--warn)]`}>Demo data</span>}
             <div className="mt-5 flex flex-wrap gap-3">
-              <button type="button" className={`${btnPrimary} min-h-11 px-7 text-[15px]`} onClick={() => ctx.goView("finder")}>
-                {ctx.t("findMyBestCard")} <ArrowRight size={17} />
-              </button>
-              <button type="button" className={`${btnGhost} min-h-11 px-6 text-[15px]`} onClick={() => ctx.openForm("card")}>
-                {ctx.t("addNewCard")} <Plus size={17} />
-              </button>
+              <Magnetic>
+                <button type="button" className={`${btnPrimary} min-h-11 px-7 text-[15px]`} onClick={() => ctx.goView("finder")}>
+                  {ctx.t("findMyBestCard")} <ArrowRight size={17} />
+                </button>
+              </Magnetic>
+              <Magnetic>
+                <button type="button" className={`${btnGhost} min-h-11 px-6 text-[15px]`} onClick={() => ctx.openForm("card")}>
+                  {ctx.t("addNewCard")} <Plus size={17} />
+                </button>
+              </Magnetic>
               <button type="button" aria-label="Search" onClick={openSearch}
                 className="flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--gold)]/40 text-[var(--text)] transition hover:border-[var(--gold)] lg:hidden">
                 <Search size={19} />
@@ -1527,8 +1852,8 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
               </button>
             </div>
           </div>
-          <div className="relative hidden min-h-[190px] sm:block" aria-hidden={heroUserCards.length === 0}>
-            <div className="ref-fan absolute inset-0">
+          <div className="relative hidden min-h-[228px] sm:block" aria-hidden={heroUserCards.length === 0}>
+            <div className="ref-fan absolute inset-x-0 top-0 bottom-14">
               {(heroUserCards.length > 0
                 ? heroUserCards.map((c) => ({
                     key: c.id, design: designForUserCard(c.data), bank: c.data.bank, name: c.data.name,
@@ -1540,9 +1865,9 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
                   }))
               ).map((c, i) => (
                 <div key={c.key} style={{
-                  width: "min(250px, 52%)", zIndex: i === 2 ? 3 : i + 1,
-                  left: i === 0 ? "2%" : i === 1 ? "46%" : "24%",
-                  top: i === 0 ? "26%" : i === 1 ? "2%" : "38%",
+                  width: "min(220px, 48%)", zIndex: i === 2 ? 3 : i + 1,
+                  left: i === 0 ? "2%" : i === 1 ? "46%" : "18%",
+                  top: i === 0 ? "16%" : i === 1 ? "0%" : "26%",
                   transform: `rotate(${i === 0 ? -11 : i === 1 ? 8 : -3}deg)`,
                   filter: "drop-shadow(0 22px 30px rgba(0,0,0,.65))",
                 }}>
@@ -1552,7 +1877,7 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
                 </div>
               ))}
             </div>
-            <p className="absolute bottom-0 right-0 z-[4] text-right text-[19px] font-bold leading-snug text-[var(--accent)]">
+            <p className="pointer-events-none absolute bottom-0 right-0 z-[4] text-right text-[19px] font-bold leading-snug text-[var(--accent)]">
               {ctx.t("saveMore")}<br />{ctx.t("spendSmarter")}
             </p>
           </div>
@@ -1586,11 +1911,14 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
               <span className="block text-[26px] font-bold leading-tight tabular-nums text-[var(--text)]">
                 <CountUp value={tile.num} format={tile.fmt} />
               </span>
-              <span className="block truncate text-xs text-[var(--dim)]">{tile.sub}</span>
+              <span className="block text-xs leading-snug text-[var(--dim)]">{tile.sub}</span>
             </span>
           </button>
         ))}
       </section>
+
+      <Reveal><CardIntelligence ctx={ctx} /></Reveal>
+      <Reveal><CommandCentre ctx={ctx} /></Reveal>
 
       {/* Middle row: My Wallet · Savings Overview · Recommended Offer */}
       <div className="grid gap-4 xl:grid-cols-3">
@@ -1908,45 +2236,207 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
 function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: boolean }) {
   const [merchant, setMerchant] = useState("");
   const [amount, setAmount] = useState(2000);
-  const [category, setCategory] = useState("Any");
+  const [category, setCategory] = useState(ctx.prefs.defaultCategory || "Any");
   const [channel, setChannel] = useState<"online" | "offline">("online");
   const [fee, setFee] = useState(0);
+  const [gstPct, setGstPct] = useState(18);
+  const [methodFilter, setMethodFilter] = useState<"all" | PaymentMethodKind>("all");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [confirmOpt, setConfirmOpt] = useState<FinderOption | null>(null);
+  const [actualSaving, setActualSaving] = useState("");
+  const resultsRef = useRef<HTMLDivElement>(null);
   const activeCards = ctx.cards.filter(cardIsActive);
+  const hasUpiCard = activeCards.some((c) => c.data.upiLinked === true);
   const options = useMemo<FinderOption[]>(() => {
     if (amount <= 0) return [];
     try {
       return rankPaymentOptions(
-        { amount, merchant: merchant.trim() || undefined, category: category === "Any" ? undefined : category, channel, fee: fee || undefined },
+        {
+          amount, merchant: merchant.trim() || undefined,
+          category: category === "Any" ? undefined : category, channel,
+          fee: fee || undefined, gstPercentOnFees: fee > 0 ? gstPct : undefined,
+          methods: methodFilter === "all" ? undefined : [methodFilter],
+        },
         activeCards, ctx.allCatalogue.filter((o) => isCatalogueLive(o)), ctx.wallet,
+        { savedOffers: ctx.offers },
       );
     } catch { return []; }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [amount, merchant, category, channel, fee, ctx.cards, ctx.wallet, ctx.allCatalogue]);
+  }, [amount, merchant, category, channel, fee, gstPct, methodFilter, ctx.cards, ctx.wallet, ctx.offers, ctx.allCatalogue]);
   const eligible = options.filter((o) => o.eligible);
   const nearMisses = options.filter((o) => !o.eligible && o.nearMiss);
+  const comparison = useMemo(() => compareWinner(options), [options]);
+  const winner = comparison?.winner ?? null;
+  const winnerCard = winner && (winner.kind === "card" || winner.kind === "upi")
+    ? ctx.cards.find((c) => c.id === winner.id.replace(/-upi$/, "")) : undefined;
+  const categoryBest = useMemo(() => (amount > 0 ? bestByCategory(
+    SMART_CATEGORIES, amount, activeCards,
+    ctx.allCatalogue.filter((o) => isCatalogueLive(o)), ctx.wallet,
+    { savedOffers: ctx.offers },
+  ) : []),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [amount, ctx.cards, ctx.wallet, ctx.offers, ctx.allCatalogue]);
+  const merchantNames = useMemo(() => [...new Set([
+    ...ctx.allCatalogue.map((o) => o.merchant),
+    ...ctx.wallet.map((w) => String(w.data.brand ?? "")),
+  ].filter(Boolean))].sort(), [ctx.allCatalogue, ctx.wallet]);
+  const top = topMerchants(ctx.prefs);
+  const relevantOffers = merchant.trim()
+    ? ctx.allCatalogue.filter((o) => isCatalogueLive(o)
+      && o.merchant.toLowerCase().includes(merchant.trim().toLowerCase())).slice(0, 3)
+    : [];
+  const isFavMerchant = merchant.trim() !== ""
+    && ctx.prefs.favouriteMerchants.some((m) => m.toLowerCase() === merchant.trim().toLowerCase());
+
   const breakdown = (o: FinderOption): [string, number, string][] => ([
-    ["Bill amount", o.gross, ""],
+    ["Purchase amount", o.gross, ""],
     ["Instant discount", -o.instantDiscount, "good"],
     ["Coupon discount", -o.couponDiscount, "good"],
-    ["Cashback", -o.cashback, "good"],
-    ["Reward value (estimated)", -o.rewardValue, "good"],
-    ["Gift card value used", -o.giftCardValue, "good"],
-    ["Gift card discount realised", -o.giftCardDiscountRealised, "good"],
-    ["Fees", o.fees, "bad"],
-  ] as [string, number, string][]).filter(([, v]) => v !== 0);
+    ["Gift card value used (your money)", -o.giftCardValue, ""],
+    ["Gift-card purchase discount realised", -o.giftCardDiscountRealised, "good"],
+    ["Cashback (conditional, paid later)", -o.cashback, "warn"],
+    ["Reward value (estimated)", -o.rewardValue, "warn"],
+    ["Payment fee", o.fees, "bad"],
+    ["GST on fee", o.gstOnFees, "bad"],
+  ] as [string, number, string][]).filter(([, v], i) => i === 0 || v !== 0);
+  const benefitChips = (o: FinderOption) => (
+    <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
+      <span className={`${chipCls} bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}>
+        {ctx.t("guaranteed")}: {money(o.guaranteedSavings, ctx.cur)}
+      </span>
+      {o.conditionalSavings > 0 && (
+        <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>
+          {ctx.t("conditional")}: {money(o.conditionalSavings, ctx.cur)}
+        </span>
+      )}
+      {o.estimatedSavings > 0 && (
+        <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>
+          {ctx.t("estimated")}: {money(o.estimatedSavings, ctx.cur)}
+        </span>
+      )}
+      {o.unverified && (
+        <span className={`${chipCls} bg-red-500/10 text-[var(--bad)]`}>{ctx.t("notVerified")}</span>
+      )}
+    </p>
+  );
+  const findBestDeal = () => {
+    keyActionFeedback("select");
+    if (merchant.trim()) {
+      ctx.patchPrefs(recordMerchantSearch(ctx.prefs, merchant, todayISO()));
+    }
+    resultsRef.current?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+  };
+  const shareText = winner
+    ? [
+        `${ctx.t("smartestPayment")} — ${merchant.trim() || category} ${money(amount, ctx.cur)}`,
+        `${ctx.t("bestPaymentMethod")}: ${winner.label}`,
+        `${ctx.t("totalBenefit")}: ${money(winner.netSavings, ctx.cur)} (${ctx.t("guaranteed")} ${money(winner.guaranteedSavings, ctx.cur)}`
+          + `${winner.conditionalSavings > 0 ? ` · ${ctx.t("conditional")} ${money(winner.conditionalSavings, ctx.cur)}` : ""}`
+          + `${winner.estimatedSavings > 0 ? ` · ${ctx.t("estimated")} ${money(winner.estimatedSavings, ctx.cur)}` : ""})`,
+        `${ctx.t("finalEffectiveCost")}: ${money(winner.finalPayable, ctx.cur)}`,
+        "Shared from My Card Offers — re-check the official offer page before paying.",
+      ].join("\n")
+    : "";
+  const shareResult = async () => {
+    if (!winner) return;
+    const nav = navigator as Navigator & { share?: (d: { title: string; text: string }) => Promise<void> };
+    if (nav.share) {
+      try { await nav.share({ title: ctx.t("smartestPayment"), text: shareText }); return; }
+      catch { /* fall through to copy */ }
+    }
+    await copyText(shareText, ctx.toast, "Result copied to share");
+  };
+  const shareImage = async () => {
+    if (!winner) return;
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1080; canvas.height = 620;
+      const g = canvas.getContext("2d");
+      if (!g) throw new Error("no canvas");
+      g.fillStyle = "#000000"; g.fillRect(0, 0, 1080, 620);
+      g.strokeStyle = "#d4af37"; g.lineWidth = 3; g.strokeRect(28, 28, 1024, 564);
+      g.fillStyle = "#d4af37"; g.font = "600 34px Georgia, serif";
+      g.fillText(ctx.t("smartestPayment"), 64, 110);
+      g.fillStyle = "#f7f3e9"; g.font = "700 52px Georgia, serif";
+      g.fillText(winner.label.slice(0, 34), 64, 190);
+      g.font = "400 36px sans-serif"; g.fillStyle = "#b8b2a4";
+      g.fillText(`${merchant.trim() || category} · ${money(amount, ctx.cur)}`, 64, 255);
+      g.fillStyle = "#8fbf9f"; g.font = "700 72px sans-serif";
+      g.fillText(`Save ${money(winner.netSavings, ctx.cur)}`, 64, 370);
+      g.fillStyle = "#f7f3e9"; g.font = "400 36px sans-serif";
+      g.fillText(`${ctx.t("guaranteed")} ${money(winner.guaranteedSavings, ctx.cur)}`
+        + (winner.conditionalSavings > 0 ? ` · ${ctx.t("conditional")} ${money(winner.conditionalSavings, ctx.cur)}` : "")
+        + (winner.estimatedSavings > 0 ? ` · ${ctx.t("estimated")} ${money(winner.estimatedSavings, ctx.cur)}` : ""), 64, 445);
+      g.fillText(`${ctx.t("finalEffectiveCost")}: ${money(winner.finalPayable, ctx.cur)}`, 64, 510);
+      g.fillStyle = "#d4af37"; g.font = "600 28px sans-serif";
+      g.fillText("My Card Offers · No card details shared", 64, 565);
+      const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/png"));
+      if (!blob) throw new Error("no blob");
+      const file = new File([blob], "smartest-payment.png", { type: "image/png" });
+      const nav = navigator as Navigator & {
+        canShare?: (d: { files: File[] }) => boolean;
+        share?: (d: { files: File[]; title: string }) => Promise<void>;
+      };
+      if (nav.canShare?.({ files: [file] }) && nav.share) {
+        await nav.share({ files: [file], title: ctx.t("smartestPayment") });
+        ctx.toast("Result image shared (no card details)");
+      } else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = "smartest-payment.png"; a.click();
+        URL.revokeObjectURL(url);
+        ctx.toast("Result image downloaded (no card details)");
+      }
+    } catch { ctx.toast("Could not create the result image"); }
+  };
+
+  // Smart-match summary: each figure is picked from ONE ranked option —
+  // never summed across options, so nothing is double-counted.
+  const bestBankOffer = eligible.find((o) => (o.kind === "card" || o.kind === "upi") && o.offerId);
+  const highestCashback = [...eligible].sort((a, b) => b.cashback - a.cashback)[0];
+  const bestGift = [...eligible].filter((o) => o.kind === "giftcard")
+    .sort((a, b) => b.giftCardDiscountRealised - a.giftCardDiscountRealised)[0];
+  const bestCouponOpt = [...eligible].sort((a, b) => b.couponDiscount - a.couponDiscount)[0];
+  const bestRewards = [...eligible].sort((a, b) => b.rewardValue - a.rewardValue)[0];
+  const summary: [string, string][] = winner ? [
+    ["Best bank offer", bestBankOffer ? `${bestBankOffer.label} · ${money(bestBankOffer.instantDiscount + bestBankOffer.cashback, ctx.cur)}` : "None matched"],
+    ["Highest cashback", highestCashback && highestCashback.cashback > 0 ? `${money(highestCashback.cashback, ctx.cur)} · ${highestCashback.label}` : "None"],
+    ["Best gift-card discount", bestGift && bestGift.giftCardDiscountRealised > 0 ? `${money(bestGift.giftCardDiscountRealised, ctx.cur)} · ${bestGift.label}` : "None"],
+    ["Best coupon", bestCouponOpt && bestCouponOpt.couponDiscount > 0 ? `${money(bestCouponOpt.couponDiscount, ctx.cur)} · ${bestCouponOpt.label}` : "None"],
+    ["Reward benefits", bestRewards && bestRewards.rewardValue > 0 ? `≈ ${money(bestRewards.rewardValue, ctx.cur)} · ${bestRewards.label}` : "None entered"],
+    ["Fees + GST (winner)", money(winner.fees + winner.gstOnFees, ctx.cur)],
+    [`${ctx.t("totalBenefit")} (winner)`, money(winner.netSavings, ctx.cur)],
+  ] : [];
+
   return (
-    <section aria-label={ctx.t("bestCardFinder")} className={`${prominent ? "ref-panel" : cardCls} p-5`}>
-      <h2 className={`flex items-center gap-2 font-bold tracking-tight text-[var(--text)] ${prominent ? "text-[24px]" : "font-display text-[21px] font-semibold"}`}>
+    <section aria-label={ctx.t("smartestPayment")} className={`${prominent ? "ref-panel" : cardCls} p-5`}>
+      <p className="eyebrow text-[var(--accent)]">{ctx.t("paySmarter")}</p>
+      <h2 className={`mt-1 flex items-center gap-2 font-bold tracking-tight text-[var(--text)] ${prominent ? "text-[24px]" : "font-display text-[21px] font-semibold"}`}>
         <Sparkles size={prominent ? 23 : 19} className="text-[var(--accent)]" />
-        {prominent ? ctx.t("whichCardToday") : ctx.t("bestCardFinder")}
+        {prominent ? ctx.t("whichCardToday") : ctx.t("smartestPayment")}
       </h2>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Compares your active cards, verified offers, gift cards and coupons for this purchase.
-        Inactive/archived cards are excluded.
+        Compares every saved payment method — cards, UPI-linked cards, bank offers,
+        gift cards, coupons and saved promos — for this purchase.
       </p>
       <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Field label="Merchant (optional)">
-          <input aria-label="Merchant" className={inputCls} placeholder="e.g. Amazon" value={merchant} onChange={(e) => setMerchant(e.target.value)} />
+          <span className="relative block">
+            <input aria-label="Merchant" className={`${inputCls} pr-11`} placeholder="e.g. Amazon"
+              list="finder-merchants" value={merchant} onChange={(e) => setMerchant(e.target.value)} />
+            <datalist id="finder-merchants">
+              {merchantNames.map((m) => <option key={m} value={m} />)}
+            </datalist>
+            <button type="button" disabled={!merchant.trim()}
+              aria-label={isFavMerchant ? `Remove ${merchant} from favourite merchants` : `Save ${merchant || "merchant"} as favourite`}
+              aria-pressed={isFavMerchant}
+              className={`absolute right-1 top-1/2 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-full disabled:opacity-30 ${isFavMerchant ? "text-[var(--warn)]" : "text-[var(--dim)]"}`}
+              onClick={() => ctx.patchPrefs({
+                favouriteMerchants: toggleFavourite(ctx.prefs.favouriteMerchants, merchant.trim()),
+              })}>
+              <Star size={18} fill={isFavMerchant ? "currentColor" : "none"} />
+            </button>
+          </span>
         </Field>
         <Field label="Amount (₹)">
           <input aria-label="Purchase amount" type="number" min={0} className={inputCls} value={amount}
@@ -1962,88 +2452,334 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
           <SegTabs label="Channel" value={channel} onChange={setChannel}
             options={[["online", "Online"], ["offline", "Offline"]] as const} />
         </Field>
-        <Field label="Extra fee (₹, optional)">
-          <input aria-label="Extra fee" type="number" min={0} className={inputCls} value={fee}
-            onChange={(e) => setFee(Math.max(0, Number(e.target.value) || 0))} />
+        <Field label="Payment method">
+          <select aria-label="Payment method filter" className={inputCls} value={methodFilter}
+            onChange={(e) => setMethodFilter(e.target.value as "all" | PaymentMethodKind)}>
+            <option value="all">All my methods</option>
+            <option value="card">Cards only</option>
+            <option value="upi">UPI only</option>
+            <option value="giftcard">Gift cards only</option>
+            <option value="coupon">Coupons only</option>
+            <option value="offer">Saved promos only</option>
+          </select>
         </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Extra fee (₹)">
+            <input aria-label="Extra fee" type="number" min={0} className={inputCls} value={fee}
+              onChange={(e) => setFee(Math.max(0, Number(e.target.value) || 0))} />
+          </Field>
+          <Field label="GST on fee (%)">
+            <input aria-label="GST percent on fee" type="number" min={0} max={100} className={inputCls} value={gstPct}
+              onChange={(e) => setGstPct(Math.min(100, Math.max(0, Number(e.target.value) || 0)))} />
+          </Field>
+        </div>
       </div>
-      {activeCards.length === 0 && ctx.wallet.length === 0 && (
-        <div className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]">
-          <p>Add a card or gift card first — the finder only ranks payment methods you actually have.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={15} /> {ctx.t("addCard")}</button>
-            <StarterCardsButton ctx={ctx} />
-          </div>
+      <div className="mt-3">
+        <label className={labelCls} htmlFor="whatif-amount">
+          {ctx.t("whatIfSpend")} {money(amount, ctx.cur)}?
+        </label>
+        <input id="whatif-amount" aria-label={ctx.t("whatIfSpend")} type="range" min={100} max={50000} step={100}
+          className="lp-range w-full" value={Math.min(50000, Math.max(100, amount || 100))}
+          onChange={(e) => setAmount(Number(e.target.value))} />
+      </div>
+      {(ctx.prefs.favouriteMerchants.length > 0 || top.length > 0) && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-[var(--dim)]">{ctx.t("merchantIntelligence")}:</span>
+          {[...new Set([...ctx.prefs.favouriteMerchants, ...top.map((t) => t.name)])].slice(0, 8).map((m) => (
+            <button key={m} type="button" onClick={() => setMerchant(m)}
+              className={`${chipCls} min-h-11 border px-3.5 ${merchant === m ? "border-[var(--gold)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
+              {ctx.prefs.favouriteMerchants.includes(m) && <Star size={12} fill="currentColor" />} {m}
+              {top.find((t) => t.name === m) ? ` · ${top.find((t) => t.name === m)!.count}×` : ""}
+            </button>
+          ))}
         </div>
       )}
-      {eligible.length > 0 ? (
-        <ol className="m-result mt-4 space-y-3">
-          {eligible.map((o, i) => (
-            <li key={o.id} style={stagger(i)} className={`anim-stagger rounded-2xl p-4 ${i === 0 ? "bg-[var(--accent)]/[0.08] ring-1 ring-inset ring-[var(--gold)]/60" : "bg-[var(--surface2)]"}`}>
-              <div className="flex flex-wrap items-start justify-between gap-2">
+      {relevantOffers.length > 0 && (
+        <p className="mt-2 text-sm text-[var(--dim)]">
+          Live verified offers at {merchant.trim()}:{" "}
+          {relevantOffers.map((o) => `${o.issuer} — ${o.title}`).join(" · ")}
+        </p>
+      )}
+      {!hasUpiCard && (
+        <p className="mt-2 text-xs text-[var(--dim)]">
+          No UPI-linked card marked yet — edit a RuPay card and mark it UPI-linked to compare UPI
+          benefits. UPI benefits are never assumed without your data.
+        </p>
+      )}
+      <Magnetic className="mt-4">
+        <button type="button" className={`${btnPrimary} min-h-11 px-7`} onClick={findBestDeal}>
+          <Sparkles size={16} /> {ctx.t("findBestDeal")}
+        </button>
+      </Magnetic>
+
+      <div ref={resultsRef} className="scroll-mt-24">
+        {activeCards.length === 0 && ctx.wallet.length === 0 && ctx.offers.length === 0 && (
+          <div className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]">
+            <p>Add a card or gift card first — the finder only ranks payment methods you actually have.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={15} /> {ctx.t("addCard")}</button>
+              <StarterCardsButton ctx={ctx} />
+            </div>
+          </div>
+        )}
+
+        {winner && comparison ? (
+          <>
+            <div className="winner-panel m-result mt-5 rounded-[20px] border border-[var(--gold)]/55 bg-[var(--accent)]/[0.07] p-5"
+              aria-label={ctx.t("bestPaymentMethod")}>
+              <p className="eyebrow text-[var(--accent)]">{ctx.t("bestPaymentMethod")}</p>
+              <div className="mt-3 grid items-center gap-5 sm:grid-cols-[1fr_auto]">
                 <div className="min-w-0">
-                  <p className="flex flex-wrap items-center gap-2 font-bold text-[var(--text)]">
-                    {o.label}
-                    {i === 0 && <span className={`${chipCls} bg-[var(--gold)] text-black`}>{ctx.t("bestValue")}</span>}
+                  <h3 className="flex flex-wrap items-center gap-2 text-[22px] font-bold text-[var(--text)]">
+                    {winner.label}
+                    <span className={`${chipCls} bg-[var(--gold)] text-black`}>{ctx.t("bestValue")}</span>
+                  </h3>
+                  {winner.sublabel && <p className="text-sm text-[var(--dim)]">{winner.sublabel}</p>}
+                  <p className="mt-2 text-[34px] font-bold leading-none text-[var(--good)]">
+                    Save <CountUp value={winner.netSavings} format={(n) => money(n, ctx.cur)} />
                   </p>
-                  {o.sublabel && <p className="text-sm text-[var(--dim)]">{o.sublabel}</p>}
+                  <p className="mt-1 text-sm text-[var(--dim)]">
+                    {ctx.t("finalEffectiveCost")}: <strong className="text-[var(--text)]">{money(winner.finalPayable, ctx.cur)}</strong>
+                    {" "}on {money(amount, ctx.cur)}{merchant.trim() ? ` at ${merchant.trim()}` : ""}
+                  </p>
+                  {benefitChips(winner)}
+                  <ul className="mt-3 list-disc space-y-0.5 pl-5 text-sm text-[var(--dim)]">
+                    {comparison.reasons.map((r, i) => <li key={i}>{r}</li>)}
+                  </ul>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button type="button" className={`${btnPrimary} min-h-11`}
+                      onClick={() => { setConfirmOpt(winner); setActualSaving(String(winner.netSavings)); }}>
+                      <Check size={16} /> {ctx.t("iPaidWithThis")}
+                    </button>
+                    <button type="button" className={`${btnGhost} min-h-11`} onClick={() => void shareResult()}>
+                      <Share2 size={15} /> {ctx.t("shareResult")}
+                    </button>
+                    <button type="button" className={`${btnGhost} min-h-11`} onClick={() => void shareImage()}>
+                      <Download size={15} /> {ctx.t("shareResult")} (image)
+                    </button>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <p className="font-display text-[22px] font-bold leading-none text-[var(--good)]">Save {money(o.netSavings, ctx.cur)}</p>
-                  <p className="mt-1 text-xs text-[var(--dim)]">You pay {money(o.finalPayable, ctx.cur)}</p>
-                </div>
+                {winnerCard && (
+                  <div className="winner-card mx-auto w-[min(300px,80vw)]">
+                    <CardVisual design={designForUserCard(winnerCard.data)} bank={winnerCard.data.bank}
+                      name={winnerCard.data.name} network={winnerCard.data.network} type={winnerCard.data.type}
+                      last4={winnerCard.data.last4} hideDetails={!!ctx.settings.hideCardDetails}
+                      size="md" style={{ width: "100%" }} />
+                    <p className="mt-1.5 text-center text-[11px] text-[var(--dim)]">{ctx.t("illustrativeNote")}</p>
+                  </div>
+                )}
               </div>
-              <dl className="mt-3 space-y-1 text-sm">
-                {breakdown(o).map(([label, v, tone]) => (
+              <dl className="mt-4 space-y-1 border-t border-[var(--border)] pt-3 text-sm">
+                {breakdown(winner).map(([label, v, tone]) => (
                   <div key={label} className="flex justify-between">
                     <dt className="text-[var(--dim)]">{label}</dt>
-                    <dd className={`font-semibold ${tone === "good" ? "text-[var(--good)]" : tone === "bad" ? "text-[var(--bad)]" : "text-[var(--text)]"}`}>
+                    <dd className={`font-semibold ${tone === "good" ? "text-[var(--good)]" : tone === "bad" ? "text-[var(--bad)]" : tone === "warn" ? "text-[var(--warn)]" : "text-[var(--text)]"}`}>
                       {v < 0 ? `−${money(-v, ctx.cur)}` : money(v, ctx.cur)}
                     </dd>
                   </div>
                 ))}
                 <div className="flex justify-between border-t border-[var(--border)] pt-1.5">
-                  <dt className="font-semibold text-[var(--text)]">Final payable</dt>
-                  <dd className="font-extrabold text-[var(--text)]">{money(o.finalPayable, ctx.cur)}</dd>
+                  <dt className="font-semibold text-[var(--text)]">{ctx.t("totalBenefit")}</dt>
+                  <dd className="font-extrabold text-[var(--good)]">{money(winner.netSavings, ctx.cur)}</dd>
                 </div>
               </dl>
-              <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
-                <span className={`${chipCls} bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}>{ctx.t("guaranteed")}: {money(o.guaranteedSavings, ctx.cur)}</span>
-                {o.estimatedSavings > 0 && <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>{ctx.t("estimated")}: {money(o.estimatedSavings, ctx.cur)}</span>}
-              </p>
-              {o.reasons.length > 0 && (
-                <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm text-[var(--dim)]">
-                  {o.reasons.map((r, j) => <li key={j}>{r}</li>)}
-                </ul>
-              )}
-            </li>
-          ))}
-        </ol>
-      ) : amount > 0 && (activeCards.length > 0 || ctx.wallet.length > 0) ? (
-        <p className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]">
-          No eligible payment method beats paying {money(amount, ctx.cur)} in full
-          {merchant.trim() ? ` at ${merchant.trim()}` : ""} right now.
-        </p>
-      ) : null}
-      {nearMisses.length > 0 && (
-        <div className="mt-4">
-          <h3 className="font-bold text-[var(--text)]">Near misses</h3>
-          <ul className="mt-1 space-y-1 text-sm text-[var(--dim)]">
-            {nearMisses.map((o) => (
-              <li key={o.id}>
-                <strong className="text-[var(--text)]">{o.label}</strong> — spend {money(o.nearMiss!.shortfall, ctx.cur)} more
-                to unlock {o.nearMiss!.offerLabel} (save about {money(o.nearMiss!.potentialSaving, ctx.cur)}).
-              </li>
+            </div>
+
+            {summary.length > 0 && (
+              <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label="Smart match summary">
+                {summary.map(([label, value]) => (
+                  <div key={label} className="rounded-2xl bg-[var(--surface2)] px-3.5 py-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--dim)]">{label}</p>
+                    <p className="mt-0.5 truncate text-sm font-bold text-[var(--text)]" title={value}>{value}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {eligible.length > 1 && (
+              <div className="mt-5 overflow-x-auto">
+                <h3 className="mb-2 font-bold text-[var(--text)]">Top {Math.min(3, eligible.length)} compared</h3>
+                <table className="w-full min-w-[560px] text-sm">
+                  <thead>
+                    <tr className="text-left text-[var(--dim)]">
+                      <th className="p-2">Method</th><th className="p-2">Instant</th>
+                      <th className="p-2">{ctx.t("conditional")}</th><th className="p-2">{ctx.t("estimated")}</th>
+                      <th className="p-2">Fees+GST</th><th className="p-2">{ctx.t("totalBenefit")}</th>
+                      <th className="p-2">You pay</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {eligible.slice(0, 3).map((o, i) => (
+                      <tr key={o.id} className={`border-t border-[var(--border)] ${i === 0 ? "font-semibold text-[var(--text)]" : "text-[var(--dim)]"}`}>
+                        <td className="p-2">{i + 1}. {o.label}{o.unverified ? ` (${ctx.t("notVerified")})` : ""}</td>
+                        <td className="p-2 tabular-nums">{money(o.instantDiscount + o.couponDiscount + o.giftCardDiscountRealised, ctx.cur)}</td>
+                        <td className="p-2 tabular-nums">{money(o.conditionalSavings, ctx.cur)}</td>
+                        <td className="p-2 tabular-nums">{money(o.estimatedSavings, ctx.cur)}</td>
+                        <td className="p-2 tabular-nums">{money(o.fees + o.gstOnFees, ctx.cur)}</td>
+                        <td className="p-2 font-bold tabular-nums text-[var(--good)]">{money(o.netSavings, ctx.cur)}</td>
+                        <td className="p-2 tabular-nums">{money(o.finalPayable, ctx.cur)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <ol className="mt-4 space-y-3">
+              {eligible.map((o, i) => {
+                const expanded = expandedId === o.id;
+                return (
+                  <li key={o.id} style={stagger(i)}
+                    className={`anim-stagger rounded-2xl p-4 ${i === 0 ? "bg-[var(--accent)]/[0.08] ring-1 ring-inset ring-[var(--gold)]/60" : "bg-[var(--surface2)]"}`}>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="flex flex-wrap items-center gap-2 font-bold text-[var(--text)]">
+                          {o.label}
+                          {i === 0 && <span className={`${chipCls} bg-[var(--gold)] text-black`}>{ctx.t("bestValue")}</span>}
+                        </p>
+                        {o.sublabel && <p className="text-sm text-[var(--dim)]">{o.sublabel}</p>}
+                      </div>
+                      <div className="text-right">
+                        <p className="font-display text-[22px] font-bold leading-none text-[var(--good)]">Save {money(o.netSavings, ctx.cur)}</p>
+                        <p className="mt-1 text-xs text-[var(--dim)]">You pay {money(o.finalPayable, ctx.cur)}</p>
+                      </div>
+                    </div>
+                    {benefitChips(o)}
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button type="button" aria-expanded={expanded}
+                        className="flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--accent)]"
+                        onClick={() => setExpandedId(expanded ? null : o.id)}>
+                        Calculation <ChevronDown size={15} className={expanded ? "rotate-180 transition-transform" : "transition-transform"} />
+                      </button>
+                      <button type="button" className="flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--dim)]"
+                        onClick={() => { setConfirmOpt(o); setActualSaving(String(o.netSavings)); }}>
+                        <Check size={15} /> {ctx.t("iPaidWithThis")}
+                      </button>
+                    </div>
+                    {expanded && (
+                      <div className="m-result">
+                        <dl className="mt-2 space-y-1 text-sm">
+                          {breakdown(o).map(([label, v, tone]) => (
+                            <div key={label} className="flex justify-between">
+                              <dt className="text-[var(--dim)]">{label}</dt>
+                              <dd className={`font-semibold ${tone === "good" ? "text-[var(--good)]" : tone === "bad" ? "text-[var(--bad)]" : tone === "warn" ? "text-[var(--warn)]" : "text-[var(--text)]"}`}>
+                                {v < 0 ? `−${money(-v, ctx.cur)}` : money(v, ctx.cur)}
+                              </dd>
+                            </div>
+                          ))}
+                          <div className="flex justify-between border-t border-[var(--border)] pt-1.5">
+                            <dt className="font-semibold text-[var(--text)]">{ctx.t("finalEffectiveCost")}</dt>
+                            <dd className="font-extrabold text-[var(--text)]">{money(o.finalPayable, ctx.cur)}</dd>
+                          </div>
+                        </dl>
+                        {o.reasons.length > 0 && (
+                          <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm text-[var(--dim)]">
+                            {o.reasons.map((r, j) => <li key={j}>{r}</li>)}
+                          </ul>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </>
+        ) : amount > 0 && (activeCards.length > 0 || ctx.wallet.length > 0 || ctx.offers.length > 0) ? (
+          <p className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]">
+            No eligible payment method beats paying {money(amount, ctx.cur)} in full
+            {merchant.trim() ? ` at ${merchant.trim()}` : ""} right now.
+            {methodFilter === "upi" && !hasUpiCard
+              ? " No card is marked UPI-linked, so no UPI benefit can be claimed."
+              : ""}
+          </p>
+        ) : null}
+        {nearMisses.length > 0 && (
+          <div className="mt-4">
+            <h3 className="font-bold text-[var(--text)]">Near misses</h3>
+            <ul className="mt-1 space-y-1 text-sm text-[var(--dim)]">
+              {nearMisses.map((o) => (
+                <li key={o.id}>
+                  <strong className="text-[var(--text)]">{o.label}</strong> — spend {money(o.nearMiss!.shortfall, ctx.cur)} more
+                  to unlock {o.nearMiss!.offerLabel} (save about {money(o.nearMiss!.potentialSaving, ctx.cur)}).
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div className="mt-6">
+          <h3 className="font-bold text-[var(--text)]">{ctx.t("bestByCategory")}</h3>
+          <p className="text-xs text-[var(--dim)]">
+            Ranked from your cards and live verified offers at {money(amount, ctx.cur)}.
+            Categories with no eligible saving say so — nothing is invented.
+          </p>
+          <div className="swipe-rail no-scrollbar -mx-4 mt-3 flex gap-3 overflow-x-auto px-4 pb-1 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
+            {categoryBest.map(({ category: cat, best }) => (
+              <button key={cat} type="button" onClick={() => setCategory(cat)}
+                aria-pressed={category === cat}
+                className={`w-[62%] shrink-0 rounded-2xl p-4 text-left transition sm:w-[38%] lg:w-auto ${category === cat ? "bg-[var(--accent)]/[0.1] ring-1 ring-inset ring-[var(--gold)]/60" : "bg-[var(--surface2)]"}`}>
+                <p className="text-[13px] font-semibold text-[var(--dim)]">{cat}</p>
+                {best ? (
+                  <>
+                    <p className="mt-0.5 truncate font-bold text-[var(--text)]">{best.label}</p>
+                    <p className="text-sm font-semibold text-[var(--good)]">Save {money(best.netSavings, ctx.cur)}</p>
+                  </>
+                ) : (
+                  <p className="mt-0.5 text-sm text-[var(--dim)]">No eligible saving yet</p>
+                )}
+              </button>
             ))}
-          </ul>
+          </div>
         </div>
-      )}
+      </div>
       <p className="mt-4 text-xs leading-relaxed text-[var(--dim)]">
-        Assumptions: verified catalogue offers only, with their stated caps and minimum spends;
-        “up to” discounts and reward-point values are estimates (labelled above), never guaranteed.
-        Gift-card discount is counted only on the portion you would spend. Re-check the official
-        offer page before paying — banks can change or withdraw offers.
+        Assumptions: verified catalogue offers only count as guaranteed, with their stated caps and
+        minimum spends; cashback is conditional (paid later, never instant); “up to” discounts and
+        reward-point values are estimates; unverified promos are conditional, never guaranteed.
+        Gift-card saving is only the purchase discount on the portion spent — face value is your own
+        money and is never counted. The entered fee (plus GST) applies to card payments, not UPI.
+        EMI-only offers are excluded for UPI and debit cards. Re-check the official offer page before
+        paying — banks can change or withdraw offers.
       </p>
+      {confirmOpt && (
+        <Sheet title={ctx.t("iPaidWithThis")} onClose={() => setConfirmOpt(null)}>
+          <form className="space-y-4" onSubmit={(e) => {
+            e.preventDefault();
+            const amt = Math.max(0, Number(actualSaving) || 0);
+            const cardId = (confirmOpt.kind === "card" || confirmOpt.kind === "upi")
+              ? confirmOpt.id.replace(/-upi$/, "") : "";
+            ctx.save("saving", uid("saving"), {
+              amount: amt,
+              merchant: merchant.trim() || confirmOpt.label,
+              category: category === "Any" ? "Other" : category,
+              cardId,
+              walletId: confirmOpt.kind === "giftcard" || confirmOpt.kind === "coupon" ? confirmOpt.id : "",
+              offerId: confirmOpt.offerId ?? "",
+              method: confirmOpt.kind,
+              cashbackPortion: Math.min(amt, confirmOpt.cashback),
+              date: todayISO(),
+              note: `Confirmed via Smartest Payment · ${confirmOpt.label} · guaranteed ${money(confirmOpt.guaranteedSavings, ctx.cur)} · conditional ${money(confirmOpt.conditionalSavings, ctx.cur)} · estimated ${money(confirmOpt.estimatedSavings, ctx.cur)}`,
+            });
+            keyActionFeedback("copy");
+            ctx.toast(`Realised saving logged: ${money(amt, ctx.cur)}`);
+            setConfirmOpt(null);
+          }}>
+            <p className="text-sm text-[var(--dim)]">
+              Only what you confirm here is stored as a realised saving and added to your
+              Savings Journey. Estimates are never auto-counted.
+            </p>
+            <p className="font-bold text-[var(--text)]">{confirmOpt.label}</p>
+            {benefitChips(confirmOpt)}
+            <Field label="Actual saving you received (₹)">
+              <input aria-label="Actual saving" type="number" min={0} className={inputCls}
+                value={actualSaving} onChange={(e) => setActualSaving(e.target.value)} />
+            </Field>
+            <button type="submit" className={`${btnPrimary} w-full min-h-11`}>
+              <Check size={16} /> Confirm realised saving
+            </button>
+          </form>
+        </Sheet>
+      )}
     </section>
   );
 }
@@ -2266,6 +3002,8 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
   const [compare, setCompare] = useState<string[]>([]);
   const [showCompare, setShowCompare] = useState(false);
   const [frontId, setFrontId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const carouselRef = useRef<HTMLDivElement>(null);
   const view: "carousel" | "stacked" = ctx.settings.cardView === "stacked" ? "stacked" : "carousel";
   const [cardQuery, setCardQuery] = useState("");
   const [fBank, setFBank] = useState("all");
@@ -2378,9 +3116,19 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
           : <Empty icon={<Search size={26} />} title="No cards match" sub="Try clearing the search or filters."
               action={<button type="button" className={btnGhost} onClick={() => { setCardQuery(""); setFBank("all"); setFNetwork("all"); setFType("all"); }}>Clear filters</button>} />
         : view === "carousel" ? (
-          <div className="no-scrollbar snap-row -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0">
+          <div ref={carouselRef}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              if (window.innerWidth >= 1024 || cards.length === 0) return;
+              const idx = Math.round(el.scrollLeft / Math.max(1, el.clientWidth * 0.86));
+              const card = cards[Math.min(cards.length - 1, Math.max(0, idx))];
+              if (card && card.id !== selectedId) setSelectedId(card.id);
+            }}
+            className="p3-carousel no-scrollbar snap-row -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0">
             {cards.map((c, i) => (
-              <div key={c.id} style={stagger(i)} className="anim-stagger w-[86%] max-w-md shrink-0 snap-center lg:w-full">
+              <div key={c.id} style={stagger(i)} data-card-id={c.id}
+                className={`anim-stagger w-[86%] max-w-md shrink-0 snap-center lg:w-full ${(selectedId ?? cards[0]?.id) === c.id ? "is-selected" : ""}`}
+                onPointerDown={() => setSelectedId(c.id)}>
                 <CardTile rec={c} ctx={ctx} size="lg" flippable
                   onClick={() => setDetail(c)} onOffers={() => setDetail(c)} />
                 <div className="flex items-center justify-between gap-2">
@@ -2432,6 +3180,97 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
             </div>
           </div>
         )}
+      {cards.length > 0 && (() => {
+        const sel = cards.find((c) => c.id === (selectedId ?? cards[0]?.id)) ?? cards[0]!;
+        const d = sel.data;
+        const matched = ctx.allCatalogue.filter((o) => isCatalogueLive(o) && catalogueMatchesCard(o, d));
+        const linkedSaved = ctx.offers.filter((o) => (o.data.cardIds ?? []).includes(sel.id) && o.data.status === "active");
+        const history = ctx.savings.filter((x) => x.data.cardId === sel.id)
+          .sort((a, b) => String(b.data.date).localeCompare(String(a.data.date))).slice(0, 5);
+        const isFav = ctx.prefs.favouriteCardIds.includes(sel.id);
+        return (
+          <section aria-label={ctx.t("selectedCard")} className="ref-panel spotlight p-5" onPointerMove={spotlightMove}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 font-bold text-[var(--text)]">
+                {d.bank} {d.name}
+                <span className={`${chipCls} bg-[var(--gold)] text-black`}>{ctx.t("selectedCard")}</span>
+              </h2>
+              <div className="flex items-center gap-2">
+                <button type="button" aria-pressed={isFav}
+                  aria-label={`${ctx.t("favouriteCard")}: ${d.bank} ${d.name}`}
+                  className={`flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition ${isFav ? "border-[var(--gold)] text-[var(--warn)]" : "border-[var(--border)] text-[var(--dim)]"}`}
+                  onClick={() => ctx.patchPrefs({
+                    favouriteCardIds: toggleFavourite(ctx.prefs.favouriteCardIds, sel.id),
+                  })}>
+                  <Star size={16} fill={isFav ? "currentColor" : "none"} /> {ctx.t("favouriteCard")}
+                </button>
+                <button type="button" className={`${btnGhost} min-h-11`} onClick={() => setDetail(sel)}>
+                  {ctx.t("viewDetails")} <ArrowRight size={15} />
+                </button>
+              </div>
+            </div>
+            {cards.length > 1 && (
+              <div className="mt-3 flex justify-center gap-1.5" role="tablist" aria-label={ctx.t("selectedCard")}>
+                {cards.map((c) => (
+                  <button key={c.id} type="button" role="tab"
+                    aria-selected={sel.id === c.id}
+                    aria-label={`${c.data.bank} ${c.data.name}`}
+                    className={`carousel-dot h-2 rounded-full ${sel.id === c.id ? "w-7 bg-[var(--gold)]" : "w-2 bg-[var(--border)]"}`}
+                    onClick={() => {
+                      setSelectedId(c.id);
+                      carouselRef.current
+                        ?.querySelector(`[data-card-id="${c.id}"]`)
+                        ?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", inline: "center", block: "nearest" });
+                    }} />
+                ))}
+              </div>
+            )}
+            <div className="mt-4 grid gap-4 md:grid-cols-3">
+              <div>
+                <p className={labelCls}>Benefits</p>
+                <ul className="space-y-1 text-sm text-[var(--dim)]">
+                  {Number(d.baseRewardPercent) > 0
+                    ? <li>{d.baseRewardPercent}% everyday rewards (entered by you)</li>
+                    : <li>No everyday reward rate entered</li>}
+                  <li>{cardPoints(d).toLocaleString("en-IN")} reward points
+                    {Number(d.rewardRate) > 0 ? ` ≈ ${money(pointsValue(cardPoints(d), Number(d.rewardRate)), ctx.cur)}` : ""}</li>
+                  <li>Annual fee: {Number(d.annualFee) > 0 ? money(d.annualFee, ctx.cur) : ctx.t("notVerified")}</li>
+                  {Number(d.creditLimit) > 0 && (
+                    <li>Credit limit: {money(d.creditUsed ?? 0, ctx.cur, ctx.hideBal)} / {money(d.creditLimit, ctx.cur, ctx.hideBal)} used</li>
+                  )}
+                  {d.upiLinked === true && <li>UPI-linked (marked by you)</li>}
+                </ul>
+              </div>
+              <div>
+                <p className={labelCls}>{ctx.t("offersForThisCard")} ({matched.length + linkedSaved.length})</p>
+                {matched.length + linkedSaved.length === 0
+                  ? <p className="text-sm text-[var(--dim)]">No live offers match this card right now.</p>
+                  : (
+                    <ul className="space-y-1 text-sm text-[var(--dim)]">
+                      {matched.slice(0, 3).map((o) => <li key={o.id}>{o.merchant} — {o.title}</li>)}
+                      {linkedSaved.slice(0, 2).map((o) => <li key={o.id}>{o.data.merchant} — {o.data.title} (saved)</li>)}
+                    </ul>
+                  )}
+              </div>
+              <div>
+                <p className={labelCls}>{ctx.t("paymentHistory")}</p>
+                {history.length === 0
+                  ? <p className="text-sm text-[var(--dim)]">{ctx.t("noPaymentHistory")}</p>
+                  : (
+                    <ul className="space-y-1 text-sm text-[var(--dim)]">
+                      {history.map((h) => (
+                        <li key={h.id} className="flex justify-between gap-2">
+                          <span className="truncate">{h.data.merchant || h.data.category} · {fmtDate(h.data.date)}</span>
+                          <span className="shrink-0 font-semibold text-[var(--good)]">+{money(Number(h.data.amount ?? 0), ctx.cur, ctx.hideBal)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+              </div>
+            </div>
+          </section>
+        );
+      })()}
       <p className="text-center text-xs text-[var(--dim)]">{ctx.t("illustrativeNote")}</p>
       {live && (
         <Sheet title={`${live.data.bank} ${live.data.name}`} onClose={() => setDetail(null)} wide>
@@ -2958,8 +3797,12 @@ function WalletScreen({ ctx }: { ctx: AppCtx }) {
         </div>
       )}
       {list.length === 0
-        ? <Empty icon={<Wallet size={26} />} title={tab === "history" ? "Nothing used or expired yet" : "Nothing here yet"}
-            sub={tab === "history" ? "Finished gift cards and coupons will land here." : "Add a gift card or coupon — scan it or type it in."}
+        ? <Empty icon={tab === "coupon" ? <Ticket size={26} /> : <Gift size={26} />}
+            title={tab === "history" ? "Nothing used or expired yet"
+              : tab === "coupon" ? "No coupons yet" : "No gift cards yet"}
+            sub={tab === "history" ? "Finished gift cards and coupons will land here, with their history."
+              : tab === "coupon" ? "Add a coupon code and we'll remind you before it expires."
+              : "Add a gift card — balance, expiry and purchase discount tracked, reminders before money is lost."}
             action={tab !== "history" ? <button type="button" className={btnPrimary} onClick={() => ctx.openForm("wallet")}><Plus size={16} /> Add</button> : undefined} />
         : (
           <div className="grid gap-3 lg:grid-cols-2">
@@ -2994,6 +3837,125 @@ function WalletScreen({ ctx }: { ctx: AppCtx }) {
 }
 
 /* --------------------------------------------------------------- analytics */
+
+/** My Savings Journey: realised savings only; potential kept separate. */
+function SavingsJourneySection({ ctx }: { ctx: AppCtx }) {
+  const [period, setPeriod] = useState<"daily" | "weekly" | "monthly" | "annual">("monthly");
+  const activeCards = ctx.cards.filter(cardIsActive);
+  const potential = ctx.allCatalogue
+    .filter((o) => isCatalogueLive(o) && activeCards.some((c) => catalogueMatchesCard(o, c.data)))
+    .reduce((sum, o) => sum + Number(o.maxBenefit ?? 0), 0);
+  const journey = useMemo(() => savingsJourney(
+    ctx.savings.map((x) => ({ ...x.data })),
+    { potential, cardNameOf: (id) => ctx.cardName(id) },
+  ), [ctx.savings, potential, ctx]);
+  const buckets = journey[period];
+  const max = Math.max(1, ...buckets.map((b) => b.saved));
+  return (
+    <section aria-label={ctx.t("savingsJourney")} className="ref-panel spotlight p-5" onPointerMove={spotlightMove}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="flex items-center gap-2 text-[19px] font-bold text-[var(--text)]">
+            <TrendingUp size={20} className="text-[var(--accent)]" /> {ctx.t("savingsJourney")}
+          </h3>
+          <p className="mt-1 text-sm text-[var(--dim)]">
+            {ctx.t("realisedSavings")} from {journey.recordCount} logged saving{journey.recordCount === 1 ? "" : "s"}
+            {journey.activeMonths > 0 ? ` across ${journey.activeMonths} active month${journey.activeMonths === 1 ? "" : "s"}` : ""}.
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-[32px] font-bold leading-none tabular-nums text-[var(--good)]">
+            <CountUp value={journey.realisedTotal} format={(n) => money(n, ctx.cur, ctx.hideBal)} />
+          </p>
+          <p className="mt-1 text-xs text-[var(--dim)]">{ctx.t("realisedSavings")} · all time</p>
+        </div>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {([
+          ["Today", journey.today], ["This week", journey.thisWeek],
+          ["This month", journey.thisMonth], ["This year", journey.thisYear],
+        ] as [string, number][]).map(([label, v]) => (
+          <div key={label} className="rounded-2xl bg-[var(--surface2)] px-3.5 py-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--dim)]">{label}</p>
+            <p className="mt-0.5 font-bold tabular-nums text-[var(--text)]">{money(v, ctx.cur, ctx.hideBal)}</p>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label={ctx.t("savingsJourney")}>
+        {([["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"], ["annual", "Annual"]] as const).map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={period === key}
+            onClick={() => setPeriod(key)}
+            className={`${chipCls} min-h-11 border px-4 ${period === key ? "border-[var(--gold)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {journey.recordCount === 0 ? (
+        <Empty icon={<TrendingUp size={26} />} title="Your journey starts with one saving"
+          sub="Log an offer use or confirm a payment in the finder — realised savings will grow here. Estimates are never counted."
+          action={<button type="button" className={btnPrimary} onClick={() => ctx.goView("finder")}>{ctx.t("findBestDeal")}</button>} />
+      ) : (
+        <>
+          <div className="mt-4 flex h-36 items-end gap-1.5" role="img"
+            aria-label={`${period} realised savings, total ${money(buckets.reduce((a, b) => a + b.saved, 0), ctx.cur)}`}>
+            {buckets.map((b, i) => (
+              <div key={`${b.label}-${i}`} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
+                <span className="text-[10px] font-semibold tabular-nums text-[var(--dim)]">
+                  {b.saved > 0 ? money(b.saved, ctx.cur, ctx.hideBal) : ""}
+                </span>
+                <div className={`journey-bar w-full ${b.saved > 0 ? "" : "journey-bar-empty"}`}
+                  style={{ height: 96, transform: `scaleY(${Math.max(0.03, b.saved / max)})`, transitionDelay: `${i * 35}ms` }} />
+                <span className="w-full truncate text-center text-[10px] text-[var(--dim)]">{b.label}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-5 grid gap-4 md:grid-cols-3">
+            {([
+              ["By card", journey.byCard], ["By merchant", journey.byMerchant], ["By category", journey.byCategory],
+            ] as [string, { name: string; saved: number; count: number }[]][]).map(([label, rows]) => (
+              <div key={label}>
+                <p className={labelCls}>{label}</p>
+                {rows.length === 0
+                  ? <p className="text-sm text-[var(--dim)]">Nothing recorded yet.</p>
+                  : rows.slice(0, 4).map((r) => (
+                    <Row key={r.name} title={r.name} sub={`${r.count} saving${r.count === 1 ? "" : "s"}`}
+                      right={<span className="font-bold text-[var(--good)]">{money(r.saved, ctx.cur, ctx.hideBal)}</span>} />
+                  ))}
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 grid gap-4 border-t border-[var(--border)] pt-4 md:grid-cols-2">
+            <div>
+              <p className={labelCls}>Cashback history · {money(journey.cashbackTotal, ctx.cur, ctx.hideBal)}</p>
+              {journey.cashbackHistory.length === 0
+                ? <p className="text-sm text-[var(--dim)]">No cashback recorded in your savings history yet.</p>
+                : journey.cashbackHistory.slice(0, 4).map((h, i) => (
+                  <Row key={i} title={h.merchant || "Cashback"} sub={fmtDate(h.date)}
+                    right={<span className="font-bold text-[var(--good)]">+{money(h.amount, ctx.cur, ctx.hideBal)}</span>} />
+                ))}
+            </div>
+            <div>
+              <p className={labelCls}>Rewards redeemed</p>
+              {journey.rewardsRedeemedCount === 0
+                ? <p className="text-sm text-[var(--dim)]">No points redemption recorded yet — when you log one, it will show here.</p>
+                : <p className="text-sm text-[var(--text)]">
+                    {money(journey.rewardsRedeemedTotal, ctx.cur, ctx.hideBal)} across {journey.rewardsRedeemedCount} redemption{journey.rewardsRedeemedCount === 1 ? "" : "s"}.
+                  </p>}
+            </div>
+          </div>
+        </>
+      )}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed border-[var(--gold)]/45 px-4 py-3">
+        <span className="text-sm text-[var(--dim)]">
+          {ctx.t("potentialSavings")} — sum of caps on live verified offers matching your cards.
+          Theoretical only; never added to realised savings.
+        </span>
+        <span className="font-bold tabular-nums text-[var(--accent)]">{money(journey.potential, ctx.cur, ctx.hideBal)}</span>
+      </div>
+    </section>
+  );
+}
+
 function Analytics({ ctx }: { ctx: AppCtx }) {
   const [range, setRange] = useState(365);
   const since = Date.now() - range * 86400000;
@@ -3045,6 +4007,7 @@ function Analytics({ ctx }: { ctx: AppCtx }) {
 
   return (
     <div className="space-y-5">
+      <SavingsJourneySection ctx={ctx} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-[21px] font-semibold tracking-tight text-[var(--text)]">Savings tracker</h2>
         <div className="flex rounded-full bg-[var(--surface2)] p-1" role="group" aria-label="Date range">
@@ -3180,61 +4143,160 @@ function Notifications({ ctx, onClose }: { ctx: AppCtx; onClose: () => void }) {
   );
 }
 
-function GlobalSearch({ ctx, onClose }: { ctx: AppCtx; onClose: () => void }) {
+/**
+ * Command palette (Phase 3): Cmd/Ctrl-K overlay evolving global search —
+ * actions + instant results across banks/cards/merchants/offers/coupons/
+ * gift/benefits/categories, recent searches, suggestions, full keyboard
+ * navigation. Index is built on open, never at app start.
+ */
+function CommandPalette({ ctx, onClose, onAction, onOpenCard }: {
+  ctx: AppCtx; onClose: () => void;
+  onAction: (actionId: string) => void;
+  onOpenCard: (cardId: string) => void;
+}) {
   const [query, setQuery] = useState("");
-  const recent: string[] = ctx.settings.recentSearches ?? [];
-  const q = query.trim().toLowerCase();
-  const match = (s: string) => s.toLowerCase().includes(q);
-  const results = q ? {
-    cards: ctx.cards.filter((c) => match(`${c.data.bank} ${c.data.name} ${c.data.last4} ${c.data.network}`)),
-    offers: ctx.offers.filter((o) => match(`${o.data.merchant} ${o.data.title} ${o.data.code} ${o.data.category}`)),
-    catalogue: ctx.allCatalogue.filter((o) => isCatalogueLive(o) && match(`${o.merchant} ${o.title} ${o.code} ${o.issuer} ${o.category}`)),
-    wallet: ctx.wallet.filter((w) => match(`${w.data.brand} ${w.data.code} ${w.data.category}`)),
-  } : null;
-  const commit = (term: string) => {
-    if (!term.trim()) return;
-    ctx.patchSettings({ recentSearches: [term.trim(), ...recent.filter((r) => r !== term.trim())].slice(0, 6) });
+  const [active, setActive] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const recent = ctx.prefs.recentSearches;
+  const index = useMemo(() => buildSearchIndex({
+    cards: ctx.cards, savedOffers: ctx.offers, wallet: ctx.wallet,
+    catalogue: ctx.allCatalogue.filter((o) => isCatalogueLive(o)),
+    catalogCards: CARD_CATALOG,
+    banks: [...new Set([...CATALOG_BANKS.map((b) => b.name), ...ctx.allCatalogue.map((o) => o.issuer)])],
+    categories: [...CATEGORIES, ...SMART_CATEGORIES],
+  }), [ctx.cards, ctx.offers, ctx.wallet, ctx.allCatalogue]);
+  const actions = filterPaletteActions(query, (a) => ctx.t(a.labelKey));
+  const results = searchIndex(index, query, 18);
+  const suggestions = searchSuggestions(index, ctx.prefs.favouriteMerchants);
+
+  type Item =
+    | { kind: "action"; id: string; title: string; sub: string }
+    | { kind: "result"; id: string; title: string; sub: string; target: string; recordId?: string; entryKind: string };
+  const items: Item[] = [
+    ...actions.map((a): Item => ({
+      kind: "action", id: `action-${a.id}`, title: ctx.t(a.labelKey), sub: "Action",
+    })),
+    ...results.map((r): Item => ({
+      kind: "result", id: `result-${r.kind}-${r.id}`, title: r.title, sub: r.sub,
+      target: r.target, recordId: r.recordId, entryKind: r.kind,
+    })),
+  ];
+  useEffect(() => { setActive(0); }, [query]);
+  useEffect(() => { inputRef.current?.focus(); }, []);
+  useEffect(() => {
+    listRef.current?.querySelector(`[data-idx="${active}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [active]);
+
+  const commitSearch = () => {
+    if (query.trim()) ctx.patchPrefs({ recentSearches: pushRecentSearch(recent, query) });
   };
-  const jump = (tab: Tab) => { commit(query); ctx.go(tab); onClose(); };
+  const run = (item: Item) => {
+    commitSearch();
+    keyActionFeedback("select");
+    if (item.kind === "action") {
+      onAction(item.id.replace("action-", ""));
+    } else if (item.entryKind === "card" && item.recordId) {
+      onOpenCard(item.recordId);
+    } else {
+      ctx.goView(item.target as NavTarget);
+    }
+    onClose();
+  };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((a) => Math.min(items.length - 1, a + 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((a) => Math.max(0, a - 1));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const item = items[active];
+      if (item) run(item);
+      else commitSearch();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      onClose();
+    }
+  };
+
   return (
-    <Sheet title="Search everything" onClose={onClose} wide>
-      <div className="relative">
-        <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--dim)]" />
-        <input autoFocus aria-label={ctx.t("search")} className={`${inputCls} pl-10`} placeholder={ctx.t("search")}
-          value={query} onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") commit(query); }} />
-      </div>
-      {!q && (
-        <div className="mt-4 space-y-4">
-          {recent.length > 0 && (
-            <div>
-              <p className={labelCls}>Recent searches</p>
-              <div className="flex flex-wrap gap-2">
-                {recent.map((r) => <button key={r} type="button" className={btnGhost} onClick={() => setQuery(r)}>{r}</button>)}
+    <div className="anim-backdrop fixed inset-0 z-[65] flex items-start justify-center bg-black/60 px-3 pt-[8dvh] backdrop-blur-[3px]"
+      role="dialog" aria-modal="true" aria-label={ctx.t("searchEverything")}
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="palette-panel w-full max-w-xl overflow-hidden rounded-[20px] bg-[var(--bg)]">
+        <div className="relative border-b border-[var(--border)]">
+          <Command size={19} className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--accent)]" />
+          <input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={onKeyDown}
+            role="combobox" aria-expanded={items.length > 0} aria-controls="palette-listbox"
+            aria-activedescendant={items[active] ? `palette-${items[active]!.id}` : undefined}
+            aria-label={ctx.t("searchEverything")} placeholder={ctx.t("searchEverything")}
+            className="w-full bg-transparent py-4 pl-12 pr-16 text-[16px] text-[var(--text)] outline-none placeholder:text-[var(--dim)]/70" />
+          <kbd aria-hidden className="absolute right-4 top-1/2 -translate-y-1/2 rounded-md border border-[var(--border)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--dim)]">esc</kbd>
+        </div>
+        {!query.trim() && (recent.length > 0 || suggestions.length > 0) && (
+          <div className="space-y-3 border-b border-[var(--border)] px-4 py-3">
+            {recent.length > 0 && (
+              <div>
+                <p className={labelCls}>{ctx.t("recentSearches")}</p>
+                <div className="flex flex-wrap gap-2">
+                  {recent.map((r) => (
+                    <button key={r} type="button" className={`${btnGhost} min-h-11`} onClick={() => setQuery(r)}>{r}</button>
+                  ))}
+                  <button type="button" className="min-h-11 px-2 text-sm font-semibold text-[var(--dim)]"
+                    onClick={() => ctx.patchPrefs({ recentSearches: [] })}>Clear</button>
+                </div>
               </div>
-            </div>
-          )}
-          <div>
-            <p className={labelCls}>Suggestions</p>
-            <div className="flex flex-wrap gap-2">
-              {[...CATEGORIES.slice(0, 6), "HDFC", "RuPay"].map((s) => (
-                <button key={s} type="button" className={btnGhost} onClick={() => setQuery(s)}>{s}</button>
-              ))}
-            </div>
+            )}
+            {suggestions.length > 0 && (
+              <div>
+                <p className={labelCls}>{ctx.t("suggestionsLabel")}</p>
+                <div className="flex flex-wrap gap-2">
+                  {suggestions.map((s) => (
+                    <button key={s} type="button" className={`${btnGhost} min-h-11`} onClick={() => setQuery(s)}>{s}</button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
+        )}
+        <div ref={listRef} id="palette-listbox" role="listbox" aria-label={ctx.t("searchEverything")}
+          className="max-h-[52dvh] overflow-y-auto p-2">
+          {items.length === 0 && (
+            <Empty icon={<Search size={26} />} title="No matches"
+              sub={`Nothing matches “${query}” in your wallet, the verified catalogue or actions.`} />
+          )}
+          {items.map((item, i) => (
+            <button key={item.id} type="button" id={`palette-${item.id}`} data-idx={i}
+              role="option" aria-selected={i === active}
+              className="palette-item flex min-h-11 w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left"
+              onMouseEnter={() => setActive(i)}
+              onClick={() => run(item)}>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--gold)]/35 text-[var(--accent)]">
+                {item.kind === "action" ? <Zap size={16} />
+                  : item.entryKind === "card" || item.entryKind === "catalog-card" ? <CreditCard size={16} />
+                  : item.entryKind === "gift" ? <Gift size={16} />
+                  : item.entryKind === "coupon" || item.entryKind === "offer" || item.entryKind === "saved-offer" ? <Ticket size={16} />
+                  : item.entryKind === "bank" ? <Landmark size={16} />
+                  : item.entryKind === "benefit" ? <Star size={16} />
+                  : <Search size={16} />}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium text-[var(--text)]">{item.title}</span>
+                <span className="block truncate text-[13px] text-[var(--dim)]">{item.sub}</span>
+              </span>
+              {i === active && <ArrowRight size={16} className="shrink-0 text-[var(--accent)]" aria-hidden />}
+            </button>
+          ))}
         </div>
-      )}
-      {results && (
-        <div className="mt-4 space-y-1">
-          {results.cards.length + results.offers.length + results.catalogue.length + results.wallet.length === 0 &&
-            <Empty icon={<Search size={26} />} title="No matches" sub={`Nothing matches “${query}” in your wallet or the verified catalogue.`} />}
-          {results.cards.map((c) => <Row key={c.id} title={`${c.data.bank} ${c.data.name}`} sub={`Card · •••• ${c.data.last4}`} onClick={() => jump("cards")} />)}
-          {results.offers.map((o) => <Row key={o.id} title={o.data.merchant} sub={`My offer · ${o.data.title}`} onClick={() => jump("offers")} />)}
-          {results.catalogue.map((o) => <Row key={o.id} title={o.merchant} sub={`Verified · ${o.issuer} · ${o.title}`} onClick={() => jump("offers")} />)}
-          {results.wallet.map((w) => <Row key={w.id} title={w.data.brand} sub={`${w.data.kind2 === "gift" ? "Gift card" : "Coupon"} · ${money(Number(w.data.balance ?? 0), ctx.cur, ctx.hideBal)}`} onClick={() => jump("wallet")} />)}
-        </div>
-      )}
-    </Sheet>
+        <p className="border-t border-[var(--border)] px-4 py-2.5 text-[11px] text-[var(--dim)]">
+          ↑↓ navigate · Enter open · Esc close
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -3544,6 +4606,66 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
           <Field label="Your name"><input name="name" aria-label="Name" className={inputCls} defaultValue={s.user?.name ?? ""} /></Field>
           <button type="submit" className={btnPrimary}>Save</button>
         </form>
+      </section>
+
+
+      <section className={`${cardCls} p-5`} aria-label={ctx.t("personalisation")}>
+        <h2 className="flex items-center gap-2 font-bold text-[var(--text)]">
+          <SlidersHorizontal size={18} className="text-[var(--accent)]" /> {ctx.t("personalisation")}
+        </h2>
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <Field label={ctx.t("goldIntensity")}>
+            <select aria-label={ctx.t("goldIntensity")} className={inputCls} value={ctx.prefs.goldIntensity}
+              onChange={(e) => ctx.patchPrefs({ goldIntensity: e.target.value === "subtle" ? "subtle" : "standard" })}>
+              <option value="standard">{ctx.t("goldStandard")}</option>
+              <option value="subtle">{ctx.t("goldSubtle")}</option>
+            </select>
+          </Field>
+          <Field label={ctx.t("defaultCategory")}>
+            <select aria-label={ctx.t("defaultCategory")} className={inputCls} value={ctx.prefs.defaultCategory}
+              onChange={(e) => ctx.patchPrefs({ defaultCategory: e.target.value })}>
+              <option value="">Any</option>
+              {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </Field>
+        </div>
+        <div className="divide-y divide-[var(--border)]">
+          <Row title={ctx.t("soundEffects")} sub="Generated blips on copy, palette and quick-add. Off by default."
+            right={<Toggle label={ctx.t("soundEffects")} checked={ctx.prefs.soundEnabled}
+              onChange={(v) => { ctx.patchPrefs({ soundEnabled: v }); if (v) setTimeout(() => keyActionFeedback("open"), 50); }} />} />
+          <Row title={ctx.t("hapticsLabel")} sub="Tiny vibration on key actions, where supported. Off by default."
+            right={<Toggle label={ctx.t("hapticsLabel")} checked={ctx.prefs.hapticsEnabled}
+              onChange={(v) => ctx.patchPrefs({ hapticsEnabled: v })} />} />
+          <Row title={ctx.t("commandCentre")} sub="Show, hide and reorder dashboard widgets from the dashboard Customise button."
+            right={<button type="button" className={btnGhost} onClick={() => ctx.go("home")}>{ctx.t("dashboard")}</button>} />
+          <Row title={ctx.t("notifications")} sub="Expiry and bill reminders are managed in the Reminders section below."
+            right={<span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>
+              {reminders.browserPush ? "Browser on" : "In-app only"}
+            </span>} />
+        </div>
+        <p className={`${labelCls} mt-4`}>{ctx.t("favouriteMerchants")}</p>
+        {ctx.prefs.favouriteMerchants.length === 0
+          ? <p className="text-sm text-[var(--dim)]">None yet — star a merchant in the finder and it will appear here and in search suggestions.</p>
+          : (
+            <div className="flex flex-wrap gap-2">
+              {ctx.prefs.favouriteMerchants.map((m) => (
+                <span key={m} className={`${chipCls} min-h-11 border border-[var(--gold)]/45 px-3.5 text-[var(--text)]`}>
+                  <Star size={13} fill="currentColor" className="text-[var(--warn)]" /> {m}
+                  <button type="button" aria-label={`Remove ${m} from favourite merchants`}
+                    className="ml-1 flex min-h-11 min-w-11 items-center justify-center text-[var(--dim)]"
+                    onClick={() => ctx.patchPrefs({
+                      favouriteMerchants: ctx.prefs.favouriteMerchants.filter((x) => x !== m),
+                    })}><X size={14} /></button>
+                </span>
+              ))}
+            </div>
+          )}
+        {ctx.prefs.favouriteCardIds.length > 0 && (
+          <p className="mt-3 text-sm text-[var(--dim)]">
+            {ctx.t("favouriteCard")}: {ctx.prefs.favouriteCardIds
+              .map((id) => ctx.cardName(id)).join(", ")}
+          </p>
+        )}
       </section>
 
       <section className={`${cardCls} p-5`} aria-label="Privacy">
@@ -4032,6 +5154,11 @@ const DEFAULT_SETTINGS: D = {
     types: { offerExpiry: true, couponExpiry: true, giftExpiry: true, cardExpiry: true, billDue: true },
   },
   activeProfileId: "", sharedWallet: true, recentSearches: [], readReminderIds: [],
+  // Phase 3 personalisation (additive; old settings normalise to these).
+  widgets: { order: [...WIDGET_IDS], hidden: [] },
+  goldIntensity: "standard", soundEnabled: false, hapticsEnabled: false,
+  favouriteCardIds: [], favouriteMerchants: [], defaultCategory: "",
+  merchantSearches: {},
 };
 
 export function App() {
@@ -4165,8 +5292,16 @@ export function App() {
     return { ...nextSettings, _localRecords: fresh.records.filter((r) => ["profile", "wishlist", "bank", "feedback"].includes(r.kind)) };
   };
 
+  const prefs = normalisePersonalisation(settings);
+  const patchPrefs = (patch: Partial<Personalisation>) => {
+    const nextSettings = { ...settings, ...personalisationPatch({ ...prefs, ...patch }) };
+    mutate(async () => {
+      await api.saveSettings({ settings: nextSettings });
+      await cloudPush({ type: "settings", settings: await settingsWithLocalOnly(nextSettings) });
+    });
+  };
   const ctx: AppCtx = {
-    settings,
+    settings, prefs, patchPrefs,
     cards: byKind("card").filter(visible),
     offers: byKind("offer").filter(visible),
     wallet: byKind("wallet").filter(visible),
@@ -4456,6 +5591,9 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = settings.language === "hi" ? "hi" : "en";
   }, [settings.language]);
+  useEffect(() => {
+    setFeedbackPrefs({ sound: prefs.soundEnabled, haptics: prefs.hapticsEnabled });
+  }, [prefs.soundEnabled, prefs.hapticsEnabled]);
 
   const themeAttr = settings.theme === "dark" ? "dark" : settings.theme === "light" ? "light" : undefined;
 
@@ -4569,7 +5707,7 @@ export function App() {
   ];
 
   return (
-    <div className="app-shell min-h-screen bg-[var(--bg)] text-[var(--text)]" data-theme={themeAttr}>
+    <div className="app-shell min-h-screen bg-[var(--bg)] text-[var(--text)]" data-theme={themeAttr} data-gold={prefs.goldIntensity}>
       <span aria-hidden className="scroll-progress" />
       {showIntro && (
         <div className="intro-overlay" role="presentation" aria-hidden
@@ -4760,7 +5898,24 @@ export function App() {
           </aside>
 
           <main className="min-w-0 flex-1 px-4 pb-32 pt-4 lg:px-8 lg:pb-10">
-            <header className="mb-5 hidden items-center gap-3 lg:flex">
+            <div className="sticky-appbar -mx-4 mb-4 flex items-center gap-2 px-4 py-2.5 lg:hidden">
+              <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-[10px] text-[#0a0a0a]"
+                style={{ background: "var(--gold-foil)" }}>
+                <CreditCard size={19} />
+              </span>
+              <span className="min-w-0 flex-1 truncate font-bold text-[var(--text)]">My Card Offers</span>
+              <button type="button" aria-label={ctx.t("searchEverything")} onClick={() => setSearchOpen(true)}
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--gold)]/40 text-[var(--text)]">
+                <Search size={19} />
+              </button>
+              <button type="button" aria-label={`${ctx.t("notifications")}${unreadCount ? `, ${unreadCount} unread` : ""}`}
+                onClick={() => setNotifOpen(true)}
+                className="relative flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--gold)]/40 text-[var(--text)]">
+                <Bell size={19} />
+                {unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--bad)] px-1 text-[11px] font-bold text-white">{unreadCount}</span>}
+              </button>
+            </div>
+            <header className="sticky-appbar mb-5 hidden items-center gap-3 py-3 lg:flex">
               <h2 className="sr-only">{pageTitle}</h2>
               <button type="button" onClick={() => setSearchOpen(true)}
                 aria-label={ctx.t("searchPill")}
@@ -4896,7 +6051,8 @@ export function App() {
       {settings.onboarded && session.loggedIn && !locked && !showLanding && (
         <>
           <button type="button" aria-label="Quick add" onClick={() => setQuickAdd(true)}
-            className="btn-glow anim-fab group fixed bottom-[calc(7.25rem+env(safe-area-inset-bottom))] right-4 z-40 rounded-full p-4 transition lg:hidden">
+            className="btn-glow anim-fab group fixed bottom-[calc(7.25rem+env(safe-area-inset-bottom))] right-4 z-40 rounded-full p-4 transition lg:hidden"
+            onClickCapture={() => keyActionFeedback("open")}>
             <Plus size={24} className="transition-transform duration-300 group-hover:rotate-90 group-active:rotate-45" />
           </button>
           <nav aria-label="Main" className="fixed inset-x-3 bottom-3 z-40 lg:hidden">
@@ -4944,7 +6100,30 @@ export function App() {
             : <RecordForm kind={form.kind} rec={form.rec} ctx={ctx} onClose={() => setForm(null)} />}
         </Sheet>
       )}
-      {searchOpen && <GlobalSearch ctx={ctx} onClose={() => setSearchOpen(false)} />}
+      {searchOpen && (
+        <CommandPalette ctx={ctx} onClose={() => setSearchOpen(false)}
+          onOpenCard={(id) => { setTab("cards"); setDetailCardId(id); }}
+          onAction={(actionId) => {
+            switch (actionId) {
+              case "add-card": setForm({ kind: "card" }); break;
+              case "add-gift": setForm({ kind: "wallet" }); break;
+              case "finder": ctx.goView("finder"); break;
+              case "search-offers": ctx.goView("allOffers"); break;
+              case "gift-wallet": ctx.goView("gift"); break;
+              case "coupons": ctx.goView("coupons"); break;
+              case "rewards": ctx.goView("points"); break;
+              case "analytics": ctx.goView("analytics"); break;
+              case "notifications": setNotifOpen(true); break;
+              case "theme-toggle":
+                ctx.patchSettings({ theme: settings.theme === "dark" ? "light" : "dark" });
+                break;
+              case "language-toggle":
+                ctx.patchSettings({ language: settings.language === "hi" ? "en" : "hi" });
+                break;
+              case "settings": setTab("profile"); break;
+            }
+          }} />
+      )}
       {notifOpen && <Notifications ctx={ctx} onClose={() => setNotifOpen(false)} />}
       {markUsedRec && <MarkUsed rec={markUsedRec} ctx={ctx} onClose={() => setMarkUsedRec(null)} />}
       {reportOffer && <ReportSheet offer={reportOffer} ctx={ctx} onClose={() => setReportOffer(null)} />}

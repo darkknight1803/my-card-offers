@@ -143,9 +143,18 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
         </p>
         <div className="relative">
           <p className="lp-seq eyebrow text-[var(--accent)]" style={{ animationDelay: ".15s" }}>{t("eyebrow")}</p>
+          {/* Phase 3 cinematic lines: line 1 as the gold kicker above the
+              headline, line 2 directly under it (dashboard hero reuses
+              line 2 as its tagline — no duplicated headline). */}
+          <p className="lp-seq mt-3 text-[13px] font-bold uppercase tracking-[.22em] text-[var(--accent)]" style={{ animationDelay: ".25s" }}>
+            {t("heroLine1")}
+          </p>
           <h1 className="lp-seq font-display mx-auto mt-4 max-w-2xl text-[42px] font-semibold leading-[1.08] text-[var(--text)] sm:text-[60px]" style={{ animationDelay: ".35s" }}>
             {t("heroA")} <span className="lp-underline">{t("heroB")}</span>
           </h1>
+          <p className="lp-seq font-display mx-auto mt-4 max-w-xl text-[20px] italic text-[var(--accent)] sm:text-[24px]" style={{ animationDelay: ".48s" }}>
+            {t("heroLine2")}
+          </p>
           <p className="lp-seq mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-[var(--dim)]" style={{ animationDelay: ".55s" }}>
             {t("heroSub")}
           </p>

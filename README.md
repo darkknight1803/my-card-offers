@@ -54,6 +54,22 @@ the catalog, or add a custom card — matching offers appear immediately.
 
 ## What's inside
 
+- **Phase 3/4 advanced experience** — cinematic hero lines, Card
+  Intelligence insights from real data only (`src/lib/insights.ts`),
+  customisable Command Centre widgets, Cmd/Ctrl-K command palette with
+  instant search across banks/cards/merchants/offers/coupons/gift/
+  benefits/categories, My Savings Journey (realised vs potential kept
+  separate), personalisation (gold intensity, sound/haptics off by
+  default, favourite cards/merchants, default category), and
+  **Find Your Smartest Payment**: the finder engine ranks every saved
+  method (cards, UPI-linked cards, bank offers, gift cards, coupons,
+  saved promos) with guaranteed/conditional/estimated savings, fees +
+  GST, winner breakdown, top-3 comparison, what-if slider,
+  best-by-category, merchant intelligence, confirm-to-log realised
+  savings and shareable results with no card details. Cashback is
+  conditional (never instant), unverified offers are never guaranteed,
+  and gift-card face value is never counted as saving.
+
 - **Landing page** (`src/components/Landing.tsx`, lazy-loaded) — new and
   logged-out visitors see a marketing page whose stats, offer ticker and
   best-card demo are computed from the live catalogue (never hard-coded

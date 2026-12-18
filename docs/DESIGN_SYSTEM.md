@@ -40,3 +40,25 @@ final-frame under `prefers-reduced-motion`.
 ## Honesty rules
 Real data only in metrics/charts; verified offers carry source/expiry;
 no fake premium/membership; merchant tiles use initials, not logos.
+
+## Phase 3/4 — advanced experience + smartest payment
+Hero lines: "Your Cards. Your Benefits. Your Money." (landing kicker +
+dashboard eyebrow) and "Every card has hidden benefits. Discover yours."
+(landing sub-headline + dashboard tagline) — no duplicated headline.
+Card Intelligence (`src/lib/insights.ts`), Command Centre widgets
+(show/hide/reorder persisted in settings), command palette Cmd/Ctrl-K
+(`src/lib/searchIndex.ts` + `src/lib/prefs.ts` actions), Savings Journey
+(`src/lib/savingsJourney.ts`, realised vs potential strictly separate),
+personalisation (gold intensity subtle/standard via `data-gold`, sound/
+haptics OFF by default via `src/lib/feedback.ts`, favourite cards/
+merchants, default category), magnetic buttons, cursor-light
+`.spotlight`, copy-confirmation, sticky app bars, swipe rails, premium
+empty states (gold rings).
+Finder is now "Find Your Smartest Payment" on the same engine
+(`src/lib/finder.ts`): guaranteed vs conditional (cashback, unverified)
+vs estimated (rewards, up-to/BOGO), fees + GST, UPI only for cards the
+user marked UPI-linked, EMI-only excluded for UPI/debit, saved platform
+promos as own options, winner panel + top-3 table + expandable maths,
+what-if slider, best-by-category, merchant intelligence, "I paid with
+this" confirm-to-log realised savings, share text/image with no card
+details. Gift-card face value is never counted as saving.

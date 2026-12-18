@@ -38,6 +38,14 @@ transpile("src/lib/finder.ts", "finder.mjs", (src) => src
   .replace("./logic", "./logic.mjs"));
 transpile("src/lib/dashboard.ts", "dashboard.mjs", (src) => src
   .replace("./logic", "./logic.mjs"));
+transpile("src/lib/prefs.ts", "prefs.mjs");
+transpile("src/lib/insights.ts", "insights.mjs", (src) => src
+  .replace("../data/catalogue", "./catalogue.mjs")
+  .replace("./logic", "./logic.mjs")
+  .replace("./finder", "./finder.mjs"));
+transpile("src/lib/savingsJourney.ts", "savingsJourney.mjs");
+transpile("src/lib/searchIndex.ts", "searchIndex.mjs");
+transpile("src/lib/feedback.ts", "feedback.mjs");
 
 const cat = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
 const logic = await import(pathToFileURL(join(tmp, "logic.mjs")).href);
@@ -47,6 +55,11 @@ const landing = await import(pathToFileURL(join(tmp, "landing.mjs")).href);
 const landingStrings = await import(pathToFileURL(join(tmp, "landingStrings.mjs")).href);
 const finder = await import(pathToFileURL(join(tmp, "finder.mjs")).href);
 const dashboard = await import(pathToFileURL(join(tmp, "dashboard.mjs")).href);
+const prefs = await import(pathToFileURL(join(tmp, "prefs.mjs")).href);
+const insights = await import(pathToFileURL(join(tmp, "insights.mjs")).href);
+const journeyLib = await import(pathToFileURL(join(tmp, "savingsJourney.mjs")).href);
+const searchLib = await import(pathToFileURL(join(tmp, "searchIndex.mjs")).href);
+const feedback = await import(pathToFileURL(join(tmp, "feedback.mjs")).href);
 
 let failures = 0;
 const check = (name, cond) => {
@@ -512,9 +525,10 @@ check("bank-wide SBI offer applies to SBI Card credit",
   const rewarding = { ...hdfc, data: { ...hdfc.data, baseRewardPercent: 2 } };
   const cb = finder.rankPaymentOptions({ amount: 10000, merchant: "Amazon", fee: 100 },
     [rewarding], [cashbackOffer], [], { today });
-  check("finder: cashback capped + estimated, reward from user rate, fee applied",
+  check("finder: cashback capped + conditional (never instant), reward estimated, fee applied",
     cb[0].cashback === 300 && cb[0].rewardValue === 200 && cb[0].fees === 100
-    && cb[0].guaranteedSavings === 0 && cb[0].estimatedSavings === 500
+    && cb[0].guaranteedSavings === 0 && cb[0].conditionalSavings === 300
+    && cb[0].estimatedSavings === 200
     && cb[0].netSavings === 400 && cb[0].finalPayable === 10100);
   const pointsCard = { ...hdfc, data: { ...hdfc.data, rewardPoints: 4000, rewardRate: 0.25 } };
   const pts = finder.rankPaymentOptions({ amount: 500, merchant: "Amazon" }, [pointsCard], [], [], { today });
@@ -672,6 +686,311 @@ check("bank-wide SBI offer applies to SBI Card credit",
   const ds = readFileSync(join(root, "docs/DESIGN_SYSTEM.md"), "utf8");
   check("design system doc present", ds.includes("Motion tokens") && ds.includes("Honesty rules"));
 }
+
+
+// --- Phase 3: insights, savings journey, search, prefs, palette ----------
+{
+  const today = "2026-12-18";
+  const hdfc = { id: "c-hdfc", kind: "card", data: { bank: "HDFC Bank", name: "Regalia Gold", network: "Visa", type: "Credit", last4: "4821" } };
+  const axis = { id: "c-axis", kind: "card", data: { bank: "Axis Bank", name: "Ace", network: "Visa", type: "Credit", last4: "1111" } };
+
+  // Insights: honest empty state, real-data insights only.
+  check("insights: empty wallet -> no insights (never invented)",
+    insights.buildInsights({ cards: [], savedOffers: [], wallet: [], catalogue: cat.CATALOGUE, today }).length === 0);
+  const giftSoon = { id: "w1", kind: "wallet", data: { kind2: "gift", brand: "Amazon", balance: 750, status: "active", expiry: "2026-12-25" } };
+  const withGift = insights.buildInsights({ cards: [hdfc], savedOffers: [], wallet: [giftSoon], catalogue: cat.CATALOGUE, today });
+  check("insights: gift expiring with real balance + unused matched offers",
+    withGift.some((i) => i.kind === "gift-expiring" && i.body.includes("2026-12-25") && i.title.includes("750"))
+    && withGift.some((i) => i.kind === "unused-matched"));
+  check("insights: every insight has title/body/action/target",
+    withGift.every((i) => i.title && i.body && i.actionLabel && i.target));
+  // Points expiry only when the user entered a date.
+  const noPointsDate = insights.buildInsights({
+    cards: [{ ...hdfc, data: { ...hdfc.data, rewardPoints: 5000 } }],
+    savedOffers: [], wallet: [], catalogue: [], today,
+  });
+  check("insights: no points-expiry insight without entered date",
+    !noPointsDate.some((i) => i.kind === "points-expiring"));
+  const pointsSoon = insights.buildInsights({
+    cards: [{ ...hdfc, data: { ...hdfc.data, rewardPoints: 5000, rewardRate: 0.25, pointsExpiry: "2027-01-10" } }],
+    savedOffers: [], wallet: [], catalogue: [], today,
+  });
+  check("insights: points expiring uses entered points + rate",
+    pointsSoon.some((i) => i.kind === "points-expiring" && i.title.includes("5,000") && i.body.includes("1,250")));
+  // Better-card insight states its reference spend.
+  const better = insights.buildInsights({
+    cards: [hdfc, axis], savedOffers: [], wallet: [], catalogue: cat.CATALOGUE, today,
+  }).find((i) => i.kind === "better-card");
+  check("insights: better-card states reference spend (or honestly absent)",
+    better === undefined || better.body.includes("2,000"));
+  // Offer expiring soon (matched, within 7 days of 2026-12-18).
+  const expiring = insights.buildInsights({
+    cards: [hdfc], savedOffers: [], wallet: [], catalogue: cat.CATALOGUE, today,
+  });
+  check("insights: sorted by priority desc, capped at 6",
+    expiring.length <= 6 && expiring.every((x, i) => i === 0 || expiring[i - 1].priority >= x.priority));
+
+  // Savings journey aggregation.
+  const j = journeyLib.savingsJourney([
+    { date: "2026-12-18", amount: 200, merchant: "Amazon", category: "Shopping", cardId: "c-hdfc" },
+    { date: "2026-12-10", amount: 300, merchant: "Swiggy", category: "Food", cardId: "c-axis", method: "cashback" },
+    { date: "2026-11-05", amount: 500, merchant: "Amazon", category: "Shopping", cardId: "c-hdfc", cashbackPortion: 100 },
+    { date: "2025-06-01", amount: 1000, merchant: "Myntra", category: "Shopping", note: "points redeemed" },
+    { date: "not-a-date", amount: 9999 },
+  ], { today, potential: 4321, cardNameOf: (id) => (id === "c-hdfc" ? "HDFC Regalia" : "Axis Ace") });
+  check("journey: realised total excludes invalid + potential never added",
+    j.realisedTotal === 2000 && j.potential === 4321 && j.recordCount === 4);
+  check("journey: today/week/month/year windows",
+    j.today === 200 && j.thisMonth === 500 && j.thisYear === 1000);
+  check("journey: daily 14 / weekly 8 / monthly 12 buckets",
+    j.daily.length === 14 && j.weekly.length === 8 && j.monthly.length === 12
+    && j.daily[13].saved === 200 && j.monthly[11].saved === 500);
+  check("journey: annual buckets from data years",
+    j.annual.length === 2 && j.annual[0].label === "2025" && j.annual[0].saved === 1000
+    && j.annual[1].saved === 1000);
+  check("journey: by card/merchant grouping",
+    j.byCard[0].name === "HDFC Regalia" && j.byCard[0].saved === 700
+    && j.byMerchant[0].name === "Myntra" && j.byMerchant[0].saved === 1000);
+  check("journey: cashback history uses portion, not whole amount",
+    j.cashbackTotal === 400 && j.cashbackHistory.length === 2);
+  check("journey: rewards redeemed only from explicit records",
+    j.rewardsRedeemedTotal === 1000 && j.rewardsRedeemedCount === 1);
+  check("journey: empty is all zeros",
+    journeyLib.savingsJourney([], { today }).realisedTotal === 0);
+
+  // Search index across kinds; codes never indexed.
+  const index = searchLib.buildSearchIndex({
+    cards: [hdfc],
+    savedOffers: [{ id: "o1", kind: "offer", data: { merchant: "Swiggy", title: "40% off", category: "Food" } }],
+    wallet: [
+      { id: "w1", kind: "wallet", data: { kind2: "gift", brand: "Amazon", category: "Shopping", code: "SECRET123" } },
+      { id: "w2", kind: "wallet", data: { kind2: "coupon", brand: "Myntra", category: "Shopping", code: "SECRET456" } },
+    ],
+    catalogue: cat.CATALOGUE,
+    catalogCards: cards.CARD_CATALOG,
+    banks: cards.CATALOG_BANKS.map((b) => b.name),
+    categories: ["Food", "Shopping", "Travel"],
+  });
+  check("search: finds own card, bank, merchant, coupon, category",
+    searchLib.searchIndex(index, "regalia")[0]?.kind === "card"
+    && searchLib.searchIndex(index, "hdfc").some((e) => e.kind === "bank")
+    && searchLib.searchIndex(index, "swiggy").some((e) => e.kind === "saved-offer")
+    && searchLib.searchIndex(index, "myntra").some((e) => e.kind === "coupon")
+    && searchLib.searchIndex(index, "travel").some((e) => e.kind === "category"));
+  check("search: gift/coupon codes are never indexed",
+    searchLib.searchIndex(index, "SECRET123").length === 0
+    && !JSON.stringify(index).includes("SECRET"));
+  check("search: empty query -> no results; suggestions present",
+    searchLib.searchIndex(index, "  ").length === 0
+    && searchLib.searchSuggestions(index, ["Amazon"]).includes("Amazon"));
+  check("search: multi-token query narrows",
+    searchLib.searchIndex(index, "hdfc regalia").every((e) =>
+      `${e.title} ${e.sub} ${e.keywords}`.toLowerCase().includes("hdfc")));
+
+  // Personalisation defaults + persistence shape + sanitising.
+  const defaults = prefs.normalisePersonalisation(undefined);
+  check("prefs: defaults sound/haptics OFF, standard gold, all widgets",
+    defaults.soundEnabled === false && defaults.hapticsEnabled === false
+    && defaults.goldIntensity === "standard"
+    && defaults.widgets.order.length === prefs.WIDGET_IDS.length
+    && defaults.widgets.hidden.length === 0);
+  const roundTrip = prefs.normalisePersonalisation(
+    JSON.parse(JSON.stringify(prefs.personalisationPatch({
+      ...defaults, goldIntensity: "subtle", soundEnabled: true,
+      favouriteMerchants: ["Amazon"], defaultCategory: "Food",
+      widgets: { order: ["points", "cards"], hidden: ["cashback", "bogus"] },
+    }))));
+  check("prefs: persistence round-trip + unknown widgets dropped, missing appended",
+    roundTrip.goldIntensity === "subtle" && roundTrip.soundEnabled === true
+    && roundTrip.favouriteMerchants[0] === "Amazon" && roundTrip.defaultCategory === "Food"
+    && roundTrip.widgets.order[0] === "points"
+    && roundTrip.widgets.order.length === prefs.WIDGET_IDS.length
+    && JSON.stringify(roundTrip.widgets.hidden) === JSON.stringify(["cashback"]));
+  check("prefs: garbage settings sanitised to defaults",
+    prefs.normalisePersonalisation({ goldIntensity: "neon", soundEnabled: "yes", widgets: 42 })
+      .goldIntensity === "standard"
+    && prefs.normalisePersonalisation({ soundEnabled: "yes" }).soundEnabled === false);
+  const moved = prefs.moveWidget(defaults, "cards", 1);
+  check("prefs: widget reorder + hide toggle",
+    moved.widgets.order[1] === "cards"
+    && prefs.toggleWidgetHidden(defaults, "points").widgets.hidden.includes("points")
+    && prefs.toggleWidgetHidden(prefs.toggleWidgetHidden(defaults, "points"), "points")
+      .widgets.hidden.length === 0);
+  check("prefs: recent searches deduped + capped",
+    JSON.stringify(prefs.pushRecentSearch(["Amazon", "Swiggy"], "amazon")) === JSON.stringify(["amazon", "Swiggy"])
+    && prefs.pushRecentSearch(["a", "b"], "  ").length === 2);
+  let mp = prefs.recordMerchantSearch(defaults, "Amazon", today);
+  mp = prefs.recordMerchantSearch(mp, "Amazon", today);
+  mp = prefs.recordMerchantSearch(mp, "amazon", "2026-12-19");
+  check("prefs: merchant intelligence counts once per day, case-insensitive",
+    prefs.topMerchants(mp)[0].count === 2 && prefs.topMerchants(mp)[0].name === "Amazon");
+
+  // Palette actions list.
+  const actionIds = prefs.PALETTE_ACTIONS.map((a) => a.id);
+  check("palette: required actions present, ids unique",
+    ["add-card", "finder", "search-offers", "gift-wallet", "rewards",
+     "analytics", "theme-toggle", "settings"].every((id) => actionIds.includes(id))
+    && new Set(actionIds).size === actionIds.length);
+  check("palette: filter by keyword",
+    prefs.filterPaletteActions("gift", (a) => a.id).some((a) => a.id === "gift-wallet")
+    && prefs.filterPaletteActions("", (a) => a.id).length === prefs.PALETTE_ACTIONS.length);
+
+  // Sound/haptics default off and gated.
+  check("feedback: prefs default off, blip/vibrate are safe no-ops",
+    feedback.feedbackPrefs().sound === false && feedback.feedbackPrefs().haptics === false
+    && (feedback.playBlip("copy"), feedback.vibrate(10), true));
+
+  // Hero lines + phase 3/4 wiring in source.
+  const appSrc = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const landingSrc = readFileSync(join(root, "src/components/Landing.tsx"), "utf8");
+  check("hero lines in App STR + landing strings, integrated both heroes",
+    appSrc.includes("Your Cards. Your Benefits. Your Money.")
+    && appSrc.includes("Every card has hidden benefits. Discover yours.")
+    && landingStrings.LANDING_STR.en.heroLine1 === "Your Cards. Your Benefits. Your Money."
+    && landingSrc.includes('t("heroLine1")') && landingSrc.includes('t("heroLine2")'));
+  check("phase3/4 UI wired (intelligence, centre, palette, journey, smartest)",
+    appSrc.includes("CardIntelligence") && appSrc.includes("CommandCentre")
+    && appSrc.includes("CommandPalette") && appSrc.includes("SavingsJourneySection")
+    && appSrc.includes("smartestPayment") && appSrc.includes("iPaidWithThis"));
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  check("phase3/4 CSS (gold intensity, spotlight, palette, winner, reduced-motion)",
+    css.includes('[data-gold="subtle"]') && css.includes(".spotlight")
+    && css.includes(".palette-panel") && css.includes(".winner-panel")
+    && css.includes(".magnetic") && css.includes("prefers-reduced-motion"));
+}
+
+// --- Phase 4: smartest-payment engine edge cases ---------------------------
+{
+  const today = "2026-12-18";
+  const hdfc = { id: "c-hdfc", kind: "card", data: { bank: "HDFC Bank", name: "Regalia Gold", network: "Visa", type: "Credit", last4: "4821" } };
+  const debit = { id: "c-debit", kind: "card", data: { bank: "HDFC Bank", name: "Debit", network: "Visa", type: "Debit", last4: "9999" } };
+  const ajio = cat.CATALOGUE.find((o) => o.id === "hdfc-ajio-emi-dec26");
+
+  // No eligible offers: honest zero, no winner invented.
+  const none = finder.rankPaymentOptions({ amount: 1000, merchant: "Nowhere", category: "Bills" },
+    [hdfc], cat.CATALOGUE, [], { today });
+  check("smart: no eligible offers -> zero saving, winner still the only method",
+    none[0].netSavings === 0 && none[0].instantDiscount === 0);
+  check("smart: compareWinner null when nothing eligible",
+    finder.compareWinner([]) === null
+    && finder.compareWinner([{ eligible: false }]) === null);
+
+  // Expired catalogue offer excluded by date.
+  const expiredOffer = { ...ajio, id: "expired", validTill: "2026-12-01", emiOnly: false };
+  const expired = finder.rankPaymentOptions({ amount: 20000, merchant: "AJIO" },
+    [hdfc], [expiredOffer], [], { today });
+  check("smart: expired offer excluded", expired[0].instantDiscount === 0);
+
+  // Min-spend unmet + cap reached (also covered above, asserted here too).
+  const unmet = finder.rankPaymentOptions({ amount: 1000, merchant: "AJIO" },
+    [hdfc], cat.CATALOGUE, [], { today });
+  check("smart: min-spend unmet -> near miss, no discount",
+    unmet[0].instantDiscount === 0 && unmet[0].nearMiss?.shortfall === 2000);
+  const capped = finder.rankPaymentOptions({ amount: 50000, merchant: "AJIO" },
+    [hdfc], cat.CATALOGUE, [], { today });
+  check("smart: cap reached at maxBenefit", capped[0].instantDiscount === 1000);
+
+  // Multiple compatible: instant offer + wallet coupon stack once.
+  const coupon = { id: "w-c", kind: "wallet", data: { kind2: "coupon", brand: "AJIO", category: "Shopping",
+    balance: 250, code: "AJIO250XYZ", status: "active", expiry: "2027-06-01" } };
+  const stacked = finder.rankPaymentOptions({ amount: 20000, merchant: "AJIO" },
+    [hdfc], cat.CATALOGUE, [coupon], { today });
+  const stackedCard = stacked.find((o) => o.kind === "card");
+  check("smart: compatible offer+coupon counted once each, identity holds",
+    stackedCard.instantDiscount === 1000 && stackedCard.couponDiscount === 250
+    && stackedCard.guaranteedSavings === 1250 && stackedCard.netSavings === 1250
+    && stackedCard.finalPayable === 18750);
+
+  // Incompatible: EMI-only offer excluded for debit and for UPI.
+  const debitOpt = finder.rankPaymentOptions({ amount: 20000, merchant: "AJIO" },
+    [debit], cat.CATALOGUE, [], { today })[0];
+  check("smart: EMI-only incompatible with debit card",
+    debitOpt.instantDiscount === 0 && debitOpt.reasons.some((r) => r.includes("incompatible")));
+  const upiCard = { id: "c-upi", kind: "card", data: { bank: "HDFC Bank", name: "RuPay Credit", network: "RuPay", type: "Credit", last4: "7777", upiLinked: true } };
+  const upiOpts = finder.rankPaymentOptions({ amount: 20000, merchant: "AJIO" },
+    [upiCard], cat.CATALOGUE, [], { today });
+  const upiOpt = upiOpts.find((o) => o.kind === "upi");
+  check("smart: UPI option only when marked UPI-linked; EMI excluded on UPI",
+    !!upiOpt && upiOpt.instantDiscount === 0
+    && upiOpt.reasons.some((r) => r.includes("incompatible with UPI")));
+  const noUpi = finder.rankPaymentOptions({ amount: 1000 }, [hdfc], [], [], { today });
+  check("smart: no UPI option without upiLinked data (honest absence)",
+    !noUpi.some((o) => o.kind === "upi"));
+
+  // Fees + GST on fees.
+  const feeGst = finder.rankPaymentOptions(
+    { amount: 10000, merchant: "AJIO", fee: 200, gstPercentOnFees: 18 },
+    [hdfc], cat.CATALOGUE, [], { today })[0];
+  check("smart: fee + GST computed, identity guaranteed+conditional+estimated-fees-gst=net",
+    feeGst.fees === 200 && feeGst.gstOnFees === 36
+    && feeGst.guaranteedSavings + feeGst.conditionalSavings + feeGst.estimatedSavings
+      - feeGst.fees - feeGst.gstOnFees === feeGst.netSavings
+    && feeGst.finalPayable === 10000 - feeGst.instantDiscount + 236);
+
+  // Reward caps: user rate clamped, value capped at charged amount.
+  const greedy = { ...hdfc, data: { ...hdfc.data, baseRewardPercent: 90 } };
+  const rewardCapped = finder.rankPaymentOptions({ amount: 1000, merchant: "Nowhere" },
+    [greedy], [], [], { today })[0];
+  check("smart: reward percent clamped to 50, value <= charged",
+    rewardCapped.rewardValue === 500 && rewardCapped.estimatedSavings === 500
+    && rewardCapped.guaranteedSavings === 0);
+
+  // Cashback exclusions: cashback never reduces final payable.
+  const cbOffer = { ...ajio, id: "cb2", merchant: "Amazon", discountType: "cashbackPercent",
+    discountValue: 10, minSpend: null, maxBenefit: null, validTill: null, emiOnly: false };
+  const cbOpt = finder.rankPaymentOptions({ amount: 5000, merchant: "Amazon" },
+    [hdfc], [cbOffer], [], { today })[0];
+  check("smart: cashback conditional, final payable unchanged",
+    cbOpt.cashback === 500 && cbOpt.conditionalSavings === 500
+    && cbOpt.instantDiscount === 0 && cbOpt.finalPayable === 5000
+    && cbOpt.guaranteedSavings === 0);
+
+  // Gift balance limits + face value never counted as saving.
+  const gift = { id: "w-g", kind: "wallet", data: { kind2: "gift", brand: "Amazon", category: "Shopping",
+    balance: 300, initialBalance: 1000, faceValue: 1000, purchasePrice: 900, status: "active", expiry: "2027-06-01" } };
+  const giftOpt = finder.rankPaymentOptions({ amount: 2000, merchant: "Amazon" },
+    [], [], [gift], { today })[0];
+  check("smart: gift limited to balance, saving is purchase discount only",
+    giftOpt.giftCardValue === 300 && giftOpt.finalPayable === 1700
+    && giftOpt.giftCardDiscountRealised === 30 && giftOpt.netSavings === 30);
+  const giftFace = finder.rankPaymentOptions({ amount: 300, merchant: "Amazon" },
+    [], [], [{ ...gift, data: { ...gift.data, purchasePrice: 1000 } }], { today })[0];
+  check("smart: gift face value not counted when bought at face",
+    giftFace.netSavings === 0 && giftFace.finalPayable === 0);
+
+  // Unverified saved promo: conditional, never guaranteed.
+  const promo = { id: "o-promo", kind: "offer", data: { merchant: "Amazon", title: "Platform 20% off",
+    category: "Shopping", discountType: "percent", discountValue: 20, minSpend: 0, maxBenefit: 400,
+    status: "active", expiry: "2027-06-01", source: "Manual", cardIds: [] } };
+  const promoOpt = finder.rankPaymentOptions({ amount: 3000, merchant: "Amazon" },
+    [hdfc], [], [], { today, savedOffers: [promo] }).find((o) => o.kind === "offer");
+  check("smart: unverified promo conditional, never guaranteed, capped",
+    promoOpt.instantDiscount === 400 && promoOpt.conditionalSavings === 400
+    && promoOpt.guaranteedSavings === 0 && promoOpt.unverified === true);
+  // Saved copy of a catalogue offer is not double-listed.
+  const dupe = { ...promo, id: "o-dupe", data: { ...promo.data, merchant: "AJIO", catalogueId: ajio.id } };
+  const dupeOpts = finder.rankPaymentOptions({ amount: 20000, merchant: "AJIO" },
+    [hdfc], cat.CATALOGUE, [], { today, savedOffers: [dupe] });
+  check("smart: saved catalogue copy not double-counted",
+    !dupeOpts.some((o) => o.kind === "offer"));
+
+  // Method filter + winner comparison + best by category.
+  const onlyGift = finder.rankPaymentOptions(
+    { amount: 2000, merchant: "Amazon", methods: ["giftcard"] },
+    [hdfc], cat.CATALOGUE, [gift], { today });
+  check("smart: payment-method filter restricts options",
+    onlyGift.length > 0 && onlyGift.every((o) => o.kind === "giftcard"));
+  const cmp = finder.compareWinner(stacked);
+  check("smart: winner comparison difference + reasons",
+    cmp.winner.kind === "card" && cmp.difference === cmp.winner.netSavings - cmp.runnerUp.netSavings
+    && cmp.reasons.length >= 2);
+  const byCat = finder.bestByCategory(finder.SMART_CATEGORIES, 2000,
+    [hdfc], cat.CATALOGUE, [], { today });
+  check("smart: best-by-category covers 9 categories, honest nulls allowed",
+    byCat.length === 9 && byCat.every((c) => c.best === null || c.best.netSavings > 0)
+    && finder.SMART_CATEGORIES.includes("Subscriptions"));
+}
+
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log(`\nAll checks passed (${cat.CATALOGUE.length} catalogue offers, ${issuers.size} issuers).`);

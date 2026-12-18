@@ -28,11 +28,25 @@
 //  netSavings     card/coupon: gross - finalPayable + cashback + rewardValue
 //                 gift card:   giftCardDiscountRealised only (see above)
 //  guaranteed     instant discount (unless BOGO / "up to") + coupon discount
-//                 + gift-card discount already realised at purchase
-//  estimated      cashback + reward value + BOGO/"up to" instant discount
-//                 (guaranteed + estimated - fees = netSavings for cards)
+//                 + gift-card discount already realised at purchase.
+//                 UNVERIFIED offers are never guaranteed (see below).
+//  conditional    cashback (paid later, terms apply — never instant) +
+//                 unverified-offer value
+//  estimated      reward value + BOGO/"up to" instant discount
+//  identity       guaranteed + conditional + estimated - fees - GST on fees
+//                 = netSavings (card/UPI options)
 // Cashback and reward value do not reduce finalPayable (they arrive later /
-// as points); they are added to netSavings and always marked estimated.
+// as points); they are added to netSavings under their own labels.
+//
+// Phase 4 ("Find Your Smartest Payment") extends this same engine:
+//  * GST on payment fees (FinderInput.gstPercentOnFees, user-entered).
+//  * UPI options ONLY for cards the user marked UPI-linked (data.upiLinked);
+//    EMI-only offers are incompatible with UPI and with debit cards and are
+//    excluded there, never silently applied.
+//  * Saved platform/manual promos (opts.savedOffers) as their own options;
+//    unverified ones count as conditional, never guaranteed. Saved copies
+//    of catalogue offers are skipped (already represented via the card).
+//  * Payment-method filter (input.methods) and winner/category helpers.
 // ============================================================================
 
 import {
@@ -41,6 +55,8 @@ import {
 } from "../data/catalogue";
 import { daysLeft, offerBenefit } from "./logic";
 
+export type PaymentMethodKind = "card" | "upi" | "giftcard" | "coupon" | "offer";
+
 export interface FinderInput {
   amount: number;
   merchant?: string;
@@ -48,11 +64,15 @@ export interface FinderInput {
   channel?: "online" | "offline" | "any";
   /** Convenience / payment fee charged for paying by card, ₹. */
   fee?: number;
+  /** GST % charged on the fee (user-entered; 0 = none assumed). */
+  gstPercentOnFees?: number;
+  /** Restrict to these payment methods (default: all the user has). */
+  methods?: PaymentMethodKind[];
 }
 
 export interface FinderOption {
   id: string;
-  kind: "card" | "giftcard" | "coupon";
+  kind: PaymentMethodKind;
   label: string;
   sublabel?: string;
   gross: number;
@@ -63,10 +83,18 @@ export interface FinderOption {
   giftCardValue: number;
   giftCardDiscountRealised: number;
   fees: number;
+  /** GST on the fee, ₹ (rounded). */
+  gstOnFees: number;
+  /** Effective cost today: gross - instant - coupon - gift + fees + GST. */
   finalPayable: number;
+  /** Total benefit vs paying gross in cash (see identity above). */
   netSavings: number;
   guaranteedSavings: number;
+  /** Cashback + unverified-offer value: real only if terms are met. */
+  conditionalSavings: number;
   estimatedSavings: number;
+  /** True when the counted offer is unverified (never guaranteed). */
+  unverified?: boolean;
   eligible: boolean;
   reasons: string[];
   nearMiss?: { shortfall: number; potentialSaving: number; offerLabel: string };
@@ -89,6 +117,11 @@ export interface FinderOpts {
    * Set false to rank cards on their own offer only.
    */
   stackCoupon?: boolean;
+  /**
+   * The user's saved offers (platform promos / manual entries). Each
+   * matching one becomes its own option; unverified value is conditional.
+   */
+  savedOffers?: FinderRec[];
 }
 
 const num = (v: any) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -250,8 +283,9 @@ function couponDiscountFor(d: Record<string, any>, gross: number): { value: numb
 const blank = (id: string, kind: FinderOption["kind"], label: string, gross: number): FinderOption => ({
   id, kind, label, gross,
   instantDiscount: 0, couponDiscount: 0, cashback: 0, rewardValue: 0,
-  giftCardValue: 0, giftCardDiscountRealised: 0, fees: 0,
-  finalPayable: gross, netSavings: 0, guaranteedSavings: 0, estimatedSavings: 0,
+  giftCardValue: 0, giftCardDiscountRealised: 0, fees: 0, gstOnFees: 0,
+  finalPayable: gross, netSavings: 0, guaranteedSavings: 0,
+  conditionalSavings: 0, estimatedSavings: 0,
   eligible: true, reasons: [],
 });
 
@@ -266,6 +300,10 @@ export function rankPaymentOptions(
   if (gross <= 0) return [];
   const today = opts.today ?? localTodayISO();
   const fees = Math.round(Math.max(0, num(input.fee)));
+  const gstPct = Math.min(100, Math.max(0, num(input.gstPercentOnFees)));
+  const gstOnFees = Math.round((fees * gstPct) / 100);
+  const methods = input.methods && input.methods.length > 0 ? new Set(input.methods) : null;
+  const methodOn = (k: PaymentMethodKind) => !methods || methods.has(k);
   const liveOffers = (catalogueOffers ?? []).filter(
     (o) => isCatalogueLive(o, today) && offerPassesFilters(o, input),
   );
@@ -291,28 +329,40 @@ export function rankPaymentOptions(
   const bestCoupon = couponCandidates
     .filter((c) => c.eligible)
     .sort((a, b) => b.discount - a.discount)[0];
-  const stackCoupon = opts.stackCoupon !== false && !!bestCoupon;
+  const stackCoupon = opts.stackCoupon !== false && !!bestCoupon && methodOn("coupon");
 
   const options: FinderOption[] = [];
 
-  // ---- cards -------------------------------------------------------------
+  // ---- cards (+ UPI variant only where the user marked the card
+  //      UPI-linked; without that data we claim no UPI benefit) ----------
   for (const rec of cards ?? []) {
     if (!rec || rec.deletedAt || !rec.data) continue;
+    const variants: boolean[] = [];
+    if (methodOn("card")) variants.push(false);
+    if (methodOn("upi") && rec.data.upiLinked === true && !rec.data.archived) variants.push(true);
+    for (const viaUpi of variants) {
     const d = rec.data;
-    const label = [d.bank, d.name].filter(Boolean).join(" ") || "Card";
-    const sublabel = [
-      d.type, d.network,
-      /^\d{4}$/.test(String(d.last4 ?? "")) ? `•• ${d.last4}` : "",
-    ].filter(Boolean).join(" · ") || undefined;
-    const opt = blank(rec.id, "card", label, gross);
+    const label = viaUpi
+      ? `UPI via ${[d.bank, d.name].filter(Boolean).join(" ") || "card"}`
+      : [d.bank, d.name].filter(Boolean).join(" ") || "Card";
+    const sublabel = viaUpi
+      ? "UPI-linked card (as marked by you)"
+      : [
+          d.type, d.network,
+          /^\d{4}$/.test(String(d.last4 ?? "")) ? `•• ${d.last4}` : "",
+        ].filter(Boolean).join(" · ") || undefined;
+    const opt = blank(viaUpi ? `${rec.id}-upi` : rec.id, viaUpi ? "upi" : "card", label, gross);
     opt.sublabel = sublabel;
-    opt.fees = fees;
+    // The entered payment fee is a card-payment fee; UPI is shown fee-free
+    // and the assumption is stated in the UI.
+    opt.fees = viaUpi ? 0 : fees;
+    opt.gstOnFees = viaUpi ? 0 : gstOnFees;
 
     if (d.archived) {
       opt.eligible = false;
       opt.reasons.push("Card is archived");
-      opt.finalPayable = gross + fees;
-      opt.netSavings = -fees;
+      opt.finalPayable = gross + opt.fees + opt.gstOnFees;
+      opt.netSavings = -(opt.fees + opt.gstOnFees);
       options.push(opt);
       continue;
     }
@@ -320,8 +370,14 @@ export function rankPaymentOptions(
     // Single best matching offer; track the best near-miss separately.
     let best: { offer: CatalogueOffer; value: number; estimated: boolean } | null = null;
     let nearMiss: FinderOption["nearMiss"];
+    let incompatibleEmi = false;
     for (const offer of liveOffers) {
-      if (!catalogueMatchesCard(offer, d)) continue;
+      const matches = catalogueMatchesCard(offer, d)
+        || (viaUpi && offer.matchNetworks.some((n) => /rupay|upi/i.test(n))
+          && catalogueMatchesCard(offer, { ...d, network: "RuPay" }));
+      if (!matches) continue;
+      // Incompatible: EMI-only offers cannot run on UPI or a debit card.
+      if (offer.emiOnly && (viaUpi || d.type !== "Credit")) { incompatibleEmi = true; continue; }
       const b = offerBenefit(offer, gross);
       if (b.eligible && b.value > 0) {
         if (!best || b.value > best.value) best = { offer, value: b.value, estimated: b.estimated };
@@ -338,16 +394,22 @@ export function rankPaymentOptions(
     }
 
     let instantEstimated = 0;
+    let instantConditional = 0;
     if (best) {
       const { offer, value } = best;
       opt.offerId = offer.id;
+      const unverified = offer.verified === false
+        || (offer.status !== undefined && offer.status !== "verified");
+      if (unverified) opt.unverified = true;
       if (offer.discountType === "cashbackPercent" || offer.discountType === "cashbackFlat") {
-        opt.cashback = value; // always estimated — paid later, terms apply
+        opt.cashback = value; // conditional — paid later, terms apply, never instant
       } else {
         opt.instantDiscount = Math.min(value, gross);
-        if (best.estimated || offer.upTo) instantEstimated = opt.instantDiscount;
+        if (unverified) instantConditional = opt.instantDiscount;
+        else if (best.estimated || offer.upTo) instantEstimated = opt.instantDiscount;
       }
       opt.reasons.push(offerReason(offer, value));
+      if (unverified) opt.reasons.push("Unverified offer — counted as conditional, never guaranteed");
       if (offer.emiOnly) opt.reasons.push("EMI transaction only — check tenure/fee before choosing");
       if (offer.code) opt.reasons.push(`Use code ${offer.code}`);
     } else if (nearMiss) {
@@ -356,7 +418,11 @@ export function rankPaymentOptions(
         `Spend ${inr(nearMiss.shortfall)} more to unlock ${inr(nearMiss.potentialSaving)} — ${nearMiss.offerLabel}`,
       );
     } else {
-      opt.reasons.push("No matching verified offer for this purchase");
+      opt.reasons.push(incompatibleEmi
+        ? viaUpi
+          ? "Matching offer is EMI-only — incompatible with UPI, so excluded"
+          : "Matching offer is EMI-only — incompatible with a debit card, so excluded"
+        : "No matching verified offer for this purchase");
     }
 
     if (stackCoupon && bestCoupon) {
@@ -372,17 +438,24 @@ export function rankPaymentOptions(
     const reward = rewardValueFor(d, charged);
     opt.rewardValue = reward.value;
     if (reward.reason && reward.value > 0) opt.reasons.push(reward.reason);
-    if (fees > 0) opt.reasons.push(`${inr(fees)} payment/convenience fee included`);
+    if (opt.fees > 0) {
+      opt.reasons.push(`${inr(opt.fees)} payment/convenience fee included${opt.gstOnFees > 0 ? ` + ${inr(opt.gstOnFees)} GST (${gstPct}%)` : ""}`);
+    }
+    if (viaUpi && fees > 0) opt.reasons.push("Card payment fee not applied to UPI (assumption — check merchant terms)");
 
-    opt.finalPayable = Math.max(0, gross - opt.instantDiscount - opt.couponDiscount + fees);
-    opt.guaranteedSavings = (opt.instantDiscount - instantEstimated) + opt.couponDiscount;
-    opt.estimatedSavings = instantEstimated + opt.cashback + opt.rewardValue;
+    opt.finalPayable = Math.max(0, gross - opt.instantDiscount - opt.couponDiscount + opt.fees + opt.gstOnFees);
+    opt.guaranteedSavings = (opt.instantDiscount - instantEstimated - instantConditional) + opt.couponDiscount;
+    opt.conditionalSavings = opt.cashback + instantConditional;
+    opt.estimatedSavings = instantEstimated + opt.rewardValue;
     opt.netSavings = gross - opt.finalPayable + opt.cashback + opt.rewardValue;
     options.push(opt);
+    }
   }
 
   // ---- gift cards ----------------------------------------------------------
-  for (const rec of wallet.filter((r) => r.data.kind2 === "gift" || r.data.kind2 === undefined)) {
+  for (const rec of methodOn("giftcard")
+    ? wallet.filter((r) => r.data.kind2 === "gift" || r.data.kind2 === undefined)
+    : []) {
     const d = rec.data;
     if (d.kind2 !== "gift" && d.kind2 !== undefined) continue;
     if (!walletMatches(d, input)) continue;
@@ -419,7 +492,7 @@ export function rankPaymentOptions(
   }
 
   // ---- coupons (standalone) ------------------------------------------------
-  for (const cand of couponCandidates) {
+  for (const cand of methodOn("coupon") ? couponCandidates : []) {
     const d = cand.rec.data;
     const opt = blank(cand.rec.id, "coupon", `${d.brand ?? "Coupon"} coupon`, gross);
     opt.sublabel = d.code ? `Code ${maskCode(String(d.code))}` : undefined;
@@ -430,6 +503,71 @@ export function rankPaymentOptions(
     opt.guaranteedSavings = opt.couponDiscount;
     opt.netSavings = opt.couponDiscount;
     options.push(opt);
+  }
+
+  // ---- saved platform / manual promos (own options, never stacked) -------
+  if (methodOn("offer")) {
+    const catalogueIds = new Set((catalogueOffers ?? []).map((o) => o.id));
+    const activeCardIds = new Set((cards ?? []).filter((c) => c && !c.deletedAt && !c.data.archived).map((c) => c.id));
+    for (const rec of opts.savedOffers ?? []) {
+      if (!rec || rec.deletedAt || !rec.data) continue;
+      const d = rec.data;
+      // Saved copy of a catalogue offer: already represented via its card.
+      if (d.catalogueId && catalogueIds.has(d.catalogueId)) continue;
+      if (!walletMatches({ brand: d.merchant, category: d.category }, input)) continue;
+      const opt = blank(rec.id, "offer", `${d.merchant ?? "Saved"} promo`, gross);
+      const source = String(d.source ?? "Manual");
+      opt.sublabel = `${source} · ${d.title ?? ""}`.trim();
+      const verifiedPromo = d.verified === true || source === "Verified catalogue";
+      if (!verifiedPromo) opt.unverified = true;
+      const usable = walletUsability(
+        { status: d.status, expiry: d.expiry }, today,
+      );
+      const linked: string[] = Array.isArray(d.cardIds) ? d.cardIds : [];
+      const b = offerBenefit(
+        { discountType: d.discountType, discountValue: num(d.discountValue), minSpend: d.minSpend ?? null, maxBenefit: d.maxBenefit ?? null },
+        gross,
+      );
+      if (!usable.ok) {
+        opt.eligible = false;
+        opt.reasons.push(usable.reason!);
+      } else if (linked.length > 0 && !linked.some((id) => activeCardIds.has(id))) {
+        opt.eligible = false;
+        opt.reasons.push("Linked card is archived or missing — promo excluded");
+      } else if (b.shortfall > 0) {
+        opt.eligible = false;
+        opt.nearMiss = {
+          shortfall: Math.round(b.shortfall),
+          potentialSaving: offerBenefit(
+            { discountType: d.discountType, discountValue: num(d.discountValue), minSpend: d.minSpend ?? null, maxBenefit: d.maxBenefit ?? null },
+            num(d.minSpend),
+          ).value,
+          offerLabel: `${d.merchant}: ${d.title ?? "promo"}`,
+        };
+        opt.reasons.push(`Spend ${inr(b.shortfall)} more to unlock this promo`);
+      } else if (b.value <= 0) {
+        opt.eligible = false;
+        opt.reasons.push("No value at this amount");
+      } else {
+        const isCashback = d.discountType === "cashbackPercent" || d.discountType === "cashbackFlat"
+          || d.discountType === "cashback";
+        if (isCashback) {
+          opt.cashback = b.value;
+          opt.conditionalSavings = b.value;
+          opt.reasons.push(`${inr(b.value)} cashback (conditional — paid later, never instant)`);
+        } else {
+          opt.instantDiscount = Math.min(b.value, gross);
+          if (verifiedPromo && !b.estimated && !d.upTo) opt.guaranteedSavings = opt.instantDiscount;
+          else if (verifiedPromo) opt.estimatedSavings = opt.instantDiscount;
+          else opt.conditionalSavings = opt.instantDiscount;
+          opt.reasons.push(`${inr(opt.instantDiscount)} promo discount${verifiedPromo ? "" : " (unverified — conditional, never guaranteed)"}`);
+        }
+        if (d.code) opt.reasons.push(`Use code ${d.code}`);
+        opt.finalPayable = Math.max(0, gross - opt.instantDiscount);
+        opt.netSavings = opt.instantDiscount + opt.cashback;
+      }
+      options.push(opt);
+    }
   }
 
   // Eligible first, best net savings first; stable within ties.
@@ -505,4 +643,85 @@ export function giftMetrics(
     expiringCount,
     totalCount: gifts.length,
   };
+}
+
+/* ------------------------------------------------- Phase 4: comparisons */
+/** Categories for "Best Card by Category" (real ranking, honest empty). */
+export const SMART_CATEGORIES = [
+  "Shopping", "Food", "Travel", "Groceries", "Entertainment",
+  "Fuel", "Bills", "Education", "Subscriptions",
+] as const;
+
+export interface WinnerComparison {
+  winner: FinderOption;
+  runnerUp: FinderOption | null;
+  /** winner.netSavings - runnerUp.netSavings (₹, >= 0). */
+  difference: number;
+  /** Plain-language reasons the winner beats the alternatives. */
+  reasons: string[];
+}
+
+/**
+ * Why the top eligible option wins: ₹ difference vs the runner-up plus
+ * the concrete components (instant/cashback/rewards/fees) behind it.
+ * Returns null when nothing is eligible — never invents a winner.
+ */
+export function compareWinner(options: FinderOption[]): WinnerComparison | null {
+  const eligible = (options ?? []).filter((o) => o.eligible);
+  const winner = eligible[0];
+  if (!winner) return null;
+  const runnerUp = eligible[1] ?? null;
+  const reasons: string[] = [];
+  if (winner.instantDiscount > 0) {
+    reasons.push(`${inr(winner.instantDiscount)} instant discount${winner.unverified ? " (unverified — conditional)" : ""}`);
+  }
+  if (winner.couponDiscount > 0) reasons.push(`${inr(winner.couponDiscount)} coupon discount`);
+  if (winner.giftCardDiscountRealised > 0) {
+    reasons.push(`${inr(winner.giftCardDiscountRealised)} gift-card purchase discount realised (face value never counted)`);
+  }
+  if (winner.cashback > 0) reasons.push(`${inr(winner.cashback)} cashback (conditional, paid later)`);
+  if (winner.rewardValue > 0) reasons.push(`${inr(winner.rewardValue)} reward value (estimated, your entered rate)`);
+  if (winner.fees + winner.gstOnFees > 0) {
+    reasons.push(`after ${inr(winner.fees + winner.gstOnFees)} in fees${winner.gstOnFees > 0 ? " incl. GST" : ""}`);
+  }
+  if (runnerUp) {
+    const diff = winner.netSavings - runnerUp.netSavings;
+    reasons.push(diff > 0
+      ? `${inr(diff)} more total benefit than ${runnerUp.label} (${inr(runnerUp.netSavings)})`
+      : `Ties ${runnerUp.label} on total benefit — listed first on guaranteed value/order`);
+  } else {
+    reasons.push("The only eligible payment method for this purchase");
+  }
+  return {
+    winner, runnerUp,
+    difference: runnerUp ? Math.max(0, winner.netSavings - runnerUp.netSavings) : 0,
+    reasons,
+  };
+}
+
+export interface CategoryBest {
+  category: string;
+  /** Best eligible option at the reference amount, or null (honest empty). */
+  best: FinderOption | null;
+}
+
+/**
+ * Best payment method per category at a stated reference amount, ranked
+ * by the same engine. Categories with no eligible saving return null —
+ * the UI says so instead of inventing a recommendation.
+ */
+export function bestByCategory(
+  categories: readonly string[],
+  amount: number,
+  cards: FinderRec[],
+  catalogueOffers: CatalogueOffer[],
+  walletItems: FinderRec[],
+  opts: FinderOpts = {},
+): CategoryBest[] {
+  return categories.map((category) => {
+    const options = rankPaymentOptions(
+      { amount, category }, cards, catalogueOffers, walletItems, opts,
+    ).filter((o) => o.eligible && o.netSavings > 0);
+    return { category, best: options[0] ?? null };
+  });
 }
