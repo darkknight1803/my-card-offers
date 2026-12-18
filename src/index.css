@@ -1,0 +1,122 @@
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --font-sans: "Sora", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #f4f4fb;
+  --surface: #ffffff;
+  --surface2: #eceaf7;
+  --text: #14122b;
+  --dim: #5b5878;
+  --border: #e3e1f2;
+  --accent: #4338ca;
+  --accent2: #7c3aed;
+  --on-accent: #ffffff;
+  --good: #059669;
+  --warn: #d97706;
+  --bad: #dc2626;
+  --radius: 20px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface2);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+/* Dark palette: applied by system preference or the in-app theme setting
+   (the app sets data-theme on its root wrapper). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-force-light]) {
+    color-scheme: dark;
+    --bg: #100e24;
+    --surface: #1b1936;
+    --surface2: #262347;
+    --text: #f2f1fc;
+    --dim: #a5a1c9;
+    --border: #322e5c;
+    --accent: #818cf8;
+    --accent2: #a78bfa;
+    --on-accent: #14122b;
+    --good: #34d399;
+    --warn: #fbbf24;
+    --bad: #f87171;
+  }
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #100e24;
+  --surface: #1b1936;
+  --surface2: #262347;
+  --text: #f2f1fc;
+  --dim: #a5a1c9;
+  --border: #322e5c;
+  --accent: #818cf8;
+  --accent2: #a78bfa;
+  --on-accent: #14122b;
+  --good: #34d399;
+  --warn: #fbbf24;
+  --bad: #f87171;
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f4fb;
+  --surface: #ffffff;
+  --surface2: #eceaf7;
+  --text: #14122b;
+  --dim: #5b5878;
+  --border: #e3e1f2;
+  --accent: #4338ca;
+  --accent2: #7c3aed;
+  --on-accent: #ffffff;
+  --good: #059669;
+  --warn: #d97706;
+  --bad: #dc2626;
+}
+
+body { font-family: var(--font-sans); }
+
+/* Phone tap targets: at least 36px tall. */
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.25rem;
+  }
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes pop { 0% { transform: scale(.96); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.anim-rise { animation: rise .45s cubic-bezier(.22,1,.36,1) both; }
+.anim-sheet { animation: sheet-up .35s cubic-bezier(.22,1,.36,1) both; }
+.anim-pop { animation: pop .25s ease both; }
+.skeleton {
+  background: linear-gradient(90deg, var(--surface2) 25%, var(--border) 50%, var(--surface2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+}
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-rise, .anim-sheet, .anim-pop, .skeleton { animation: none; }
+}
