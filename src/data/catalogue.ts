@@ -586,6 +586,41 @@ export interface CardLike {
   bank?: string;
   network?: string;
   name?: string;
+  type?: string;
+}
+
+/**
+ * Card types an offer is restricted to, derived from its verified
+ * eligibleCards wording. "Credit Cards" (and no debit mention) means a
+ * debit card from the same bank must NOT match — bank-name matching alone
+ * previously claimed credit-card offers for debit cards (audit P0).
+ * Both/neither mentioned = unrestricted by type.
+ */
+export function offerCardTypes(offer: Pick<CatalogueOffer, "eligibleCards">): ("Credit" | "Debit")[] {
+  const s = String(offer.eligibleCards ?? "").toLowerCase();
+  const credit = /credit/.test(s);
+  const debit = /debit/.test(s) && !/not[^.]*debit|no debit/.test(s);
+  if (credit && !debit) return ["Credit"];
+  if (debit && !credit) return ["Debit"];
+  return ["Credit", "Debit"];
+}
+
+/**
+ * Day/date-window restrictions stated in `timing` (e.g. "Every Sunday",
+ * "Book Fri–Sun", "1st–25th of every month"). Unknown wording is treated
+ * as unrestricted but must be shown in terms; known patterns are enforced
+ * so the finder never counts a Sunday-only offer on a Tuesday.
+ */
+export function offerTimingAllows(offer: Pick<CatalogueOffer, "timing">, today = localTodayISO()): boolean {
+  const t = String(offer.timing ?? "").toLowerCase();
+  if (!t) return true;
+  const d = new Date(`${today}T00:00:00`);
+  const dow = d.getDay(); // 0 Sun .. 6 Sat
+  if (/every sunday|sundays? only|on sundays/.test(t)) return dow === 0;
+  if (/fri\s*[–-]\s*sun|friday to sunday/.test(t)) return dow === 5 || dow === 6 || dow === 0;
+  const range = t.match(/(\d{1,2})(?:st|nd|rd|th)?\s*[–-]\s*(\d{1,2})(?:st|nd|rd|th)?\s*(?:of (?:every|the) month|monthly)/);
+  if (range) { const day = d.getDate(); return day >= Number(range[1]) && day <= Number(range[2]); }
+  return true;
 }
 
 /** Does this catalogue offer plausibly apply to one of the user's cards? */
@@ -598,6 +633,9 @@ export function catalogueMatchesCard(offer: CatalogueOffer, card: CardLike): boo
     || offer.matchNetworks.some((n) => network === n.toLowerCase());
   // Card-specific offers (e.g. PIXEL Play, Amex Platinum) also require the
   // card name to match, so they never appear for the wrong card.
+  // Type restriction from verified eligibility wording (credit vs debit).
+  const cardType = String(card.type ?? "");
+  if ((cardType === "Credit" || cardType === "Debit") && !offerCardTypes(offer).includes(cardType)) return false;
   if (offer.matchCardKeywords && offer.matchCardKeywords.length > 0) {
     const name = String(card.name ?? "").toLowerCase();
     if (!offer.matchCardKeywords.some((k) => name.includes(k))) return false;

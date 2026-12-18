@@ -7,13 +7,12 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        // Split heavy vendors so the app shell caches independently.
+        // Only always-needed vendors get named chunks. Naming charts/codes/
+        // supabase here forced them into modulepreload on first paint,
+        // defeating the lazy Landing/Charts split (audit performance fix).
         manualChunks: {
           react: ["react", "react-dom", "@tanstack/react-query"],
-          charts: ["recharts"],
           icons: ["lucide-react"],
-          supabase: ["@supabase/supabase-js"],
-          codes: ["jsbarcode", "@paulmillr/qr"],
         },
       },
     },

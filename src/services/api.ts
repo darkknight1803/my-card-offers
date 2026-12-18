@@ -89,7 +89,10 @@ export function validateBackup(parsed: unknown): { records: { id: string; kind: 
   if (!parsed || typeof parsed !== "object") throw new Error("Backup is not a JSON object.");
   const p = parsed as Record<string, any>;
   if (!Array.isArray(p.records)) throw new Error("Backup has no records list.");
+  if (p.records.length > 5000) throw new Error("Backup has too many records; refusing to import.");
+  if (JSON.stringify(p).length > 10_000_000) throw new Error("Backup is too large; refusing to import.");
   const seen = new Set<string>();
+  const seenVouchers = new Set<string>();
   const records = p.records.map((r: any, i: number) => {
     if (!r || typeof r.id !== "string" || !r.id || typeof r.kind !== "string" || !KNOWN_KINDS.has(r.kind)
       || !r.data || typeof r.data !== "object" || Array.isArray(r.data)) {
@@ -101,12 +104,27 @@ export function validateBackup(parsed: unknown): { records: { id: string; kind: 
     if (r.kind === "card") {
       const digits = String(r.data.last4 ?? "").replace(/\D/g, "");
       if (digits.length > 4) throw new Error("Backup card record contains more than last-4 digits; refusing to import.");
-      delete r.data.cvv; delete r.data.cardNumber; delete r.data.number;
+      for (const k of ["cvv", "cardNumber", "number", "pan", "fullNumber", "card_number", "pin"]) delete r.data[k];
     }
+    // Duplicate voucher/gift-card codes in one backup = double-counted money.
+    if (r.kind === "wallet" && r.data.code) {
+      const key = `${String(r.data.brand ?? "").trim().toLowerCase()}|${String(r.data.code).trim().toUpperCase()}`;
+      if (seenVouchers.has(key)) throw new Error("Backup contains a duplicate gift-card/coupon code; refusing to import.");
+      seenVouchers.add(key);
+    }
+    // No prototype-pollution keys from imported JSON.
+    for (const k of ["__proto__", "constructor", "prototype"]) delete r.data[k];
     return { id: r.id, kind: r.kind, data: r.data };
   });
   const settings = p.settings && typeof p.settings === "object" && !Array.isArray(p.settings)
     ? p.settings as Record<string, any> : null;
+  if (settings) {
+    // Imported settings must not silently install an admin password or
+    // app-lock the user did not set on this device.
+    delete settings.adminHash;
+    if (settings.appLock) settings.appLock = { ...settings.appLock, pinHash: "" };
+    for (const k of ["__proto__", "constructor", "prototype"]) delete settings[k];
+  }
   return { records, settings };
 }
 

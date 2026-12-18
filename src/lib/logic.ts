@@ -41,7 +41,11 @@ export function offerBenefit(offer: BenefitInput, amount: number): BenefitResult
   if (amount <= 0) return { value: 0, eligible: false, shortfall: min, estimated: false };
   if (amount < min) return { value: 0, eligible: false, shortfall: min - amount, estimated: false };
 
-  const v = Number(offer.discountValue) || 0;
+  const v = Math.max(0, Number(offer.discountValue) || 0);
+  if ((offer.discountType === "percent" || offer.discountType === "cashbackPercent" || offer.discountType === "waiverPercent") && v > 100) {
+    // A >100% rate is corrupt data, not a saving — refuse to value it.
+    return { value: 0, eligible: false, shortfall: 0, estimated: false };
+  }
   let value: number;
   let estimated = false;
   switch (offer.discountType as DiscountType | "cashback") {
@@ -156,23 +160,40 @@ export function buildReminders(
       }
     }
   }
-  return out.sort((a, b) => a.date.localeCompare(b.date));
+  // Dedupe: duplicate records must not produce duplicate reminders.
+  const seen = new Set<string>();
+  return out.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)))
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Salted SHA-256 for the local app-lock PIN (never store the PIN itself). */
+/** PBKDF2-HMAC-SHA256 (210k iterations) for local PIN/password hashes.
+ *  Plain salted SHA-256 is far too fast to brute-force a 4-digit PIN or a
+ *  weak local password if the hash leaks (audit P0). Legacy sha256:/base64
+ *  hashes still verify once and are re-hashed by callers on success. */
+const PBKDF2_ITERATIONS = 210_000;
+async function pbkdf2Hex(pin: string, saltHex: string): Promise<string> {
+  const salt = Uint8Array.from(saltHex.match(/../g)!.map((h) => parseInt(h, 16)));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" }, key, 256);
+  return Array.from(new Uint8Array(bits)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 export async function hashPin(pin: string, salt?: string): Promise<string> {
-  const useSalt = salt ?? Array.from(crypto.getRandomValues(new Uint8Array(8)))
+  const useSalt = salt ?? Array.from(crypto.getRandomValues(new Uint8Array(16)))
     .map((b) => b.toString(16).padStart(2, "0")).join("");
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${useSalt}:${pin}`));
-  const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
-  return `sha256:${useSalt}:${hex}`;
+  return `pbkdf2:${useSalt}:${await pbkdf2Hex(pin, useSalt)}`;
 }
 
 export async function verifyPin(pin: string, stored: string): Promise<boolean> {
   if (!stored) return false;
-  if (stored.startsWith("sha256:")) {
+  if (stored.startsWith("pbkdf2:")) {
     const [, salt] = stored.split(":");
     return (await hashPin(pin, salt)) === stored;
+  }
+  if (stored.startsWith("sha256:")) {
+    const [, salt, hex] = stored.split(":");
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${salt}:${pin}`));
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("") === hex;
   }
   // Legacy demo format (base64 of the PIN) — accepted once so existing users
   // are not locked out; the app re-hashes on successful unlock.
@@ -199,6 +220,12 @@ export interface EmiInput {
    * Processing fee + GST on it still apply unless the bank waives them.
    */
   noCost?: boolean;
+  /** "reducing" (default, standard bank EMI) or "flat" (interest on original principal). */
+  rateType?: "reducing" | "flat";
+  /** GST % on interest (some lenders/periods charge it; user-entered, default 0). */
+  gstPercentOnInterest?: number;
+  /** Foreclosure/prepayment fee ₹ if the user plans to close early (assumption, user-entered). */
+  foreclosureFee?: number;
 }
 export interface EmiResult {
   monthly: number; totalPaid: number; totalInterest: number;
@@ -216,6 +243,11 @@ export interface EmiResult {
    */
   totalCharges: number;
   noCost: boolean;
+  gstOnInterest: number;
+  foreclosureFee: number;
+  /** Principal actually financed (price; discount is applied in netCost). */
+  principal: number;
+  rateType: "reducing" | "flat";
 }
 /**
  * Honest EMI maths from user-entered figures only. Reducing-balance EMI.
@@ -223,11 +255,17 @@ export interface EmiResult {
  * Worked example: ₹60,000, 0%, 6 months, fee ₹299, GST 18% =>
  * monthly ₹10,000, gstOnFees ₹54.
  */
-export function emiCost({ amount, annualRatePercent, months, processingFee = 0, discount = 0, gstPercentOnFees = 0, cashback = 0, noCost = false }: EmiInput): EmiResult {
+export function emiCost({ amount, annualRatePercent, months, processingFee = 0, discount = 0, gstPercentOnFees = 0, cashback = 0, noCost = false, rateType = "reducing", gstPercentOnInterest = 0, foreclosureFee = 0 }: EmiInput): EmiResult {
   const principal = Math.max(0, amount || 0);
   const n = Math.max(1, Math.round(months || 1));
-  const r = Math.max(0, annualRatePercent || 0) / 1200;
-  const monthlyWithInterest = principal === 0 ? 0 : r === 0 ? principal / n : (principal * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
+  const annual = Math.max(0, annualRatePercent || 0);
+  const r = annual / 1200;
+  // Flat rate: interest = P x rate x years, spread evenly (always costlier
+  // than the same reducing rate — the UI labels which is in use).
+  const flatInterest = principal * (annual / 100) * (n / 12);
+  const monthlyWithInterest = principal === 0 ? 0
+    : rateType === "flat" ? (principal + flatInterest) / n
+    : r === 0 ? principal / n : (principal * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
   const interestRaw = Math.max(0, monthlyWithInterest * n - principal);
   // No-cost: buyer instalments repay principal only; interest is subvented.
   const monthlyRaw = noCost && principal > 0 ? principal / n : monthlyWithInterest;
@@ -237,8 +275,10 @@ export function emiCost({ amount, annualRatePercent, months, processingFee = 0, 
   const gstOnFees = Math.round((fees * gstPct) / 100);
   const disc = Math.min(principal, Math.max(0, discount || 0));
   const cb = Math.min(principal, Math.max(0, cashback || 0));
-  const netCost = totalPaidRaw + fees + gstOnFees - disc - cb;
   const interestCharged = noCost ? 0 : interestRaw;
+  const gstOnInterest = Math.round((interestCharged * Math.min(100, Math.max(0, gstPercentOnInterest || 0))) / 100);
+  const foreclosure = Math.max(0, foreclosureFee || 0);
+  const netCost = totalPaidRaw + fees + gstOnFees + gstOnInterest + foreclosure - disc - cb;
   return {
     monthly: Math.round(monthlyRaw),
     totalPaid: Math.round(totalPaidRaw),
@@ -249,8 +289,10 @@ export function emiCost({ amount, annualRatePercent, months, processingFee = 0, 
     effectiveDiscountPercent: principal > 0 ? Math.round(((principal - netCost) / principal) * 1000) / 10 : 0,
     gstOnFees,
     cashback: Math.round(cb),
-    totalCharges: Math.round(interestCharged + fees + gstOnFees),
+    totalCharges: Math.round(interestCharged + fees + gstOnFees + gstOnInterest + foreclosure),
     noCost: !!noCost,
+    gstOnInterest, foreclosureFee: Math.round(foreclosure),
+    principal: Math.round(principal), rateType,
   };
 }
 /** Points value from user-entered value-per-point; never asserts bank rates. */

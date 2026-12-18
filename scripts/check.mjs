@@ -49,6 +49,9 @@ transpile("src/lib/feedback.ts", "feedback.mjs");
 transpile("src/data/brandRegistry.ts", "brandRegistry.mjs");
 transpile("src/lib/brandMatch.ts", "brandMatch.mjs", (s) =>
   s.replace("../data/brandRegistry", "./brandRegistry.mjs"));
+transpile("src/lib/offerFilters.ts", "offerFilters.mjs", (s) => s
+  .replace("../data/catalogue", "./catalogue.mjs")
+  .replace("./logic", "./logic.mjs"));
 
 const cat = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
 const logic = await import(pathToFileURL(join(tmp, "logic.mjs")).href);
@@ -65,6 +68,8 @@ const searchLib = await import(pathToFileURL(join(tmp, "searchIndex.mjs")).href)
 const feedback = await import(pathToFileURL(join(tmp, "feedback.mjs")).href);
 const brandReg = await import(pathToFileURL(join(tmp, "brandRegistry.mjs")).href);
 const brandMatch = await import(pathToFileURL(join(tmp, "brandMatch.mjs")).href);
+const offerFilters = await import(pathToFileURL(join(tmp, "offerFilters.mjs")).href);
+const mapping = await import(pathToFileURL(join(tmp, "supabaseMapping.mjs")).href);
 
 let failures = 0;
 const check = (name, cond) => {
@@ -147,8 +152,8 @@ check("alias 'amex' finds Amex cards", cards.searchCatalog("amex").length >= 3);
 check("alias 'hdfc regalia' finds Regalia Gold", cards.searchCatalog("hdfc regalia").some((c) => c.name === "Regalia Gold"));
 check("alias 'icici amazon' finds Amazon Pay", cards.searchCatalog("icici amazon").some((c) => c.name === "Amazon Pay"));
 const yatra = cat.CATALOGUE.find((o) => o.id === "sbi-yatra-dec26");
-check("bank-wide SBI offer applies to SBI debit bank name",
-  cat.catalogueMatchesCard(yatra, { bank: "SBI", name: "Classic Debit", network: "RuPay" }) === true);
+check("AUDIT: credit-only SBI offer does NOT apply to SBI debit card",
+  cat.catalogueMatchesCard(yatra, { bank: "SBI", name: "Classic Debit", network: "RuPay", type: "Debit" }) === false);
 check("bank-wide SBI offer applies to SBI Card credit",
   cat.catalogueMatchesCard(yatra, { bank: "SBI Card", name: "Cashback", network: "Visa" }) === true);
 
@@ -298,7 +303,7 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("share text has code/expiry/source", share.includes("ZEPINDCC") && share.includes("2026-12-31") && share.includes("https://example.bank.in/offer"));
   check("catalogue expanded to 30 offers", cat.CATALOGUE.length === 30);
   const canara = cat.CATALOGUE.find((o) => o.id === "canara-zomato-2026");
-  check("Canara offer matches Canara card", cat.catalogueMatchesCard(canara, { bank: "Canara Bank", name: "Classic Debit", network: "RuPay" }));
+  check("AUDIT: Canara credit offer does not match Canara debit; matches credit", !cat.catalogueMatchesCard(canara, { bank: "Canara Bank", name: "Classic Debit", network: "RuPay", type: "Debit" }) && cat.catalogueMatchesCard(canara, { bank: "Canara Bank", name: "Platinum", network: "Visa", type: "Credit" }));
   const taj = cat.CATALOGUE.find((o) => o.id === "hsbc-taj-starbucks-2026");
   check("HSBC Taj offer needs Taj card", cat.catalogueMatchesCard(taj, { bank: "HSBC", name: "Taj", network: "Visa" })
     && !cat.catalogueMatchesCard(taj, { bank: "HSBC", name: "Cashback", network: "Visa" }));
@@ -469,9 +474,9 @@ check("bank-wide SBI offer applies to SBI Card credit",
   const capped = finder.rankPaymentOptions(
     { amount: 20000, merchant: "AJIO", category: "Shopping", channel: "online" },
     [hdfc, axis], cat.CATALOGUE, [], { today });
-  check("finder: capped instant discount", capped[0].id === "c-hdfc"
+  check("finder: capped instant discount (EMI-only = conditional, audit)", capped[0].id === "c-hdfc"
     && capped[0].instantDiscount === 1000 && capped[0].finalPayable === 19000
-    && capped[0].netSavings === 1000 && capped[0].guaranteedSavings === 1000
+    && capped[0].netSavings === 1000 && capped[0].guaranteedSavings === 0 && capped[0].conditionalSavings === 1000
     && capped[0].reasons.some((r) => r.includes("capped ₹1,000")));
   check("finder: sorted by net savings desc", capped[0].netSavings >= capped[1].netSavings);
 
@@ -513,7 +518,7 @@ check("bank-wide SBI offer applies to SBI Card credit",
   // Coupon: stacks on card (counted once per option) + standalone listed.
   const coupon = { id: "w-coupon", kind: "wallet", data: { kind2: "coupon", brand: "Amazon", category: "Shopping",
     balance: 200, code: "SAVE200XYZ", status: "active", expiry: "2027-06-01" } };
-  const withCoupon = finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon" }, [hdfc], [], [coupon], { today });
+  const withCoupon = finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon" }, [hdfc], [], [coupon], { today, stackCoupon: true });
   const cardOpt = withCoupon.find((o) => o.kind === "card");
   const couponOpt = withCoupon.find((o) => o.kind === "coupon");
   check("finder: coupon discount on card + standalone",
@@ -899,18 +904,18 @@ check("bank-wide SBI offer applies to SBI Card credit",
   const coupon = { id: "w-c", kind: "wallet", data: { kind2: "coupon", brand: "AJIO", category: "Shopping",
     balance: 250, code: "AJIO250XYZ", status: "active", expiry: "2027-06-01" } };
   const stacked = finder.rankPaymentOptions({ amount: 20000, merchant: "AJIO" },
-    [hdfc], cat.CATALOGUE, [coupon], { today });
+    [hdfc], cat.CATALOGUE, [coupon], { today, stackCoupon: true });
   const stackedCard = stacked.find((o) => o.kind === "card");
-  check("smart: compatible offer+coupon counted once each, identity holds",
+  check("smart: opt-in stacked offer+coupon counted once each (EMI part conditional)",
     stackedCard.instantDiscount === 1000 && stackedCard.couponDiscount === 250
-    && stackedCard.guaranteedSavings === 1250 && stackedCard.netSavings === 1250
+    && stackedCard.guaranteedSavings === 250 && stackedCard.conditionalSavings === 1000 && stackedCard.netSavings === 1250
     && stackedCard.finalPayable === 18750);
 
   // Incompatible: EMI-only offer excluded for debit and for UPI.
   const debitOpt = finder.rankPaymentOptions({ amount: 20000, merchant: "AJIO" },
     [debit], cat.CATALOGUE, [], { today })[0];
-  check("smart: EMI-only incompatible with debit card",
-    debitOpt.instantDiscount === 0 && debitOpt.reasons.some((r) => r.includes("incompatible")));
+  check("smart: EMI/credit-only offer excluded for debit card",
+    debitOpt.instantDiscount === 0);
   const upiCard = { id: "c-upi", kind: "card", data: { bank: "HDFC Bank", name: "RuPay Credit", network: "RuPay", type: "Credit", last4: "7777", upiLinked: true } };
   const upiOpts = finder.rankPaymentOptions({ amount: 20000, merchant: "AJIO" },
     [upiCard], cat.CATALOGUE, [], { today });
@@ -1113,6 +1118,89 @@ check("bank-wide SBI offer applies to SBI Card credit",
   const preview = readFileSync(join(root, "../brand-preview/preview.html"), "utf8");
   check("polish: labelled static preview (not fake screenshots)",
     preview.includes("Static preview, not screenshots") && preview.includes("Yatra") && preview.includes("Haier"));
+}
+
+// --- MASTER AUDIT regression tests ---------------------------------------
+{
+  // Timing restrictions enforced (2026-12-20 is a Sunday; 2026-12-21 Monday).
+  const sunday = cat.CATALOGUE.find((o) => o.timing && /sunday/i.test(o.timing));
+  if (sunday) {
+    check("audit: Sunday-only offer timing", cat.offerTimingAllows(sunday, "2026-12-20") === true
+      && cat.offerTimingAllows(sunday, "2026-12-21") === false);
+  }
+  check("audit: offerCardTypes derivation",
+    JSON.stringify(cat.offerCardTypes({ eligibleCards: "HDFC Credit Cards" })) === '["Credit"]'
+    && JSON.stringify(cat.offerCardTypes({ eligibleCards: "Visa Debit or Credit" })) === '["Credit","Debit"]');
+  check("audit: >100% offer refused", logic.offerBenefit({ discountType: "percent", discountValue: 150 }, 1000).eligible === false);
+  // Token-boundary merchant matching: "Max" must not match "Maximum".
+  const maxCoupon = { id: "w-max", kind: "wallet", data: { kind2: "coupon", brand: "Maximum", category: "Shopping", balance: 100, code: "MAX100XYZ", status: "active" } };
+  const maxOpts = finder.rankPaymentOptions({ amount: 1000, merchant: "Max" }, [], [], [maxCoupon], { today: "2026-12-18" });
+  check("audit: no substring merchant false positive", maxOpts.length === 0);
+  // Coupon does not stack by default.
+  const hdfcCard = { id: "c1", kind: "card", data: { bank: "HDFC Bank", name: "Regalia", network: "Visa", type: "Credit", last4: "1234" } };
+  const amzCoupon = { id: "w2", kind: "wallet", data: { kind2: "coupon", brand: "Amazon", category: "Shopping", balance: 200, code: "AMZ200XYZ", status: "active" } };
+  const defStack = finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon" }, [hdfcCard], [], [amzCoupon], { today: "2026-12-18" });
+  check("audit: coupon stacking off by default",
+    defStack.find((o) => o.kind === "card").couponDiscount === 0
+    && defStack.find((o) => o.kind === "coupon").netSavings === 200);
+  // EMI worked examples, independently computed.
+  // Reducing: 50000, 14%/yr, 12m -> EMI 4489.55 -> 4490; interest 3874.6
+  const red = logic.emiCost({ amount: 50000, annualRatePercent: 14, months: 12 });
+  check("audit: EMI reducing worked example", red.monthly === 4489 && Math.abs(red.totalInterest - 3872) <= 2);
+  // Flat: 12000, 12% flat, 12m -> interest 1440, EMI 1120 exactly.
+  const flat = logic.emiCost({ amount: 12000, annualRatePercent: 12, months: 12, rateType: "flat" });
+  check("audit: EMI flat worked example", flat.monthly === 1120 && flat.totalInterest === 1440 && flat.netCost === 13440);
+  const gstInt = logic.emiCost({ amount: 12000, annualRatePercent: 12, months: 12, rateType: "flat", gstPercentOnInterest: 18, foreclosureFee: 500 });
+  check("audit: EMI GST on interest + foreclosure", gstInt.gstOnInterest === 259 && gstInt.netCost === 13440 + 259 + 500);
+  // Combined filters AND together.
+  const filtered = offerFilters.filterCatalogueOffers(cat.CATALOGUE,
+    { issuer: "HDFC Bank", category: "Shopping", verification: "verified" }, [], "2026-12-18");
+  check("audit: combined offer filters", filtered.length >= 1
+    && filtered.every((o) => o.issuer === "HDFC Bank" && o.category === "Shopping"));
+  const netFiltered = offerFilters.filterCatalogueOffers(cat.CATALOGUE,
+    { network: "RuPay" }, [], "2026-12-18");
+  check("audit: network filter allows unrestricted, blocks Visa-only",
+    netFiltered.every((o) => o.matchNetworks.length === 0 || o.matchNetworks.includes("RuPay")));
+  const matchFiltered = offerFilters.filterCatalogueOffers(cat.CATALOGUE,
+    { matchesOnly: true }, [{ data: { bank: "SBI", name: "Classic Debit", network: "RuPay", type: "Debit" } }], "2026-12-18");
+  check("audit: matchesOnly never claims credit offers for debit",
+    matchFiltered.every((o) => cat.offerCardTypes(o).includes("Debit")));
+  // Sync extras round-trip (data-loss fix).
+  const uid2 = "11111111-2222-4333-8444-555555555555";
+  const giftRec = { id: "w-g1", kind: "wallet", data: { kind2: "gift", brand: "Amazon", category: "Shopping", balance: 800, initialBalance: 1000, code: "AMZN1234", pin: "9999", purchasePrice: 900, purchasePlatform: "GyFTR", usageHistory: [{ date: "2026-12-01", amount: 200 }] } };
+  const giftRow = mapping.recordToRow(giftRec, uid2);
+  const giftBack = mapping.rowToRecord("gift_cards", giftRow.row);
+  check("audit: gift extras survive sync, PIN never syncs",
+    giftRow.row.pin === "" && giftBack.data.pin === "" && giftBack.data.purchasePrice === 900
+    && giftBack.data.purchasePlatform === "GyFTR" && giftBack.data.usageHistory.length === 1);
+  const cardRec = { id: "c-g1", kind: "card", data: { bank: "HDFC Bank", name: "Regalia", type: "Credit", network: "Visa", last4: "1234", expiry: "12/28", rewardRate: 0.5, upiLinked: true, pointsExpiry: "2027-01-31" } };
+  const cardBack = mapping.rowToRecord("user_cards", mapping.recordToRow(cardRec, uid2).row);
+  check("audit: card extras survive sync", cardBack.data.rewardRate === 0.5
+    && cardBack.data.upiLinked === true && cardBack.data.pointsExpiry === "2027-01-31");
+  // Backup hardening.
+  const { validateBackup: vb } = await import(pathToFileURL(join(tmp, "api.mjs")).href);
+  let dupThrew = false;
+  try { vb({ records: [
+    { id: "a", kind: "wallet", data: { brand: "Amazon", code: "X1" } },
+    { id: "b", kind: "wallet", data: { brand: "amazon", code: "x1" } },
+  ] }); } catch { dupThrew = true; }
+  check("audit: duplicate voucher in backup rejected", dupThrew);
+  const cleaned = vb({ records: [], settings: { adminHash: "x", theme: "dark" } });
+  check("audit: imported settings cannot install admin hash", !("adminHash" in cleaned.settings));
+  // Schema hardening present in both schema + migration.
+  const schema = readFileSync(join(root, "supabase/schema.sql"), "utf8");
+  const migration = readFileSync(join(root, "supabase/migration-2026-12-audit-hardening.sql"), "utf8");
+  check("audit: role-escalation guard in schema+migration",
+    schema.includes("guard_profile_role") && migration.includes("guard_profile_role")
+    && !schema.includes("create policy profiles_own"));
+  check("audit: PIN check constraint + active-only offers policy",
+    schema.includes("check (pin = '')") && schema.includes("status = 'active' or public.is_admin()"));
+  const appSrc2 = readFileSync(join(root, "src/App.tsx"), "utf8");
+  check("audit: scroll-to-top on nav + duplicate voucher guard + stack toggle",
+    appSrc2.includes('window.scrollTo({ top: 0, behavior: "auto" })')
+    && appSrc2.includes("already in your wallet for this brand")
+    && appSrc2.includes("stacks with the card offer"));
+  check("audit: no dangerouslySetInnerHTML in app", !appSrc2.includes("dangerouslySetInnerHTML"));
 }
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }

@@ -153,7 +153,7 @@ create table if not exists public.gift_cards (
   balance numeric not null default 0 check (balance >= 0),
   initial_balance numeric not null default 0 check (initial_balance >= 0),
   code text not null,
-  pin text not null default '',
+  pin text not null default '' check (pin = ''),  -- PIN is local-only, never cloud
   expiry date,
   status text not null default 'active' check (status in ('active', 'partial', 'used', 'expired')),
   notes text not null default '',
@@ -170,7 +170,7 @@ create table if not exists public.coupons (
   category text not null default 'Shopping',
   value numeric not null default 0 check (value >= 0),
   code text not null,
-  pin text not null default '',
+  pin text not null default '' check (pin = ''),  -- PIN is local-only, never cloud
   expiry date,
   status text not null default 'active' check (status in ('active', 'partial', 'used', 'expired')),
   notes text not null default '',
@@ -300,10 +300,40 @@ alter table public.suggestions enable row level security;
 alter table public.notifications enable row level security;
 
 -- Profiles: own row only (admins can read all for support).
+-- AUDIT P0: a single FOR ALL policy let users UPDATE their own role to
+-- 'admin'. Split policies + guard trigger below close that hole; role
+-- changes require an existing admin (or SQL editor / service role).
 drop policy if exists profiles_own on public.profiles;
-create policy profiles_own on public.profiles
-  for all using (id = auth.uid() or public.is_admin())
-  with check (id = auth.uid());
+drop policy if exists profiles_select on public.profiles;
+create policy profiles_select on public.profiles
+  for select using (id = auth.uid() or public.is_admin());
+drop policy if exists profiles_insert on public.profiles;
+create policy profiles_insert on public.profiles
+  for insert with check (id = auth.uid() and role = 'user');
+drop policy if exists profiles_update on public.profiles;
+create policy profiles_update on public.profiles
+  for update using (id = auth.uid() or public.is_admin())
+  with check (id = auth.uid() or public.is_admin());
+drop policy if exists profiles_delete on public.profiles;
+create policy profiles_delete on public.profiles
+  for delete using (id = auth.uid());
+
+create or replace function public.guard_profile_role()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.role is distinct from old.role
+     and auth.uid() is not null and not public.is_admin() then
+    raise exception 'Only an admin can change a profile role';
+  end if;
+  if new.id is distinct from old.id then
+    raise exception 'Profile id cannot be changed';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists profiles_guard_role on public.profiles;
+create trigger profiles_guard_role before update on public.profiles
+  for each row execute function public.guard_profile_role();
 
 -- Public catalogue: anyone may read; only admins write.
 drop policy if exists catalog_read on public.card_catalog;
@@ -313,7 +343,9 @@ create policy catalog_admin_write on public.card_catalog
   for all using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists offers_read on public.offers;
-create policy offers_read on public.offers for select using (true);
+-- Only active catalogue rows are public; archived/draft rows are admin-only.
+create policy offers_read on public.offers
+  for select using (status = 'active' or public.is_admin());
 drop policy if exists offers_admin_write on public.offers;
 create policy offers_admin_write on public.offers
   for all using (public.is_admin()) with check (public.is_admin());

@@ -937,3 +937,8 @@ button:disabled { cursor: not-allowed; filter: saturate(.4); }
 .expandable--open { grid-template-rows: 1fr; }
 .expandable__inner { overflow: hidden; min-height: 0; }
 @media (prefers-reduced-motion: reduce) { .expandable { transition: none !important; } }
+
+/* Audit: generic-category brand tile + page-level overflow guard */
+.brand-sticker--generic { background: linear-gradient(135deg,#2b2110,#14120c); color: var(--gold-pale,#e9d8a6); border: 1px solid rgba(212,175,55,.45); padding: 0 .65em; }
+html, body { overflow-x: clip; }
+img, video, canvas, svg { max-width: 100%; }

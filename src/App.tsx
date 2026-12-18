@@ -50,6 +50,7 @@ import {
   rankPaymentOptions, type FinderOption, type PaymentMethodKind,
 } from "./lib/finder";
 import { buildInsights } from "./lib/insights";
+import { filterCatalogueOffers } from "./lib/offerFilters";
 import { savingsJourney } from "./lib/savingsJourney";
 import { buildSearchIndex, searchIndex, searchSuggestions } from "./lib/searchIndex";
 import {
@@ -1585,6 +1586,14 @@ function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx:
       }
       onSubmit={(v) => {
         if (Number(v.balance) < 0) return "Balance cannot be negative.";
+        // Duplicate voucher prevention: same brand + code already in wallet
+        // would double-count money (audit P1).
+        const codeKey = String(v.code ?? "").trim().toUpperCase();
+        if (codeKey && ctx.wallet.some((w) => w.id !== rec?.id
+          && String(w.data.brand ?? "").trim().toLowerCase() === String(v.brand ?? "").trim().toLowerCase()
+          && String(w.data.code ?? "").trim().toUpperCase() === codeKey)) {
+          return "This code is already in your wallet for this brand — duplicates would double-count the balance.";
+        }
         ctx.save("wallet", rec?.id ?? uid("wallet"), {
           ...d, ...v,
           initialBalance: rec ? Math.max(Number(d.initialBalance ?? v.balance), Number(v.balance)) : v.balance,
@@ -2103,9 +2112,9 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
               <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 xl:mx-0 xl:grid xl:grid-cols-3 xl:overflow-visible xl:px-0">
                 {bestDeals.map((o, i) => (
                   <article key={o.id} style={stagger(i)} className="ref-panel ref-tile anim-stagger w-[78%] shrink-0 snap-start p-4 sm:w-[46%] xl:w-auto">
-                    <div className="flex items-center gap-3">
-                      <BrandSticker name={o.merchant} kind="merchant" brands={ctx.brands} size="md" />
-                      <h3 className="truncate font-bold text-[var(--text)]">{o.merchant}</h3>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="shrink-0"><BrandSticker name={o.merchant} kind="merchant" brands={ctx.brands} size="sm" /></span>
+                      <h3 className="min-w-0 break-words font-bold leading-tight text-[var(--text)]">{o.merchant}</h3>
                     </div>
                     <p className="mt-2.5 line-clamp-2 min-h-[44px] text-[15px] font-semibold leading-snug text-[var(--text)]">{o.title}</p>
                     <p className="mt-2 flex items-center gap-2 text-xs text-[var(--dim)]"><BankLogo name={o.issuer} brands={ctx.brands} size="sm" />{o.minSpend != null ? <span>Min {money(o.minSpend, ctx.cur)}</span> : null}</p>
@@ -2291,6 +2300,7 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
   const [fee, setFee] = useState(0);
   const [gstPct, setGstPct] = useState(18);
   const [methodFilter, setMethodFilter] = useState<"all" | PaymentMethodKind>("all");
+  const [stackCoupon, setStackCoupon] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmOpt, setConfirmOpt] = useState<FinderOption | null>(null);
   const [actualSaving, setActualSaving] = useState("");
@@ -2308,11 +2318,11 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
           methods: methodFilter === "all" ? undefined : [methodFilter],
         },
         activeCards, ctx.allCatalogue.filter((o) => isCatalogueLive(o)), ctx.wallet,
-        { savedOffers: ctx.offers },
+        { savedOffers: ctx.offers, stackCoupon },
       );
     } catch { return []; }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [amount, merchant, category, channel, fee, gstPct, methodFilter, ctx.cards, ctx.wallet, ctx.offers, ctx.allCatalogue]);
+  }, [amount, merchant, category, channel, fee, gstPct, methodFilter, stackCoupon, ctx.cards, ctx.wallet, ctx.offers, ctx.allCatalogue]);
   const eligible = options.filter((o) => o.eligible);
   const nearMisses = options.filter((o) => !o.eligible && o.nearMiss);
   const comparison = useMemo(() => compareWinner(options), [options]);
@@ -2564,6 +2574,11 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
         </p>
       )}
       <Magnetic className="mt-4">
+        <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-[var(--text)]">
+          <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={stackCoupon}
+            onChange={(e) => setStackCoupon(e.target.checked)} />
+          My wallet coupon stacks with the card offer (only if terms allow)
+        </label>
         <button type="button" className={`${btnPrimary} min-h-11 px-7`} onClick={findBestDeal}>
           <Sparkles size={16} /> {ctx.t("findBestDeal")}
         </button>
@@ -2871,12 +2886,13 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
 
 /* ------------------------------------------------------------- money tools */
 function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
-  const [emi, setEmi] = useState({ amount: 50000, rate: 14, months: 12, fee: 0, discount: 5000, gstPercent: 18, cashback: 0, noCost: false });
-  const [points, setPoints] = useState({ balance: 10000, perPoint: 0.25, target: 5000 });
+  const [emi, setEmi] = useState({ amount: 50000, rate: 14, months: 12, fee: 0, discount: 5000, gstPercent: 18, cashback: 0, noCost: false, rateType: "reducing" as "reducing" | "flat", gstInterest: 0, foreclosure: 0 });
+  const [points, setPoints] = useState({ balance: 0, perPoint: 0, target: 5000 });
   const result = emiCost({
     amount: emi.amount, annualRatePercent: emi.rate, months: emi.months,
     processingFee: emi.fee, discount: emi.discount,
     gstPercentOnFees: emi.gstPercent, cashback: emi.cashback, noCost: emi.noCost,
+    rateType: emi.rateType, gstPercentOnInterest: emi.gstInterest, foreclosureFee: emi.foreclosure,
   });
   const gstOnFees = result.gstOnFees;
   const totalCharges = result.totalCharges;
@@ -2919,7 +2935,17 @@ function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
             {num("Processing fee (₹)", emi.fee, (n) => setEmi({ ...emi, fee: n }))}
             {num("GST on fees (%)", emi.gstPercent, (n) => setEmi({ ...emi, gstPercent: n }), "0.1")}
             {num("Cashback on EMI (₹)", emi.cashback, (n) => setEmi({ ...emi, cashback: n }))}
+            <Field label="Rate type">
+              <select aria-label="EMI rate type" className={inputCls} value={emi.rateType}
+                onChange={(e) => setEmi({ ...emi, rateType: e.target.value as "reducing" | "flat" })}>
+                <option value="reducing">Reducing balance (standard)</option>
+                <option value="flat">Flat rate</option>
+              </select>
+            </Field>
+            {num("GST on interest (%)", emi.gstInterest, (n) => setEmi({ ...emi, gstInterest: n }), "0.1")}
+            {num("Foreclosure fee if closing early (₹)", emi.foreclosure, (n) => setEmi({ ...emi, foreclosure: n }))}
           </div>
+          <p className="mt-2 text-xs text-[var(--dim)]">Banks differ: check whether your rate is reducing or flat, and whether GST applies to interest/fees. Foreclosure is an assumption only if you close early.</p>
           <div className="mt-3 flex items-center justify-between gap-3">
             <span className="text-sm font-medium text-[var(--text)]">
               No-cost EMI {emi.noCost ? <span className={`${chipCls} ml-1 bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}>No-cost</span> : <span className={`${chipCls} ml-1 bg-[var(--surface2)] text-[var(--dim)]`}>Regular EMI</span>}
@@ -2945,7 +2971,10 @@ function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
           </div>
           <dl className="mt-4 space-y-1.5 text-sm">
             <div className="flex justify-between"><dt className="text-[var(--dim)]">Monthly EMI</dt><dd className="font-bold text-[var(--text)]">{money(result.monthly, ctx.cur)}</dd></div>
-            <div className="flex justify-between"><dt className="text-[var(--dim)]">Total interest</dt><dd className="font-semibold text-[var(--bad)]">+{money(result.totalInterest, ctx.cur)}</dd></div>
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">Principal financed</dt><dd className="font-semibold text-[var(--text)]">{money(result.principal, ctx.cur)}</dd></div>
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">{emi.noCost ? "Interest subvented by merchant/bank (not charged to you)" : `Total interest (${emi.rateType})`}</dt><dd className="font-semibold text-[var(--bad)]">{emi.noCost ? "" : "+"}{money(result.totalInterest, ctx.cur)}</dd></div>
+            {result.gstOnInterest > 0 && <div className="flex justify-between"><dt className="text-[var(--dim)]">GST on interest ({emi.gstInterest}%)</dt><dd className="font-semibold text-[var(--text)]">+{money(result.gstOnInterest, ctx.cur)}</dd></div>}
+            {result.foreclosureFee > 0 && <div className="flex justify-between"><dt className="text-[var(--dim)]">Foreclosure fee (assumed)</dt><dd className="font-semibold text-[var(--text)]">+{money(result.foreclosureFee, ctx.cur)}</dd></div>}
             <div className="flex justify-between"><dt className="text-[var(--dim)]">Processing fee</dt><dd className="font-semibold text-[var(--text)]">+{money(result.fees, ctx.cur)}</dd></div>
             <div className="flex justify-between"><dt className="text-[var(--dim)]">GST on fees ({emi.gstPercent}%)</dt><dd className="font-semibold text-[var(--text)]">+{money(gstOnFees, ctx.cur)}</dd></div>
             <div className="flex justify-between"><dt className="text-[var(--dim)]">Total charges (interest + fees + GST)</dt><dd className="font-semibold text-[var(--bad)]">+{money(totalCharges, ctx.cur)}</dd></div>
@@ -2970,8 +2999,9 @@ function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
             {num("Value per point (₹)", points.perPoint, (n) => setPoints({ ...points, perPoint: n }), "0.01")}
             {num("Target saving (₹)", points.target, (n) => setPoints({ ...points, target: n }))}
           </div>
-          <dl className="mt-4 space-y-1.5 text-sm">
-            <div className="flex justify-between"><dt className="text-[var(--dim)]">Your points are worth</dt>
+          <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-[var(--dim)]">Manual estimate — not a saved balance</p>
+          <dl className="mt-2 space-y-1.5 text-sm">
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">Manually entered points are worth (estimate)</dt>
               <dd className="font-extrabold text-[var(--good)]">{money(pointsValue(points.balance, points.perPoint), ctx.cur)}</dd></div>
             <div className="flex justify-between"><dt className="text-[var(--dim)]">Points needed for {money(points.target, ctx.cur)}</dt>
               <dd className="font-bold text-[var(--text)]">{points.perPoint > 0 ? pointsNeededFor(points.target, points.perPoint).toLocaleString("en-IN") : "Enter a value per point"}</dd></div>
@@ -2981,7 +3011,8 @@ function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
               <p className={labelCls}>Your cards' points balances</p>
               <div className="space-y-3">
               {ctx.cards.filter((c) => cardPoints(c.data) > 0).map((c) => {
-                const rate = Number(c.data.rewardRate) > 0 ? Number(c.data.rewardRate) : points.perPoint;
+                const knownRate = Number(c.data.rewardRate) > 0;
+                const rate = knownRate ? Number(c.data.rewardRate) : points.perPoint;
                 const value = pointsValue(cardPoints(c.data), rate);
                 const pct = points.target > 0 ? Math.min(100, Math.round((value / points.target) * 100)) : 0;
                 return (
@@ -2998,7 +3029,7 @@ function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
                     </div>
                     <p className="mt-1 text-sm text-[var(--dim)]">
                       {cardPoints(c.data).toLocaleString("en-IN")} points · ₹{rate}/point
-                      {Number(c.data.rewardRate) > 0 ? " (your card's rate)" : " (calculator value)"}
+                      {knownRate ? " (your card's rate)" : rate > 0 ? " (manual estimate — rate not saved on card)" : " (no rate known — value not shown)"}
                     </p>
                     <div className="mt-2.5" role="img" aria-label={`${pct}% of your ${money(points.target, ctx.cur)} target`}>
                       <div className="h-2 overflow-hidden rounded-full bg-[var(--surface2)]">
@@ -3011,8 +3042,8 @@ function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
               })}
               </div>
               <p className="mt-1 text-sm text-[var(--dim)]">
-                Total available rewards: <strong className="text-[var(--text)]">{money(ctx.cards.reduce((sum, c) => sum + pointsValue(cardPoints(c.data), Number(c.data.rewardRate) > 0 ? Number(c.data.rewardRate) : points.perPoint), 0), ctx.cur)}</strong>
-                {" "}(estimated — point values vary by redemption).
+                Total at known per-card rates: <strong className="text-[var(--text)]">{money(ctx.cards.reduce((sum, c) => sum + (Number(c.data.rewardRate) > 0 ? pointsValue(cardPoints(c.data), Number(c.data.rewardRate)) : 0), 0), ctx.cur)}</strong>
+                {" "}(cards without a saved rate are excluded — manual estimates above are not added in).
               </p>
             </div>
           ) : (
@@ -3626,6 +3657,11 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
   const [fCategory, setFCategory] = useState("all");
   const [matchesOnly, setMatchesOnly] = useState(false);
   const [fSourceType, setFSourceType] = useState("all");
+  const [fMerchant, setFMerchant] = useState("all");
+  const [fNetwork, setFNetwork] = useState("all");
+  const [fChannel, setFChannel] = useState("all");
+  const [fVerification, setFVerification] = useState("all");
+  const [fExpiry, setFExpiry] = useState("all");
   const [discoverSort, setDiscoverSort] = useState("match");
   const [showExpired, setShowExpired] = useState(false);
   const [fCard, setFCard] = useState("all");
@@ -3647,22 +3683,20 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
   }, [ctx.offersPreset.nonce]);
 
   const issuers = [...new Set(ctx.allCatalogue.map((o) => o.issuer))];
-  const discover = useMemo(() => ctx.allCatalogue.filter((o) => {
-    if (!showExpired && !isCatalogueLive(o)) return false;
-    if (fIssuer !== "all" && o.issuer !== fIssuer) return false;
-    if (fCategory !== "all" && o.category !== fCategory) return false;
-    if (fSourceType !== "all" && o.sourceType !== fSourceType) return false;
-    if (matchesOnly && !ctx.cards.some((c) => cardIsActive(c) && catalogueMatchesCard(o, c.data))) return false;
-    if (query && !`${o.merchant} ${o.title} ${o.code} ${o.issuer} ${o.category}`.toLowerCase().includes(query.toLowerCase())) return false;
-    return true;
-  }).sort((a, b) => {
+  const merchants = [...new Set(ctx.allCatalogue.map((o) => o.merchant))].sort();
+  const networks = [...new Set(ctx.allCatalogue.flatMap((o) => o.matchNetworks))].sort();
+  const discover = useMemo(() => filterCatalogueOffers(ctx.allCatalogue, {
+    query, issuer: fIssuer, category: fCategory, merchant: fMerchant,
+    network: fNetwork, sourceType: fSourceType, channel: fChannel,
+    verification: fVerification, expiry: fExpiry, matchesOnly, showExpired,
+  }, ctx.cards.filter(cardIsActive)).sort((a, b) => {
     if (discoverSort === "value") return Number(b.maxBenefit ?? b.discountValue) - Number(a.maxBenefit ?? a.discountValue);
     if (discoverSort === "verified") return b.lastVerified.localeCompare(a.lastVerified);
-    const am = ctx.cards.some((c) => catalogueMatchesCard(a, c.data)) ? 0 : 1;
-    const bm = ctx.cards.some((c) => catalogueMatchesCard(b, c.data)) ? 0 : 1;
+    const am = ctx.cards.some((c) => cardIsActive(c) && catalogueMatchesCard(a, c.data)) ? 0 : 1;
+    const bm = ctx.cards.some((c) => cardIsActive(c) && catalogueMatchesCard(b, c.data)) ? 0 : 1;
     if (am !== bm) return am - bm;
     return (a.validTill ?? "9999-12-31").localeCompare(b.validTill ?? "9999-12-31");
-  }), [query, fIssuer, fCategory, fSourceType, discoverSort, matchesOnly, showExpired, ctx.cards, ctx.allCatalogue]);
+  }), [query, fIssuer, fCategory, fMerchant, fNetwork, fSourceType, fChannel, fVerification, fExpiry, discoverSort, matchesOnly, showExpired, ctx.cards, ctx.allCatalogue]);
 
   const mine = useMemo(() => {
     const list = ctx.offers.filter((o) => {
@@ -3774,6 +3808,33 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
               <select aria-label="Sort verified offers" className={inputCls} value={discoverSort} onChange={(e) => setDiscoverSort(e.target.value)}>
                 <option value="match">Matching my cards</option><option value="value">Highest benefit</option>
                 <option value="verified">Recently verified</option>
+              </select></label>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <label className="block"><span className={labelCls}>Merchant</span>
+              <select aria-label="Filter by merchant" className={inputCls} value={fMerchant} onChange={(e) => setFMerchant(e.target.value)}>
+                <option value="all">All merchants</option>
+                {merchants.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select></label>
+            <label className="block"><span className={labelCls}>Network</span>
+              <select aria-label="Filter by network" className={inputCls} value={fNetwork} onChange={(e) => setFNetwork(e.target.value)}>
+                <option value="all">All networks</option>
+                {networks.map((n) => <option key={n} value={n}>{n}</option>)}
+              </select></label>
+            <label className="block"><span className={labelCls}>Channel</span>
+              <select aria-label="Filter by channel" className={inputCls} value={fChannel} onChange={(e) => setFChannel(e.target.value)}>
+                <option value="all">Online + offline</option><option value="online">Online</option><option value="offline">Offline</option>
+              </select></label>
+            <label className="block"><span className={labelCls}>Verification</span>
+              <select aria-label="Filter by verification status" className={inputCls} value={fVerification} onChange={(e) => setFVerification(e.target.value)}>
+                <option value="all">Any status</option><option value="verified">Verified</option>
+                <option value="unverified">Unverified</option><option value="under-review">Under review</option>
+                <option value="source-changed">Source changed</option><option value="expired">Expired</option>
+              </select></label>
+            <label className="block"><span className={labelCls}>Expiry</span>
+              <select aria-label="Filter by expiry" className={inputCls} value={fExpiry} onChange={(e) => setFExpiry(e.target.value)}>
+                <option value="all">Any expiry</option><option value="7">Within 7 days</option>
+                <option value="30">Within 30 days</option><option value="none">No end date stated</option>
               </select></label>
           </div>
           <div className="flex flex-wrap items-center gap-4">
@@ -5369,6 +5430,9 @@ export function App() {
     const dir = Math.sign(tabOrder.indexOf(tab) - tabOrder.indexOf(prevTab.current));
     setPageX(dir * 16);
     prevTab.current = tab;
+    // New view starts at the top (audit: scroll position was preserved
+    // mid-page when switching views).
+    window.scrollTo({ top: 0, behavior: "auto" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
   const [toastState, setToastState] = useState<{ msg: string; undoId?: string } | null>(null);

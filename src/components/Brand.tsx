@@ -61,6 +61,20 @@ export function BrandLogo(props: BrandVisualProps) {
     );
   }
   if (!brand) {
+    // Generic-category merchants ("Fuel stations", "All merchants") get a
+    // labelled category tile, not meaningless initials like "FS" (audit).
+    const generic = /^(fuel stations?|all merchants?|any merchant|select merchants?|various|multiple)$/i
+      .test(String(props.name ?? "").trim());
+    if (generic) {
+      const word = /fuel/i.test(String(props.name)) ? "⛽ Fuel" : "All merchants";
+      return (
+        <span role="img" aria-label={label} title={props.name ?? undefined}
+          className={`brand-sticker brand-sticker--generic ${props.className ?? ""}`}
+          style={{ height: h, fontSize: FONT[size] }}>
+          <span className="brand-sticker__word">{word}</span>
+        </span>
+      );
+    }
     return (
       <span role="img" aria-label={label} title={props.name ?? undefined}
         className={`brand-sticker brand-sticker--fallback ${props.className ?? ""}`}

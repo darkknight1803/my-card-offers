@@ -87,7 +87,7 @@ export function recordToRow(rec: { id: string; kind: string; data: D; deletedAt?
         // App-only extras (gradient/profile/shared/demo) ride inside benefits
         // jsonb under a reserved key so nothing is lost in sync.
         benefits: [...(Array.isArray(d.benefits) ? d.benefits : []),
-          { _app: { gradient: d.gradient ?? null, design: d.design ?? null, profileId: d.profileId ?? null, shared: !!d.shared, demo: !!d.demo, deletedAt } }],
+          { _app: { gradient: d.gradient ?? null, design: d.design ?? null, profileId: d.profileId ?? null, shared: !!d.shared, demo: !!d.demo, deletedAt, rewardRate: d.rewardRate ?? null, rewardPoints: d.rewardPoints ?? null, pointsExpiry: d.pointsExpiry ?? null, upiLinked: d.upiLinked === true, inactive: !!d.inactive, favorite: !!d.favorite, redemptionCategory: d.redemptionCategory ?? null, redemptionRestrictions: d.redemptionRestrictions ?? null } }],
         archived: !!d.archived, profile_name: str(d.profileName), shared: !!d.shared,
         updated_at: new Date().toISOString(),
       } };
@@ -99,7 +99,8 @@ export function recordToRow(rec: { id: string; kind: string; data: D; deletedAt?
         // PIN never leaves the device (see header): always push "".
         code: str(d.code), pin: "", expiry: dateOrNull(d.expiry),
         status: ["active", "partial", "used", "expired"].includes(d.status) ? d.status : "active",
-        notes: str(d.notes), shared: !!d.shared, deleted_at: deletedAt,
+        notes: encodeExtras(str(d.notes), { purchasePrice: d.purchasePrice ?? null, purchasePlatform: d.purchasePlatform ?? null, purchaseDate: d.purchaseDate ?? null, faceValue: d.faceValue ?? null, usageHistory: Array.isArray(d.usageHistory) ? d.usageHistory : [], discountType: d.discountType ?? null, discountValue: d.discountValue ?? null, minSpend: d.minSpend ?? null, maxBenefit: d.maxBenefit ?? null, discountAmount: d.discountAmount ?? null, remindOff: !!d.remindOff, snoozedUntil: d.snoozedUntil ?? null }),
+        shared: !!d.shared, deleted_at: deletedAt,
         updated_at: new Date().toISOString(),
       };
       return isCoupon
@@ -186,20 +187,33 @@ export function rowToRecord(table: string, row: D): AppRecord | null {
         archived: !!row.archived, catalogId: row.catalog_id ?? "",
         gradient: appExtra.gradient ?? undefined, design: appExtra.design ?? undefined, profileId: appExtra.profileId ?? undefined,
         shared: !!row.shared, demo: !!appExtra.demo,
+        rewardRate: appExtra.rewardRate ?? 0, rewardPoints: appExtra.rewardPoints ?? num(row.points),
+        pointsExpiry: appExtra.pointsExpiry ?? "", upiLinked: appExtra.upiLinked === true,
+        inactive: !!appExtra.inactive, favorite: !!appExtra.favorite,
+        redemptionCategory: appExtra.redemptionCategory ?? "", redemptionRestrictions: appExtra.redemptionRestrictions ?? "",
       } };
     }
     case "gift_cards":
-    case "coupons":
+    case "coupons": {
+      const { notes: walletNotes, extras: wx } = decodeExtras(str(row.notes));
       return { ...base, kind: "wallet", data: {
         kind2: table === "coupons" ? "coupon" : "gift", brand: row.brand, category: row.category,
         balance: num(table === "coupons" ? row.value : row.balance),
         initialBalance: num(table === "coupons" ? row.value : row.initial_balance),
+        purchasePrice: wx.purchasePrice ?? 0, purchasePlatform: wx.purchasePlatform ?? "",
+        purchaseDate: wx.purchaseDate ?? "", faceValue: wx.faceValue ?? undefined,
+        usageHistory: Array.isArray(wx.usageHistory) ? wx.usageHistory : [],
+        discountType: wx.discountType ?? undefined, discountValue: wx.discountValue ?? undefined,
+        minSpend: wx.minSpend ?? undefined, maxBenefit: wx.maxBenefit ?? undefined,
+        discountAmount: wx.discountAmount ?? undefined,
+        remindOff: !!wx.remindOff, snoozedUntil: wx.snoozedUntil ?? undefined,
         // PIN is local-only: never resurrect one from the cloud, even if a
         // legacy row still holds a value. pinLocalOnly tells the UI to
         // keep/ask for the PIN on this device only.
         code: row.code, pin: "", pinLocalOnly: true, expiry: row.expiry ?? "", status: row.status,
-        notes: row.notes ?? "", shared: !!row.shared,
+        notes: walletNotes, shared: !!row.shared,
       } };
+    }
     case "saved_offers": {
       const { notes, extras } = decodeExtras(str(row.notes));
       return { ...base, kind: "offer", data: {

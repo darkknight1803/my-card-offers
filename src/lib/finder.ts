@@ -50,7 +50,7 @@
 // ============================================================================
 
 import {
-  catalogueMatchesCard, isCatalogueLive, localTodayISO,
+  catalogueMatchesCard, isCatalogueLive, localTodayISO, offerTimingAllows,
   type CatalogueOffer,
 } from "../data/catalogue";
 import { daysLeft, offerBenefit } from "./logic";
@@ -113,8 +113,9 @@ export interface FinderOpts {
   /** ISO yyyy-mm-dd override for offer/wallet expiry (tests). */
   today?: string;
   /**
-   * Stack the best matching wallet coupon onto card options (default true).
-   * Set false to rank cards on their own offer only.
+   * Stack the best matching wallet coupon onto card options. Default
+   * FALSE: never assume a coupon combines with a bank offer (audit P0) —
+   * the UI lets the user opt in after checking stacking terms.
    */
   stackCoupon?: boolean;
   /**
@@ -127,11 +128,20 @@ export interface FinderOpts {
 const num = (v: any) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const inr = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
 const norm = (s: any) => String(s ?? "").trim().toLowerCase();
+const tokens = (s: string) => s.split(/[^a-z0-9]+/).filter(Boolean);
 
-/** Case-insensitive substring match either way ("Amazon" ~ "amazon.in"). */
+/**
+ * Token-boundary match either way ("Amazon" ~ "amazon.in", "Reliance
+ * Digital" ~ "Reliance Digital Store"). Plain substring matching claimed
+ * eligibility for "Max" inside "Maximum" / "Gap" inside unrelated words
+ * (audit P1) — every token of the shorter side must appear as a whole
+ * token on the other side.
+ */
 function textMatch(a: string, b: string): boolean {
-  const x = norm(a); const y = norm(b);
-  return !!x && !!y && (x.includes(y) || y.includes(x));
+  const x = tokens(norm(a)); const y = tokens(norm(b));
+  if (!x.length || !y.length) return false;
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  return short.every((tok) => long.includes(tok));
 }
 
 /** Merchant field that means "not tied to one merchant". */
@@ -329,7 +339,7 @@ export function rankPaymentOptions(
   const bestCoupon = couponCandidates
     .filter((c) => c.eligible)
     .sort((a, b) => b.discount - a.discount)[0];
-  const stackCoupon = opts.stackCoupon !== false && !!bestCoupon && methodOn("coupon");
+  const stackCoupon = opts.stackCoupon === true && !!bestCoupon && methodOn("coupon");
 
   const options: FinderOption[] = [];
 
@@ -376,6 +386,8 @@ export function rankPaymentOptions(
         || (viaUpi && offer.matchNetworks.some((n) => /rupay|upi/i.test(n))
           && catalogueMatchesCard(offer, { ...d, network: "RuPay" }));
       if (!matches) continue;
+      // Day/date-window restriction (Sunday-only etc.): not counted today.
+      if (!offerTimingAllows(offer, today)) continue;
       // Incompatible: EMI-only offers cannot run on UPI or a debit card.
       if (offer.emiOnly && (viaUpi || d.type !== "Credit")) { incompatibleEmi = true; continue; }
       const b = offerBenefit(offer, gross);
@@ -405,12 +417,17 @@ export function rankPaymentOptions(
         opt.cashback = value; // conditional — paid later, terms apply, never instant
       } else {
         opt.instantDiscount = Math.min(value, gross);
-        if (unverified) instantConditional = opt.instantDiscount;
+        // EMI-only: interest/fees are not in this figure, so it is never
+        // "guaranteed" net saving. Waiver: only offsets an actual
+        // surcharge, so conditional. BOGO/"up to": estimated.
+        if (unverified || offer.emiOnly || offer.discountType === "waiverPercent") instantConditional = opt.instantDiscount;
         else if (best.estimated || offer.upTo) instantEstimated = opt.instantDiscount;
       }
       opt.reasons.push(offerReason(offer, value));
       if (unverified) opt.reasons.push("Unverified offer — counted as conditional, never guaranteed");
-      if (offer.emiOnly) opt.reasons.push("EMI transaction only — check tenure/fee before choosing");
+      if (offer.emiOnly) opt.reasons.push("EMI transaction only — interest/fees not included above; counted as conditional, check tenure/fee (EMI calculator) before choosing");
+      if (offer.discountType === "waiverPercent") opt.reasons.push("Surcharge waiver — only saves if a surcharge is actually charged; counted as conditional");
+      if (offer.timing) opt.reasons.push(`Timing restriction: ${offer.timing}`);
       if (offer.code) opt.reasons.push(`Use code ${offer.code}`);
     } else if (nearMiss) {
       opt.nearMiss = nearMiss;
