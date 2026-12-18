@@ -120,3 +120,15 @@ body { font-family: var(--font-sans); }
 @media (prefers-reduced-motion: reduce) {
   .anim-rise, .anim-sheet, .anim-pop, .skeleton { animation: none; }
 }
+
+/* Accessibility: visible keyboard focus everywhere, comfortable targets. */
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+@layer base {
+  button, [role="button"], summary { min-width: 2.25rem; }
+  input, select, textarea { font-size: 16px; } /* stops iOS focus zoom */
+}
+::selection { background: var(--accent); color: var(--on-accent); }

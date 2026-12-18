@@ -41,11 +41,13 @@ the catalog, or add a custom card — matching offers appear immediately.
   cards, and 60 generic debit-tier pick-list placeholders (Classic /
   Platinum / Signature-Premium per bank, labelled as placeholders, not
   verified products). Annual fees are `null` (“—”) until verified.
-- **Verified offers catalogue** (`src/data/catalogue.ts`) — 18 real offers
-  across HDFC, SBI Card, ICICI, Axis, Kotak, Amex and RuPay, verified
-  18 Dec 2026 on official pages (AJIO, Air India, Yatra, Lulu, Haier,
-  MakeMyTrip, Reliance Digital, Noise, District Dining, Zepto, PVR INOX,
-  Myntra, Gola Sizzlers, Qmin, Faasos, Ixigo, HDFC PIXEL fuel waiver).
+- **Verified offers catalogue** (`src/data/catalogue.ts`) — 30 real offers
+  across HDFC, SBI Card, ICICI, Axis, Kotak, Amex, RuPay, IndusInd, HSBC,
+  RBL, Canara, Visa, AU and BOBCARD, verified 18 Dec 2026 on official
+  pages (AJIO, Air India, Yatra, Lulu, Haier, MakeMyTrip, Reliance Digital,
+  Noise, District Dining, Zepto, PVR INOX, Myntra, Gola Sizzlers, Qmin,
+  Faasos, Ixigo, Amazon, Vijay Sales, Starbucks, Blinkit, Zomato,
+  BookMyShow, Flipkart Travel, Gap, BigBasket, HDFC PIXEL fuel waiver).
   Each has merchant, category, discount/cashback, min spend, max benefit,
   promo code, timing, terms, validity window, source link, last-verified
   date, scope (specific card / bank-wide / network-wide) and EMI flag.
@@ -76,10 +78,22 @@ the catalog, or add a custom card — matching offers appear immediately.
   publishes to all users (RLS-enforced); otherwise it is local-password
   protected and device-only.
 - **Analytics** — savings by month/card/category/merchant, unused gift
-  balance, value lost to expiry.
+  balance, value lost to expiry. Charts are lazy-loaded.
+- **Money tools** (Home) — EMI true-cost calculator (your rate/fees vs the
+  discount, so EMI-only offers can't fool you), reward-points calculator
+  (your entered value per point — never an asserted bank rate), and an
+  expiry timeline grouping saved + verified offers by month.
+- **Share offers** — Web Share API with clipboard fallback on every offer;
+  wallet codes are never included in a share.
+- **Getting-started checklist, Help/FAQ, Privacy & Terms** — in-app,
+  written to match how the app actually stores data (local vs Supabase).
 - **UX** — bottom tabs on mobile, sidebar on desktop, skeletons, empty/
-  error states, offline banner, undo toasts, green/amber/red expiry
-  badges, accessible labels, Hindi/English toggle.
+  error states, offline banner + offline page, undo toasts,
+  green/amber/red expiry badges, keyboard focus rings, dialog focus
+  management, 36px+ touch targets, Hindi/English toggle (sets page lang).
+- **PWA/SEO** — install prompt handling, PNG icons generated at build time
+  (`scripts/generate-icons.mjs`, no binaries in git), Open Graph/Twitter
+  meta, `robots.txt`, per-scheme theme-color.
 
 ## Data freshness workflow
 
@@ -126,7 +140,7 @@ two public env vars and it gains real accounts + sync — no code change.
    `update public.profiles set role = 'admin' where email = 'you@example.com';`
    Admin offers/catalog cards you save then publish to everyone; reports
    and suggestions from signed-in users land in your review queue.
-7. Catalogue seeding: the bundled 18 verified offers keep working as the
+7. Catalogue seeding: the bundled 30 verified offers keep working as the
    fallback. To serve them from Supabase, publish them via the Admin
    panel (or insert rows into `public.offers` / `public.card_catalog`);
    when the tables are non-empty the app reads from Supabase and labels
@@ -152,7 +166,13 @@ npm run build   # dist/
 
 - **Vercel / Netlify**: import the repo, framework “Vite”, build
   `npm run build`, output `dist`. Add the `VITE_SUPABASE_*` env vars in
-  the host's dashboard when the backend is on.
+  the host's dashboard when the backend is on. `vercel.json` /
+  `netlify.toml` in the repo already set the SPA fallback, immutable
+  caching for hashed `/assets/*`, no-cache for `sw.js` (so PWA updates
+  land immediately), and security headers (nosniff, frame-deny,
+  referrer + permissions policy with camera allowed for barcode scan).
+- **CI**: `.github/workflows/ci.yml` runs `npm run check` + build on
+  every push to `main` and on pull requests.
 - **Any static host / GitHub Pages / nginx**: serve `dist/` over HTTPS
   (required for PWA install, service worker, camera scan and
   notifications).
@@ -161,17 +181,22 @@ npm run build   # dist/
 
 ```
 my-card-offers/
-├─ index.html                  PWA shell
-├─ public/                     manifest, icon.svg, sw.js (offline)
+├─ index.html                  PWA shell + SEO/OG meta
+├─ public/                     manifest, icons (PNG generated at build),
+│                              sw.js (offline), offline.html, robots.txt
+├─ .github/workflows/ci.yml    check + build on push/PR
+├─ vercel.json / netlify.toml  SPA fallback, caching, security headers
 ├─ src/
 │  ├─ App.tsx                  screens & components
 │  ├─ data/catalogue.ts        verified real offers (source-linked)
 │  ├─ data/cardCatalog.ts      bank/card pick-list seed
 │  ├─ data/sampleData.ts       labelled demo wallet (no fake offers)
-│  ├─ lib/logic.ts             benefit maths, reminders, PIN hashing
+│  ├─ lib/logic.ts             benefit/EMI/points maths, reminders, PIN
+│  ├─ components/Charts.tsx    lazy-loaded recharts components
 │  └─ services/                api.ts (local cache) + supabase.ts (auth/sync)
 │                              + supabaseMapping.ts (pure row mapping)
 ├─ scripts/check.mjs           catalogue + logic quality gate
+├─ scripts/generate-icons.mjs  build-time PWA PNG icons
 ├─ supabase/schema.sql         tables + RLS + admin role
 ├─ docs/BACKEND.md             local → Supabase mapping
 └─ .env.example                Supabase placeholders (no secrets)

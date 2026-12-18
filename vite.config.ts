@@ -12,6 +12,8 @@ export default defineConfig({
           react: ["react", "react-dom", "@tanstack/react-query"],
           charts: ["recharts"],
           icons: ["lucide-react"],
+          supabase: ["@supabase/supabase-js"],
+          codes: ["jsbarcode", "@paulmillr/qr"],
         },
       },
     },

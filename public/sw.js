@@ -1,11 +1,11 @@
 // Service worker v2: network-first for page navigations (so a new deploy is
 // picked up immediately, with cache fallback offline), cache-first for
 // hashed static assets. Bump CACHE to invalidate old caches.
-const CACHE = "my-card-offers-v2";
+const CACHE = "my-card-offers-v3";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(["/", "/manifest.webmanifest", "/icon.svg"])),
+    caches.open(CACHE).then((cache) => cache.addAll(["/", "/offline.html", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png"])),
   );
   self.skipWaiting();
 });
@@ -35,7 +35,7 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(() => caches.match("/")),
+        .catch(async () => (await caches.match("/")) || caches.match("/offline.html")),
     );
     return;
   }

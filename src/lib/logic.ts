@@ -178,3 +178,59 @@ export async function verifyPin(pin: string, stored: string): Promise<boolean> {
   // are not locked out; the app re-hashes on successful unlock.
   try { return atob(stored) === pin; } catch { return false; }
 }
+
+/* ------------------------------------------------------- money calculators */
+export interface EmiInput { amount: number; annualRatePercent: number; months: number; processingFee?: number; discount?: number }
+export interface EmiResult { monthly: number; totalPaid: number; totalInterest: number; fees: number; discount: number; netCost: number; netExtraVsCash: number; effectiveDiscountPercent: number }
+/** Honest EMI maths from user-entered figures only. Reducing-balance EMI. */
+export function emiCost({ amount, annualRatePercent, months, processingFee = 0, discount = 0 }: EmiInput): EmiResult {
+  const principal = Math.max(0, amount || 0);
+  const n = Math.max(1, Math.round(months || 1));
+  const r = Math.max(0, annualRatePercent || 0) / 1200;
+  const monthlyRaw = principal === 0 ? 0 : r === 0 ? principal / n : (principal * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
+  const totalPaidRaw = monthlyRaw * n;
+  const fees = Math.max(0, processingFee || 0);
+  const disc = Math.min(principal, Math.max(0, discount || 0));
+  const netCost = totalPaidRaw + fees - disc;
+  return {
+    monthly: Math.round(monthlyRaw),
+    totalPaid: Math.round(totalPaidRaw),
+    totalInterest: Math.round(Math.max(0, totalPaidRaw - principal)),
+    fees: Math.round(fees), discount: Math.round(disc),
+    netCost: Math.round(netCost),
+    netExtraVsCash: Math.round(netCost - principal),
+    effectiveDiscountPercent: principal > 0 ? Math.round(((principal - netCost) / principal) * 1000) / 10 : 0,
+  };
+}
+/** Points value from user-entered value-per-point; never asserts bank rates. */
+export function pointsValue(points: number, rupeesPerPoint: number): number {
+  return Math.round(Math.max(0, points || 0) * Math.max(0, rupeesPerPoint || 0));
+}
+export function pointsNeededFor(targetRupees: number, rupeesPerPoint: number): number {
+  if (!rupeesPerPoint || rupeesPerPoint <= 0) return 0;
+  return Math.ceil(Math.max(0, targetRupees || 0) / rupeesPerPoint);
+}
+/** Group dated items by yyyy-mm for an expiry timeline, soonest first. */
+export function groupByExpiryMonth<T extends { expiry?: string | null }>(items: T[], today = localTodayISO()): { month: string; label: string; items: T[] }[] {
+  const map = new Map<string, T[]>();
+  for (const item of items) {
+    if (!item.expiry || daysLeft(item.expiry, today) < 0) continue;
+    const key = item.expiry.slice(0, 7);
+    map.set(key, [...(map.get(key) ?? []), item]);
+  }
+  return [...map.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, list]) => ({
+    month,
+    label: new Date(`${month}-01T00:00:00`).toLocaleDateString("en-IN", { month: "long", year: "numeric" }),
+    items: [...list].sort((a, b) => String(a.expiry).localeCompare(String(b.expiry))),
+  }));
+}
+export function shareOfferText(o: { merchant: string; title: string; code?: string; validTill?: string | null; expiry?: string | null; sourceUrl?: string }): string {
+  const till = o.validTill ?? o.expiry;
+  return [
+    `${o.merchant}: ${o.title}`,
+    o.code ? `Code: ${o.code}` : "",
+    till ? `Valid till ${till}` : "",
+    o.sourceUrl ? `Official terms: ${o.sourceUrl}` : "",
+    "Shared from My Card Offers — re-check the official page before paying.",
+  ].filter(Boolean).join("\n");
+}

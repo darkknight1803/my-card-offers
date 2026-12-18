@@ -1,6 +1,6 @@
 {
   "name": "my-card-offers",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "Card offers, gift cards and coupons wallet with a verified real-offer catalogue. Local-only, no bank login.",
   "type": "module",
@@ -8,7 +8,10 @@
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
     "preview": "vite preview",
-    "check": "node scripts/check.mjs"
+    "check": "node scripts/check.mjs",
+    "icons": "node scripts/generate-icons.mjs",
+    "prebuild": "node scripts/generate-icons.mjs",
+    "predev": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
     "@paulmillr/qr": "^0.3.0",

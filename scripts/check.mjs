@@ -238,5 +238,34 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("local-only kinds have no wallet table", map.recordToRow({ id: "p1", kind: "profile", data: {} }, uid) === null);
 }
 
+// --- money tools: EMI, points, expiry timeline, share text ---------------
+{
+  const zero = logic.emiCost({ amount: 12000, annualRatePercent: 0, months: 12, discount: 1000 });
+  check("EMI zero-rate maths", zero.monthly === 1000 && zero.totalInterest === 0 && zero.netCost === 11000 && zero.netExtraVsCash === -1000);
+  const emi = logic.emiCost({ amount: 50000, annualRatePercent: 14, months: 12, processingFee: 499, discount: 5000 });
+  check("EMI interest eats part of discount", emi.totalInterest > 3000 && emi.netCost === emi.totalPaid + 499 - 5000);
+  check("EMI clamps discount to price", logic.emiCost({ amount: 1000, annualRatePercent: 0, months: 1, discount: 5000 }).discount === 1000);
+  check("points value from entered rate", logic.pointsValue(10000, 0.25) === 2500 && logic.pointsValue(100, 0) === 0);
+  check("points needed rounds up", logic.pointsNeededFor(5000, 0.3) === 16667 && logic.pointsNeededFor(5000, 0) === 0);
+  const grouped = logic.groupByExpiryMonth([
+    { expiry: "2027-01-15" }, { expiry: "2026-12-31" }, { expiry: "2026-12-20" },
+    { expiry: "2026-12-01" }, { expiry: null },
+  ], "2026-12-18");
+  check("expiry timeline groups + drops expired", grouped.length === 2
+    && grouped[0].month === "2026-12" && grouped[0].items.length === 2
+    && grouped[0].items[0].expiry === "2026-12-20" && grouped[1].month === "2027-01");
+  const share = logic.shareOfferText({ merchant: "Zepto", title: "Flat ₹100 off", code: "ZEPINDCC", validTill: "2026-12-31", sourceUrl: "https://example.bank.in/offer" });
+  check("share text has code/expiry/source", share.includes("ZEPINDCC") && share.includes("2026-12-31") && share.includes("https://example.bank.in/offer"));
+  check("catalogue expanded to 30 offers", cat.CATALOGUE.length === 30);
+  const canara = cat.CATALOGUE.find((o) => o.id === "canara-zomato-2026");
+  check("Canara offer matches Canara card", cat.catalogueMatchesCard(canara, { bank: "Canara Bank", name: "Classic Debit", network: "RuPay" }));
+  const taj = cat.CATALOGUE.find((o) => o.id === "hsbc-taj-starbucks-2026");
+  check("HSBC Taj offer needs Taj card", cat.catalogueMatchesCard(taj, { bank: "HSBC", name: "Taj", network: "Visa" })
+    && !cat.catalogueMatchesCard(taj, { bank: "HSBC", name: "Cashback", network: "Visa" }));
+  const visaGap = cat.CATALOGUE.find((o) => o.id === "visa-gap-2026");
+  check("Visa Gap matches any Visa card only", cat.catalogueMatchesCard(visaGap, { bank: "SBI", name: "Classic Debit", network: "Visa" })
+    && !cat.catalogueMatchesCard(visaGap, { bank: "SBI", name: "Classic Debit", network: "RuPay" }));
+}
+
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log(`\nAll checks passed (${cat.CATALOGUE.length} catalogue offers, ${issuers.size} issuers).`);

@@ -10,16 +10,18 @@
 //    link + verification date. Expired offers are hidden by date logic.
 //  * Cards store last-4 digits only. Never a full number, CVV or card PIN.
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import JsBarcode from "jsbarcode";
 import encodeQR from "@paulmillr/qr";
+// Charts are lazy-loaded so recharts stays out of the initial bundle.
+const MonthlyBar = lazy(() => import("./components/Charts").then((m) => ({ default: m.MonthlyBar })));
+const MonthlyLine = lazy(() => import("./components/Charts").then((m) => ({ default: m.MonthlyLine })));
+const CategoryPie = lazy(() => import("./components/Charts").then((m) => ({ default: m.CategoryPie })));
+const MerchantBar = lazy(() => import("./components/Charts").then((m) => ({ default: m.MerchantBar })));
+const ChartFallback = () => <div className="skeleton h-[200px] rounded-2xl" aria-label="Loading chart" />;
 import {
-  Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart,
-  ResponsiveContainer, Tooltip, XAxis, YAxis,
-} from "recharts";
-import {
-  AlarmClock, ArrowLeftRight, BadgeCheck, Bell, BellOff, CalendarDays, Camera,
+  AlarmClock, ArrowLeftRight, BadgeCheck, Bell, BellOff, Calculator, CalendarDays, Camera, Coins,
   Check, ChevronLeft, ChevronRight, Copy, CreditCard, Download, ExternalLink,
   Eye, EyeOff, Gift, Heart, Home, Landmark, LayoutGrid, Lock, Moon, Pencil,
   Pin, Plus, ScanBarcode, Search, Share2, ShieldCheck, ShoppingBag, Sparkles,
@@ -38,7 +40,8 @@ import {
   type CatalogueOffer,
 } from "./data/catalogue";
 import {
-  buildReminders, daysLeft, hashPin, localTodayISO, offerBenefit, verifyPin,
+  buildReminders, daysLeft, emiCost, groupByExpiryMonth, hashPin, localTodayISO,
+  offerBenefit, pointsNeededFor, pointsValue, shareOfferText, verifyPin,
   type ReminderItem,
 } from "./lib/logic";
 
@@ -148,17 +151,25 @@ function Row({ title, sub, right, onClick }: { title: string; sub?: string; righ
     : <div className="flex items-center gap-3 py-3">{inner}</div>;
 }
 function Sheet({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const restoreRef = useRef<Element | null>(null);
   useEffect(() => {
+    restoreRef.current = document.activeElement;
+    closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (restoreRef.current instanceof HTMLElement) restoreRef.current.focus();
+    };
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center" role="dialog" aria-modal="true" aria-label={title}
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={`anim-sheet max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] bg-[var(--bg)] p-5 pb-safe sm:rounded-[28px] ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"}`}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-bold text-[var(--text)]">{title}</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="rounded-full bg-[var(--surface2)] p-2 text-[var(--text)]"><X size={18} /></button>
+          <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="rounded-full bg-[var(--surface2)] p-2 text-[var(--text)]"><X size={18} /></button>
         </div>
         {children}
       </div>
@@ -264,6 +275,19 @@ interface AppCtx {
 const copyText = async (text: string, toast: (m: string) => void, label = "Copied") => {
   try { await navigator.clipboard.writeText(text); toast(`${label}: ${text}`); }
   catch { toast(text); }
+};
+/** Web Share API with clipboard fallback. Never shares wallet codes. */
+const shareOffer = async (
+  offer: { merchant: string; title: string; code?: string; validTill?: string | null; expiry?: string | null; sourceUrl?: string },
+  toast: (m: string) => void,
+) => {
+  const text = shareOfferText(offer);
+  const nav = navigator as Navigator & { share?: (d: { title: string; text: string; url?: string }) => Promise<void> };
+  if (nav.share) {
+    try { await nav.share({ title: `${offer.merchant} offer`, text, url: offer.sourceUrl }); return; }
+    catch { /* user cancelled or share failed — fall through to copy */ }
+  }
+  await copyText(text, toast, "Offer copied to share");
 };
 
 /* ------------------------------------------------------------- card tile */
@@ -377,6 +401,10 @@ function OfferCard({ rec, ctx, selectable, selected, onSelect }: {
             <ExternalLink size={15} /> Official terms
           </a>
         )}
+        <button type="button" className={btnGhost} aria-label={`Share ${d.merchant} offer`}
+          onClick={() => void shareOffer({ merchant: d.merchant, title: d.title, code: d.code, expiry: d.expiry, sourceUrl: d.sourceUrl }, ctx.toast)}>
+          <Share2 size={15} /> Share
+        </button>
         <button type="button" className={btnGhost} aria-label={`Edit ${d.merchant} offer`} onClick={() => ctx.openForm("offer", rec)}><Pencil size={15} /></button>
         <button type="button" className={btnGhost} aria-label={`Snooze reminders for ${d.merchant}`}
           onClick={() => { ctx.save("offer", rec.id, { ...d, snoozedUntil: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10) }); ctx.toast("Reminders snoozed for 3 days"); }}>
@@ -440,6 +468,8 @@ function CatalogueCard({ offer, ctx }: { offer: CatalogueOffer; ctx: AppCtx }) {
         <a href={offer.sourceUrl} target="_blank" rel="noreferrer" className={btnGhost}>
           <ExternalLink size={15} /> {ctx.t("officialPage")}
         </a>
+        <button type="button" className={btnGhost} aria-label={`Share ${offer.merchant} offer`}
+          onClick={() => void shareOffer(offer, ctx.toast)}><Share2 size={15} /> Share</button>
         <button type="button" className={btnGhost} onClick={() => ctx.openReport(offer)}>{ctx.t("reportWrong")}</button>
         {live && (
           <button type="button" className={alreadySaved ? btnGhost : btnPrimary} disabled={alreadySaved}
@@ -879,7 +909,7 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
     }
     return out.sort((a, b) => Number(b.eligible) - Number(a.eligible) || b.value - a.value || a.shortfall - b.shortfall);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bestCat, bestMerchant, bestAmt, ctx.offers, ctx.cards]);
+  }, [bestCat, bestMerchant, bestAmt, ctx.offers, ctx.cards, ctx.allCatalogue]);
   const best = candidates.filter((c) => c.eligible).slice(0, 3);
   const nearMiss = candidates.find((c) => !c.eligible && c.shortfall > 0);
 
@@ -934,8 +964,8 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
         <section className={`${cardCls} p-5`} aria-label="Get started">
           <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><Sparkles size={18} className="text-[var(--accent)]" /> Start with your real cards</h2>
           <p className="mt-1 text-sm text-[var(--dim)]">
-            Add a card (last 4 digits only) and we'll match it against {liveCatalogue.length} verified offers
-            from HDFC, SBI Card, ICICI, Axis, Kotak, Amex and RuPay — checked on official pages on {fmtDate(CATALOGUE_VERIFIED_ON)}.
+            Add a card (last 4 digits only) and we'll match it against {liveCatalogue.length} live verified offers
+            from {new Set(ctx.allCatalogue.map((o) => o.issuer)).size} banks & networks — checked on official pages on {fmtDate(CATALOGUE_VERIFIED_ON)}.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> Add my card</button>
@@ -1022,15 +1052,9 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
       <div className="grid gap-6 lg:grid-cols-2">
         <section aria-label="Monthly savings" className={`${cardCls} p-5`}>
           <h2 className="mb-3 text-lg font-bold text-[var(--text)]">Savings, last 6 months</h2>
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={monthly}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="month" tick={{ fill: "var(--dim)", fontSize: 12 }} />
-              <YAxis tick={{ fill: "var(--dim)", fontSize: 12 }} width={44} />
-              <Tooltip formatter={(v: any) => money(Number(v), ctx.cur)} />
-              <Bar dataKey="saved" fill="var(--accent)" radius={[8, 8, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+          {totalSaved > 0
+            ? <Suspense fallback={<ChartFallback />}><MonthlyBar data={monthly} cur={ctx.cur} /></Suspense>
+            : <p className="text-sm text-[var(--dim)]">Log your first saving and your monthly chart will appear here.</p>}
         </section>
         <section aria-label="Top cards and categories" className={`${cardCls} p-5`}>
           <h2 className="mb-2 text-lg font-bold text-[var(--text)]">Top used cards</h2>
@@ -1050,6 +1074,9 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
         </section>
       </div>
 
+      <OnboardingChecklist ctx={ctx} />
+      <MoneyTools ctx={ctx} />
+
       <section aria-label="Your cards">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-bold text-[var(--text)]">{ctx.t("cards")}</h2>
@@ -1067,6 +1094,184 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
           )}
       </section>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------- money tools */
+function MoneyTools({ ctx }: { ctx: AppCtx }) {
+  const [emi, setEmi] = useState({ amount: 50000, rate: 14, months: 12, fee: 0, discount: 5000 });
+  const [points, setPoints] = useState({ balance: 10000, perPoint: 0.25, target: 5000 });
+  const result = emiCost({ amount: emi.amount, annualRatePercent: emi.rate, months: emi.months, processingFee: emi.fee, discount: emi.discount });
+  const num = (label: string, value: number, set: (n: number) => void, step = "1") => (
+    <Field label={label}>
+      <input aria-label={label} type="number" min={0} step={step} className={inputCls} value={value}
+        onChange={(e) => set(Math.max(0, Number(e.target.value) || 0))} />
+    </Field>
+  );
+  const timelineItems = [
+    ...ctx.offers.filter((o) => o.data.status === "active" && o.data.expiry)
+      .map((o) => ({ id: `my-${o.id}`, label: `${o.data.merchant} — ${o.data.title}`, expiry: o.data.expiry as string })),
+    ...ctx.wallet.filter((w) => (w.data.status === "active" || w.data.status === "partial") && w.data.expiry)
+      .map((w) => ({ id: `w-${w.id}`, label: `${w.data.brand} ${w.data.kind2 === "gift" ? "gift card" : "coupon"} · ${money(Number(w.data.balance ?? 0), ctx.cur, ctx.hideBal)} left`, expiry: w.data.expiry as string })),
+    ...ctx.allCatalogue.filter((o) => isCatalogueLive(o) && o.validTill)
+      .map((o) => ({ id: `cat-${o.id}`, label: `${o.merchant} (${o.issuer}) — ${o.title}`, expiry: o.validTill as string })),
+  ];
+  const grouped = groupByExpiryMonth(timelineItems).slice(0, 4);
+  return (
+    <section aria-label="Money tools" className="space-y-4">
+      <h2 className="flex items-center gap-2 text-lg font-bold text-[var(--text)]">
+        <Calculator size={19} className="text-[var(--accent)]" /> Money tools
+      </h2>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className={`${cardCls} p-5`}>
+          <h3 className="font-bold text-[var(--text)]">EMI true-cost calculator</h3>
+          <p className="mt-1 text-sm text-[var(--dim)]">
+            Many bank offers are EMI-only. Enter your bank's actual rate and fees to see whether the
+            discount survives the interest. Your figures only — nothing is fetched.
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {num("Price (₹)", emi.amount, (n) => setEmi({ ...emi, amount: n }))}
+            {num("Instant discount (₹)", emi.discount, (n) => setEmi({ ...emi, discount: n }))}
+            {num("Interest rate (% / year)", emi.rate, (n) => setEmi({ ...emi, rate: n }), "0.1")}
+            {num("Tenure (months)", emi.months, (n) => setEmi({ ...emi, months: Math.max(1, Math.round(n)) }))}
+            {num("Processing fee (₹)", emi.fee, (n) => setEmi({ ...emi, fee: n }))}
+          </div>
+          <dl className="mt-4 space-y-1.5 text-sm">
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">Monthly EMI</dt><dd className="font-bold text-[var(--text)]">{money(result.monthly, ctx.cur)}</dd></div>
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">Total interest</dt><dd className="font-semibold text-[var(--bad)]">+{money(result.totalInterest, ctx.cur)}</dd></div>
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">Fees</dt><dd className="font-semibold text-[var(--text)]">+{money(result.fees, ctx.cur)}</dd></div>
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">Discount</dt><dd className="font-semibold text-[var(--good)]">−{money(result.discount, ctx.cur)}</dd></div>
+            <div className="flex justify-between border-t border-[var(--border)] pt-2"><dt className="font-semibold text-[var(--text)]">True cost</dt><dd className="font-extrabold text-[var(--text)]">{money(result.netCost, ctx.cur)}</dd></div>
+          </dl>
+          <p className={`mt-3 rounded-2xl px-4 py-3 text-sm font-medium ${result.netExtraVsCash <= 0 ? "bg-emerald-500/10 text-[var(--good)]" : "bg-red-500/10 text-[var(--bad)]"}`}>
+            {result.netExtraVsCash <= 0
+              ? `Worth it: you save ${money(-result.netExtraVsCash, ctx.cur)} vs paying cash (${result.effectiveDiscountPercent}% effective).`
+              : `Not worth it: EMI costs ${money(result.netExtraVsCash, ctx.cur)} more than paying cash — the interest eats the discount.`}
+          </p>
+        </div>
+        <div className={`${cardCls} p-5`}>
+          <h3 className="flex items-center gap-2 font-bold text-[var(--text)]"><Coins size={18} className="text-[var(--accent)]" /> Reward-points calculator</h3>
+          <p className="mt-1 text-sm text-[var(--dim)]">
+            Point values differ by bank and redemption type, so enter the value from your bank's
+            rewards page — this app never assumes one.
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {num("Points balance", points.balance, (n) => setPoints({ ...points, balance: n }))}
+            {num("Value per point (₹)", points.perPoint, (n) => setPoints({ ...points, perPoint: n }), "0.01")}
+            {num("Target saving (₹)", points.target, (n) => setPoints({ ...points, target: n }))}
+          </div>
+          <dl className="mt-4 space-y-1.5 text-sm">
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">Your points are worth</dt>
+              <dd className="font-extrabold text-[var(--good)]">{money(pointsValue(points.balance, points.perPoint), ctx.cur)}</dd></div>
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">Points needed for {money(points.target, ctx.cur)}</dt>
+              <dd className="font-bold text-[var(--text)]">{points.perPoint > 0 ? pointsNeededFor(points.target, points.perPoint).toLocaleString("en-IN") : "Enter a value per point"}</dd></div>
+          </dl>
+          {ctx.cards.filter((c) => Number(c.data.points) > 0).length > 0 && (
+            <div className="mt-3 border-t border-[var(--border)] pt-3">
+              <p className={labelCls}>At your entered value, your cards' points</p>
+              {ctx.cards.filter((c) => Number(c.data.points) > 0).map((c) => (
+                <Row key={c.id} title={`${c.data.bank} ${c.data.name}`}
+                  sub={`${Number(c.data.points).toLocaleString("en-IN")} points`}
+                  right={<span className="font-bold text-[var(--good)]">{money(pointsValue(Number(c.data.points), points.perPoint), ctx.cur)}</span>} />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className={`${cardCls} p-5`}>
+        <h3 className="flex items-center gap-2 font-bold text-[var(--text)]">
+          <CalendarDays size={18} className="text-[var(--accent)]" /> Expiry timeline
+        </h3>
+        <p className="mt-1 text-sm text-[var(--dim)]">Your saved offers, gift cards/coupons and live verified offers, grouped by expiry month.</p>
+        {grouped.length === 0 && <p className="mt-3 text-sm text-[var(--dim)]">Nothing with an expiry date yet.</p>}
+        {grouped.map((g) => (
+          <div key={g.month} className="mt-3">
+            <p className={labelCls}>{g.label}</p>
+            <ul className="space-y-1.5">
+              {g.items.slice(0, 8).map((item) => {
+                const badge = expiryBadge(item.expiry);
+                return (
+                  <li key={item.id} className="flex items-center gap-2 text-sm">
+                    <span className={`${chipCls} ${badge.cls} shrink-0`}>{badge.label}</span>
+                    <span className="min-w-0 flex-1 truncate text-[var(--text)]">{item.label}</span>
+                    <span className="shrink-0 text-xs text-[var(--dim)]">{fmtDate(item.expiry)}</span>
+                  </li>
+                );
+              })}
+              {g.items.length > 8 && <li className="text-xs text-[var(--dim)]">+{g.items.length - 8} more this month — see Offers tab.</li>}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function OnboardingChecklist({ ctx }: { ctx: AppCtx }) {
+  if (ctx.settings.checklistDismissed) return null;
+  const steps = [
+    { done: ctx.cards.length > 0, label: "Add your first card (last 4 only)", action: () => ctx.openForm("card") },
+    { done: ctx.offers.length > 0, label: "Save a verified offer for your card", action: () => ctx.go("offers") },
+    { done: ctx.wallet.length > 0, label: "Add a gift card or coupon", action: () => ctx.go("wallet") },
+    { done: ctx.savings.length > 0, label: "Log your first saving", action: () => ctx.go("offers") },
+  ];
+  const doneCount = steps.filter((s) => s.done).length;
+  if (doneCount === steps.length) return null;
+  return (
+    <section aria-label="Getting started checklist" className={`${cardCls} p-5`}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-bold text-[var(--text)]">Getting started · {doneCount}/{steps.length}</h2>
+        <button type="button" className="text-sm font-semibold text-[var(--dim)]"
+          onClick={() => ctx.patchSettings({ checklistDismissed: true })}>Dismiss</button>
+      </div>
+      <div className="mt-2"><Progress value={doneCount} max={steps.length} color="var(--good)" /></div>
+      <ul className="mt-3 space-y-2">
+        {steps.map((step) => (
+          <li key={step.label}>
+            <button type="button" disabled={step.done} onClick={step.action}
+              className="flex w-full items-center gap-3 rounded-2xl bg-[var(--surface2)] px-4 py-3 text-left disabled:opacity-70">
+              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${step.done ? "bg-[var(--good)] text-white" : "border-2 border-[var(--border)] text-transparent"}`}>
+                <Check size={14} />
+              </span>
+              <span className={step.done ? "text-[var(--dim)] line-through" : "font-medium text-[var(--text)]"}>{step.label}</span>
+              {!step.done && <ChevronRight size={18} className="ml-auto text-[var(--dim)]" />}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** PWA install prompt: uses beforeinstallprompt when the browser offers it. */
+function InstallAppRow({ ctx }: { ctx: AppCtx }) {
+  const [deferred, setDeferred] = useState<any>(null);
+  const [installed, setInstalled] = useState(
+    () => window.matchMedia?.("(display-mode: standalone)").matches || (navigator as any).standalone === true,
+  );
+  useEffect(() => {
+    const onPrompt = (e: Event) => { e.preventDefault(); setDeferred(e); };
+    const onInstalled = () => { setInstalled(true); setDeferred(null); };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+  if (installed) {
+    return <Row title="App installed" sub="You're using the installed app — it works offline too" />;
+  }
+  return (
+    <Row title="Install app" sub={deferred ? "Add to your home screen for offline use" : "In your browser menu, choose “Add to Home screen” / “Install app”"}
+      right={deferred ? (
+        <button type="button" className={btnPrimary} onClick={async () => {
+          await deferred.prompt();
+          const choice = await deferred.userChoice?.catch(() => null);
+          if (choice?.outcome === "accepted") ctx.toast("Installing My Card Offers…");
+          setDeferred(null);
+        }}><Download size={15} /> Install</button>
+      ) : undefined} />
   );
 }
 
@@ -1605,28 +1810,13 @@ function Analytics({ ctx }: { ctx: AppCtx }) {
       <div className="grid gap-5 lg:grid-cols-2">
         <section className={`${cardCls} p-5`} aria-label="Monthly savings trend">
           <h3 className="mb-3 font-bold text-[var(--text)]">Monthly trend</h3>
-          <ResponsiveContainer width="100%" height={190}>
-            <LineChart data={monthly}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="month" tick={{ fill: "var(--dim)", fontSize: 12 }} />
-              <YAxis tick={{ fill: "var(--dim)", fontSize: 12 }} width={44} />
-              <Tooltip formatter={(v: any) => money(Number(v), ctx.cur)} />
-              <Line type="monotone" dataKey="saved" stroke="var(--good)" strokeWidth={3} dot={{ r: 4 }} />
-            </LineChart>
-          </ResponsiveContainer>
+          <Suspense fallback={<ChartFallback />}><MonthlyLine data={monthly} cur={ctx.cur} /></Suspense>
         </section>
         <section className={`${cardCls} p-5`} aria-label="Savings by category">
           <h3 className="mb-3 font-bold text-[var(--text)]">By category</h3>
           {byCategory.length === 0 ? <p className="text-sm text-[var(--dim)]">No savings in this range yet.</p> : (
             <div className="flex items-center gap-4">
-              <ResponsiveContainer width="55%" height={190}>
-                <PieChart>
-                  <Pie data={byCategory} dataKey="value" nameKey="name" innerRadius={48} outerRadius={78} paddingAngle={3}>
-                    {byCategory.map((_, i) => <Cell key={i} fill={CAT_COLORS[i % CAT_COLORS.length]} />)}
-                  </Pie>
-                  <Tooltip formatter={(v: any) => money(Number(v), ctx.cur)} />
-                </PieChart>
-              </ResponsiveContainer>
+              <Suspense fallback={<ChartFallback />}><CategoryPie data={byCategory} cur={ctx.cur} colors={CAT_COLORS} /></Suspense>
               <ul className="flex-1 space-y-1.5 text-sm">
                 {byCategory.map((c, i) => (
                   <li key={c.name} className="flex items-center gap-2">
@@ -1646,15 +1836,7 @@ function Analytics({ ctx }: { ctx: AppCtx }) {
         </section>
         <section className={`${cardCls} p-5`} aria-label="Savings by merchant">
           <h3 className="mb-3 font-bold text-[var(--text)]">By merchant</h3>
-          <ResponsiveContainer width="100%" height={190}>
-            <BarChart data={byMerchant} layout="vertical">
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis type="number" tick={{ fill: "var(--dim)", fontSize: 12 }} />
-              <YAxis type="category" dataKey="name" tick={{ fill: "var(--dim)", fontSize: 12 }} width={84} />
-              <Tooltip formatter={(v: any) => money(Number(v), ctx.cur)} />
-              <Bar dataKey="value" fill="var(--accent2)" radius={[0, 8, 8, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+          <Suspense fallback={<ChartFallback />}><MerchantBar data={byMerchant} cur={ctx.cur} /></Suspense>
         </section>
       </div>
     </div>
@@ -1887,7 +2069,7 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
     }
     download("my-card-offers.csv", rows.map((r) => r.map((c) => `"${String(c).replaceAll('"', '""')}"`).join(",")).join("\n"), "text/csv");
   };
-  const issuers = [...new Set(CATALOGUE.map((o) => o.issuer))];
+  const issuers = [...new Set(ctx.allCatalogue.map((o) => o.issuer))];
 
   return (
     <div className="space-y-5">
@@ -1895,7 +2077,7 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
         <Avatar name={s.user?.name || "U"} size={60} />
         <div className="flex-1">
           <h1 className="text-2xl font-extrabold text-[var(--text)]">{s.user?.name || "Your wallet"}</h1>
-          <p className="text-sm text-[var(--dim)]">Stored only on this device · no account, no bank login</p>
+          <p className="text-sm text-[var(--dim)]">{ctx.cloud ? "Synced to your private Supabase account · no bank login" : "Stored only on this device · no bank login"}</p>
         </div>
         {s.sampleData && <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>Demo data</span>}
       </header>
@@ -2131,6 +2313,12 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
 
       <AdminPanel ctx={ctx} />
 
+      <section className={`${cardCls} p-5`} aria-label="Install app">
+        <h2 className="font-bold text-[var(--text)]">Install & offline</h2>
+        <InstallAppRow ctx={ctx} />
+        <p className="text-xs text-[var(--dim)]">Installed, the app shell and your wallet work offline; verified offers show their last-verified date so you know how fresh they are.</p>
+      </section>
+
       <section className={`${cardCls} p-5`} aria-label="Help and about">
         <div className="divide-y divide-[var(--border)]">
           <Row title="Help & FAQ" onClick={() => setPanel("faq")} right={<ChevronRight size={18} className="text-[var(--dim)]" />} />
@@ -2169,7 +2357,7 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
             ["Are the offers real?", `Yes — each catalogue offer was verified on an official bank/network/merchant page on ${fmtDate(CATALOGUE_VERIFIED_ON)}, with the source link on the offer. Banks can change offers, so re-check the official page before paying.`],
             ["Is my bank connected?", "No. There is no bank login or auto-fetch. Add your cards (last-4 only) and matching verified offers are picked out by bank/network."],
             ["How does 'Best card' work?", "It ranks your saved offers, verified offers matching your cards, and each card's everyday rewards %, applying min-spend and caps. EMI-only and 'up to' offers are labelled."],
-            ["Where is my data?", "Only in this browser's local storage. Export a JSON backup from Profile → Your data to move devices."],
+            ["Where is my data?", "In this browser's local storage, and — if you sign in with Supabase — synced to your private rows there (row-level security). Export a JSON backup from Profile → Your data to move devices."],
             ["What happens when something expires?", "Expired catalogue offers are hidden automatically. Your saved items move to Used/Expired history, and reminders warn you beforehand."],
           ].map(([q, a]) => (
             <details key={q} className="border-b border-[var(--border)] py-3">
@@ -2199,11 +2387,11 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
         <Sheet title={panel === "about" ? "About" : panel === "privacy" ? "Privacy" : "Terms"} onClose={() => setPanel(null)}>
           <div className="space-y-3 text-sm leading-relaxed text-[var(--dim)]">
             {panel === "about" && <>
-              <p>My Card Offers keeps your debit and credit card offers, gift cards and coupons in one place, reminds you before they expire, and tracks how much you save. Version 2.0.</p>
-              <p>Real offers are a curated catalogue verified on official pages on {fmtDate(CATALOGUE_VERIFIED_ON)} — not a live bank feed. Your wallet data never leaves this device.</p>
+              <p>My Card Offers keeps your debit and credit card offers, gift cards and coupons in one place, reminds you before they expire, and tracks how much you save. Version 2.1.</p>
+              <p>Real offers are a curated catalogue verified on official pages on {fmtDate(CATALOGUE_VERIFIED_ON)} — not a live bank feed. Wallet data stays on this device unless you sign in with Supabase, in which case it syncs to your private account rows.</p>
             </>}
             {panel === "privacy" && <>
-              <p>Your wallet data belongs to you and stays in this browser. Card numbers are never collected — only last 4 digits. Gift card codes stay hidden until you reveal them.</p>
+              <p>Your wallet data belongs to you. In guest/local mode it stays in this browser; with Supabase sign-in it syncs to your private rows protected by row-level security. Card numbers are never collected — only last 4 digits, never CVV or card PIN. Gift card codes stay hidden until you reveal them, and are never shared by the Share button.</p>
               <p>Export or delete everything at any time from Profile → Your data. Backups contain gift-card codes, so keep them private.</p>
             </>}
             {panel === "terms" && <>
@@ -2731,6 +2919,10 @@ export function App() {
       ? "Cloud wallet rows and this device's data deleted. The auth account itself is removed in the Supabase dashboard."
       : "Account and its data deleted from this device");
   };
+
+  useEffect(() => {
+    document.documentElement.lang = settings.language === "hi" ? "hi" : "en";
+  }, [settings.language]);
 
   const themeAttr = settings.theme === "dark" ? "dark" : settings.theme === "light" ? "light" : undefined;
 

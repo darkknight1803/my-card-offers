@@ -1,1 +1,19 @@
-{"background_color":"#100e24","description":"Your debit and credit card offers, gift cards and coupons in one place — with verified real offers.","display":"standalone","icons":[{"purpose":"any","sizes":"any","src":"/icon.svg","type":"image/svg+xml"},{"purpose":"maskable","sizes":"any","src":"/icon.svg","type":"image/svg+xml"}],"name":"My Card Offers","scope":"/","short_name":"Card Offers","start_url":"/","theme_color":"#4338ca"}
+{
+  "name": "My Card Offers",
+  "short_name": "Card Offers",
+  "description": "Your debit and credit card offers, gift cards and coupons in one place — with verified real offers.",
+  "lang": "en-IN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#100e24",
+  "theme_color": "#4338ca",
+  "categories": ["finance", "shopping", "utilities"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
