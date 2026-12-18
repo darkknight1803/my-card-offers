@@ -38,7 +38,7 @@ function png(size, pixel) {
     chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0)),
   ]);
 }
-const INDIGO = [67, 56, 202, 255], WHITE = [255, 255, 255, 255], AMBER = [245, 158, 11, 255], CLEAR = [0, 0, 0, 0];
+const BLACK = [0, 0, 0, 255], CARD = [23, 22, 17, 255], GOLD = [212, 175, 55, 255], CLEAR = [0, 0, 0, 0];
 function inRounded(x, y, x0, y0, x1, y1, r) {
   if (x < x0 || x > x1 || y < y0 || y > y1) return false;
   const cx = Math.min(Math.max(x, x0 + r), x1 - r), cy = Math.min(Math.max(y, y0 + r), y1 - r);
@@ -48,11 +48,11 @@ function draw(maskable) {
   return (x, y) => {
     const pad = maskable ? 0.1 : 0;
     const u = (x - pad) / (1 - 2 * pad), v = (y - pad) / (1 - 2 * pad);
-    const bg = maskable ? INDIGO : inRounded(x, y, 0, 0, 1, 1, 0.22) ? INDIGO : CLEAR;
+    const bg = maskable ? BLACK : inRounded(x, y, 0, 0, 1, 1, 0.22) ? BLACK : CLEAR;
     if (u < 0 || u > 1 || v < 0 || v > 1) return bg;
-    if ((u - 0.73) ** 2 + (v - 0.63) ** 2 <= 0.07 ** 2) return AMBER;
+    if ((u - 0.73) ** 2 + (v - 0.63) ** 2 <= 0.07 ** 2) return GOLD;
     if (inRounded(u, v, 0.14, 0.30, 0.86, 0.74, 0.08)) {
-      return v >= 0.40 && v <= 0.49 ? INDIGO : WHITE;
+      return v >= 0.40 && v <= 0.49 ? GOLD : CARD;
     }
     return bg;
   };

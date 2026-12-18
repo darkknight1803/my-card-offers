@@ -24,6 +24,8 @@ transpile("src/services/api.ts", "api.mjs", (src) => src
   .replace("../data/sampleData", "./sampleData.mjs")
   .replace("../lib/logic", "./logic.mjs"));
 transpile("src/lib/logic.ts", "logic.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs"));
+transpile("src/data/cardDesigns.ts", "cardDesigns.mjs",
+  (src) => src.replace("./cardCatalog", "./cardCatalog.mjs"));
 transpile("src/services/supabaseMapping.ts", "supabaseMapping.mjs", (src) => src
   .replace("../data/catalogue", "./catalogue.mjs")
   .replace("../data/cardCatalog", "./cardCatalog.mjs"));
@@ -31,6 +33,7 @@ transpile("src/services/supabaseMapping.ts", "supabaseMapping.mjs", (src) => src
 const cat = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
 const logic = await import(pathToFileURL(join(tmp, "logic.mjs")).href);
 const cards = await import(pathToFileURL(join(tmp, "cardCatalog.mjs")).href);
+const designs = await import(pathToFileURL(join(tmp, "cardDesigns.mjs")).href);
 
 let failures = 0;
 const check = (name, cond) => {
@@ -89,8 +92,8 @@ check("reminders: expiring offer + gift + card + bill", rems.length === 4);
 check("reminders sorted by date", rems[0].date <= rems[rems.length - 1].date);
 
 // --- card catalog (Krish's starter seed) ----------------------------------
-check("catalog has 22 banks/issuers", cards.CATALOG_BANKS.length === 22);
-check("catalog has 40 named credit cards", cards.CARD_CATALOG.filter((c) => c.type === "Credit").length === 40);
+check("catalog has 26 banks/issuers", cards.CATALOG_BANKS.length === 26);
+check("catalog has 147 named credit cards", cards.CARD_CATALOG.filter((c) => c.type === "Credit").length === 147);
 check("catalog has 60 generic debit placeholders",
   cards.CARD_CATALOG.filter((c) => c.type === "Debit" && c.placeholder).length === 60);
 check("annual fees unverified = null", cards.CARD_CATALOG.every((c) => c.annualFee === null));
@@ -192,6 +195,7 @@ check("bank-wide SBI offer applies to SBI Card credit",
     bank: "HDFC Bank", name: "Regalia Gold", network: "Visa", type: "Credit",
     last4: "4821", expiry: "08/28", billingDay: 12, dueDay: 2, gradient: ["#111", "#222"],
     profileId: "profile-main", benefits: [{ title: "Lounge" }],
+    design: { primaryColor: "#123456", secondaryColor: "#654321", texture: "metallic", layout: "vertical" },
   } };
   const cardRow = map.recordToRow(cardRec, uid);
   check("card maps to user_cards with owner", cardRow.table === "user_cards" && cardRow.row.user_id === uid && cardRow.row.last4 === "4821");
@@ -199,6 +203,8 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("card round-trips gradient/profile/benefits",
     cardBack.data.gradient[0] === "#111" && cardBack.data.profileId === "profile-main"
     && cardBack.data.benefits[0].title === "Lounge" && cardBack.data.billingDay === 12);
+  check("card custom design round-trips via _app extras",
+    cardBack.data.design.primaryColor === "#123456" && cardBack.data.design.layout === "vertical");
   let badCard = false;
   try { map.recordToRow({ id: "c", kind: "card", data: { last4: "123456" } }, uid); } catch { badCard = true; }
   check("card mapping rejects longer-than-last4", badCard);
@@ -265,6 +271,100 @@ check("bank-wide SBI offer applies to SBI Card credit",
   const visaGap = cat.CATALOGUE.find((o) => o.id === "visa-gap-2026");
   check("Visa Gap matches any Visa card only", cat.catalogueMatchesCard(visaGap, { bank: "SBI", name: "Classic Debit", network: "Visa" })
     && !cat.catalogueMatchesCard(visaGap, { bank: "SBI", name: "Classic Debit", network: "RuPay" }));
+}
+
+// --- realistic card design system -----------------------------------------
+{
+  const coverage = designs.designCoverage();
+  check("design coverage: all catalog cards resolve", coverage.total === cards.CARD_CATALOG.length);
+  check("design coverage: named credit cards hand-matched or fallback",
+    coverage.namedCredit === 147 && coverage.handNamedCredit === 143
+    && coverage.handNamedCredit + (coverage.namedCredit - coverage.handNamedCredit) === coverage.namedCredit);
+  const textures = new Set(["solid", "gradient", "metallic", "matte", "pattern"]);
+  const chips = new Set(["gold", "silver", "dark", "pale"]);
+  const layouts = new Set(["horizontal", "vertical"]);
+  const positions = new Set(["bottom-right", "top-right", "bottom-left"]);
+  const hex = /^#[0-9a-f]{6}$/i;
+  let allValid = true;
+  for (const card of cards.CARD_CATALOG) {
+    const dsgn = designs.designForCatalogCard(card);
+    if (!hex.test(dsgn.primaryColor) || !hex.test(dsgn.secondaryColor) || !hex.test(dsgn.textColor)
+      || !hex.test(dsgn.accentColor) || !textures.has(dsgn.texture) || !chips.has(dsgn.chipStyle)
+      || !layouts.has(dsgn.layout) || !positions.has(dsgn.networkPosition)
+      || typeof dsgn.gradientDirection !== "number" || !dsgn.note) allValid = false;
+  }
+  check("every catalog design config is complete + valid", allValid);
+  check("vertical layout used for IDFC FIRST family",
+    designs.designForCatalogCard(cards.CARD_CATALOG.find((c) => c.name === "Wealth")).layout === "vertical");
+  check("fallback generates from bank + tier",
+    designs.fallbackDesign("HDFC Bank", "Premium").texture === "metallic"
+    && designs.fallbackDesign("Unknown Bank", "Entry").source === "fallback"
+    && designs.fallbackDesign("Axis Bank", "Super Premium").primaryColor === "#161616");
+  check("user card resolves catalog design by catalogId",
+    designs.designForUserCard({ catalogId: "hdfc-bank-regalia-gold", bank: "HDFC Bank", name: "Regalia Gold" }).source === "hand");
+  check("user card resolves catalog design by bank+name",
+    designs.designForUserCard({ bank: "ICICI Bank", name: "Amazon Pay" }).accentColor === "#ff9900");
+  check("custom design wins over catalog",
+    designs.designForUserCard({ catalogId: "hdfc-bank-regalia-gold", design: { primaryColor: "#123456" } }).primaryColor === "#123456");
+  check("legacy gradient honoured as custom colours",
+    designs.designForUserCard({ bank: "Some Bank", name: "X", gradient: ["#111111", "#222222"] }).primaryColor === "#111111");
+  check("network marks normalised",
+    designs.networkKind("Visa") === "visa" && designs.networkKind("Mastercard") === "mastercard"
+    && designs.networkKind("RuPay") === "rupay" && designs.networkKind("Amex") === "amex"
+    && designs.networkKind("Diners") === "diners" && designs.networkKind("JCB") === "other");
+  check("masked digits show last4 only",
+    designs.maskedDigits("4821") === "•••• •••• •••• 4821"
+    && designs.maskedDigits("4821", true) === "•••• •••• •••• ••••"
+    && designs.maskedDigits("1234567890123456") === "•••• •••• •••• ••••");
+  check("aria label format",
+    designs.cardAriaLabel("HDFC Bank", "Regalia Gold", "Credit", "4821")
+      === "HDFC Bank Regalia Gold credit card ending 4821");
+  check("illustrative note exact wording",
+    designs.ILLUSTRATIVE_NOTE === "Illustrative card design. Your actual card may look different.");
+  // No CVV / full-number fields anywhere in the design system or renderer.
+  const designSrc = readFileSync(join(root, "src/data/cardDesigns.ts"), "utf8");
+  const visualSrc = readFileSync(join(root, "src/components/CardVisual.tsx"), "utf8");
+  const photoSrc = readFileSync(join(root, "src/lib/cardPhoto.ts"), "utf8");
+  check("no CVV field in design system", !/\bcvv\b\s*[:=]/i.test(designSrc + visualSrc));
+  check("photo storage is local-only (IndexedDB, no Supabase)",
+    photoSrc.includes("indexedDB") && !/supabase/i.test(photoSrc.replace(/never synced|Supabase sync/g, "")));
+  check("photo number band blurred before storage", photoSrc.includes("bandY") && photoSrc.includes("toDataURL"));
+  // Standalone preview generator covers every catalog card from same source.
+  const genSrc = readFileSync(join(root, "scripts/generate-card-preview.mjs"), "utf8");
+  check("preview generator imports live config source",
+    genSrc.includes("cardDesigns.ts") && genSrc.includes("CARD_CATALOG"));
+}
+
+
+// --- extra pick-list cards (19 Dec 2026): dedupe, issuers, aliases --------
+{
+  const ids2 = cards.CARD_CATALOG.map((c) => c.id);
+  check("catalog ids unique (no duplicates)", new Set(ids2).size === ids2.length);
+  const bankNames = cards.CARD_CATALOG.filter((c) => c.type === "Credit").map((c) => `${c.bank}|${c.name.toLowerCase()}`);
+  check("no duplicate bank+name credit entries", new Set(bankNames).size === bankNames.length);
+  check("extra cards integrated (107 added, 6 duplicates skipped)",
+    cards.CARD_CATALOG.length === 207);
+  check("duplicate Amazon Pay / Flipkart / Scapia appear once",
+    cards.CARD_CATALOG.filter((c) => c.name === "Amazon Pay").length === 1
+    && cards.CARD_CATALOG.filter((c) => c.name === "Flipkart Axis").length === 1
+    && cards.CARD_CATALOG.filter((c) => c.name === "Scapia").length === 1
+    && cards.CARD_CATALOG.filter((c) => c.name === "OneCard").length === 1);
+  check("new fintech issuers present",
+    ["CSB Bank", "Slice", "Uni", "Kiwi"].every((b) => cards.CATALOG_BANKS.some((x) => x.name === b)));
+  check("alias 'jupiter' finds Jupiter Edge CSB RuPay",
+    cards.searchCatalog("jupiter").some((c) => c.name.includes("Jupiter Edge")));
+  check("alias 'slice' finds Slice Super Card",
+    cards.searchCatalog("slice").some((c) => c.name === "Slice Super Card"));
+  check("alias 'kiwi' finds Kiwi RuPay",
+    cards.searchCatalog("kiwi").some((c) => c.name === "Kiwi RuPay"));
+  check("alias 'onecard' finds OneCard",
+    cards.searchCatalog("onecard").some((c) => c.name === "OneCard"));
+  check("alias 'uni' finds Uni Pay card",
+    cards.searchCatalog("uni pay").some((c) => c.name === "Uni Pay 1/3rd Card"));
+  check("every extra card resolves a design (hand or fallback)",
+    cards.CARD_CATALOG.every((c) => designs.designForCatalogCard(c).primaryColor));
+  check("IDFC extra cards keep vertical layout",
+    designs.designForCatalogCard(cards.CARD_CATALOG.find((c) => c.name === "Mayura Metal")).layout === "vertical");
 }
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }

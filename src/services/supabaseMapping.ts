@@ -78,7 +78,7 @@ export function recordToRow(rec: { id: string; kind: string; data: D; deletedAt?
         // App-only extras (gradient/profile/shared/demo) ride inside benefits
         // jsonb under a reserved key so nothing is lost in sync.
         benefits: [...(Array.isArray(d.benefits) ? d.benefits : []),
-          { _app: { gradient: d.gradient ?? null, profileId: d.profileId ?? null, shared: !!d.shared, demo: !!d.demo, deletedAt } }],
+          { _app: { gradient: d.gradient ?? null, design: d.design ?? null, profileId: d.profileId ?? null, shared: !!d.shared, demo: !!d.demo, deletedAt } }],
         archived: !!d.archived, profile_name: str(d.profileName), shared: !!d.shared,
         updated_at: new Date().toISOString(),
       } };
@@ -174,7 +174,7 @@ export function rowToRecord(table: string, row: D): AppRecord | null {
         billingDay: row.billing_day ?? 0, dueDay: row.due_day ?? 0,
         benefits: benefits.filter((b: any) => !(b && typeof b === "object" && "_app" in b)),
         archived: !!row.archived, catalogId: row.catalog_id ?? "",
-        gradient: appExtra.gradient ?? undefined, profileId: appExtra.profileId ?? undefined,
+        gradient: appExtra.gradient ?? undefined, design: appExtra.design ?? undefined, profileId: appExtra.profileId ?? undefined,
         shared: !!row.shared, demo: !!appExtra.demo,
       } };
     }

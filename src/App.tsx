@@ -10,7 +10,7 @@
 //    link + verification date. Expired offers are hidden by date logic.
 //  * Cards store last-4 digits only. Never a full number, CVV or card PIN.
 
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import JsBarcode from "jsbarcode";
 import encodeQR from "@paulmillr/qr";
@@ -24,7 +24,7 @@ import {
   AlarmClock, ArrowLeftRight, BadgeCheck, Bell, BellOff, Calculator, CalendarDays, Camera, Coins,
   Check, ChevronLeft, ChevronRight, Copy, CreditCard, Download, ExternalLink,
   Eye, EyeOff, Gift, Heart, Home, Landmark, LayoutGrid, Lock, Moon, Pencil,
-  Pin, Plus, ScanBarcode, Search, Share2, ShieldCheck, ShoppingBag, Sparkles,
+  GripVertical, ImagePlus, Layers, Pin, Plus, RefreshCw, ScanBarcode, Search, Share2, ShieldCheck, ShoppingBag, Sparkles,
   Star, Sun, Ticket, Trash2, TrendingUp, Upload, User, Wallet, WifiOff, X,
 } from "lucide-react";
 import { api, validateBackup } from "./services/api";
@@ -34,11 +34,18 @@ import {
   onCloudAuthChange, pendingSyncCount, pullCloudWallet, pushCloudOp, pushCloudWallet,
 } from "./services/supabase";
 import type { User as CloudUser } from "@supabase/supabase-js";
-import { CARD_CATALOG, CATALOG_BANKS, CATALOG_BRANDS, bankGradient, brandOf, searchCatalog, type CatalogCard } from "./data/cardCatalog";
+import { CARD_CATALOG, CATALOG_BANKS, CATALOG_BRANDS, brandOf, searchCatalog, type CatalogCard } from "./data/cardCatalog";
 import {
   CATALOGUE, CATALOGUE_VERIFIED_ON, catalogueMatchesCard, isCatalogueLive,
   type CatalogueOffer,
 } from "./data/catalogue";
+import { CardVisual, FlippableCardVisual } from "./components/CardVisual";
+import {
+  ILLUSTRATIVE_NOTE, customDesign, designForCatalogCard, designForUserCard,
+  type CardDesignConfig, type CardLayout, type CardTexture,
+} from "./data/cardDesigns";
+import { deleteCardPhoto, loadCardPhoto, saveCardPhoto } from "./lib/cardPhoto";
+import { downloadCardPng, shareCardPng } from "./lib/cardExport";
 import {
   buildReminders, daysLeft, emiCost, groupByExpiryMonth, hashPin, localTodayISO,
   offerBenefit, pointsNeededFor, pointsValue, shareOfferText, verifyPin,
@@ -69,20 +76,15 @@ function expiryBadge(iso?: string | null): { label: string; cls: string } {
   if (d === 0) return { label: "Expires today", cls: "bg-red-500/15 text-[var(--bad)]" };
   if (d <= 3) return { label: `${d}d left`, cls: "bg-red-500/15 text-[var(--bad)]" };
   if (d <= 7) return { label: `${d}d left`, cls: "bg-amber-500/15 text-[var(--warn)]" };
-  return { label: `${d}d left`, cls: "bg-emerald-500/15 text-[var(--good)]" };
+  return { label: `${d}d left`, cls: "bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30" };
 }
 const CATEGORIES = ["Food", "Shopping", "Travel", "Groceries", "Entertainment", "Electronics", "Home", "Fuel", "Health", "Other"];
-const CAT_COLORS = ["#4338ca", "#059669", "#d97706", "#dc2626", "#7c3aed", "#0891b2", "#be185d", "#65a30d"];
+const CAT_COLORS = ["#d4af37", "#8a7a52", "#3d3a33", "#b08d2e", "#6e675a", "#e9d8a6", "#57534a", "#9a7b24"];
 function hashColor(s: string): string {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  return CAT_COLORS[h % CAT_COLORS.length] ?? "#4338ca";
+  return CAT_COLORS[h % CAT_COLORS.length] ?? "#d4af37";
 }
-const GRADIENTS: [string, string][] = [
-  ["#1e1b4b", "#6d28d9"], ["#0f766e", "#134e4a"], ["#7c2d12", "#ea580c"],
-  ["#831843", "#be185d"], ["#0c4a6e", "#0284c7"], ["#3f3f46", "#18181b"],
-  ["#713f12", "#ca8a04"], ["#14532d", "#16a34a"],
-];
 const STR: Record<string, Record<string, string>> = {
   en: {
     home: "Home", cards: "Cards", offers: "Offers", wallet: "Wallet", profile: "Profile",
@@ -96,6 +98,12 @@ const STR: Record<string, Record<string, string>> = {
     settings: "Settings", privacy: "Privacy", yourData: "Your data", profiles: "Profiles",
     savingsTracker: "Savings tracker", quickAdd: "Quick add", showAtCheckout: "Show at checkout",
     markUsed: "Mark used", updateBalance: "Update balance", noCardsYet: "No cards yet",
+    illustrativeNote: "Illustrative card design. Your actual card may look different.",
+    cardDesignPreview: "Card design preview", hideCardDetails: "Hide card details",
+    flipCard: "Flip card", offersForThisCard: "Offers for this card",
+    uploadCardPhoto: "Upload my card photo", removePhoto: "Remove photo",
+    exportPng: "Export PNG", shareImage: "Share image",
+    carouselView: "Carousel", stackedView: "Stacked wallet", dragToReorder: "Drag to reorder",
   },
   hi: {
     home: "होम", cards: "कार्ड", offers: "ऑफ़र", wallet: "वॉलेट", profile: "प्रोफ़ाइल",
@@ -109,20 +117,96 @@ const STR: Record<string, Record<string, string>> = {
     settings: "सेटिंग्स", privacy: "गोपनीयता", yourData: "आपका डेटा", profiles: "प्रोफ़ाइल",
     savingsTracker: "बचत ट्रैकर", quickAdd: "त्वरित जोड़ें", showAtCheckout: "चेकआउट पर दिखाएं",
     markUsed: "उपयोग किया", updateBalance: "बैलेंस अपडेट करें", noCardsYet: "अभी कोई कार्ड नहीं",
+    illustrativeNote: "यह कार्ड डिज़ाइन केवल उदाहरण है। आपका असली कार्ड अलग दिख सकता है।",
+    cardDesignPreview: "कार्ड डिज़ाइन प्रीव्यू", hideCardDetails: "कार्ड विवरण छिपाएं",
+    flipCard: "कार्ड पलटें", offersForThisCard: "इस कार्ड के ऑफ़र",
+    uploadCardPhoto: "मेरे कार्ड की फोटो अपलोड करें", removePhoto: "फोटो हटाएं",
+    exportPng: "PNG निर्यात करें", shareImage: "छवि साझा करें",
+    carouselView: "कैराउज़ल", stackedView: "स्टैक्ड वॉलेट", dragToReorder: "क्रम बदलने के लिए खींचें",
   },
 };
-const cardCls = "rounded-[var(--radius)] bg-[var(--surface)] shadow-[0_8px_30px_rgba(20,18,43,0.08)] border border-[var(--border)]";
-const btnPrimary = "inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent2)] px-5 py-2.5 font-semibold text-white shadow-lg shadow-indigo-500/25 active:scale-[.98] transition disabled:opacity-50";
-const btnGhost = "inline-flex items-center justify-center gap-2 rounded-full bg-[var(--surface2)] px-4 py-2 text-sm font-semibold text-[var(--text)] active:scale-[.98] transition disabled:opacity-50";
-const inputCls = "w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[var(--text)] outline-none focus:border-[var(--accent)]";
-const labelCls = "block text-xs font-semibold uppercase tracking-wide text-[var(--dim)] mb-1.5";
-const chipCls = "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold";
+const cardCls = "glass-card rounded-[var(--radius)] bg-[var(--surface)] shadow-[var(--shadow-card)] border border-[var(--border)]";
+const btnPrimary = "btn-glow inline-flex items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold tracking-wide transition active:scale-[.985] disabled:opacity-50";
+const btnGhost = "inline-flex items-center justify-center gap-2 rounded-full border border-[var(--gold)]/45 bg-transparent px-4 py-2 text-sm font-medium tracking-wide text-[var(--text)] transition hover:border-[var(--gold)] hover:text-[var(--accent)] active:scale-[.985] disabled:opacity-50";
+const inputCls = "w-full rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[var(--text)] outline-none transition placeholder:text-[var(--dim)]/70 focus:border-[var(--gold)]";
+const labelCls = "eyebrow block text-[var(--dim)] mb-1.5";
+const chipCls = "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold tracking-tight";
+/* Motion helpers: stagger index custom property (delay capped in CSS),
+   count-up numerals that always land on the exact real value, and a
+   scroll-reveal wrapper that never hides content without JS/observer. */
+const stagger = (i: number): CSSProperties => ({ "--i": i } as CSSProperties);
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function CountUp({ value, format }: { value: number; format: (n: number) => string }) {
+  const [display, setDisplay] = useState(0);
+  const prev = useRef(0);
+  useEffect(() => {
+    const from = prev.current;
+    prev.current = value;
+    if (from === value || prefersReducedMotion()) { setDisplay(value); return; }
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - t0) / 750);
+      const eased = 1 - Math.pow(2, -10 * p);
+      setDisplay(p >= 1 ? value : from + (value - from) * eased);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return (
+    <span role="img" aria-label={format(value)} className="tabular-nums">
+      <span aria-hidden>{format(display)}</span>
+    </span>
+  );
+}
+function Reveal({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<"idle" | "armed" | "in">("idle");
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (!("IntersectionObserver" in window) || prefersReducedMotion()) { setState("in"); return; }
+    if (el.getBoundingClientRect().top < window.innerHeight * 0.92) { setState("in"); return; }
+    setState("armed");
+    const ob = new IntersectionObserver(
+      (es) => { if (es.some((e) => e.isIntersecting)) { setState("in"); ob.disconnect(); } },
+      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" },
+    );
+    ob.observe(el);
+    return () => ob.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className={`${state === "armed" ? "reveal-init" : state === "in" ? "reveal-init reveal-in" : ""} ${className ?? ""}`}>
+      {children}
+    </div>
+  );
+}
+/** Segmented control with a sliding indicator pill. */
+function SegTabs<T extends string>({ options, value, onChange, label }: {
+  options: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void; label: string;
+}) {
+  const idx = Math.max(0, options.findIndex(([k]) => k === value));
+  return (
+    <div className="relative flex rounded-full bg-[var(--surface2)] p-1" role="tablist" aria-label={label}>
+      <span aria-hidden className="seg-indicator absolute inset-y-1 left-1 rounded-full bg-[var(--surface)] shadow"
+        style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${idx * 100}%)` }} />
+      {options.map(([key, text]) => (
+        <button key={key} type="button" role="tab" aria-selected={value === key} onClick={() => onChange(key)}
+          className={`relative z-10 flex-1 rounded-full py-2.5 text-sm font-semibold transition-colors duration-300 ${value === key ? "text-[var(--text)]" : "text-[var(--dim)]"}`}>
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /* -------------------------------------------------------- small components */
 function Avatar({ name, size = 44 }: { name: string; size?: number }) {
   const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
   return (
-    <span aria-hidden className="flex shrink-0 items-center justify-center rounded-2xl font-bold text-white"
+    <span aria-hidden className="font-display flex shrink-0 items-center justify-center rounded-[10px] font-semibold text-[#f7f3e9] ring-1 ring-inset ring-[rgba(212,175,55,.45)]"
       style={{ width: size, height: size, background: `linear-gradient(135deg, ${hashColor(name)}, ${hashColor(name + "x")})`, fontSize: size * 0.36 }}>
       {initials}
     </span>
@@ -131,8 +215,8 @@ function Avatar({ name, size = 44 }: { name: string; size?: number }) {
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition ${checked ? "bg-[var(--good)]" : "bg-[var(--border)]"}`}>
-      <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${checked ? "left-[22px]" : "left-0.5"}`} />
+      className={`toggle-track relative h-7 w-12 shrink-0 rounded-full ${checked ? "bg-[var(--gold)]" : "bg-[var(--border)]"}`}>
+      <span className={`toggle-knob absolute top-0.5 h-6 w-6 rounded-full shadow ${checked ? "left-[22px] bg-[#0a0a0a]" : "left-0.5 bg-[var(--surface)]"}`} />
     </button>
   );
 }
@@ -164,11 +248,11 @@ function Sheet({ title, onClose, children, wide }: { title: string; onClose: () 
     };
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center" role="dialog" aria-modal="true" aria-label={title}
+    <div className="anim-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center" role="dialog" aria-modal="true" aria-label={title}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`anim-sheet max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] bg-[var(--bg)] p-5 pb-safe sm:rounded-[28px] ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"}`}>
+      <div className={`anim-sheet max-h-[92dvh] w-full overflow-y-auto rounded-t-[20px] border-t border-[var(--border)] bg-[var(--bg)] p-5 pb-safe shadow-2xl sm:rounded-[20px] sm:border ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"}`}>
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-[var(--text)]">{title}</h2>
+          <h2 className="font-display text-[22px] font-semibold text-[var(--text)]">{title}</h2>
           <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="rounded-full bg-[var(--surface2)] p-2 text-[var(--text)]"><X size={18} /></button>
         </div>
         {children}
@@ -179,11 +263,35 @@ function Sheet({ title, onClose, children, wide }: { title: string; onClose: () 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="block"><span className={labelCls}>{label}</span>{children}</label>;
 }
+/* Kinetic headline: each word rises out of a clip mask (award-site hero
+   pattern, adapted). Screen readers get the plain title via aria-label. */
+function Kinetic({ text, className }: { text: string; className?: string }) {
+  return (
+    <span className={`kinetic text-balance ${className ?? ""}`} role="text" aria-label={text}>
+      {text.split(" ").map((w, i) => (
+        <span key={i} aria-hidden className="kw"><span style={{ "--i": i } as CSSProperties}>{w}{i < text.split(" ").length - 1 ? "\u00a0" : ""}</span></span>
+      ))}
+    </span>
+  );
+}
+/* Bank/merchant marquee — social-proof ticker from the inspiration
+   galleries, kept to onboarding/auth so daily screens stay calm. */
+const MARQUEE_NAMES = ["HDFC Bank", "SBI Card", "ICICI Bank", "Axis Bank", "Kotak", "Amex", "RuPay", "Amazon", "Flipkart", "Swiggy", "Zomato", "BookMyShow", "Myntra", "BigBasket", "Blinkit", "Zepto"];
+function Marquee() {
+  const row = [...MARQUEE_NAMES, ...MARQUEE_NAMES];
+  return (
+    <div className="marquee mt-7 w-full" aria-hidden>
+      <div className="marquee-track">
+        {row.map((n, i) => <span key={i} className="marquee-item">{n}</span>)}
+      </div>
+    </div>
+  );
+}
 function Empty({ icon, title, sub, action }: { icon: ReactNode; title: string; sub: string; action?: ReactNode }) {
   return (
-    <div className="anim-rise flex flex-col items-center gap-2 px-6 py-12 text-center">
-      <span className="rounded-full bg-[var(--surface2)] p-4 text-[var(--accent)]">{icon}</span>
-      <p className="font-bold text-[var(--text)]">{title}</p>
+    <div className="anim-rise empty-pool flex flex-col items-center gap-2 px-6 py-12 text-center">
+      <span className="anim-pop empty-halo rounded-full border border-[var(--gold)]/60 p-4 text-[var(--accent)]">{icon}</span>
+      <p className="font-display text-lg font-semibold text-[var(--text)]">{title}</p>
       <p className="max-w-xs text-sm text-[var(--dim)]">{sub}</p>
       {action}
     </div>
@@ -193,7 +301,7 @@ function Progress({ value, max, color = "var(--accent)" }: { value: number; max:
   const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
   return (
     <div className="h-2 overflow-hidden rounded-full bg-[var(--surface2)]" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
-      <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: color }} />
+      <div className="progress-fill h-full w-full rounded-full" style={{ transform: `scaleX(${pct / 100})`, background: color }} />
     </div>
   );
 }
@@ -291,39 +399,154 @@ const shareOffer = async (
 };
 
 /* ------------------------------------------------------------- card tile */
-function CardTile({ rec, ctx, onClick }: { rec: Rec; ctx: AppCtx; onClick?: () => void }) {
+/** Cards in the user's saved order (settings.cardOrder), new cards last. */
+function orderedCards(cards: Rec[], ctx: AppCtx): Rec[] {
+  const order: string[] = ctx.settings.cardOrder ?? [];
+  const rank = (id: string) => {
+    const i = order.indexOf(id);
+    return i === -1 ? order.length + 1 : i;
+  };
+  return [...cards].sort((a, b) => rank(a.id) - rank(b.id));
+}
+const photoAccountKey = (ctx: AppCtx) =>
+  ctx.account?.id ?? ctx.settings.user?.email ?? "local";
+
+/** Private card photo (IndexedDB, number-blurred at storage, never synced). */
+function useCardPhoto(ctx: AppCtx, cardId: string): string | null {
+  const [photo, setPhoto] = useState<string | null>(null);
+  const accountKey = photoAccountKey(ctx);
+  useEffect(() => {
+    let alive = true;
+    loadCardPhoto(accountKey, cardId).then((v) => { if (alive) setPhoto(v); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [accountKey, cardId]);
+  return photo;
+}
+
+function CardTile({ rec, ctx, onClick, flippable = false, onOffers, size = "md" }: {
+  rec: Rec; ctx: AppCtx; onClick?: () => void;
+  flippable?: boolean; onOffers?: () => void; size?: "sm" | "md" | "lg";
+}) {
   const d = rec.data;
-  const g: [string, string] = Array.isArray(d.gradient) ? (d.gradient as [string, string]) : GRADIENTS[0]!;
-  const [mm = 1, yy = 99] = String(d.expiry ?? "01/99").split("/").map(Number);
-  const monthsLeft = (2000 + yy - new Date().getFullYear()) * 12 + (mm - (new Date().getMonth() + 1));
-  const matched = ctx.allCatalogue.filter((o) => isCatalogueLive(o) && catalogueMatchesCard(o, d)).length;
+  const [flipped, setFlipped] = useState(false);
+  const photo = useCardPhoto(ctx, rec.id);
+  const design = designForUserCard(d);
+  const matched = ctx.allCatalogue.filter((o) => isCatalogueLive(o) && catalogueMatchesCard(o, d));
+  const hide = !!ctx.settings.hideCardDetails;
+  const visualProps = {
+    design, bank: String(d.bank ?? ""), name: String(d.name ?? ""),
+    network: String(d.network ?? "Visa"), type: String(d.type ?? "Credit"),
+    last4: String(d.last4 ?? ""), expiry: String(d.expiry ?? ""),
+    nickname: String(d.nickname ?? ""), size, hideDetails: hide,
+    photoUrl: photo,
+  };
+  const archivedOverlay = d.archived && (
+    <span className="absolute inset-0 z-10 flex items-center justify-center rounded-[18px] bg-black/55 font-bold text-white">Archived</span>
+  );
+  if (flippable) {
+    const benefits: D[] = Array.isArray(d.benefits) ? d.benefits : [];
+    return (
+      <div className="relative">
+        <FlippableCardVisual
+          {...visualProps}
+          flipped={flipped}
+          onFlip={() => setFlipped(!flipped)}
+          flipLabel={`${ctx.t("flipCard")} · ${d.bank} ${d.name}`}
+          back={(
+            <div className="flex min-h-0 flex-1 flex-col" onClick={(e) => e.stopPropagation()}>
+              <p className="eyebrow" style={{ color: design.accentColor }}>{d.bank} · {d.type}</p>
+              <p className="font-display mt-1 text-[19px] font-semibold leading-tight">{d.name}</p>
+              <p className="mt-2 text-sm opacity-85">
+                {d.tier ? `${d.tier} · ` : ""}{d.rewardType || "Rewards"}
+                {Number(d.baseRewardPercent) > 0 ? ` · ${d.baseRewardPercent}% everyday` : ""}
+                {Number(d.points) > 0 ? ` · ${Number(d.points).toLocaleString("en-IN")} points` : ""}
+              </p>
+              {benefits.length > 0 && (
+                <ul className="mt-2 space-y-1 text-sm opacity-85">
+                  {benefits.slice(0, 3).map((b, i) => (
+                    <li key={i}>{b.label}: {Math.max(0, (b.total ?? 0) - (b.used ?? 0))} of {b.total} left</li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-2 text-sm opacity-85">
+                {matched.length} verified offer{matched.length === 1 ? "" : "s"} match this card, bank or network.
+              </p>
+              <div className="mt-auto flex flex-wrap gap-2 pt-3">
+                <button type="button" className={btnPrimary}
+                  onClick={() => (onOffers ?? onClick)?.()}>
+                  {ctx.t("offersForThisCard")}
+                </button>
+                {onClick && (
+                  <button type="button" className={btnGhost} onClick={onClick}>Details</button>
+                )}
+              </div>
+            </div>
+          )}
+        />
+        {archivedOverlay}
+      </div>
+    );
+  }
   return (
-    <button type="button" onClick={onClick} aria-label={`${d.bank} ${d.name} ending ${d.last4}`}
-      className="relative aspect-[8/5] w-full shrink-0 overflow-hidden rounded-[24px] p-5 text-left text-white shadow-xl transition active:scale-[.99]"
-      style={{ background: `linear-gradient(135deg, ${g[0]}, ${g[1]})` }}>
-      <span aria-hidden className="absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/10" />
-      <span aria-hidden className="absolute -bottom-20 right-16 h-40 w-40 rounded-full bg-black/15" />
-      <span className="relative flex items-start justify-between">
-        <span>
-          <span className="block text-xs font-semibold uppercase tracking-widest text-white/70">{d.bank}</span>
-          <span className="block text-lg font-bold">{d.name}</span>
-        </span>
-        <span className={`${chipCls} bg-white/20 text-white`}>{d.type}</span>
-      </span>
-      <span className="relative mt-5 block h-9 w-12 rounded-md bg-gradient-to-br from-amber-200 to-amber-400" aria-hidden />
-      <span className="relative mt-3 flex items-end justify-between">
-        <span>
-          <span className="block font-mono tracking-[.2em]">•••• •••• •••• {d.last4}</span>
-          <span className="mt-1 block text-xs text-white/70">
-            Expires {d.expiry}{monthsLeft <= 3 ? " · renew soon!" : ""}
-            {matched > 0 ? ` · ${matched} verified offer${matched > 1 ? "s" : ""} match` : ""}
-          </span>
-        </span>
-        <span className="text-lg font-extrabold italic">{d.network}</span>
-      </span>
-      {d.archived && <span className="absolute inset-0 flex items-center justify-center bg-black/50 font-bold">Archived</span>}
-      <span className="sr-only">{ctx.cardName(rec.id)}</span>
+    <button type="button" onClick={onClick}
+      aria-label={`${d.bank} ${d.name} ${String(d.type ?? "credit").toLowerCase()} card ending ${hide ? "hidden" : d.last4}`}
+      className="anim-card-in relative block w-full text-left">
+      <CardVisual {...visualProps} style={{ width: "100%" }} />
+      {archivedOverlay}
     </button>
+  );
+}
+
+/** Custom-card design picker: bank colour, gradient, texture, layout. */
+function DesignPicker({ design, onChange }: {
+  design: CardDesignConfig;
+  onChange: (d: CardDesignConfig) => void;
+}) {
+  const set = (patch: Partial<CardDesignConfig>) => onChange({ ...design, ...patch, source: "custom" });
+  const colour = (label: string, key: "primaryColor" | "secondaryColor") => (
+    <label className="flex items-center gap-2 text-sm text-[var(--text)]">
+      <input type="color" aria-label={label} value={design[key]}
+        onChange={(e) => set({ [key]: e.target.value } as Partial<CardDesignConfig>)}
+        className="h-10 w-12 cursor-pointer rounded-[10px] border border-[var(--border)] bg-transparent" />
+      {label}
+    </label>
+  );
+  return (
+    <div className="space-y-3">
+      <span className={labelCls}>Card design</span>
+      <div className="flex flex-wrap gap-4">
+        {colour("Main colour", "primaryColor")}
+        {colour("Gradient colour", "secondaryColor")}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="Gradient direction">
+          <select aria-label="Gradient direction" className={inputCls} value={design.gradientDirection}
+            onChange={(e) => set({ gradientDirection: Number(e.target.value) })}>
+            <option value={90}>Left to right</option>
+            <option value={135}>Diagonal</option>
+            <option value={180}>Top to bottom</option>
+            <option value={45}>Diagonal up</option>
+          </select>
+        </Field>
+        <Field label="Finish">
+          <select aria-label="Card finish" className={inputCls} value={design.texture}
+            onChange={(e) => set({ texture: e.target.value as CardTexture })}>
+            <option value="gradient">Gradient</option>
+            <option value="metallic">Metallic</option>
+            <option value="matte">Matte</option>
+            <option value="solid">Solid</option>
+            <option value="pattern">Pattern</option>
+          </select>
+        </Field>
+        <Field label="Layout">
+          <select aria-label="Card layout" className={inputCls} value={design.layout}
+            onChange={(e) => set({ layout: e.target.value as CardLayout })}>
+            <option value="horizontal">Horizontal</option>
+            <option value="vertical">Vertical</option>
+          </select>
+        </Field>
+      </div>
+    </div>
   );
 }
 
@@ -341,8 +564,8 @@ function offerValue(d: D): string {
   }
 }
 
-function OfferCard({ rec, ctx, selectable, selected, onSelect }: {
-  rec: Rec; ctx: AppCtx; selectable?: boolean; selected?: boolean; onSelect?: () => void;
+function OfferCard({ rec, ctx, selectable, selected, onSelect, index = 0 }: {
+  rec: Rec; ctx: AppCtx; selectable?: boolean; selected?: boolean; onSelect?: () => void; index?: number;
 }) {
   const d = rec.data;
   const badge = expiryBadge(d.expiry || null);
@@ -350,7 +573,7 @@ function OfferCard({ rec, ctx, selectable, selected, onSelect }: {
   const expired = d.status === "expired" || (!!d.expiry && daysLeft(d.expiry) < 0);
   const notStarted = d.startDate && daysLeft(d.startDate) > 0;
   return (
-    <article className={`${cardCls} anim-rise p-4 ${used || expired ? "opacity-70" : ""}`}>
+    <article style={stagger(index)} className={`${cardCls} anim-stagger hover-lift p-4 ${used || expired ? "opacity-70" : ""}`}>
       <div className="flex gap-3">
         {selectable && (
           <input type="checkbox" aria-label={`Select ${d.merchant} offer`} checked={!!selected} onChange={onSelect} className="mt-2 h-5 w-5 accent-[var(--accent)]" />
@@ -358,7 +581,7 @@ function OfferCard({ rec, ctx, selectable, selected, onSelect }: {
         <Avatar name={String(d.merchant)} />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="font-bold text-[var(--text)]">{d.merchant}</h3>
+            <h3 className="font-display text-[17px] font-semibold text-[var(--text)]">{d.merchant}</h3>
             <button type="button" aria-label={d.favorite ? `Unpin ${d.merchant}` : `Pin ${d.merchant}`}
               onClick={() => ctx.save("offer", rec.id, { ...d, favorite: !d.favorite })}
               className={d.favorite ? "text-[var(--warn)]" : "text-[var(--dim)]"}>
@@ -367,15 +590,27 @@ function OfferCard({ rec, ctx, selectable, selected, onSelect }: {
           </div>
           <p className="text-sm text-[var(--dim)]">{d.title}</p>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <span className={`${chipCls} bg-[var(--accent)]/10 text-[var(--accent)]`}>{offerValue(d)}</span>
+            <span className="font-display anim-pill pill-glow gold-text inline-block rounded-full border border-[var(--gold)]/60 px-3.5 py-1 text-[16px] font-semibold tracking-wide">{offerValue(d)}</span>
             <span className={`${chipCls} ${badge.cls}`}>{used ? "Used" : notStarted ? `Starts ${fmtDate(d.startDate)}` : badge.label}</span>
             <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>{d.category}</span>
             {d.source === "Verified catalogue"
-              ? <span className={`${chipCls} bg-emerald-500/15 text-[var(--good)]`}><BadgeCheck size={13} /> Verified {fmtDate(d.lastVerified)}</span>
+              ? <span className={`${chipCls} bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}><BadgeCheck size={13} /> Verified {fmtDate(d.lastVerified)}</span>
               : <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>Added by you</span>}
             {d.emiOnly && <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>EMI only</span>}
             {d.snoozedUntil && daysLeft(d.snoozedUntil) > 0 && <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>Snoozed</span>}
           </div>
+          {(d.cardIds ?? []).length > 0 && (
+            <span className="mt-2 flex flex-wrap gap-2">
+              {(d.cardIds as string[]).map((id) => {
+                const lc = ctx.cards.find((x) => x.id === id);
+                return lc ? (
+                  <CardVisual key={id} design={designForUserCard(lc.data)} bank={lc.data.bank} name={lc.data.name}
+                    network={lc.data.network} type={lc.data.type} last4={lc.data.last4}
+                    hideDetails={!!ctx.settings.hideCardDetails} size="sm" tilt={false} style={{ width: 96 }} />
+                ) : null;
+              })}
+            </span>
+          )}
           <p className="mt-2 text-xs text-[var(--dim)]">
             {(d.cardIds ?? []).map((id: string) => ctx.cardName(id)).join(" · ") || d.bank || "Any card"}
             {d.minSpend > 0 && ` · Min spend ${money(d.minSpend, ctx.cur)}`}
@@ -420,29 +655,35 @@ function OfferCard({ rec, ctx, selectable, selected, onSelect }: {
   );
 }
 
-function CatalogueCard({ offer, ctx }: { offer: CatalogueOffer; ctx: AppCtx }) {
+function CatalogueCard({ offer, ctx, index = 0 }: { offer: CatalogueOffer; ctx: AppCtx; index?: number }) {
   const badge = expiryBadge(offer.validTill);
   const live = isCatalogueLive(offer);
   const matching = ctx.cards.filter((c) => !c.data.archived && catalogueMatchesCard(offer, c.data));
   const alreadySaved = ctx.offers.some((o) => o.data.catalogueId === offer.id && o.data.status !== "used");
   return (
-    <article className={`${cardCls} anim-rise p-4 ${live ? "" : "opacity-60"}`}>
+    <article style={stagger(index)} className={`${cardCls} anim-stagger hover-lift p-4 ${live ? "" : "opacity-60"}`}>
       <div className="flex gap-3">
         <Avatar name={offer.merchant} />
         <div className="min-w-0 flex-1">
-          <h3 className="font-bold text-[var(--text)]">{offer.merchant}</h3>
+          <h3 className="font-display text-[17px] font-semibold text-[var(--text)]">{offer.merchant}</h3>
           <p className="text-sm text-[var(--dim)]">{offer.title}</p>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <span className={`${chipCls} bg-[var(--accent)]/10 text-[var(--accent)]`}>{offerValue(offer as unknown as D)}</span>
+            <span className="font-display anim-pill pill-glow gold-text inline-block rounded-full border border-[var(--gold)]/60 px-3.5 py-1 text-[16px] font-semibold tracking-wide">{offerValue(offer as unknown as D)}</span>
             <span className={`${chipCls} ${badge.cls}`}>{live ? badge.label : "Expired"}</span>
             <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>{offer.category}</span>
             {offer.verified
-              ? <span className={`${chipCls} bg-emerald-500/15 text-[var(--good)]`}><BadgeCheck size={13} /> {offer.issuer}</span>
+              ? <span className={`${chipCls} bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}><BadgeCheck size={13} /> {offer.issuer}</span>
               : <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>Unverified · {offer.issuer}</span>}
             {offer.emiOnly && <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>EMI only</span>}
             {matching.length > 0 && (
-              <span className={`${chipCls} bg-[var(--accent)] text-white`}>
+              <span className="flex items-center gap-2">
+                <CardVisual design={designForUserCard(matching[0]!.data)} bank={matching[0]!.data.bank}
+                  name={matching[0]!.data.name} network={matching[0]!.data.network} type={matching[0]!.data.type}
+                  last4={matching[0]!.data.last4} hideDetails={!!ctx.settings.hideCardDetails}
+                  size="sm" tilt={false} style={{ width: 76 }} />
+              <span className={`${chipCls} anim-chip bg-[var(--accent)]/15 text-[var(--accent)] ring-1 ring-inset ring-[var(--gold)]/40`}>
                 Matches your {matching.map((c) => `${c.data.bank} ${c.data.name}`).join(", ")}
+              </span>
               </span>
             )}
           </div>
@@ -486,7 +727,7 @@ function CatalogueCard({ offer, ctx }: { offer: CatalogueOffer; ctx: AppCtx }) {
 }
 
 /* ------------------------------------------------------------ wallet item */
-function WalletCard({ rec, ctx }: { rec: Rec; ctx: AppCtx }) {
+function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; index?: number }) {
   const d = rec.data;
   const [revealed, setRevealed] = useState(false);
   const [editingBalance, setEditingBalance] = useState(false);
@@ -513,16 +754,16 @@ function WalletCard({ rec, ctx }: { rec: Rec; ctx: AppCtx }) {
     ctx.toast(`${d.brand} marked as used${remaining > 0 ? ` · ${money(remaining, ctx.cur)} logged` : ""}`);
   };
   return (
-    <article className={`${cardCls} anim-rise p-4`}>
+    <article style={stagger(index)} className={`${cardCls} anim-stagger hover-lift p-4`}>
       <div className="flex gap-3">
         <Avatar name={String(d.brand)} />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="font-bold text-[var(--text)]">{d.brand}</h3>
+            <h3 className="font-display text-[17px] font-semibold text-[var(--text)]">{d.brand}</h3>
             <span className={`${chipCls} ${badge.cls}`}>{statusLabel} · {badge.label}</span>
           </div>
           <p className="text-sm text-[var(--dim)]">{d.kind2 === "gift" ? "Gift card" : "Coupon"} · {d.category}{d.expiry ? ` · Till ${fmtDate(d.expiry)}` : " · No expiry"}</p>
-          <p className="mt-1 text-xl font-extrabold text-[var(--text)]">
+          <p className="font-display mt-1 text-[26px] font-semibold text-[var(--text)]">
             {money(Number(d.balance ?? 0), ctx.cur, ctx.hideBal)}
             <span className="ml-2 text-sm font-medium text-[var(--dim)]">of {money(Number(d.initialBalance ?? d.balance ?? 0), ctx.cur, ctx.hideBal)}</span>
           </p>
@@ -583,15 +824,23 @@ interface FieldDef {
   key: string; label: string; type?: string; options?: string[];
   placeholder?: string; optional?: boolean; min?: number; max?: number; step?: string;
 }
-function GenericForm({ fields, initial, submitLabel, onSubmit, extra, patch }: {
+function GenericForm({ fields, initial, submitLabel, onSubmit, extra, patch, onValuesChange }: {
   fields: FieldDef[]; initial: D; submitLabel: string;
   onSubmit: (values: D) => string | null; extra?: ReactNode;
   patch?: { values: D; nonce: number };
+  onValuesChange?: (values: D) => void;
 }) {
-  const [values, setValues] = useState<D>(initial);
+  const [values, setValuesRaw] = useState<D>(initial);
+  const setValues = (v: D) => { setValuesRaw(v); onValuesChange?.(v); };
   const [error, setError] = useState("");
   useEffect(() => {
-    if (patch && patch.nonce > 0) setValues((v) => ({ ...v, ...patch.values }));
+    if (patch && patch.nonce > 0) {
+      setValuesRaw((v: D) => {
+        const next = { ...v, ...patch.values };
+        onValuesChange?.(next);
+        return next;
+      });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patch?.nonce]);
   return (
@@ -637,7 +886,8 @@ function GenericForm({ fields, initial, submitLabel, onSubmit, extra, patch }: {
 
 function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx: AppCtx; onClose: () => void }) {
   const d = rec?.data ?? {};
-  const [gradient, setGradient] = useState<[string, string]>(Array.isArray(d.gradient) ? (d.gradient as [string, string]) : GRADIENTS[0]!);
+  const [design, setDesign] = useState<CardDesignConfig>(() => designForUserCard(d));
+  const [liveValues, setLiveValues] = useState<D>({});
   const [linkedCards, setLinkedCards] = useState<string[]>(d.cardIds ?? (ctx.cards[0] ? [ctx.cards[0].id] : []));
   const [reusable, setReusable] = useState<boolean>(d.reusable ?? false);
   const [shot, setShot] = useState<string>("");
@@ -690,13 +940,16 @@ function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx:
   };
 
   if (kind === "card") {
+    const previewBank = String(liveValues.bank ?? d.bank ?? "Your bank");
+    const previewName = String(liveValues.name ?? d.name ?? "Your card");
     return (
       <GenericForm submitLabel={rec ? "Save card" : "Add card"}
+        onValuesChange={setLiveValues}
         initial={{ bank: d.bank ?? "", name: d.name ?? "", network: d.network ?? "Visa", last4: d.last4 ?? "", expiry: d.expiry ?? "", type: d.type ?? "Credit", points: d.points ?? 0, annualFee: d.annualFee ?? 0, creditLimit: d.creditLimit ?? 0, creditUsed: d.creditUsed ?? 0, baseRewardPercent: d.baseRewardPercent ?? 0, feeWaiverTarget: d.feeWaiverTarget ?? 0, feeWaiverSpent: d.feeWaiverSpent ?? 0, billingDay: d.billingDay ?? 1, dueDay: d.dueDay ?? 21 }}
         fields={[
           { key: "bank", label: "Bank", placeholder: "HDFC Bank" },
           { key: "name", label: "Card name", placeholder: "Regalia Gold" },
-          { key: "network", label: "Network", options: ["Visa", "Mastercard", "RuPay", "Amex"] },
+          { key: "network", label: "Network", options: ["Visa", "Mastercard", "RuPay", "Amex", "Diners"] },
           { key: "type", label: "Type", options: ["Credit", "Debit"] },
           { key: "last4", label: "Last 4 digits only", placeholder: "4821" },
           { key: "expiry", label: "Expiry (MM/YY)", placeholder: "08/28" },
@@ -711,16 +964,18 @@ function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx:
           { key: "dueDay", label: "Payment due day", type: "number", optional: true, min: 1, max: 28 },
         ]}
         extra={
-          <div>
-            <span className={labelCls}>Card colour</span>
-            <div className="flex flex-wrap gap-2">
-              {GRADIENTS.map((g) => (
-                <button key={g[0]} type="button" aria-label={`Card colour ${g[0]}`} onClick={() => setGradient(g)}
-                  className={`h-10 w-16 rounded-xl ${gradient[0] === g[0] ? "ring-2 ring-[var(--accent)] ring-offset-2" : ""}`}
-                  style={{ background: `linear-gradient(135deg, ${g[0]}, ${g[1]})` }} />
-              ))}
+          <div className="space-y-4">
+            <div className="flex flex-col items-center gap-2">
+              <CardVisual design={design} bank={previewBank} name={previewName}
+                network={String(liveValues.network ?? d.network ?? "Visa")}
+                type={String(liveValues.type ?? d.type ?? "Credit")}
+                last4={String(liveValues.last4 ?? d.last4 ?? "")}
+                expiry={String(liveValues.expiry ?? d.expiry ?? "")}
+                hideDetails={!!ctx.settings.hideCardDetails} size="md" />
+              <p className="text-center text-xs text-[var(--dim)]">{ctx.t("illustrativeNote")}</p>
             </div>
-            <p className="mt-3 flex items-center gap-2 text-xs text-[var(--dim)]"><ShieldCheck size={14} /> We never ask for your full card number, CVV or PIN. Matching verified offers appear automatically once the bank/network match.</p>
+            <DesignPicker design={design} onChange={setDesign} />
+            <p className="flex items-center gap-2 text-xs text-[var(--dim)]"><ShieldCheck size={14} /> We never ask for your full card number, CVV or PIN. Matching verified offers appear automatically once the bank/network match.</p>
           </div>
         }
         onSubmit={(v) => {
@@ -730,7 +985,8 @@ function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx:
           if (v.billingDay < 1 || v.billingDay > 28 || v.dueDay < 1 || v.dueDay > 28) return "Billing/due days must be between 1 and 28.";
           if (v.baseRewardPercent > 50) return "Everyday rewards % looks too high — check the value.";
           ctx.save("card", rec?.id ?? uid("card"), {
-            ...d, ...v, gradient, archived: d.archived ?? false, benefits: d.benefits ?? [],
+            ...d, ...v, design, gradient: [design.primaryColor, design.secondaryColor],
+            archived: d.archived ?? false, benefits: d.benefits ?? [],
             profileId: d.profileId ?? ctx.settings.activeProfileId, shared: d.shared ?? false,
           });
           ctx.toast(rec ? "Card updated" : "Card added — check Offers for verified matches"); onClose(); return null;
@@ -849,7 +1105,7 @@ function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx:
 
 /* --------------------------------------------------------------- dashboard */
 interface BestCandidate {
-  key: string; merchant: string; title: string; cardLabel: string;
+  key: string; merchant: string; title: string; cardLabel: string; cardId?: string;
   value: number; eligible: boolean; shortfall: number;
   note: string; sourceUrl?: string; code?: string;
 }
@@ -881,6 +1137,7 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
       out.push({
         key: `my-${o.id}`, merchant: o.data.merchant, title: o.data.title,
         cardLabel: (o.data.cardIds ?? []).map((id: string) => ctx.cardName(id)).join(" or ") || o.data.bank || "Any card",
+        cardId: (o.data.cardIds ?? [])[0],
         value: b.value, eligible: b.eligible, shortfall: b.shortfall,
         note: o.data.emiOnly ? "EMI only" : b.estimated ? "Estimate (BOGO)" : "Your saved offer",
         sourceUrl: o.data.sourceUrl || undefined, code: o.data.code || undefined,
@@ -894,6 +1151,7 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
       out.push({
         key: `cat-${o.id}`, merchant: o.merchant, title: o.title,
         cardLabel: cards.map((c) => `${c.data.bank} ${c.data.name}`).join(" or "),
+        cardId: cards[0]?.id,
         value: b.value, eligible: b.eligible, shortfall: b.shortfall,
         note: `${o.emiOnly ? "EMI only · " : ""}${o.upTo ? "Up to — ceiling estimate · " : ""}Verified ${fmtDate(o.lastVerified)}`,
         sourceUrl: o.sourceUrl, code: o.code || undefined,
@@ -903,7 +1161,7 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
       const value = Math.round((bestAmt * Number(c.data.baseRewardPercent)) / 100);
       out.push({
         key: `base-${c.id}`, merchant: "Everyday rewards", title: `${c.data.baseRewardPercent}% base cashback/rewards`,
-        cardLabel: `${c.data.bank} ${c.data.name}`, value, eligible: value > 0, shortfall: 0,
+        cardLabel: `${c.data.bank} ${c.data.name}`, cardId: c.id, value, eligible: value > 0, shortfall: 0,
         note: "Your card's everyday rate (points valued at face %)",
       });
     }
@@ -939,22 +1197,22 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
   }, [ctx.savings]);
 
   const tiles = [
-    { label: ctx.t("activeOffers"), value: String(activeOffers.length + matchedCatalogue.length), icon: <Ticket size={18} />, tab: "offers" as Tab },
-    { label: ctx.t("giftBalance"), value: money(giftBalance, ctx.cur, ctx.hideBal), icon: <Gift size={18} />, tab: "wallet" as Tab },
-    { label: ctx.t("expiringSoon"), value: String(expiring.length), icon: <AlarmClock size={18} />, tab: "offers" as Tab },
-    { label: ctx.t("totalSavings"), value: money(totalSaved, ctx.cur, ctx.hideBal), icon: <TrendingUp size={18} />, tab: "profile" as Tab },
+    { label: ctx.t("activeOffers"), num: activeOffers.length + matchedCatalogue.length, fmt: (n: number) => String(Math.round(n)), icon: <Ticket size={18} />, tab: "offers" as Tab },
+    { label: ctx.t("giftBalance"), num: giftBalance, fmt: (n: number) => money(n, ctx.cur, ctx.hideBal), icon: <Gift size={18} />, tab: "wallet" as Tab },
+    { label: ctx.t("expiringSoon"), num: expiring.length, fmt: (n: number) => String(Math.round(n)), icon: <AlarmClock size={18} />, tab: "offers" as Tab },
+    { label: ctx.t("totalSavings"), num: totalSaved, fmt: (n: number) => money(n, ctx.cur, ctx.hideBal), icon: <TrendingUp size={18} />, tab: "profile" as Tab },
   ];
 
   return (
     <div className="space-y-6">
-      <header className="flex items-center gap-3">
+      <header className="anim-rise flex items-center gap-3">
         <div className="flex-1">
-          <p className="text-sm text-[var(--dim)]">{ctx.t("greeting")},</p>
-          <h1 className="text-2xl font-extrabold text-[var(--text)]">{ctx.settings.user?.name || "there"}</h1>
+          <p className="eyebrow text-[var(--accent2)]">{ctx.t("greeting")}</p>
+          <h1 className="font-display mt-0.5 text-[38px] font-semibold leading-none text-[var(--text)]">{ctx.settings.user?.name || "there"}</h1>
         </div>
         {ctx.settings.sampleData && <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>Demo data</span>}
-        <button type="button" aria-label="Search" onClick={openSearch} className="rounded-full bg-[var(--surface)] p-3 text-[var(--text)] shadow"><Search size={20} /></button>
-        <button type="button" aria-label={`Reminders${unread ? `, ${unread} unread` : ""}`} onClick={openNotifications} className="relative rounded-full bg-[var(--surface)] p-3 text-[var(--text)] shadow">
+        <button type="button" aria-label="Search" onClick={openSearch} className="rounded-full border border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--text)] shadow-[var(--shadow-card)] transition hover:border-[var(--gold)]"><Search size={20} /></button>
+        <button type="button" aria-label={`Reminders${unread ? `, ${unread} unread` : ""}`} onClick={openNotifications} className="relative rounded-full border border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--text)] shadow-[var(--shadow-card)] transition hover:border-[var(--gold)]">
           <Bell size={20} />
           {unread > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--bad)] text-[11px] font-bold text-white">{unread}</span>}
         </button>
@@ -975,25 +1233,28 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
       )}
 
       <section aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {tiles.map((tile) => (
-          <button key={tile.label} type="button" onClick={() => ctx.go(tile.tab)} className={`${cardCls} anim-rise p-4 text-left`}>
-            <span className="flex items-center gap-2 text-[var(--accent)]">{tile.icon}<span className="text-xs font-semibold uppercase tracking-wide text-[var(--dim)]">{tile.label}</span></span>
-            <span className="mt-2 block text-2xl font-extrabold text-[var(--text)]">{tile.value}</span>
+        {tiles.map((tile, i) => (
+          <button key={tile.label} type="button" onClick={() => ctx.go(tile.tab)} style={stagger(i)} className={`${cardCls} anim-stagger hover-lift group p-4 text-left hover:border-[var(--gold)]/60 ${i === 0 ? "bento-hero card-gloss relative overflow-hidden" : ""}`}>
+            <span className="flex items-center gap-2">
+              <span className="bento-icon rounded-full bg-[var(--accent)]/10 p-1.5 text-[var(--accent)] ring-1 ring-inset ring-[var(--gold)]/30">{tile.icon}</span>
+              <span className="eyebrow text-[var(--dim)]">{tile.label}</span>
+            </span>
+            <span className={`font-display mt-2.5 block font-semibold leading-none text-[var(--text)] ${i === 0 ? "bento-num text-[44px]" : "text-[30px]"}`}><CountUp value={tile.num} format={tile.fmt} /></span>
           </button>
         ))}
       </section>
 
       {expiring.length > 0 && (
         <section aria-label={ctx.t("expiring")}>
-          <h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-[var(--text)]"><AlarmClock size={19} className="text-[var(--bad)]" /> {ctx.t("expiring")}</h2>
-          <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
-            {expiring.map((r) => {
+          <h2 className="section-rule mb-3 font-display text-[21px] font-semibold tracking-tight text-[var(--text)]"><span className="flex items-center gap-2"><AlarmClock size={19} className="text-[var(--bad)]" /> {ctx.t("expiring")}</span></h2>
+          <div className="no-scrollbar snap-row -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
+            {expiring.map((r, i) => {
               const name = r.data.merchant ?? r.data.brand;
               const badge = expiryBadge(r.data.expiry);
               return (
-                <button key={r.id} type="button" onClick={() => ctx.go(r.kind === "offer" ? "offers" : "wallet")}
-                  className="w-56 shrink-0 rounded-[var(--radius)] bg-gradient-to-br from-red-500 to-orange-500 p-4 text-left text-white shadow-lg shadow-red-500/25">
-                  <span className="flex items-center justify-between"><span className="font-bold">{name}</span><span className={`${chipCls} bg-white/25 text-white`}>{badge.label}</span></span>
+                <button key={r.id} type="button" onClick={() => ctx.go(r.kind === "offer" ? "offers" : "wallet")} style={stagger(i)}
+                  className="card-gloss anim-stagger hover-lift relative w-56 shrink-0 overflow-hidden rounded-[var(--radius)] border border-[rgba(212,175,55,.4)] bg-gradient-to-br from-[#171611] to-black p-4 text-left text-[#f7f3e9] shadow-[0_18px_36px_-20px_rgba(0,0,0,0.85)]">
+                  <span className="flex items-center justify-between"><span className="font-bold">{name}</span><span className={`${chipCls} border border-[rgba(212,175,55,.5)] text-[#e9d8a6]`}>{badge.label}</span></span>
                   <span className="mt-1 block text-sm text-white/85">{r.kind === "offer" ? r.data.title : `${money(Number(r.data.balance ?? 0), ctx.cur, ctx.hideBal)} left`}</span>
                 </button>
               );
@@ -1003,7 +1264,7 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
       )}
 
       <section aria-label={ctx.t("bestCard")} className={`${cardCls} p-5`}>
-        <h2 className="flex items-center gap-2 text-lg font-bold text-[var(--text)]"><Sparkles size={19} className="text-[var(--accent)]" /> {ctx.t("bestCard")}</h2>
+        <h2 className="flex items-center gap-2 font-display text-[21px] font-semibold tracking-tight text-[var(--text)]"><Sparkles size={19} className="text-[var(--accent)]" /> {ctx.t("bestCard")}</h2>
         <p className="mt-1 text-sm text-[var(--dim)]">Ranked from your saved offers, verified catalogue offers matching your cards, and each card's everyday rewards rate. Min-spend and caps applied.</p>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Field label="Category">
@@ -1022,15 +1283,21 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
         {best.length > 0 ? (
           <ol className="mt-4 space-y-2">
             {best.map((c, i) => (
-              <li key={c.key} className={`anim-pop flex items-center gap-3 rounded-2xl p-4 ${i === 0 ? "bg-emerald-500/10" : "bg-[var(--surface2)]"}`}>
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] font-bold text-white">{i + 1}</span>
+              <li key={c.key} style={stagger(i)} className={`anim-stagger flex items-center gap-3 rounded-2xl p-4 ${i === 0 ? "bg-[var(--accent)]/[0.08] ring-1 ring-inset ring-[var(--gold)]/50" : "bg-[var(--surface2)]"}`}>
+                <span className="font-display flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[17px] font-bold text-[var(--on-accent)] ring-2 ring-[var(--gold)]/50">{i + 1}</span>
+                {(() => { const bc = ctx.cards.find((x) => x.id === c.cardId); return bc ? (
+                  <span className="hidden shrink-0 sm:block">
+                    <CardVisual design={designForUserCard(bc.data)} bank={bc.data.bank} name={bc.data.name}
+                      network={bc.data.network} type={bc.data.type} last4={bc.data.last4}
+                      hideDetails={!!ctx.settings.hideCardDetails} size="sm" tilt={false} style={{ width: 104 }} />
+                  </span>) : null; })()}
                 <div className="min-w-0 flex-1">
                   <p className="font-bold text-[var(--text)]">Use {c.cardLabel}</p>
                   <p className="text-sm text-[var(--dim)]">{c.merchant} · {c.title}{c.code ? ` · code ${c.code}` : ""}</p>
                   <p className="text-xs text-[var(--dim)]">{c.note} · You pay about {money(Math.max(0, bestAmt - c.value), ctx.cur)} ({bestAmt > 0 ? ((c.value / bestAmt) * 100).toFixed(1) : "0"}% effective)</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-lg font-extrabold text-[var(--good)]">Save {money(c.value, ctx.cur)}</p>
+                  <p className="font-display text-[21px] font-bold text-[var(--good)]">Save {money(c.value, ctx.cur)}</p>
                   {c.sourceUrl && <a href={c.sourceUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-[var(--accent)]">Official terms</a>}
                 </div>
               </li>
@@ -1049,15 +1316,16 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
         )}
       </section>
 
+      <Reveal>
       <div className="grid gap-6 lg:grid-cols-2">
         <section aria-label="Monthly savings" className={`${cardCls} p-5`}>
-          <h2 className="mb-3 text-lg font-bold text-[var(--text)]">Savings, last 6 months</h2>
+          <h2 className="mb-3 font-display text-[21px] font-semibold tracking-tight text-[var(--text)]">Savings, last 6 months</h2>
           {totalSaved > 0
             ? <Suspense fallback={<ChartFallback />}><MonthlyBar data={monthly} cur={ctx.cur} /></Suspense>
             : <p className="text-sm text-[var(--dim)]">Log your first saving and your monthly chart will appear here.</p>}
         </section>
         <section aria-label="Top cards and categories" className={`${cardCls} p-5`}>
-          <h2 className="mb-2 text-lg font-bold text-[var(--text)]">Top used cards</h2>
+          <h2 className="mb-2 font-display text-[21px] font-semibold tracking-tight text-[var(--text)]">Top used cards</h2>
           {topCards.length === 0 && <p className="text-sm text-[var(--dim)]">Log an offer use and it will show up here.</p>}
           {topCards.map(([id, amt]) => (
             <Row key={id} title={ctx.cardName(id)} sub="Saved with this card" right={<span className="font-bold text-[var(--good)]">{money(amt, ctx.cur, ctx.hideBal)}</span>} />
@@ -1073,25 +1341,27 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
           </div>
         </section>
       </div>
+      </Reveal>
 
-      <OnboardingChecklist ctx={ctx} />
-      <MoneyTools ctx={ctx} />
+      <Reveal><OnboardingChecklist ctx={ctx} /></Reveal>
+      <Reveal><MoneyTools ctx={ctx} /></Reveal>
 
       <section aria-label="Your cards">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-[var(--text)]">{ctx.t("cards")}</h2>
+          <h2 className="font-display text-[21px] font-semibold tracking-tight text-[var(--text)]">{ctx.t("cards")}</h2>
           <button type="button" className="text-sm font-semibold text-[var(--accent)]" onClick={() => ctx.go("cards")}>See all</button>
         </div>
         {ctx.cards.length === 0
           ? <Empty icon={<CreditCard size={26} />} title="No cards yet" sub="Add your first debit or credit card — last 4 digits only, never the full number."
               action={<button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> Add card</button>} />
           : (
-            <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2">
-              {ctx.cards.filter((c) => !c.data.archived).map((c) => (
-                <div key={c.id} className="w-[86%] max-w-sm shrink-0 snap-center"><CardTile rec={c} ctx={ctx} onClick={() => ctx.go("cards")} /></div>
+            <div className="no-scrollbar snap-row -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2">
+              {orderedCards(ctx.cards.filter((c) => !c.data.archived), ctx).map((c, i) => (
+                <div key={c.id} style={stagger(i)} className="anim-stagger w-[86%] max-w-sm shrink-0 snap-center"><CardTile rec={c} ctx={ctx} size="lg" onClick={() => ctx.go("cards")} /></div>
               ))}
             </div>
           )}
+        {ctx.cards.length > 0 && <p className="mt-2 text-xs text-[var(--dim)]">{ctx.t("illustrativeNote")}</p>}
       </section>
     </div>
   );
@@ -1119,7 +1389,7 @@ function MoneyTools({ ctx }: { ctx: AppCtx }) {
   const grouped = groupByExpiryMonth(timelineItems).slice(0, 4);
   return (
     <section aria-label="Money tools" className="space-y-4">
-      <h2 className="flex items-center gap-2 text-lg font-bold text-[var(--text)]">
+      <h2 className="flex items-center gap-2 font-display text-[21px] font-semibold tracking-tight text-[var(--text)]">
         <Calculator size={19} className="text-[var(--accent)]" /> Money tools
       </h2>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -1143,7 +1413,7 @@ function MoneyTools({ ctx }: { ctx: AppCtx }) {
             <div className="flex justify-between"><dt className="text-[var(--dim)]">Discount</dt><dd className="font-semibold text-[var(--good)]">−{money(result.discount, ctx.cur)}</dd></div>
             <div className="flex justify-between border-t border-[var(--border)] pt-2"><dt className="font-semibold text-[var(--text)]">True cost</dt><dd className="font-extrabold text-[var(--text)]">{money(result.netCost, ctx.cur)}</dd></div>
           </dl>
-          <p className={`mt-3 rounded-2xl px-4 py-3 text-sm font-medium ${result.netExtraVsCash <= 0 ? "bg-emerald-500/10 text-[var(--good)]" : "bg-red-500/10 text-[var(--bad)]"}`}>
+          <p className={`mt-3 rounded-2xl px-4 py-3 text-sm font-medium ${result.netExtraVsCash <= 0 ? "bg-[var(--surface2)] text-[var(--good)]" : "bg-red-500/10 text-[var(--bad)]"}`}>
             {result.netExtraVsCash <= 0
               ? `Worth it: you save ${money(-result.netExtraVsCash, ctx.cur)} vs paying cash (${result.effectiveDiscountPercent}% effective).`
               : `Not worth it: EMI costs ${money(result.netExtraVsCash, ctx.cur)} more than paying cash — the interest eats the discount.`}
@@ -1280,6 +1550,9 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
   const [detail, setDetail] = useState<Rec | null>(null);
   const [compare, setCompare] = useState<string[]>([]);
   const [showCompare, setShowCompare] = useState(false);
+  const [frontId, setFrontId] = useState<string | null>(null);
+  const view: "carousel" | "stacked" = ctx.settings.cardView === "stacked" ? "stacked" : "carousel";
+  const cards = orderedCards(ctx.cards, ctx);
   const live = detail ? ctx.cards.find((c) => c.id === detail.id) ?? null : null;
   useEffect(() => {
     if (detailId) {
@@ -1288,10 +1561,51 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detailId, ctx.cards.length]);
+
+  const moveCard = (id: string, dir: -1 | 1) => {
+    const ids = cards.map((c) => c.id);
+    const i = ids.indexOf(id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    ctx.patchSettings({ cardOrder: ids });
+  };
+  const dragRef = useRef<{ id: string; startX: number } | null>(null);
+  const dragHandlers = (id: string) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      dragRef.current = { id, startX: e.clientX };
+      (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag || drag.id !== id) return;
+      const dx = e.clientX - drag.startX;
+      if (dx > 72) { moveCard(id, 1); dragRef.current = { id, startX: e.clientX }; }
+      else if (dx < -72) { moveCard(id, -1); dragRef.current = { id, startX: e.clientX }; }
+    },
+    onPointerUp: () => { dragRef.current = null; },
+    onPointerCancel: () => { dragRef.current = null; },
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === "ArrowLeft") { e.preventDefault(); moveCard(id, -1); }
+      if (e.key === "ArrowRight") { e.preventDefault(); moveCard(id, 1); }
+    },
+  });
+  const compareBox = (c: Rec) => (
+    <label className="mt-2 flex items-center gap-2 text-sm text-[var(--dim)]">
+      <input type="checkbox" aria-label={`Compare ${c.data.bank} ${c.data.name}`} className="h-5 w-5 accent-[var(--accent)]"
+        checked={compare.includes(c.id)}
+        onChange={() => setCompare(compare.includes(c.id) ? compare.filter((x) => x !== c.id) : [...compare.slice(-1), c.id])} />
+      Compare
+    </label>
+  );
+  const stackedCards = frontId
+    ? [...cards.filter((c) => c.id !== frontId), ...cards.filter((c) => c.id === frontId)]
+    : cards;
+
   return (
     <div className="space-y-5">
       <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-extrabold text-[var(--text)]">{ctx.t("cards")}</h1>
+        <h1 className="font-display text-[32px] font-semibold leading-tight text-[var(--text)]">{ctx.t("cards")}</h1>
         <div className="flex gap-2">
           <button type="button" className={btnGhost} disabled={compare.length !== 2} onClick={() => setShowCompare(true)}>
             <ArrowLeftRight size={15} /> Compare{compare.length ? ` (${compare.length}/2)` : ""}
@@ -1299,25 +1613,65 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
           <button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> Add</button>
         </div>
       </header>
-      <p className="text-sm text-[var(--dim)]">Tap a card for matching verified offers, points, fees and benefits. Tick two cards to compare.</p>
-      {ctx.cards.length === 0
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-[var(--dim)]">Tap a card to flip it for benefits and offers. {ctx.t("dragToReorder")} with the handle.</p>
+        <SegTabs label="Card view" value={view}
+          options={[["carousel", ctx.t("carouselView")], ["stacked", ctx.t("stackedView")]] as const}
+          onChange={(v) => ctx.patchSettings({ cardView: v })} />
+      </div>
+      {cards.length === 0
         ? <Empty icon={<CreditCard size={26} />} title="No cards yet" sub="Add a debit or credit card — verified offers for its bank/network will match automatically."
             action={<button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> Add card</button>} />
-        : (
-          <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0">
-            {ctx.cards.map((c) => (
-              <div key={c.id} className="w-[86%] max-w-md shrink-0 snap-center lg:w-full">
-                <CardTile rec={c} ctx={ctx} onClick={() => setDetail(c)} />
-                <label className="mt-2 flex items-center gap-2 text-sm text-[var(--dim)]">
-                  <input type="checkbox" aria-label={`Compare ${c.data.bank} ${c.data.name}`} className="h-5 w-5 accent-[var(--accent)]"
-                    checked={compare.includes(c.id)}
-                    onChange={() => setCompare(compare.includes(c.id) ? compare.filter((x) => x !== c.id) : [...compare.slice(-1), c.id])} />
-                  Compare
-                </label>
+        : view === "carousel" ? (
+          <div className="no-scrollbar snap-row -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0">
+            {cards.map((c, i) => (
+              <div key={c.id} style={stagger(i)} className="anim-stagger w-[86%] max-w-md shrink-0 snap-center lg:w-full">
+                <CardTile rec={c} ctx={ctx} size="lg" flippable
+                  onClick={() => setDetail(c)} onOffers={() => setDetail(c)} />
+                <div className="flex items-center justify-between">
+                  {compareBox(c)}
+                  <button type="button" aria-label={`${ctx.t("dragToReorder")}: ${c.data.bank} ${c.data.name}`}
+                    title={ctx.t("dragToReorder")}
+                    className="mt-2 cursor-grab touch-none rounded-full border border-[var(--border)] p-2 text-[var(--dim)] active:cursor-grabbing"
+                    {...dragHandlers(c.id)}>
+                    <GripVertical size={16} />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
+        ) : (
+          <div className="mx-auto max-w-md" aria-label={ctx.t("stackedView")}>
+            {stackedCards.map((c, i) => {
+              const isFront = i === stackedCards.length - 1;
+              return (
+                <div key={c.id} className="relative transition-all duration-500"
+                  style={{ marginTop: i === 0 ? 0 : -118, zIndex: i }}>
+                  {isFront ? (
+                    <CardTile rec={c} ctx={ctx} size="lg" flippable
+                      onClick={() => setDetail(c)} onOffers={() => setDetail(c)} />
+                  ) : (
+                    <button type="button" className="block w-full text-left"
+                      aria-label={`Bring ${c.data.bank} ${c.data.name} to front`}
+                      onClick={() => setFrontId(c.id)}>
+                      <CardVisual design={designForUserCard(c.data)} bank={c.data.bank} name={c.data.name}
+                        network={c.data.network} type={c.data.type} last4={c.data.last4} expiry={c.data.expiry}
+                        nickname={c.data.nickname} hideDetails={!!ctx.settings.hideCardDetails}
+                        size="lg" tilt={false} style={{ width: "100%" }} />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+            <div className="mt-3 flex items-center justify-between">
+              {stackedCards.length > 0 && compareBox(stackedCards[stackedCards.length - 1]!)}
+              <span className="mt-2 inline-flex items-center gap-1.5 text-xs text-[var(--dim)]">
+                <Layers size={14} /> Tap a card behind to bring it to front
+              </span>
+            </div>
+          </div>
         )}
+      <p className="text-center text-xs text-[var(--dim)]">{ctx.t("illustrativeNote")}</p>
       {live && (
         <Sheet title={`${live.data.bank} ${live.data.name}`} onClose={() => setDetail(null)} wide>
           <CardDetail rec={live} ctx={ctx} onClose={() => setDetail(null)} />
@@ -1325,6 +1679,12 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
       )}
       {showCompare && compare.length === 2 && (
         <Sheet title="Compare cards" onClose={() => setShowCompare(false)} wide>
+          <div className="mb-4 grid grid-cols-2 gap-3">
+            {compare.map((id) => {
+              const c = ctx.cards.find((x) => x.id === id);
+              return c ? <CardTile key={id} rec={c} ctx={ctx} size="md" /> : null;
+            })}
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr><th className="p-2 text-left text-[var(--dim)]"> </th>
@@ -1349,6 +1709,7 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
               </tbody>
             </table>
           </div>
+          <p className="mt-3 text-xs text-[var(--dim)]">{ctx.t("illustrativeNote")}</p>
         </Sheet>
       )}
     </div>
@@ -1359,9 +1720,69 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
   const d = rec.data;
   const linked = ctx.offers.filter((o) => (o.data.cardIds ?? []).includes(rec.id));
   const matched = ctx.allCatalogue.filter((o) => isCatalogueLive(o) && catalogueMatchesCard(o, d));
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const accountKey = photoAccountKey(ctx);
+  useEffect(() => {
+    let alive = true;
+    loadCardPhoto(accountKey, rec.id).then((v) => { if (alive) setPhoto(v); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [accountKey, rec.id]);
+  const exportInput = {
+    design: designForUserCard(d), bank: String(d.bank ?? ""), name: String(d.name ?? ""),
+    network: String(d.network ?? "Visa"), type: String(d.type ?? "Credit"),
+    last4: String(d.last4 ?? ""), expiry: String(d.expiry ?? ""),
+    nickname: String(d.nickname ?? ""), hideDetails: !!ctx.settings.hideCardDetails,
+  };
   return (
     <div className="space-y-5">
-      <CardTile rec={rec} ctx={ctx} />
+      <div className="flex flex-col items-center gap-2">
+        <CardTile rec={rec} ctx={ctx} size="lg" flippable onOffers={onClose} />
+        <p className="text-center text-xs text-[var(--dim)]">{ctx.t("illustrativeNote")}</p>
+      </div>
+      <div className={`${cardCls} space-y-3 p-4`}>
+        <p className="font-bold text-[var(--text)]">{ctx.t("uploadCardPhoto")}</p>
+        <p className="text-sm text-[var(--dim)]">
+          Optional and private: the photo is downscaled and the number area is blurred on this
+          device before storing, kept only in this browser for your account — never synced,
+          exported or shared. Upload the front only, never the CVV side.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <label className={`${btnGhost} cursor-pointer`}>
+            <ImagePlus size={15} /> {photo ? "Replace photo" : ctx.t("uploadCardPhoto")}
+            <input type="file" accept="image/*" className="sr-only" aria-label={ctx.t("uploadCardPhoto")}
+              disabled={photoBusy}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                setPhotoBusy(true);
+                try {
+                  setPhoto(await saveCardPhoto(accountKey, rec.id, file));
+                  ctx.toast("Card photo saved privately on this device");
+                } catch { ctx.toast("Could not process that photo"); }
+                setPhotoBusy(false);
+              }} />
+          </label>
+          {photo && (
+            <button type="button" className={btnGhost} onClick={async () => {
+              await deleteCardPhoto(accountKey, rec.id);
+              setPhoto(null);
+              ctx.toast("Card photo removed");
+            }}><Trash2 size={15} /> {ctx.t("removePhoto")}</button>
+          )}
+          <button type="button" className={btnGhost} onClick={async () => {
+            try { await downloadCardPng(exportInput); ctx.toast("Card image downloaded (digits masked)"); }
+            catch { ctx.toast("PNG export failed"); }
+          }}><Download size={15} /> {ctx.t("exportPng")}</button>
+          <button type="button" className={btnGhost} onClick={async () => {
+            try {
+              const how = await shareCardPng(exportInput);
+              ctx.toast(how === "shared" ? "Card image shared (digits masked)" : "Card image downloaded (digits masked)");
+            } catch { /* user cancelled share */ }
+          }}><Share2 size={15} /> {ctx.t("shareImage")}</button>
+        </div>
+      </div>
       <div className="grid grid-cols-2 gap-3 text-sm">
         <div className={`${cardCls} p-4`}><p className="text-[var(--dim)]">Reward points</p><p className="text-xl font-extrabold text-[var(--text)]">{Number(d.points ?? 0).toLocaleString("en-IN")}</p></div>
         <div className={`${cardCls} p-4`}><p className="text-[var(--dim)]">Annual fee</p><p className="text-xl font-extrabold text-[var(--text)]">{d.annualFee ? money(d.annualFee, ctx.cur) : "Free / not set"}</p></div>
@@ -1408,7 +1829,7 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
         return (
           <div key={scope}>
             <p className="mb-2 font-bold text-[var(--text)]">{heading}</p>
-            <div className="space-y-3">{scoped.map((o) => <CatalogueCard key={o.id} offer={o} ctx={ctx} />)}</div>
+            <div className="space-y-3">{scoped.map((o, i) => <CatalogueCard key={o.id} offer={o} ctx={ctx} index={i} />)}</div>
           </div>
         );
       })}
@@ -1419,7 +1840,7 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
         <p className="mb-2 font-bold text-[var(--text)]">Your saved offers linked to this card ({linked.length})</p>
         <div className="space-y-3">
           {linked.length === 0 && <p className="text-sm text-[var(--dim)]">None yet — save a verified offer above, or add your own.</p>}
-          {linked.map((o) => <OfferCard key={o.id} rec={o} ctx={ctx} />)}
+          {linked.map((o, i) => <OfferCard key={o.id} rec={o} ctx={ctx} index={i} />)}
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -1506,7 +1927,7 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
   return (
     <div className="space-y-4">
       <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-extrabold text-[var(--text)]">{ctx.t("offers")}</h1>
+        <h1 className="font-display text-[32px] font-semibold leading-tight text-[var(--text)]">{ctx.t("offers")}</h1>
         <button type="button" className={btnPrimary} onClick={() => ctx.openForm("offer")}><Plus size={16} /> Add my own</button>
       </header>
 
@@ -1520,7 +1941,7 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
       </div>
 
       {tab === "discover" && (
-        <p className="rounded-2xl bg-emerald-500/10 px-4 py-3 text-sm text-[var(--text)]">
+        <p className="rounded-2xl bg-[var(--surface2)] px-4 py-3 text-sm text-[var(--text)]">
           <BadgeCheck size={16} className="mr-1 inline text-[var(--good)]" />
           Real offers verified on official bank/network/merchant pages
           {ctx.catalogueSource === "supabase"
@@ -1578,7 +1999,7 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
                 action={ctx.cards.length === 0
                   ? <button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> Add my card</button>
                   : undefined} />
-            : <div className="grid gap-3 lg:grid-cols-2">{discover.map((o) => <CatalogueCard key={o.id} offer={o} ctx={ctx} />)}</div>}
+            : <div className="grid gap-3 lg:grid-cols-2">{discover.map((o, i) => <CatalogueCard key={o.id} offer={o} ctx={ctx} index={i} />)}</div>}
         </>
       ) : (
         <>
@@ -1609,11 +2030,11 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
             Expiring in 7 days only
           </label>
           {selectMode && selected.length > 0 && (
-            <div className="anim-pop flex flex-wrap items-center gap-2 rounded-2xl bg-[var(--accent)] px-4 py-3 text-white">
+            <div className="anim-pop flex flex-wrap items-center gap-2 rounded-[14px] border border-[var(--gold)]/50 bg-[var(--surface)] px-4 py-3 text-[var(--text)]">
               <span className="font-semibold">{selected.length} selected</span>
-              <button type="button" className="rounded-full bg-white/20 px-3 py-1.5 text-sm font-semibold" onClick={() => bulk("favorite")}>Pin</button>
-              <button type="button" className="rounded-full bg-white/20 px-3 py-1.5 text-sm font-semibold" onClick={() => bulk("used")}>Mark used</button>
-              <button type="button" className="rounded-full bg-white/20 px-3 py-1.5 text-sm font-semibold" onClick={() => bulk("delete")}>Delete</button>
+              <button type="button" className="rounded-full border border-[var(--gold)]/50 px-3 py-1.5 text-sm font-semibold text-[var(--accent)]" onClick={() => bulk("favorite")}>Pin</button>
+              <button type="button" className="rounded-full border border-[var(--gold)]/50 px-3 py-1.5 text-sm font-semibold text-[var(--accent)]" onClick={() => bulk("used")}>Mark used</button>
+              <button type="button" className="rounded-full border border-[var(--gold)]/50 px-3 py-1.5 text-sm font-semibold text-[var(--accent)]" onClick={() => bulk("delete")}>Delete</button>
             </div>
           )}
           {view === "calendar" ? <OffersCalendar offers={mine} ctx={ctx} /> : (
@@ -1622,11 +2043,11 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
                   action={<button type="button" className={btnPrimary} onClick={() => setTab("discover")}>Browse verified offers</button>} />
               : (
                 <div className="grid gap-3 lg:grid-cols-2">
-                  {mine.map((o) => (
+                  {mine.map((o, i) => (
                     <SwipeRow key={o.id}
                       onSwipeRight={() => ctx.save("offer", o.id, { ...o.data, favorite: !o.data.favorite })}
                       onSwipeLeft={() => ctx.remove(o)}>
-                      <OfferCard rec={o} ctx={ctx} selectable={selectMode} selected={selected.includes(o.id)}
+                      <OfferCard rec={o} ctx={ctx} index={i} selectable={selectMode} selected={selected.includes(o.id)}
                         onSelect={() => setSelected(selected.includes(o.id) ? selected.filter((x) => x !== o.id) : [...selected, o.id])} />
                     </SwipeRow>
                   ))}
@@ -1668,7 +2089,7 @@ function OffersCalendar({ offers, ctx }: { offers: Rec[]; ctx: AppCtx }) {
         {cells.map((iso, i) => iso === null ? <span key={i} /> : (
           <button key={iso} type="button" aria-label={`${fmtDate(iso)}${byDay.has(iso) ? `, ${byDay.get(iso)!.length} offer(s) expire` : ""}`}
             onClick={() => setDay(iso)}
-            className={`relative rounded-xl py-2.5 font-medium ${iso === todayISO() ? "bg-[var(--accent)] text-white" : day === iso ? "bg-[var(--surface2)] text-[var(--text)]" : "text-[var(--text)]"}`}>
+            className={`relative rounded-xl py-2.5 font-medium ${iso === todayISO() ? "bg-[var(--accent)] text-[var(--on-accent)]" : day === iso ? "bg-[var(--surface2)] text-[var(--text)]" : "text-[var(--text)]"}`}>
             {Number(iso.slice(8))}
             {byDay.has(iso) && <span className="absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[var(--bad)]" />}
           </button>
@@ -1676,7 +2097,7 @@ function OffersCalendar({ offers, ctx }: { offers: Rec[]; ctx: AppCtx }) {
       </div>
       <div className="mt-4 space-y-3">
         {day && (byDay.get(day) ?? []).length === 0 && <p className="text-sm text-[var(--dim)]">Nothing expires on {fmtDate(day)}.</p>}
-        {day && (byDay.get(day) ?? []).map((o) => <OfferCard key={o.id} rec={o} ctx={ctx} />)}
+        {day && (byDay.get(day) ?? []).map((o, i) => <OfferCard key={o.id} rec={o} ctx={ctx} index={i} />)}
         {!day && <p className="text-sm text-[var(--dim)]">Dots mark offer expiry dates. Tap a day to see them.</p>}
       </div>
     </div>
@@ -1694,33 +2115,27 @@ function WalletScreen({ ctx }: { ctx: AppCtx }) {
     <div className="space-y-4">
       <header className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold text-[var(--text)]">{ctx.t("wallet")}</h1>
-          <p className="text-sm text-[var(--dim)]">{money(totalBalance, ctx.cur, ctx.hideBal)} waiting to be spent</p>
+          <h1 className="font-display text-[32px] font-semibold leading-tight text-[var(--text)]">{ctx.t("wallet")}</h1>
+          <p className="text-sm text-[var(--dim)]"><CountUp value={totalBalance} format={(n) => money(n, ctx.cur, ctx.hideBal)} /> waiting to be spent</p>
         </div>
         <button type="button" className={btnPrimary} onClick={() => ctx.openForm("wallet")}><Plus size={16} /> Add</button>
       </header>
-      <div className="flex rounded-full bg-[var(--surface2)] p-1" role="tablist" aria-label="Wallet sections">
-        {([["gift", ctx.t("giftCards")], ["coupon", ctx.t("coupons")], ["history", ctx.t("usedExpired")]] as const).map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-            className={`flex-1 rounded-full py-2.5 text-sm font-semibold transition ${tab === key ? "bg-[var(--surface)] text-[var(--text)] shadow" : "text-[var(--dim)]"}`}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <SegTabs label="Wallet sections" value={tab} onChange={setTab}
+        options={[["gift", ctx.t("giftCards")], ["coupon", ctx.t("coupons")], ["history", ctx.t("usedExpired")]] as const} />
       {list.length === 0
         ? <Empty icon={<Wallet size={26} />} title={tab === "history" ? "Nothing used or expired yet" : "Nothing here yet"}
             sub={tab === "history" ? "Finished gift cards and coupons will land here." : "Add a gift card or coupon — scan it or type it in."}
             action={tab !== "history" ? <button type="button" className={btnPrimary} onClick={() => ctx.openForm("wallet")}><Plus size={16} /> Add</button> : undefined} />
         : (
           <div className="grid gap-3 lg:grid-cols-2">
-            {list.map((w) => (
+            {list.map((w, i) => (
               <SwipeRow key={w.id} onSwipeLeft={() => ctx.remove(w)}>
-                <WalletCard rec={w} ctx={ctx} />
+                <WalletCard rec={w} ctx={ctx} index={i} />
               </SwipeRow>
             ))}
           </div>
         )}
-      <section aria-label="Gift card wishlist" className={`${cardCls} p-5`}>
+      <Reveal><section aria-label="Gift card wishlist" className={`${cardCls} p-5`}>
         <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><Heart size={18} className="text-[var(--bad)]" /> Wishlist — brands to buy gift cards for</h2>
         <div className="mt-2 divide-y divide-[var(--border)]">
           {ctx.wishlist.map((w) => (
@@ -1738,7 +2153,7 @@ function WalletScreen({ ctx }: { ctx: AppCtx }) {
           <input aria-label="Wishlist brand" className={inputCls} placeholder="Brand name, e.g. Decathlon" value={wishBrand} onChange={(e) => setWishBrand(e.target.value)} />
           <button type="submit" className={btnPrimary}>Add</button>
         </form>
-      </section>
+      </section></Reveal>
     </div>
   );
 }
@@ -1785,7 +2200,7 @@ function Analytics({ ctx }: { ctx: AppCtx }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-[var(--text)]">Savings tracker</h2>
+        <h2 className="font-display text-[21px] font-semibold tracking-tight text-[var(--text)]">Savings tracker</h2>
         <div className="flex rounded-full bg-[var(--surface2)] p-1" role="group" aria-label="Date range">
           {([[30, "30d"], [90, "90d"], [365, "1y"], [36500, "All"]] as const).map(([days, label]) => (
             <button key={label} type="button" aria-pressed={range === days} onClick={() => setRange(days)}
@@ -1802,7 +2217,7 @@ function Analytics({ ctx }: { ctx: AppCtx }) {
         ].map(([label, value, color]) => (
           <div key={label} className={`${cardCls} p-4`}>
             <p className="text-xs font-semibold uppercase tracking-wide text-[var(--dim)]">{label}</p>
-            <p className="mt-1 text-2xl font-extrabold" style={{ color }}>{value}</p>
+            <p className="font-display mt-1 text-[30px] font-semibold" style={{ color }}>{value}</p>
           </div>
         ))}
       </div>
@@ -1961,7 +2376,7 @@ function Checkout({ items, startId, ctx, onClose }: { items: Rec[]; startId: str
       </div>
       <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6">
         <Avatar name={String(d.brand)} size={56} />
-        <p className="text-2xl font-extrabold">{money(Number(d.balance ?? 0), ctx.cur)} <span className="text-base font-medium text-neutral-500">balance</span></p>
+        <p className="font-display text-[30px] font-semibold">{money(Number(d.balance ?? 0), ctx.cur)} <span className="text-base font-medium text-neutral-500">balance</span></p>
         <Codes code={String(d.code ?? "")} />
         {d.pin && <p className="font-mono text-lg">PIN {d.pin}</p>}
         <p className="flex items-center gap-2 rounded-full bg-amber-100 px-4 py-2 text-sm font-medium text-amber-800">
@@ -2031,6 +2446,58 @@ function MarkUsed({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () =>
   );
 }
 
+/* ------------------------------------------------- card design preview */
+/** Review page: every catalog card rendered from its design config,
+ *  grouped by bank. Reachable from Profile → Privacy, or #card-design-preview. */
+function CardDesignPreview({ ctx }: { ctx: AppCtx }) {
+  const byBank = new Map<string, CatalogCard[]>();
+  for (const card of CARD_CATALOG) {
+    const list = byBank.get(card.bank) ?? [];
+    list.push(card);
+    byBank.set(card.bank, list);
+  }
+  const hand = CARD_CATALOG.filter((c) => designForCatalogCard(c).source === "hand").length;
+  return (
+    <div className="space-y-6">
+      <p className="text-sm leading-relaxed text-[var(--dim)]">
+        All {CARD_CATALOG.length} catalog cards, rendered in code from their design configs —
+        {hand} hand-matched to the real colour scheme, the rest auto-generated from bank
+        brand colour + tier. No card images or bank logos are used.
+      </p>
+      <p className="text-xs italic text-[var(--dim)]">{ctx.t("illustrativeNote")}</p>
+      {[...byBank.entries()].map(([bank, cards]) => (
+        <section key={bank} aria-label={`${bank} card designs`}>
+          <h3 className="font-display mb-3 border-b border-[var(--border)] pb-2 text-[19px] font-semibold text-[var(--text)]">
+            {bank} <span className="text-sm font-normal text-[var(--dim)]">· {cards.length} card{cards.length > 1 ? "s" : ""}</span>
+          </h3>
+          <div className="grid gap-5 sm:grid-cols-2">
+            {cards.map((card) => {
+              const design = designForCatalogCard(card);
+              return (
+                <figure key={card.id} className="m-0">
+                  <CardVisual design={design} bank={card.bank} name={card.name}
+                    network={card.networks[0] ?? "Visa"} type={card.type}
+                    last4="1234" expiry="12/28" size="md" style={{ width: "100%" }} />
+                  <figcaption className="mt-2 space-y-0.5 text-[13px] text-[var(--dim)]">
+                    <strong className="block text-sm text-[var(--text)]">{card.bank} {card.name}</strong>
+                    <span className="block">{card.type} · {card.networks.join(" / ")} · {card.tier}{card.placeholder ? " · placeholder" : ""}</span>
+                    <span className="block text-[var(--accent)]">
+                      {design.source === "hand" ? "Hand-matched" : "Auto-generated"} — {design.note}
+                    </span>
+                    <span className="block text-[11.5px] opacity-75">
+                      {design.texture} · {design.pattern} pattern · {design.layout} · chip {design.chipStyle} · {design.primaryColor} → {design.secondaryColor}
+                    </span>
+                  </figcaption>
+                </figure>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 /* --------------------------------------------------------- profile/settings */
 function download(name: string, content: string, type: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -2047,6 +2514,8 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
   const s = ctx.settings;
   const [panel, setPanel] = useState<string | null>(null);
   const [newProfile, setNewProfile] = useState("");
+  const [showDesignPreview, setShowDesignPreview] = useState(
+    () => typeof window !== "undefined" && window.location.hash === "#card-design-preview");
   const [pin, setPin] = useState("");
   const [feedback, setFeedback] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -2076,7 +2545,7 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
       <header className="flex items-center gap-4">
         <Avatar name={s.user?.name || "U"} size={60} />
         <div className="flex-1">
-          <h1 className="text-2xl font-extrabold text-[var(--text)]">{s.user?.name || "Your wallet"}</h1>
+          <h1 className="font-display text-[32px] font-semibold leading-tight text-[var(--text)]">{s.user?.name || "Your wallet"}</h1>
           <p className="text-sm text-[var(--dim)]">{ctx.cloud ? "Synced to your private Supabase account · no bank login" : "Stored only on this device · no bank login"}</p>
         </div>
         {s.sampleData && <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>Demo data</span>}
@@ -2147,6 +2616,13 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
             right={<Toggle label="Hide balances" checked={!!s.hideBalances} onChange={(v) => ctx.patchSettings({ hideBalances: v })} />} />
           <Row title="Hide codes by default" sub="Tap the eye to reveal a gift card code"
             right={<Toggle label="Hide codes" checked={!!s.hideCodes} onChange={(v) => ctx.patchSettings({ hideCodes: v })} />} />
+          <Row title={ctx.t("hideCardDetails")} sub="Mask even the last 4 digits on card designs"
+            right={<Toggle label={ctx.t("hideCardDetails")} checked={!!s.hideCardDetails}
+              onChange={(v) => ctx.patchSettings({ hideCardDetails: v })} />} />
+          <Row title={ctx.t("cardDesignPreview")} sub="See every catalog card design for review"
+            right={<button type="button" className={btnGhost} onClick={() => setShowDesignPreview(true)}>
+              <Layers size={15} /> {ctx.t("cardDesignPreview")}
+            </button>} />
           <Row title="App lock (PIN)" sub={s.appLock?.enabled ? `On · auto-lock after ${s.appLock.autoLockMins} min` : "Off — local PIN, stored as a salted hash"}
             right={<Toggle label="App lock" checked={!!s.appLock?.enabled} onChange={(v) => {
               if (v && !s.appLock?.pinHash) { ctx.toast("Set a 4-digit PIN below first"); return; }
@@ -2401,6 +2877,16 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
           </div>
         </Sheet>
       )}
+      {showDesignPreview && (
+        <Sheet title={ctx.t("cardDesignPreview")} wide onClose={() => {
+          setShowDesignPreview(false);
+          if (window.location.hash === "#card-design-preview") {
+            history.replaceState(null, "", window.location.pathname + window.location.search);
+          }
+        }}>
+          <CardDesignPreview ctx={ctx} />
+        </Sheet>
+      )}
     </div>
   );
 }
@@ -2430,13 +2916,29 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning }: {
     const slide = slides[step]!;
     return (
       <div className="mx-auto flex min-h-[80dvh] max-w-md flex-col items-center justify-center px-6 text-center">
-        <span className="anim-pop rounded-[28px] bg-gradient-to-br from-[var(--accent)] to-[var(--accent2)] p-6 text-white shadow-xl shadow-indigo-500/30">{slide.icon}</span>
-        <h1 className="mt-6 text-3xl font-extrabold text-[var(--text)]">{slide.title}</h1>
-        <p className="mt-3 text-[var(--dim)]">{slide.body}</p>
-        <div className="mt-8 flex gap-2" aria-label={`Step ${step + 1} of 3`}>
-          {slides.map((_, i) => <span key={i} className={`h-2 rounded-full transition-all ${i === step ? "w-8 bg-[var(--accent)]" : "w-2 bg-[var(--border)]"}`} />)}
+        <div key={step} className="hero-panel cine-hero card-gloss anim-pop relative w-full overflow-hidden rounded-[20px] px-6 pb-9 pt-11">
+          <span aria-hidden className="hero-glint absolute inset-0" />
+          <span aria-hidden className="hero-sweep absolute inset-y-0 left-0 w-1/2" />
+          <span aria-hidden className="anim-ring absolute -right-8 -top-12 h-40 w-40 rounded-full border border-[var(--gold)]/30" />
+          <span aria-hidden className="anim-ring absolute -right-2 -top-6 h-24 w-24 rounded-full border border-white/15" />
+          <span style={stagger(0)} className="anim-stagger anim-float relative mx-auto flex w-fit rounded-full border border-[var(--gold)]/50 bg-transparent p-5 text-[#e9d8a6]">{slide.icon}</span>
+          <p style={stagger(1)} className="eyebrow anim-stagger relative mt-6 text-[#e9d8a6]">My Card Offers</p>
+          <h1 className="font-display cine-title relative mt-2 text-[42px] font-semibold leading-[1.04]"><Kinetic text={slide.title} /></h1>
+          <p style={stagger(3)} className="anim-stagger relative mx-auto mt-3 max-w-xs text-[15px] leading-relaxed text-white/85">{slide.body}</p>
+          <div aria-hidden style={stagger(4)} className="float-card anim-stagger relative mx-auto mt-7 w-[248px] max-w-full rounded-[16px] p-4 text-left">
+            <span className="eyebrow block text-[#e9d8a6]">My Card Offers</span>
+            <span className="mt-3 flex items-center justify-between">
+              <span className="float-chip block h-7 w-10 rounded-md" />
+              <span className="font-display text-[15px] font-semibold italic text-[#e9d8a6]">Noir</span>
+            </span>
+            <span className="mt-3 block font-mono text-[12px] tracking-[.22em] text-white/85">•••• •••• •••• 2026</span>
+          </div>
         </div>
-        <button type="button" className={`${btnPrimary} mt-8 w-full`} onClick={() => setStep(step + 1)}>
+        <Marquee />
+        <div className="mt-8 flex gap-2" aria-label={`Step ${step + 1} of 3`}>
+          {slides.map((_, i) => <span key={i} className={`dot-morph h-2 rounded-full ${i === step ? "w-8 bg-[var(--accent)]" : "w-2 bg-[var(--border)]"}`} />)}
+        </div>
+        <button type="button" style={stagger(4)} className={`${btnPrimary} anim-stagger mt-8 w-full`} onClick={() => setStep(step + 1)}>
           {step === 2 ? "Get started" : "Next"}
         </button>
         <button type="button" className="mt-3 font-semibold text-[var(--dim)]" onClick={() => setStep(3)}>Skip</button>
@@ -2445,23 +2947,23 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning }: {
   }
   return (
     <div className="mx-auto max-w-md px-2 py-8">
-      <div className="anim-rise rounded-[28px] bg-gradient-to-br from-[var(--accent)] to-[var(--accent2)] p-6 text-white shadow-xl shadow-indigo-500/30">
-        <Wallet size={34} />
-        <h1 className="mt-3 text-2xl font-extrabold">My Card Offers</h1>
-        <p className="text-white/80">No bank login, ever. {supabaseConfigured
+      <div className="hero-panel cine-hero card-gloss anim-pop relative overflow-hidden rounded-[20px] p-7">
+        <span aria-hidden className="hero-glint absolute inset-0" />
+        <span aria-hidden className="hero-sweep absolute inset-y-0 left-0 w-1/2" />
+        <span aria-hidden className="anim-ring absolute -right-8 -top-12 h-40 w-40 rounded-full border border-[var(--gold)]/30" />
+        <span style={stagger(0)} className="anim-stagger relative flex w-fit rounded-full border border-[var(--gold)]/50 bg-transparent p-3 text-[#e9d8a6]"><Wallet size={28} /></span>
+        <h1 style={stagger(1)} className="font-display cine-title anim-stagger relative mt-4 text-[36px] font-semibold leading-none">My Card Offers</h1>
+        <p className="relative mt-2 text-[15px] leading-relaxed text-white/80">No bank login, ever. {supabaseConfigured
             ? "Sign in to sync your wallet privately across devices, or use guest/local mode on this device."
             : "Your wallet stays on this device (Supabase sync is not configured in this build)."}</p>
       </div>
-      <div className={`${cardCls} mt-5 p-6`}>
-        <div className="flex rounded-full bg-[var(--surface2)] p-1" role="tablist" aria-label="Sign in options">
-          {([["guest", "Guest"], ["login", "Log in"], ["register", "Create account"]] as const).map(([key, label]) => (
-            <button key={key} type="button" role="tab" aria-selected={authMode === key} onClick={() => { setAuthMode(key); setAuthError(""); }}
-              className={`flex-1 rounded-full py-2 text-sm font-semibold transition ${authMode === key ? "bg-[var(--surface)] text-[var(--text)] shadow" : "text-[var(--dim)]"}`}>{label}</button>
-          ))}
-        </div>
+      <div style={stagger(2)} className={`${cardCls} anim-stagger mt-5 p-6`}>
+        <SegTabs label="Sign in options" value={authMode}
+          onChange={(key) => { setAuthMode(key); setAuthError(""); }}
+          options={[["guest", "Guest"], ["login", "Log in"], ["register", "Create account"]] as const} />
         {authMode === "guest" ? (
           <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); onStart(name.trim()); }}>
-            <h2 className="text-lg font-bold text-[var(--text)]">Set up your wallet</h2>
+            <h2 className="font-display text-[21px] font-semibold tracking-tight text-[var(--text)]">Set up your wallet</h2>
             <Field label="Your name (optional)">
               <input aria-label="Your name" className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Krish" />
             </Field>
@@ -2475,7 +2977,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning }: {
             setBusy(false);
             if (err) setAuthError(err);
           }}>
-            <h2 className="text-lg font-bold text-[var(--text)]">{authMode === "login" ? "Welcome back" : "Create your account"}</h2>
+            <h2 className="font-display text-[21px] font-semibold tracking-tight text-[var(--text)]">{authMode === "login" ? "Welcome back" : "Create your account"}</h2>
             {authMode === "register" && (
               <Field label="Your name">
                 <input aria-label="Your name" className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Krish" />
@@ -2521,7 +3023,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning }: {
             : "Google sign-in is not faked: it activates once Supabase is configured via .env (see .env.example)."}
         </p>
       </div>
-      <div className={`${cardCls} mt-4 p-5 text-center`}>
+      <div style={stagger(3)} className={`${cardCls} anim-stagger mt-4 p-5 text-center`}>
         <p className="font-bold text-[var(--text)]">Just looking?</p>
         <p className="mt-1 text-sm text-[var(--dim)]">Load a clearly-labelled demo wallet (sample cards only — offers are always the real verified catalogue).</p>
         <button type="button" className={`${btnGhost} mt-3`} onClick={onLoadDemo}>Load demo wallet</button>
@@ -2548,9 +3050,9 @@ function LockScreen({ onUnlock }: { onUnlock: (pin: string) => Promise<boolean> 
       <h1 className="mt-4 text-2xl font-extrabold text-[var(--text)]">App locked</h1>
       <p className="mt-1 text-sm text-[var(--dim)]">Enter your 4-digit app PIN</p>
       <div className="mt-6 flex gap-3" aria-label={`${pin.length} of 4 digits entered`}>
-        {[0, 1, 2, 3].map((i) => <span key={i} className={`h-4 w-4 rounded-full ${i < pin.length ? "bg-[var(--accent)]" : "bg-[var(--border)]"}`} />)}
+        {[0, 1, 2, 3].map((i) => <span key={i} className={`pin-dot h-4 w-4 rounded-full ${i < pin.length ? "scale-125 bg-[var(--accent)]" : "bg-[var(--border)]"}`} />)}
       </div>
-      {error && <p role="alert" className="mt-3 text-sm font-medium text-[var(--bad)]">{error}</p>}
+      {error && <p key={error + pin.length} role="alert" className="anim-shake mt-3 text-sm font-medium text-[var(--bad)]">{error}</p>}
       <div className="mt-6 grid grid-cols-3 gap-3">
         {["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"].map((d, i) => d === "" ? <span key={i} /> : (
           <button key={i} type="button" aria-label={d === "⌫" ? "Delete digit" : `Digit ${d}`}
@@ -2575,8 +3077,8 @@ const OLD_DEMO_FAKE_IDS = new Set([
 const DEFAULT_SETTINGS: D = {
   sampleData: false, onboarded: false,
   user: { name: "", email: "", phone: "" },
-  theme: "system", language: "en", currency: "INR",
-  hideBalances: false, hideCodes: true,
+  theme: "dark", language: "en", currency: "INR", // true-black showcase default; stored user choice always wins
+  hideBalances: false, hideCodes: true, hideCardDetails: false, cardView: "carousel", cardOrder: [],
   appLock: { enabled: false, pinHash: "", autoLockMins: 5 },
   reminders: {
     browserPush: false, daysBefore: 3, quietStart: "22:00", quietEnd: "07:00",
@@ -2591,6 +3093,15 @@ export function App() {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["state"] });
 
   const [tab, setTab] = useState<Tab>("home");
+  const tabOrder: Tab[] = ["home", "cards", "offers", "wallet", "profile"];
+  const prevTab = useRef<Tab>("home");
+  const [pageX, setPageX] = useState(0);
+  useEffect(() => {
+    const dir = Math.sign(tabOrder.indexOf(tab) - tabOrder.indexOf(prevTab.current));
+    setPageX(dir * 16);
+    prevTab.current = tab;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
   const [toastState, setToastState] = useState<{ msg: string; undoId?: string } | null>(null);
   const [form, setForm] = useState<{ kind: string; rec?: Rec } | null>(null);
   const [quickAdd, setQuickAdd] = useState(false);
@@ -2812,7 +3323,7 @@ export function App() {
       }
       const records = [...byId.values()];
       if (!records.some((r) => r.kind === "profile")) {
-        records.push({ id: "profile-main", kind: "profile", data: { name: cloud.profile?.displayName || "Me", color: "#4338ca" }, deletedAt: null, updatedAt: new Date().toISOString() });
+        records.push({ id: "profile-main", kind: "profile", data: { name: cloud.profile?.displayName || "Me", color: "#1a1812" }, deletedAt: null, updatedAt: new Date().toISOString() });
       }
       const mergedSettings: D = {
         ...DEFAULT_SETTINGS, ...cloud.settings,
@@ -2958,9 +3469,10 @@ export function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]" data-theme={themeAttr}>
+    <div className="app-shell min-h-screen bg-[var(--bg)] text-[var(--text)]" data-theme={themeAttr}>
+      <span aria-hidden className="scroll-progress" />
       {!online && (
-        <div role="alert" className="sticky top-0 z-40 flex items-center justify-center gap-2 bg-[var(--warn)] px-4 py-2 text-sm font-semibold text-white">
+        <div role="alert" className="anim-banner sticky top-0 z-40 flex items-center justify-center gap-2 bg-[var(--warn)] px-4 py-2 text-sm font-semibold text-white">
           <WifiOff size={15} /> You're offline — your wallet is on this device, so everything still works.
         </div>
       )}
@@ -2972,7 +3484,7 @@ export function App() {
               const profileId = "profile-main";
               mutate(async () => {
                 await api.continueAsGuest(); setSession(api.session());
-                await api.upsertRecord({ id: profileId, kind: "profile", data: { name: name || "Me", color: "#4338ca" } });
+                await api.upsertRecord({ id: profileId, kind: "profile", data: { name: name || "Me", color: "#1a1812" } });
                 await api.saveSettings({
                   settings: {
                     ...settings, onboarded: true, sampleData: false, activeProfileId: profileId,
@@ -3014,7 +3526,7 @@ export function App() {
                 const fresh = await api.getState();
                 if (!fresh.settings?.onboarded) {
                   const profileId = "profile-main";
-                  await api.upsertRecord({ id: profileId, kind: "profile", data: { name: res.user.name || name || "Me", color: "#4338ca" } });
+                  await api.upsertRecord({ id: profileId, kind: "profile", data: { name: res.user.name || name || "Me", color: "#1a1812" } });
                   await api.saveSettings({
                     settings: {
                       ...DEFAULT_SETTINGS, onboarded: true, sampleData: false,
@@ -3050,14 +3562,14 @@ export function App() {
       ) : (
         <div className="mx-auto flex max-w-6xl">
           <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 p-5 lg:flex" aria-label="Main">
-            <p className="mb-5 flex items-center gap-2 text-lg font-extrabold">
-              <span className="rounded-2xl bg-gradient-to-br from-[var(--accent)] to-[var(--accent2)] p-2 text-white"><Wallet size={20} /></span>
+            <p className="font-display mb-6 flex items-center gap-2.5 text-[21px] font-semibold">
+              <span className="hero-panel flex rounded-[10px] p-2 text-[#e9d8a6]"><Wallet size={20} /></span>
               My Card Offers
             </p>
             {nav.map((n) => (
               <button key={n.key} type="button" aria-current={tab === n.key ? "page" : undefined} onClick={() => setTab(n.key)}
-                className={`flex items-center gap-3 rounded-2xl px-4 py-3 font-semibold transition ${tab === n.key ? "bg-[var(--accent)] text-white shadow-lg shadow-indigo-500/25" : "text-[var(--dim)] hover:bg-[var(--surface2)]"}`}>
-                {n.icon} {n.label}
+                className={`flex items-center gap-3 rounded-[12px] px-4 py-3 text-sm font-medium tracking-wide transition-colors duration-300 ${tab === n.key ? "bg-[var(--surface2)] text-[var(--accent)] ring-1 ring-inset ring-[var(--gold)]/45" : "text-[var(--dim)] hover:bg-[var(--surface2)] hover:text-[var(--text)]"}`}>
+                <span key={String(tab === n.key)} className={tab === n.key ? "anim-pop flex" : "flex"}>{n.icon}</span> {n.label}
               </button>
             ))}
             <button type="button" className={`${btnPrimary} mt-4`} onClick={() => setQuickAdd(true)}><Plus size={16} /> Quick add</button>
@@ -3102,6 +3614,7 @@ export function App() {
                 {cloudSyncing ? "Syncing with Supabase…" : `Synced with Supabase as ${cloudUser.email}${cloudRole === "admin" ? " (admin)" : ""}${pendingSyncCount(cloudUser.id) ? ` · ${pendingSyncCount(cloudUser.id)} change(s) queued` : ""}`}
               </p>
             )}
+            <div key={tab} className="anim-page" style={{ "--page-x": `${pageX}px` } as CSSProperties}>
             {tab === "home" && <Dashboard ctx={ctx} openSearch={() => setSearchOpen(true)} openNotifications={() => setNotifOpen(true)} />}
             {tab === "cards" && <CardsScreen ctx={ctx} detailId={detailCardId} onDetailConsumed={() => setDetailCardId(null)} />}
             {tab === "offers" && <OffersScreen ctx={ctx} />}
@@ -3127,6 +3640,7 @@ export function App() {
                 })}
                 onLockNow={() => setLocked(true)} />
             )}
+            </div>
           </main>
         </div>
       )}
@@ -3134,15 +3648,17 @@ export function App() {
       {settings.onboarded && session.loggedIn && !locked && (
         <>
           <button type="button" aria-label="Quick add" onClick={() => setQuickAdd(true)}
-            className="fixed bottom-safe-offset-24 right-4 z-40 rounded-full bg-gradient-to-br from-[var(--accent)] to-[var(--accent2)] p-4 text-white shadow-xl shadow-indigo-500/40 transition active:scale-95 lg:hidden">
-            <Plus size={24} />
+            className="btn-glow anim-fab group fixed bottom-[calc(7.25rem+env(safe-area-inset-bottom))] right-4 z-40 rounded-full p-4 transition lg:hidden">
+            <Plus size={24} className="transition-transform duration-300 group-hover:rotate-90 group-active:rotate-45" />
           </button>
-          <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[var(--surface)]/95 pb-safe backdrop-blur lg:hidden">
-            <div className="mx-auto grid max-w-lg grid-cols-5">
+          <nav aria-label="Main" className="fixed inset-x-3 bottom-3 z-40 lg:hidden">
+            <div className="relative mx-auto grid max-w-lg grid-cols-5 glass-nav rounded-[18px] border p-1.5 pb-safe">
+              <span aria-hidden className="nav-indicator absolute left-1.5 top-1.5 h-[2px] rounded-full bg-[var(--gold)]"
+                style={{ width: "calc((100% - 0.75rem) / 5)", transform: `translateX(${Math.max(0, nav.findIndex((n) => n.key === tab)) * 100}%)` }} />
               {nav.map((n) => (
                 <button key={n.key} type="button" aria-current={tab === n.key ? "page" : undefined} onClick={() => setTab(n.key)}
-                  className={`flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold ${tab === n.key ? "text-[var(--accent)]" : "text-[var(--dim)]"}`}>
-                  {n.icon} {n.label}
+                  className={`relative z-10 flex flex-col items-center gap-0.5 rounded-[12px] py-2 text-[10.5px] font-semibold uppercase tracking-[.14em] transition-colors duration-300 ${tab === n.key ? "text-[var(--accent)]" : "text-[var(--dim)]"}`}>
+                  <span key={String(tab === n.key)} className={tab === n.key ? "anim-pop flex" : "flex"}>{n.icon}</span> {n.label}
                 </button>
               ))}
             </div>
@@ -3158,8 +3674,8 @@ export function App() {
               ["offer", "Offer", <Ticket key="i" size={26} />],
               ["wallet", "Gift card", <Gift key="i" size={26} />],
               ["wallet", "Coupon", <ShoppingBag key="i" size={26} />],
-            ] as [string, string, ReactNode][]).map(([kind, label, icon]) => (
-              <button key={label} type="button" className={`${cardCls} flex flex-col items-center gap-2 p-6 font-bold text-[var(--text)]`}
+            ] as [string, string, ReactNode][]).map(([kind, label, icon], i) => (
+              <button key={label} type="button" style={stagger(i)} className={`${cardCls} anim-stagger hover-lift flex flex-col items-center gap-2 p-6 font-bold text-[var(--text)]`}
                 onClick={() => { setQuickAdd(false); setForm({ kind }); }}>
                 <span className="text-[var(--accent)]">{icon}</span> {label}
               </button>
@@ -3190,7 +3706,7 @@ export function App() {
       )}
 
       {toastState && (
-        <div role="status" className="anim-pop fixed bottom-safe-offset-24 left-1/2 z-[70] flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-2xl bg-[var(--text)] px-4 py-3 font-medium text-[var(--bg)] shadow-2xl lg:bottom-6">
+        <div role="status" className="anim-toast fixed bottom-safe-offset-24 left-1/2 z-[70] flex w-[calc(100%-2rem)] max-w-md items-center gap-3 rounded-2xl bg-[var(--text)] px-4 py-3 font-medium text-[var(--bg)] shadow-2xl lg:bottom-6">
           <span className="flex-1 text-sm">{toastState.msg}</span>
           {toastState.undoId && (
             <button type="button" className="font-bold text-[var(--accent2)]" onClick={() => { ctx.restore(toastState.undoId!); setToastState(null); }}>Undo</button>
@@ -3226,6 +3742,15 @@ function AddCardForm({ ctx, onClose, onAdded }: {
   const [billingDay, setBillingDay] = useState("1");
   const [dueDay, setDueDay] = useState("21");
   const [error, setError] = useState("");
+  const [customCardDesign, setCustomCardDesign] = useState<CardDesignConfig>(() =>
+    customDesign({ primaryColor: "#1b4f9c", secondaryColor: "#0d2c5c" }));
+  const previewDesign: CardDesignConfig = picked
+    ? designForCatalogCard(picked)
+    : custom
+      ? customCardDesign
+      : designForUserCard({ bank: bank === "Other" ? "" : bank, name: query, type, tier: "Mid" });
+  const previewName = custom ? (customName.trim() || "Your card") : (picked?.name ?? (query.trim() || "Your card"));
+  const previewBank = picked?.bank ?? (bank === "Other" ? "Your bank" : bank);
 
   const suggestions = searchCatalog(query, bank, customCards).slice(0, 8);
 
@@ -3250,7 +3775,9 @@ function AddCardForm({ ctx, onClose, onAdded }: {
         bank: finalBank, name, nickname: nickname.trim(), network, type, last4, expiry,
         catalogId: picked?.id ?? "", tier: picked?.tier ?? "Custom",
         rewardType: picked?.rewardType ?? "", annualFee: picked?.annualFee ?? 0,
-        gradient: bankGradient(finalBank), points: 0, baseRewardPercent: 0,
+        design: custom ? customCardDesign : undefined,
+        gradient: [previewDesign.primaryColor, previewDesign.secondaryColor],
+        points: 0, baseRewardPercent: 0,
         creditLimit: 0, creditUsed: 0, feeWaiverTarget: 0, feeWaiverSpent: 0,
         billingDay: type === "Credit" ? Math.min(28, Math.max(1, Number(billingDay) || 1)) : 0,
         dueDay: type === "Credit" ? Math.min(28, Math.max(1, Number(dueDay) || 21)) : 0,
@@ -3278,16 +3805,22 @@ function AddCardForm({ ctx, onClose, onAdded }: {
         </Field>
       </div>
 
+      <div className="flex flex-col items-center gap-2" aria-label="Card preview">
+        <CardVisual design={previewDesign} bank={previewBank} name={previewName}
+          network={network} type={type} last4={last4} expiry={expiry} nickname={nickname}
+          hideDetails={!!ctx.settings.hideCardDetails} size="md" />
+        <p className="text-center text-xs text-[var(--dim)]">{ctx.t("illustrativeNote")}</p>
+      </div>
+
       {!custom && (
         <div className="space-y-2" role="listbox" aria-label="Matching cards">
           {suggestions.map((card) => (
             <button key={card.id} type="button" role="option" aria-selected={picked?.id === card.id}
               onClick={() => pick(card)}
               className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition ${picked?.id === card.id ? "border-[var(--accent)] bg-[var(--accent)]/10" : "border-[var(--border)] bg-[var(--surface)]"}`}>
-              <span aria-hidden className="flex h-10 w-14 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white"
-                style={{ background: `linear-gradient(135deg, ${bankGradient(card.bank)[0]}, ${bankGradient(card.bank)[1]})` }}>
-                {card.bank.split(/\s+/).map((w) => w[0]).slice(0, 2).join("")}
-              </span>
+              <CardVisual design={designForCatalogCard(card)} bank={card.bank} name={card.name}
+                network={card.networks[0] ?? "Visa"} type={card.type}
+                size="sm" tilt={false} style={{ width: 84, flexShrink: 0 }} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold text-[var(--text)]">{card.bank} {card.name}</span>
                 <span className="block text-xs text-[var(--dim)]">
@@ -3311,6 +3844,7 @@ function AddCardForm({ ctx, onClose, onAdded }: {
       )}
 
       {custom && (
+        <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Card name">
             <input aria-label="Custom card name" className={inputCls} value={customName}
@@ -3321,6 +3855,8 @@ function AddCardForm({ ctx, onClose, onAdded }: {
               <option>Credit</option><option>Debit</option>
             </select>
           </Field>
+        </div>
+        <DesignPicker design={customCardDesign} onChange={setCustomCardDesign} />
         </div>
       )}
 
