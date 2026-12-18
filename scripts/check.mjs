@@ -46,6 +46,9 @@ transpile("src/lib/insights.ts", "insights.mjs", (src) => src
 transpile("src/lib/savingsJourney.ts", "savingsJourney.mjs");
 transpile("src/lib/searchIndex.ts", "searchIndex.mjs");
 transpile("src/lib/feedback.ts", "feedback.mjs");
+transpile("src/data/brandRegistry.ts", "brandRegistry.mjs");
+transpile("src/lib/brandMatch.ts", "brandMatch.mjs", (s) =>
+  s.replace("../data/brandRegistry", "./brandRegistry.mjs"));
 
 const cat = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
 const logic = await import(pathToFileURL(join(tmp, "logic.mjs")).href);
@@ -60,6 +63,8 @@ const insights = await import(pathToFileURL(join(tmp, "insights.mjs")).href);
 const journeyLib = await import(pathToFileURL(join(tmp, "savingsJourney.mjs")).href);
 const searchLib = await import(pathToFileURL(join(tmp, "searchIndex.mjs")).href);
 const feedback = await import(pathToFileURL(join(tmp, "feedback.mjs")).href);
+const brandReg = await import(pathToFileURL(join(tmp, "brandRegistry.mjs")).href);
+const brandMatch = await import(pathToFileURL(join(tmp, "brandMatch.mjs")).href);
 
 let failures = 0;
 const check = (name, cond) => {
@@ -991,6 +996,124 @@ check("bank-wide SBI offer applies to SBI Card credit",
     && finder.SMART_CATEGORIES.includes("Subscriptions"));
 }
 
+
+// --- Smart Brand Identity & Sticker System ------------------------------
+{
+  const reg = brandReg.BRAND_REGISTRY;
+  const merchants = reg.filter((b) => b.kind === "merchant");
+  const banks = reg.filter((b) => b.kind === "bank");
+  const networks = reg.filter((b) => b.kind === "network");
+  check("brand: registry covers 50+ merchants", merchants.length >= 50);
+  check("brand: registry covers banks + networks", banks.length >= 20 && networks.length === 5);
+  const specMerchants = ["Reliance Digital","Croma","Amazon","Flipkart","Myntra","AJIO","Tata CLiQ","Vijay Sales","Nykaa","Meesho",
+    "Max Fashion","Zudio","Pantaloons","Lifestyle","Shoppers Stop","Westside","H&M","Zara","Adidas","Nike",
+    "Swiggy","Zomato","Domino's","Pizza Hut","McDonald's","Burger King","KFC","Starbucks",
+    "MakeMyTrip","Cleartrip","Yatra","IRCTC","IndiGo","Air India",
+    "BookMyShow","PVR INOX","Netflix","Spotify","YouTube Premium",
+    "Blinkit","Zepto","BigBasket","JioMart","DMart","GyFTR","Woohoo","Amazon Pay"];
+  check("brand: every spec merchant present + matchable",
+    specMerchants.every((n) => brandMatch.merchantBrand(n)?.brandName === n));
+  const specBanks = ["HDFC Bank","Axis Bank","ICICI Bank","SBI Card","IndusInd Bank","Kotak Mahindra Bank","IDFC FIRST Bank","AU Small Finance Bank","American Express"];
+  check("brand: every spec bank present + matchable",
+    specBanks.every((n) => brandMatch.bankBrand(n)?.brandName === n));
+  check("brand: networks matchable",
+    ["Visa","Mastercard","RuPay","Diners Club"].every((n) => brandMatch.networkBrand(n))
+    && brandMatch.networkBrand("Amex")?.brandId === "amex-network");
+  check("brand: unique brandIds", new Set(reg.map((b) => b.brandId)).size === reg.length);
+  check("brand: no hotlinked/copied logo URLs by default",
+    reg.every((b) => b.logoUrl === undefined));
+  check("brand: every entry has colour/aliases/initials/category",
+    reg.every((b) => /^#[0-9a-fA-F]{6}$/.test(b.brandColour) && Array.isArray(b.aliases)
+      && b.fallbackInitials.length >= 1 && b.category.length > 2 && b.active === true));
+  // Alias / normalisation cases
+  const rd = (x) => brandMatch.merchantBrand(x)?.brandId === "reliance-digital";
+  check("brand: Reliance Digital alias formats",
+    rd("Reliance Digital") && rd("RelianceDigital") && rd("Reliance Digital Store")
+    && rd("Reliance Retail Digital") && rd("  reliance-digital!! "));
+  check("brand: longest match wins (Amazon Pay > Amazon, SBI Card > SBI)",
+    brandMatch.merchantBrand("Amazon Pay")?.brandId === "amazon-pay"
+    && brandMatch.bankBrand("SBI Card")?.brandId === "sbi-card"
+    && brandMatch.bankBrand("SBI")?.brandId === "sbi"
+    && brandMatch.merchantBrand("Flipkart Travel")?.brandId === "flipkart"
+    && brandMatch.merchantBrand("Starbucks India")?.brandId === "starbucks"
+    && brandMatch.merchantBrand("Zomato / District")?.brandId === "zomato");
+  check("brand: catalogue merchants all recognised",
+    [...new Set(cat.CATALOGUE.map((o) => o.merchant))]
+      .filter((m) => m !== "Fuel stations")
+      .every((m) => brandMatch.merchantBrand(m) !== null));
+  check("brand: catalogue issuers recognised as bank/network",
+    [...new Set(cat.CATALOGUE.map((o) => o.issuer))]
+      .every((i) => brandMatch.bankBrand(i) || brandMatch.networkBrand(i)));
+  // No substring false positives; unknown -> null + initials fallback
+  check("brand: no substring false positives",
+    brandMatch.merchantBrand("Maximum Fashion") === null
+    && brandMatch.merchantBrand("Bajio Stores") === null
+    && brandMatch.merchantBrand("Amazonia") === null
+    && brandMatch.merchantBrand("Reliance") === null
+    && brandMatch.merchantBrand("Totally Unknown Shop") === null
+    && brandMatch.merchantBrand("") === null
+    && brandMatch.merchantBrand(null) === null);
+  check("brand: fallback initials",
+    brandMatch.brandFallbackInitials("Totally Unknown Shop") === "TU"
+    && brandMatch.brandFallbackInitials("Decathlon") === "DE"
+    && brandMatch.brandFallbackInitials("") === "?");
+  // Admin overrides: deactivate, recolour, custom brand, licensed logo
+  const overridden = brandReg.applyBrandOverrides(reg, [
+    { brandId: "amazon", active: false },
+    { brandId: "swiggy", brandColour: "#123456", logoUrl: "https://example.com/licensed/swiggy.svg" },
+    { brandId: "decathlon-x", custom: { brandId: "decathlon-x", brandName: "Decathlon X", displayName: "Decathlon X",
+      aliases: ["decathlonx"], kind: "merchant", category: "Shopping & Electronics", officialWebsite: "",
+      brandColour: "#0082C3", secondaryColour: "#111111", fallbackInitials: "DX", active: true } },
+  ]);
+  check("brand: admin overrides apply (deactivate/recolour/logo/custom)",
+    brandMatch.merchantBrand("Amazon", overridden) === null
+    && overridden.find((b) => b.brandId === "swiggy").brandColour === "#123456"
+    && overridden.find((b) => b.brandId === "swiggy").logoUrl.startsWith("https://")
+    && brandMatch.merchantBrand("DecathlonX", overridden)?.brandId === "decathlon-x");
+  // Components used in key surfaces (source assertions)
+  const appSrc = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const landingSrc = readFileSync(join(root, "src/components/Landing.tsx"), "utf8");
+  const brandSrc = readFileSync(join(root, "src/components/Brand.tsx"), "utf8");
+  check("brand: components exported",
+    ["BrandLogo","BrandSticker","BrandBadge","BrandOfferCard","BrandHero","BankLogo","NetworkLogo"]
+      .every((n) => brandSrc.includes(`export function ${n}`)));
+  check("brand: logoUrl renders undistorted with onError fallback",
+    brandSrc.includes("objectFit: \"contain\"") && brandSrc.includes("onError"));
+  check("brand: integrated in app surfaces (offers/wallet/dashboard/finder/palette/admin)",
+    ["BrandSticker","BrandBadge","BrandOfferCard","BrandHero","BankLogo","NetworkLogo","AdminBrandManager"]
+      .every((n) => appSrc.includes(n))
+    && (appSrc.match(/BrandSticker/g) ?? []).length >= 6
+    && (appSrc.match(/BankLogo/g) ?? []).length >= 6);
+  check("brand: integrated in landing (tickets/ticker/showcase/deck/strip)",
+    ["BrandSticker","BrandBadge","BankLogo","NetworkLogo"].every((n) => landingSrc.includes(n)));
+  check("brand: no generic merchantInitial tiles left in App",
+    !appSrc.includes("merchantInitial("));
+}
+
+// --- Offer-card redesign + page polish ----------------------------------
+{
+  const appSrc = readFileSync(join(root, "src/App.tsx"), "utf8");
+  check("polish: expandable terms with Show More/Less i18n",
+    appSrc.includes("function ExpandableTerms") && appSrc.includes('ctx.t("showMore")')
+    && appSrc.includes('showMore: "Show more"') && appSrc.includes('showLess: "कम दिखाएं"'));
+  check("polish: offer hierarchy (gold badge + details chips + bottom verification)",
+    (appSrc.match(/brand-discount-badge/g) ?? []).length >= 3
+    && appSrc.includes("Max discount {money(offer.maxBenefit")
+    && appSrc.includes("Min spend {money(offer.minSpend")
+    && !appSrc.includes("<dt className=\"font-semibold\">Exclusions / terms</dt>"));
+  check("polish: EMI wider layout + animated result summary",
+    appSrc.includes("lg:grid-cols-5") && appSrc.includes("lg:col-span-3")
+    && appSrc.includes("EMI result summary"));
+  check("polish: reward balance cards with progress",
+    appSrc.includes("of your {money(points.target") && appSrc.includes("m-progress"));
+  check("polish: expiry timeline brand stickers + indicators",
+    appSrc.includes("brand: o.merchant") && appSrc.includes("daysLeft(item.expiry) <= 7"));
+  check("polish: gift branded marketplace strip",
+    appSrc.includes("Gift card brands") && appSrc.includes('"Amazon Pay", "GyFTR", "Woohoo"'));
+  const preview = readFileSync(join(root, "../brand-preview/preview.html"), "utf8");
+  check("polish: labelled static preview (not fake screenshots)",
+    preview.includes("Static preview, not screenshots") && preview.includes("Yatra") && preview.includes("Haier"));
+}
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log(`\nAll checks passed (${cat.CATALOGUE.length} catalogue offers, ${issuers.size} issuers).`);

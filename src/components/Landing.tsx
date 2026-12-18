@@ -12,6 +12,7 @@ import type { CatalogueOffer } from "../data/catalogue";
 import { CARD_CATALOG } from "../data/cardCatalog";
 import { designForCatalogCard } from "../data/cardDesigns";
 import { CardVisual } from "./CardVisual";
+import { BankLogo, BrandBadge, BrandSticker, NetworkLogo } from "./Brand";
 import { landingT } from "./landingStrings";
 import {
   bestCardDemo, landingBankChips, landingStats, offersForIssuer,
@@ -189,12 +190,16 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
               {heroTickets.map((o, i) => (
                 <div key={o.id} className={`lp-ticket glass-card max-w-[46%] rounded-[14px] border border-[var(--border)] px-3.5 py-2.5 text-left shadow-[var(--shadow-card)] ${i === 1 ? "mt-16" : ""}`}
                   style={{ animationDelay: `${1.15 + i * 0.25}s` }}>
-                  <p className="flex items-center gap-1.5 text-[13px] font-bold text-[var(--text)]">
-                    {o.merchant}
+                  <p className="flex items-center gap-1.5">
+                    <BrandSticker name={o.merchant} kind="merchant" size="sm" />
                     <BadgeCheck size={14} className="shrink-0 text-[var(--accent)]" aria-label={t("verified")} />
                   </p>
-                  <p className="font-display text-[17px] font-semibold tabular-nums text-[var(--accent)]">{offerValue(o)}</p>
-                  <p className="text-[11px] font-medium text-[var(--dim)]">{o.issuer} · {expiryLabel(o)}</p>
+                  <p className="mt-1.5 flex items-center gap-2">
+                    <span className="brand-discount-badge">{offerValue(o)}</span>
+                  </p>
+                  <p className="mt-1.5 flex items-center gap-2 text-[11px] font-medium text-[var(--dim)]">
+                    <BankLogo name={o.issuer} size="sm" /> {expiryLabel(o)}
+                  </p>
                 </div>
               ))}
             </div>
@@ -208,7 +213,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                   chip === activeBank
                     ? "border-[var(--gold)] bg-[var(--surface2)] text-[var(--accent)]"
                     : "border-[var(--border)] text-[var(--dim)] hover:border-[var(--gold)]/60 hover:text-[var(--text)]"}`}>
-                {chip}
+                <span className="inline-flex items-center gap-2"><BankLogo name={chip} size="sm" />{chip}</span>
               </button>
             ))}
           </div>
@@ -230,7 +235,11 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
             {[0, 1].map((dup) => (
               <span key={dup} className="flex gap-12">
                 {chips.concat(["Visa", "Mastercard", "RuPay", "Amex"]).map((name) => (
-                  <span key={`${dup}-${name}`} className="marquee-item">{name}</span>
+                  <span key={`${dup}-${name}`} className="marquee-item">
+                    {["Visa", "Mastercard", "RuPay", "Amex"].includes(name)
+                      ? <NetworkLogo name={name} size="md" />
+                      : <BankLogo name={name} size="md" />}
+                  </span>
                 ))}
               </span>
             ))}
@@ -248,13 +257,15 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
               <button key={o.id} type="button" onClick={() => onAction("offers")}
                 className="lp-ticket-card glass-card w-[240px] shrink-0 snap-start rounded-[18px] border border-[var(--border)] p-4 text-left transition hover:border-[var(--gold)]/60">
                 <span className="flex items-center justify-between gap-2">
-                  <span className="font-display text-[19px] font-semibold text-[var(--text)]">{o.merchant}</span>
-                  <BadgeCheck size={16} className="shrink-0 text-[var(--accent)]" aria-label={t("verified")} />
+                  <BrandSticker name={o.merchant} kind="merchant" size="md" />
+                  <span className="brand-discount-badge">{offerValue(o)}</span>
                 </span>
-                <span className="font-display mt-1 block text-[24px] font-semibold tabular-nums text-[var(--accent)]">{offerValue(o)}</span>
+                <span className="mt-2 flex items-center gap-1.5 text-[15px] font-bold text-[var(--text)]">
+                  {o.merchant} <BadgeCheck size={16} className="shrink-0 text-[var(--accent)]" aria-label={t("verified")} />
+                </span>
                 <span className="mt-1 block text-[13px] leading-snug text-[var(--dim)]">{o.title}</span>
-                <span className="mt-3 flex flex-wrap gap-1.5">
-                  <span className="rounded-full bg-[var(--surface2)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text)]">{o.issuer}</span>
+                <span className="mt-3 flex flex-wrap items-center gap-1.5">
+                  <BankLogo name={o.issuer} size="sm" />
                   <span className="rounded-full bg-[var(--surface2)] px-2.5 py-1 text-[11px] font-semibold tabular-nums text-[var(--text)]">{expiryLabel(o)}</span>
                   {o.emiOnly && <span className="rounded-full bg-[var(--surface2)] px-2.5 py-1 text-[11px] font-semibold text-[var(--warn)]">{t("emiOnly")}</span>}
                 </span>
@@ -309,11 +320,14 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                 {showcase.map((o) => (
                   <li key={o.id}>
                     <button type="button" onClick={() => onAction("offers")} className="flex w-full items-center gap-3 py-3.5 text-left">
+                      <BrandBadge name={o.merchant} kind="merchant" showName={false} />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5 font-semibold text-[var(--text)]">
                           {o.merchant} <BadgeCheck size={14} className="shrink-0 text-[var(--accent)]" aria-label={t("verified")} />
                         </span>
-                        <span className="block truncate text-[13px] text-[var(--dim)]">{o.issuer} · {expiryLabel(o)}</span>
+                        <span className="mt-1 flex items-center gap-2 text-[13px] text-[var(--dim)]">
+                          <BankLogo name={o.issuer} size="sm" /> {expiryLabel(o)}
+                        </span>
                       </span>
                       <span className="font-display shrink-0 text-[19px] font-semibold tabular-nums text-[var(--accent)]">{offerValue(o)}</span>
                     </button>
@@ -391,7 +405,10 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                   <span className="font-display w-7 shrink-0 text-[19px] font-semibold tabular-nums text-[var(--accent)]">{i + 1}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold text-[var(--text)]">{row.label}</span>
-                    <span className="block truncate text-[13px] text-[var(--dim)]">{row.merchant} · {row.offer.title}</span>
+                    <span className="mt-1 flex items-center gap-2 text-[13px] text-[var(--dim)]">
+                      <BrandBadge name={row.merchant} kind="merchant" showName={false} />
+                      <span className="truncate">{row.merchant} · {row.offer.title}</span>
+                    </span>
                   </span>
                   <span className="shrink-0 text-right">
                     {row.eligible ? (
@@ -432,7 +449,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                   style={{ transform: `rotate(${ticket.rot}) translateY(${ticket.y})`, zIndex: i + 1, marginTop: i ? "-52px" : 0 }}>
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <p className="font-display text-[20px] font-semibold text-[var(--text)]">{ticket.brand}</p>
+                      <BrandSticker name={ticket.brand} kind="merchant" size="lg" />
                       <p className="text-[13px] text-[var(--dim)]">{ticket.detail}</p>
                     </div>
                     <p className="font-display text-[26px] font-semibold tabular-nums text-[var(--accent)]">{ticket.value}</p>

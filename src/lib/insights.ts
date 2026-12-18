@@ -26,6 +26,8 @@ export interface Insight {
   target: string;
   /** Higher = more urgent. */
   priority: number;
+  /** Merchant/bank name for the brand sticker, when one is involved. */
+  brandName?: string;
 }
 
 export interface InsightsInput {
@@ -66,7 +68,7 @@ export function buildInsights(input: InsightsInput): Insight[] {
       id: "unused-matched", kind: "unused-matched", priority: 40,
       title: `${unused.length} verified offer${unused.length === 1 ? "" : "s"} match your cards`,
       body: `Live right now at ${merchants}${unused.length > 3 ? " and more" : ""} — matched to cards you already hold, but not saved to My Offers yet.`,
-      actionLabel: "See matched offers", target: "allOffers",
+      actionLabel: "See matched offers", target: "allOffers", brandName: unused[0]?.merchant,
     });
   }
 
@@ -82,7 +84,7 @@ export function buildInsights(input: InsightsInput): Insight[] {
       id: `offer-expiring-${o.id}`, kind: "offer-expiring", priority: 90 - d,
       title: `${o.merchant} offer ends ${when(d)}`,
       body: `${o.title} — works with your ${holders[0] ?? "card"}${holders.length > 1 ? ` (+${holders.length - 1} more)` : ""}. Valid till ${o.validTill}.`,
-      actionLabel: "View offer", target: "allOffers",
+      actionLabel: "View offer", target: "allOffers", brandName: o.merchant,
     });
   }
 
@@ -101,7 +103,7 @@ export function buildInsights(input: InsightsInput): Insight[] {
       title: `${inr(balance)} on your ${d.brand ?? "wallet"} ${isGift ? "gift card" : "coupon"} expires ${when(left)}`,
       body: `Use it before ${d.expiry} or the balance is lost.`,
       actionLabel: isGift ? "Open gift wallet" : "Open coupons",
-      target: isGift ? "gift" : "coupons",
+      target: isGift ? "gift" : "coupons", brandName: d.brand ? String(d.brand) : undefined,
     });
   }
 
@@ -119,7 +121,7 @@ export function buildInsights(input: InsightsInput): Insight[] {
       body: rate > 0
         ? `Worth about ${inr(points * rate)} at your entered ₹${rate}/point. Redeem before ${expiry}.`
         : `Redeem before ${expiry} — add a value-per-point on the card to see what they're worth.`,
-      actionLabel: "Reward points", target: "points",
+      actionLabel: "Reward points", target: "points", brandName: c.data.bank ? String(c.data.bank) : undefined,
     });
   }
 
@@ -134,7 +136,7 @@ export function buildInsights(input: InsightsInput): Insight[] {
         id: `category-offer-${inFocus.id}`, kind: "category-offer", priority: 50,
         title: `${focus}: ${inFocus.merchant} — ${inFocus.title}`,
         body: `A verified ${focus} offer that matches your cards${inFocus.validTill ? `, valid till ${inFocus.validTill}` : ""}.`,
-        actionLabel: "See offer", target: "allOffers",
+        actionLabel: "See offer", target: "allOffers", brandName: inFocus.merchant,
       });
     }
   }
@@ -176,7 +178,7 @@ export function buildInsights(input: InsightsInput): Insight[] {
       id: `fee-waiver-${c.id}`, kind: "fee-waiver", priority: 30,
       title: `${inr(target - spent)} more on ${cardLabel(c.data)} waives its annual fee`,
       body: `You've entered ${inr(spent)} of the ${inr(target)} waiver target${fee > 0 ? ` for the ${inr(fee)} fee` : ""}.`,
-      actionLabel: "View card", target: "cards",
+      actionLabel: "View card", target: "cards", brandName: c.data.bank ? String(c.data.bank) : undefined,
     });
   }
 
