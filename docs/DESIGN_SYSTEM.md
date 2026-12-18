@@ -62,3 +62,30 @@ promos as own options, winner panel + top-3 table + expandable maths,
 what-if slider, best-by-category, merchant intelligence, "I paid with
 this" confirm-to-log realised savings, share text/image with no card
 details. Gift-card face value is never counted as saving.
+
+## Professional frontend layer (2026-12-19)
+Goal: Stripe/Linear/Revolut clarity inside the black+gold identity —
+neutrals carry the UI, gold reserved for primary action, active nav,
+verified/discount moments. Cinematic hero/landing retained.
+- Tokens: radius 8/12/16/20, control height 44 (36 small), body 15px/1.55,
+  tracking tight -.02 / normal -.006 / label .08em, shadows sm/md/lg,
+  focus ring 3px gold 28%. Dark surfaces #060606/#101010/#181818 with
+  neutral borders #262626; light ivory-neutral #f6f5f0/#fff/#f0eee7.
+- Type: page-title 28→32 semibold, section-title 18, body 15, secondary
+  13–14, caption 12, eyebrow 11/.08em. Serif display only for hero/
+  landing/brand moments. Tabular numerals for all money.
+- Components: `.btn` (+primary foil/secondary neutral/ghost/danger/sm),
+  `.field` + `.field-label/help/error` (readable labels, not micro-caps),
+  `.chip`, `.badge-*`, `.tab`, `.panel`, `.table-pro` (quiet header,
+  hairline rows, `.num` right-aligned), `.toast`, `.panel-pad` 16/20.
+  Shared constants in App.tsx (btnPrimary/btnGhost/btnDanger/inputCls/
+  labelCls/chipCls/cardCls) map onto these — one source of truth.
+- Density: panels flat (no gold glow/gradient), medallions 44px squircle,
+  sidebar active = subtle gold tint + inset bar (not foil flood), header
+  icon buttons neutral, mobile nav sentence-case. Icon scale unified
+  14/16/18/20/24; arbitrary radii/type sizes codemodded to the scale.
+- Contrast (computed, check-enforced): dark text 16.9:1, dim 8.6:1,
+  accent 9.1:1; light text 17.9:1, dim 6.4–7.0:1, accent 6.1:1,
+  semantic ≥6.1:1, black-on-foil 8.9:1 — AA everywhere, AAA body text.
+- Print stylesheet for offer detail/summaries; focus-visible consistent;
+  reduced-motion unchanged.

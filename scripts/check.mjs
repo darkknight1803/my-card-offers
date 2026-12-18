@@ -1559,5 +1559,49 @@ check("bank-wide SBI offer applies to SBI Card credit",
     && !appSrc.includes("getUTCHours"));
 }
 
+
+// --- professional frontend layer: tokens, components, contrast ----------
+{
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const appSrc = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const landingSrc = readFileSync(join(root, "src/components/Landing.tsx"), "utf8");
+  check("pro: design tokens (radius/control/type/focus/shadow scales)",
+    ["--radius-sm: 8px", "--radius-md: 12px", "--radius-lg: 16px", "--radius-xl: 20px",
+     "--control-h: 44px", "--font-body: 15px", "--focus-ring", "--shadow-md", "--border-strong"]
+      .every((t) => css.includes(t)));
+  check("pro: component classes (btn/field/chip/panel/table/toast/titles)",
+    [".btn-primary", ".btn-secondary", ".btn-danger", ".field-label", ".field-error",
+     ".chip {", ".panel,", ".table-pro", ".toast {", ".page-title", ".section-title", ".panel-pad"]
+      .every((t) => css.includes(t)));
+  check("pro: shared class constants use component system",
+    appSrc.includes('const btnPrimary = "btn btn-primary"')
+    && appSrc.includes('const btnGhost = "btn btn-secondary"')
+    && appSrc.includes('const inputCls = "field"')
+    && appSrc.includes('const labelCls = "field-label"')
+    && appSrc.includes('const chipCls = "chip"')
+    && appSrc.includes('const cardCls = "panel"'));
+  const lum = (hex) => {
+    const rgb = [0, 2, 4].map((i) => parseInt(hex.slice(1 + i, 3 + i), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)));
+    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  };
+  const cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  check("pro: AA contrast both themes (text/dim/accent/semantic)",
+    cr("#f4f1e9", "#101010") >= 7 && cr("#b3aea4", "#101010") >= 4.5
+    && cr("#d4af37", "#101010") >= 4.5 && cr("#8fbf9f", "#101010") >= 4.5
+    && cr("#191713", "#ffffff") >= 7 && cr("#5d594f", "#ffffff") >= 4.5
+    && cr("#5d594f", "#f6f5f0") >= 4.5 && cr("#7a5e14", "#ffffff") >= 4.5
+    && cr("#2f6b45", "#ffffff") >= 4.5 && cr("#a83226", "#ffffff") >= 4.5
+    && cr("#14120c", "#d4af37") >= 4.5);
+  const iconSizes = [...(appSrc + landingSrc).matchAll(/size=\{(\d+)\}/g)].map((m) => Number(m[1]));
+  check("pro: icon scale unified (14/16/18/20/24 + display sizes)",
+    iconSizes.every((n) => [14, 16, 18, 20, 24, 28, 32, 36, 44, 60].includes(n)));
+  check("pro: radius scale unified (no arbitrary 8-24px radii in app/landing)",
+    !/rounded-\[(?:8|10|12|14|16|18|20|24)px\]/.test(appSrc + landingSrc));
+  check("pro: print styles + focus ring + reduced-motion intact",
+    css.includes("@media print") && css.includes(":focus-visible")
+    && css.includes("prefers-reduced-motion") && css.includes("font-variant-numeric: tabular-nums"));
+}
+
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log(`\nAll checks passed (${cat.CATALOGUE.length} catalogue offers, ${issuers.size} issuers).`);
