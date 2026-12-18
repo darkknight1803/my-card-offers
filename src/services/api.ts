@@ -1,14 +1,13 @@
 // ============================================================================
-// LOCAL STORAGE SERVICE LAYER (honest, on-device only)
+// LOCAL STORAGE SERVICE LAYER (local-first cache + offline mode)
 // ----------------------------------------------------------------------------
-// There is NO backend and NO bank connection. Every screen talks to the
-// functions below, which persist the user's wallet in this browser's
-// localStorage. Nothing leaves the device. Real offers come from the curated,
-// source-linked catalogue in `src/data/catalogue.ts` — they are not fetched
-// from banks, and the app says so wherever they are shown.
-//
-// If a real backend is added later, keep these signatures and swap the bodies
-// for fetch() calls; no UI code needs to change.
+// Every screen talks to the functions below, which persist the wallet in
+// this browser's localStorage. With Supabase configured (see
+// src/services/supabase.ts) the signed-in user's wallet also syncs to their
+// private Supabase rows; this layer remains the offline cache. There is NO
+// bank connection. Real offers come from the curated, source-linked
+// catalogue in `src/data/catalogue.ts` or, when configured, the same
+// catalogue published to Supabase by an admin — never fetched from banks.
 // ============================================================================
 
 import { buildSeed } from "../data/sampleData";
@@ -220,6 +219,39 @@ export const api = {
   async logout() {
     const s = readSession();
     writeSession({ userId: s.userId, loggedIn: false });
+    return { ok: true };
+  },
+  /** Switch the local cache namespace to a Supabase user's wallet. */
+  useCloudNamespace(userId: string) {
+    migrateLegacy();
+    writeSession({ userId: `supa:${userId}`, loggedIn: true });
+  },
+  /** Records+settings of a local namespace, for migration to Supabase. */
+  localSnapshot(userId: string): { records: WalletRecord[]; settings: Record<string, any> | null } {
+    try {
+      const records = JSON.parse(localStorage.getItem(`my-card-offers:u:${userId}:records`) ?? "[]");
+      const settings = JSON.parse(localStorage.getItem(`my-card-offers:u:${userId}:settings`) ?? "null");
+      return { records: Array.isArray(records) ? records : [], settings };
+    } catch { return { records: [], settings: null }; }
+  },
+  /** All local namespaces that hold wallet records (guest + local accounts). */
+  localNamespacesWithData(): { userId: string; label: string; count: number }[] {
+    migrateLegacy();
+    const out: { userId: string; label: string; count: number }[] = [];
+    const guest = api.localSnapshot("guest");
+    const guestLive = guest.records.filter((r) => !r.deletedAt && r.kind !== "profile");
+    if (guestLive.length) out.push({ userId: "guest", label: "Guest wallet on this device", count: guestLive.length });
+    for (const u of readUsers()) {
+      const snap = api.localSnapshot(u.id);
+      const live = snap.records.filter((r) => !r.deletedAt && r.kind !== "profile");
+      if (live.length) out.push({ userId: u.id, label: `Local account ${u.email}`, count: live.length });
+    }
+    return out;
+  },
+  /** Replace the current namespace cache with pulled/merged cloud state. */
+  async replaceState(args: { records: WalletRecord[]; settings: Record<string, any> }) {
+    writeRecords(args.records);
+    localStorage.setItem(settingsKey(), JSON.stringify(args.settings));
     return { ok: true };
   },
   async continueAsGuest() {

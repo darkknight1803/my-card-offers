@@ -27,9 +27,11 @@ npm run build      # production build into dist/
 npm run preview    # preview the production build
 ```
 
-First run: continue as guest, create a local account (email + password,
-stored as a salted hash, wallet isolated per user on this device), or load
-the clearly-labelled demo wallet. Then **Add card**: pick your bank, search
+First run: continue as guest, create an account, or load the
+clearly-labelled demo wallet. With Supabase configured (below), accounts
+are real Supabase Auth accounts and the wallet syncs across devices;
+without it, accounts are local-only (salted hash, isolated per user on
+this device) — the sign-in screen says which mode you are in. Then **Add card**: pick your bank, search
 the catalog, or add a custom card — matching offers appear immediately.
 
 ## What's inside
@@ -62,15 +64,17 @@ the catalog, or add a custom card — matching offers appear immediately.
   expiry, bill due), 1/3/7/15-day lead, quiet hours, snooze, in-app centre
   and browser notifications. Email/SMS/weekly-digest are settings only,
   honestly labelled “needs backend”.
-- **Accounts & profiles** — local email/password accounts with per-user
-  data isolation, multiple family profiles, optional hashed-PIN app lock,
-  export/import JSON (validated) + CSV, recycle bin (30-day purge),
-  delete account.
-- **Admin panel** (Profile → Admin, local password) — add/edit/verify/
-  expire offers, review user reports (“Report wrong/expired”) and offer
-  suggestions before they go public, CSV/JSON offer import, catalogue
-  export, and card-catalog additions. Local-only protection; production
-  uses the Supabase admin role.
+- **Accounts & profiles** — Supabase email/Google accounts with wallet
+  sync when configured (local accounts remain as an offline fallback),
+  multiple family profiles, optional hashed-PIN app lock, export/import
+  JSON (validated) + CSV, recycle bin (30-day purge), delete account.
+  First cloud sign-in offers to upload an existing on-device wallet.
+- **Admin panel** (Profile → Admin) — add/edit/verify/expire offers,
+  review user reports (“Report wrong/expired”) and offer suggestions
+  before they go public, CSV/JSON offer import, catalogue export, and
+  card-catalog additions. With Supabase, a profile with `role='admin'`
+  publishes to all users (RLS-enforced); otherwise it is local-password
+  protected and device-only.
 - **Analytics** — savings by month/card/category/merchant, unused gift
   balance, value lost to expiry.
 - **UX** — bottom tabs on mobile, sidebar on desktop, skeletons, empty/
@@ -87,38 +91,58 @@ the catalog, or add a custom card — matching offers appear immediately.
    until an admin checks the source. 4. Expired offers hide by date logic
    at runtime — no manual cleanup needed.
 
-## Supabase backend (optional, later)
+## Supabase backend (wired, env-driven)
 
-Local mode needs nothing. To go multi-device/public with real accounts:
+The app is local-first: with no env vars it runs fully on-device. Add the
+two public env vars and it gains real accounts + sync — no code change.
 
-1. Create a project at <https://supabase.com>.
-2. **SQL Editor** → paste [`supabase/schema.sql`](supabase/schema.sql) → Run.
-   It creates `profiles`, `card_catalog`, `offers`, `user_cards`,
-   `gift_cards`, `coupons`, `saved_offers`, `savings`, `reports`,
-   `suggestions`, `notifications`, with **Row Level Security** for strict
-   per-user isolation, a public-read/admin-write catalogue, an admin role,
-   a last-4-only CHECK constraint, and anti-spam limits on submissions.
-3. **Authentication → Providers**: enable **Email**, and **Google**
-   (create an OAuth client in Google Cloud Console; add the Supabase
-   callback URL as an authorised redirect URI).
-4. **Project Settings → API**: copy the Project URL and anon key into
-   `.env` (from `.env.example`):
-   `VITE_SUPABASE_URL=…`, `VITE_SUPABASE_ANON_KEY=…`
-   The anon key is a public client key — RLS protects the data. Never put
-   the service-role key in the frontend.
-5. Make yourself admin:
+1. Create a project at <https://supabase.com> (region: Mumbai /
+   `ap-south-1` for India).
+2. **SQL Editor** → paste [`supabase/schema.sql`](supabase/schema.sql) →
+   **Run** (once). It creates `profiles`, `card_catalog`, `offers`,
+   `user_cards`, `gift_cards`, `coupons`, `saved_offers`, `savings`,
+   `reports`, `suggestions`, `notifications`, with **Row Level Security**
+   for strict per-user isolation, a public-read/admin-write catalogue, an
+   admin role, a last-4-only CHECK constraint, and anti-spam limits.
+3. **Authentication → Providers → Email**: enable it. Decide whether
+   "Confirm email" is on (recommended for public launch; the app handles
+   the confirm-then-log-in flow).
+4. **Authentication → Providers → Google** (optional): create an OAuth
+   client in Google Cloud Console, paste its client ID/secret into
+   Supabase, and add the Supabase callback URL
+   (`https://<project-ref>.supabase.co/auth/v1/callback`) as an authorised
+   redirect URI in Google. Then **Authentication → URL Configuration**:
+   set Site URL to your deployed origin and add redirect URLs for every
+   origin you use (`http://localhost:5173`, your production domain).
+   Until Google is enabled there, the button shows an honest error.
+5. **Project Settings → API**: copy the Project URL and the **anon /
+   publishable key** into `.env` (copy `.env.example` first):
+   `VITE_SUPABASE_URL=https://<project-ref>.supabase.co`,
+   `VITE_SUPABASE_ANON_KEY=<anon key>`. Restart `npm run dev` after
+   editing `.env`. The anon key is a public client key — RLS protects the
+   data. **Never** put the `service_role` key or database password in
+   `.env`, the frontend, or git.
+6. Sign up in the app once, then make yourself admin in the SQL Editor:
    `update public.profiles set role = 'admin' where email = 'you@example.com';`
-6. Seed data: Admin panel → *Export catalogue JSON* for offers, and
-   `src/data/cardCatalog.ts` for the card catalog; insert into
-   `public.offers` / `public.card_catalog`.
-7. Rate limiting: set Auth + API rate limits in the Supabase dashboard
-   (suggested: auth 10/min/IP) and put the site behind a CDN limit for
-   public launch. Submission spam is capped in SQL (20/day/user).
+   Admin offers/catalog cards you save then publish to everyone; reports
+   and suggestions from signed-in users land in your review queue.
+7. Catalogue seeding: the bundled 18 verified offers keep working as the
+   fallback. To serve them from Supabase, publish them via the Admin
+   panel (or insert rows into `public.offers` / `public.card_catalog`);
+   when the tables are non-empty the app reads from Supabase and labels
+   the source. Empty/unreachable tables fall back to the bundled seed.
+8. Rate limiting: set Auth + API rate limits in the dashboard (suggested
+   auth 10/min/IP) and put the site behind a CDN limit for public launch.
+   Submission spam is capped in SQL (20 reports+suggestions/day/user).
 
-The service layer (`src/services/api.ts`) is the single seam: today it is
-localStorage with per-user namespaces; swapping its bodies for Supabase
-queries (same signatures) is the backend step. See
-[`docs/BACKEND.md`](docs/BACKEND.md) for the mapping.
+Sync behaviour: local storage is the offline cache; every change saves
+locally first, then syncs. Failures queue in an outbox, retry on next
+sign-in, and are shown in the UI — never silent. PIN/admin password
+hashes never leave the device. Deleting your account in-app removes your
+cloud wallet rows; removing the auth user itself is a dashboard action
+(Authentication → Users), as that needs the service-role key.
+
+See [`docs/BACKEND.md`](docs/BACKEND.md) for the table mapping.
 
 ## Deploy
 
@@ -145,7 +169,8 @@ my-card-offers/
 │  ├─ data/cardCatalog.ts      bank/card pick-list seed
 │  ├─ data/sampleData.ts       labelled demo wallet (no fake offers)
 │  ├─ lib/logic.ts             benefit maths, reminders, PIN hashing
-│  └─ services/api.ts          local service layer (Supabase seam)
+│  └─ services/                api.ts (local cache) + supabase.ts (auth/sync)
+│                              + supabaseMapping.ts (pure row mapping)
 ├─ scripts/check.mjs           catalogue + logic quality gate
 ├─ supabase/schema.sql         tables + RLS + admin role
 ├─ docs/BACKEND.md             local → Supabase mapping
@@ -176,9 +201,9 @@ and estimated-vs-guaranteed value framing
   Offers can change or be withdrawn; always re-check the official page
   (linked on every offer) before paying, especially EMI offers where
   fees/interest may apply.
-- Local accounts/admin protect data on one device only. Real multi-user
-  auth, sync, email/SMS reminders and Google sign-in need the Supabase
-  step above — the UI labels these instead of faking them.
+- Without Supabase env vars, accounts/admin protect data on one device
+  only. Email/SMS reminders still need a backend sender — settings are
+  labelled as such instead of faking delivery.
 - Card catalog names/networks are a pick-list; variants change — verify
   against your bank, and use the custom-card fallback for exact cards.
 - Reward-point values are not asserted; the best-card calculator uses

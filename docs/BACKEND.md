@@ -1,4 +1,4 @@
-# Backend design — local-first today, Supabase later
+# Backend design — local-first, Supabase wired (env-driven)
 
 ## Today (local mode, fully working)
 
@@ -17,7 +17,7 @@
 - Offers catalogue and card catalog ship in code
   (`src/data/catalogue.ts`, `src/data/cardCatalog.ts`).
 
-## Supabase target (schema ready, not yet provisioned)
+## Supabase (wired in code; activates with env vars)
 
 `supabase/schema.sql` creates: `profiles` (with `role` user/admin),
 `card_catalog`, `offers`, `user_cards`, `gift_cards`, `coupons`,
@@ -29,10 +29,18 @@
   Reports/suggestions: insert/read own, admins read/update all.
 - **Last-4 only, enforced in SQL:** `user_cards.last4 ~ '^[0-9]{4}$'`;
   no columns exist for full number/CVV/PIN.
-- **Auth:** Supabase Email + Google providers. A trigger auto-creates the
-  `profiles` row on signup. Google sign-in in the UI stays honestly
-  disabled (“not configured”) until `VITE_SUPABASE_URL` /
-  `VITE_SUPABASE_ANON_KEY` are set and the provider is enabled.
+- **Auth:** Supabase Email + Google (`src/services/supabase.ts`). A
+  trigger auto-creates the `profiles` row on signup; the app reads
+  `profiles.role` for admin gating. Google button is enabled when env
+  vars are set and errors honestly until the provider is enabled in the
+  dashboard. Local accounts remain as a clearly-labelled fallback.
+- **Sync:** localStorage is the offline cache (per-user namespaces,
+  cloud users under `supa:<uid>`). Mutations save locally, then push via
+  `src/services/supabaseMapping.ts` row mapping; failures queue in a
+  per-user outbox and surface in the UI. First sign-in offers to upload
+  an existing guest/local wallet. PIN/admin hashes are stripped before
+  settings sync. Catalogue reads prefer Supabase `offers`/`card_catalog`
+  when non-empty, else the bundled verified seed (labelled in UI).
 - **Rate limiting:** dashboard Auth/API limits (suggested auth 10/min/IP)
   + SQL anti-spam trigger (20 reports+suggestions/day/user) + CDN limit
   in front of the site at public launch.
@@ -51,6 +59,6 @@
 | catalogue constants | select from `offers` / `card_catalog` (public read) |
 | admin records | `offers` writes + `reports`/`suggestions` updates (admin RLS) |
 
-Migration path: keep signatures, replace bodies, keep local mode as the
-offline cache. Export/import JSON already round-trips the full wallet, so
-users can move local → Supabase without data loss.
+Implemented as described above; export/import JSON also syncs when
+signed in. Account deletion clears cloud wallet rows in-app; deleting
+the auth user needs the dashboard/service-role key by design.

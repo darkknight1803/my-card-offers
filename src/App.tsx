@@ -1,9 +1,10 @@
 // My Card Offers — mobile-first wallet for card offers, gift cards & coupons.
 //
-// Honest architecture (v2):
-//  * Your wallet (cards, saved offers, gift cards, savings) lives ONLY in
-//    this browser's localStorage via src/services/api.ts. No backend, no
-//    bank login, no account, no OTP.
+// Honest architecture (v2 + Supabase):
+//  * Local-first: your wallet lives in this browser's localStorage via
+//    src/services/api.ts. When Supabase is configured via .env and you sign
+//    in, it also syncs to your private Supabase rows (RLS isolation).
+//    No bank login, no OTP, ever.
 //  * Real offers come from the curated catalogue in src/data/catalogue.ts —
 //    each verified on an official bank/network/merchant page, with source
 //    link + verification date. Expired offers are hidden by date logic.
@@ -25,6 +26,12 @@ import {
   Star, Sun, Ticket, Trash2, TrendingUp, Upload, User, Wallet, WifiOff, X,
 } from "lucide-react";
 import { api, validateBackup } from "./services/api";
+import {
+  clearCloudWallet, cloudSession, cloudSignIn, cloudSignInGoogle, cloudSignOut,
+  cloudSignUp, fetchRemoteCatalogue, flushOutbox, isSupabaseConfigured,
+  onCloudAuthChange, pendingSyncCount, pullCloudWallet, pushCloudOp, pushCloudWallet,
+} from "./services/supabase";
+import type { User as CloudUser } from "@supabase/supabase-js";
 import { CARD_CATALOG, CATALOG_BANKS, CATALOG_BRANDS, bankGradient, brandOf, searchCatalog, type CatalogCard } from "./data/cardCatalog";
 import {
   CATALOGUE, CATALOGUE_VERIFIED_ON, catalogueMatchesCard, isCatalogueLive,
@@ -235,6 +242,9 @@ interface AppCtx {
   allCatalogue: CatalogueOffer[]; adminOffers: Rec[]; reports: Rec[];
   suggestions: Rec[]; catalogCards: Rec[];
   account: { id: string; email: string; name: string } | null;
+  cloud: { configured: boolean; email: string; role: "user" | "admin"; syncing: boolean; pending: number } | null;
+  catalogueSource: "supabase" | "bundled";
+  remoteCatalogCards: CatalogCard[];
   openReport: (offer: CatalogueOffer) => void;
   openSuggest: () => void;
   cur: string; hideBal: boolean; t: (k: string) => string;
@@ -1307,7 +1317,10 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
       {tab === "discover" && (
         <p className="rounded-2xl bg-emerald-500/10 px-4 py-3 text-sm text-[var(--text)]">
           <BadgeCheck size={16} className="mr-1 inline text-[var(--good)]" />
-          Real offers verified on official bank/network/merchant pages on <strong>{fmtDate(CATALOGUE_VERIFIED_ON)}</strong>.
+          Real offers verified on official bank/network/merchant pages
+          {ctx.catalogueSource === "supabase"
+            ? <> — loaded from the <strong>Supabase catalogue</strong> published by the admin</>
+            : <> on <strong>{fmtDate(CATALOGUE_VERIFIED_ON)}</strong> (bundled catalogue)</>}.
           This is a curated catalogue, not a live bank feed — always re-check the official page before paying. Expired offers are hidden.
         </p>
       )}
@@ -2032,7 +2045,8 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
         <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><Landmark size={18} className="text-[var(--accent)]" /> Verified offer sources</h2>
         <p className="mt-1 text-sm text-[var(--dim)]">
           No bank account is connected and nothing is auto-fetched. The catalogue holds {ctx.allCatalogue.length} offers
-          verified on official pages on {fmtDate(CATALOGUE_VERIFIED_ON)} ({ctx.allCatalogue.filter((o) => isCatalogueLive(o)).length} currently live).
+          ({ctx.catalogueSource === "supabase" ? "from Supabase" : `bundled, verified ${fmtDate(CATALOGUE_VERIFIED_ON)}`};
+          {" "}{ctx.allCatalogue.filter((o) => isCatalogueLive(o)).length} currently live).
         </p>
         <div className="divide-y divide-[var(--border)]">
           {issuers.map((issuer) => {
@@ -2091,8 +2105,11 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
         {ctx.account ? (
           <>
             <p className="mt-1 text-sm text-[var(--dim)]">
-              Signed in as <strong className="text-[var(--text)]">{ctx.account.email}</strong> (local account on this device;
-              wallet isolated per user). Supabase sync comes with the backend step.
+              Signed in as <strong className="text-[var(--text)]">{ctx.account.email}</strong>
+              {ctx.cloud
+                ? <> via Supabase{ctx.cloud.role === "admin" ? " (admin)" : ""} — wallet syncs to your private rows
+                    {ctx.cloud.pending ? ` · ${ctx.cloud.pending} change(s) queued` : ""}.</>
+                : <> (local account on this device; wallet isolated per user).</>}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" className={btnGhost} onClick={() => void (window as any).__mcoLogout?.()}>Log out</button>
@@ -2104,7 +2121,8 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
           </>
         ) : (
           <p className="mt-1 text-sm text-[var(--dim)]">
-            You're using the guest wallet on this device. Log out to create a local account with its own isolated wallet,
+            You're using the guest wallet on this device. Go to sign-in to create an account
+            {isSupabaseConfigured ? " (Supabase sync or local-only)" : " with its own isolated wallet"},
             or keep using guest — everything works either way.
             <button type="button" className="ml-2 font-semibold text-[var(--accent)]" onClick={() => void (window as any).__mcoLogout?.()}>Go to sign-in</button>
           </p>
@@ -2200,9 +2218,10 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
 }
 
 /* ------------------------------------------------------------- onboarding */
-function Onboarding({ onStart, onLoadDemo, onAuth, returning }: {
+function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning }: {
   onStart: (name: string) => void; onLoadDemo: () => void;
-  onAuth: (mode: "login" | "register", email: string, password: string, name: string) => Promise<string | null>;
+  onAuth: (mode: "login" | "register", email: string, password: string, name: string, localOnly: boolean) => Promise<string | null>;
+  onGoogle: () => Promise<string | null>;
   returning?: boolean;
 }) {
   const [step, setStep] = useState(returning ? 3 : 0);
@@ -2212,7 +2231,8 @@ function Onboarding({ onStart, onLoadDemo, onAuth, returning }: {
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
   const [busy, setBusy] = useState(false);
-  const supabaseConfigured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
+  const [localOnly, setLocalOnly] = useState(false);
+  const supabaseConfigured = isSupabaseConfigured;
   const slides = [
     { icon: <LayoutGrid size={44} />, title: "Every offer, one wallet", body: "Debit and credit card offers, gift cards and coupons — together at last, instead of scattered across bank apps and screenshots." },
     { icon: <BadgeCheck size={44} />, title: "Real, verified offers", body: `Offers from HDFC, SBI Card, ICICI, Axis, Kotak, Amex and RuPay, checked on official pages on ${fmtDate(CATALOGUE_VERIFIED_ON)} — with source links, never invented.` },
@@ -2240,7 +2260,9 @@ function Onboarding({ onStart, onLoadDemo, onAuth, returning }: {
       <div className="anim-rise rounded-[28px] bg-gradient-to-br from-[var(--accent)] to-[var(--accent2)] p-6 text-white shadow-xl shadow-indigo-500/30">
         <Wallet size={34} />
         <h1 className="mt-3 text-2xl font-extrabold">My Card Offers</h1>
-        <p className="text-white/80">No bank login, ever. Your wallet stays on this device until you connect Supabase.</p>
+        <p className="text-white/80">No bank login, ever. {supabaseConfigured
+            ? "Sign in to sync your wallet privately across devices, or use guest/local mode on this device."
+            : "Your wallet stays on this device (Supabase sync is not configured in this build)."}</p>
       </div>
       <div className={`${cardCls} mt-5 p-6`}>
         <div className="flex rounded-full bg-[var(--surface2)] p-1" role="tablist" aria-label="Sign in options">
@@ -2256,12 +2278,12 @@ function Onboarding({ onStart, onLoadDemo, onAuth, returning }: {
               <input aria-label="Your name" className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Krish" />
             </Field>
             <button type="submit" className={`${btnPrimary} w-full`}>Continue as guest</button>
-            <p className="text-xs text-[var(--dim)]">Guest wallet lives only in this browser. Create a local account below to keep separate wallets per person on this device.</p>
+<p className="text-xs text-[var(--dim)]">Guest wallet lives only in this browser{supabaseConfigured ? " — it can be uploaded to your account later" : ""}. Or create an account below.</p>
           </form>
         ) : (
           <form className="mt-4 space-y-4" onSubmit={async (e) => {
             e.preventDefault(); setBusy(true); setAuthError("");
-            const err = await onAuth(authMode, email, password, name.trim());
+            const err = await onAuth(authMode, email, password, name.trim(), localOnly);
             setBusy(false);
             if (err) setAuthError(err);
           }}>
@@ -2281,19 +2303,33 @@ function Onboarding({ onStart, onLoadDemo, onAuth, returning }: {
             <button type="submit" disabled={busy} className={`${btnPrimary} w-full`}>
               {busy ? "Please wait…" : authMode === "login" ? "Log in" : "Create account"}
             </button>
+            {supabaseConfigured && (
+              <label className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
+                <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={localOnly} onChange={(e) => setLocalOnly(e.target.checked)} />
+                Local-only account on this device instead (no sync)
+              </label>
+            )}
             <p className="text-xs text-[var(--dim)]">
-              Local account on this device only — password stored as a salted hash, never plaintext, and each
-              account's wallet is isolated. Multi-device sync arrives with the Supabase backend.
+              {supabaseConfigured && !localOnly
+                ? "Cloud account via Supabase Auth — your wallet syncs to your private rows (row-level security) and follows you across devices."
+                : "Local account on this device only — password stored as a salted hash, never plaintext, and each account's wallet is isolated."}
             </p>
           </form>
         )}
-        <button type="button" disabled className={`${btnGhost} mt-4 w-full`} aria-disabled="true"
-          title={supabaseConfigured ? "Supabase is configured; Google sign-in wiring is the next backend step" : "Google sign-in needs Supabase configuration"}>
-          Continue with Google — {supabaseConfigured ? "coming with backend" : "not configured"}
+        <button type="button" disabled={!supabaseConfigured || busy} className={`${btnGhost} mt-4 w-full`}
+          title={supabaseConfigured ? "Sign in with Google via Supabase Auth" : "Google sign-in needs Supabase configuration"}
+          onClick={async () => {
+            setBusy(true); setAuthError("");
+            const err = await onGoogle();
+            setBusy(false);
+            if (err) setAuthError(err);
+          }}>
+          Continue with Google{supabaseConfigured ? "" : " — not configured"}
         </button>
+        {authError && authMode === "guest" && <p role="alert" className="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm font-medium text-[var(--bad)]">{authError}</p>}
         <p className="mt-2 text-center text-xs text-[var(--dim)]">
           {supabaseConfigured
-            ? "Supabase env vars detected. Google OAuth is enabled in the Supabase dashboard step (see README)."
+            ? "Google sign-in runs through Supabase Auth. If it errors, the Google provider still needs enabling in the Supabase dashboard (see README)."
             : "Google sign-in is not faked: it activates once Supabase is configured via .env (see .env.example)."}
         </p>
       </div>
@@ -2378,6 +2414,14 @@ export function App() {
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [detailCardId, setDetailCardId] = useState<string | null>(null);
   const [session, setSession] = useState(() => api.session());
+  const [cloudUser, setCloudUser] = useState<CloudUser | null>(null);
+  const [cloudRole, setCloudRole] = useState<"user" | "admin">("user");
+  const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [remoteOffers, setRemoteOffers] = useState<CatalogueOffer[] | null>(null);
+  const [remoteCards, setRemoteCards] = useState<CatalogCard[]>([]);
+  const [migration, setMigration] = useState<{ userId: string; label: string; count: number }[] | null>(null);
+  const cloudRef = useRef<{ user: CloudUser | null; role: "user" | "admin" }>({ user: null, role: "user" });
+  const syncedUid = useRef("");
   const [locked, setLocked] = useState<boolean | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -2413,7 +2457,22 @@ export function App() {
     toastTimer.current = setTimeout(() => setToastState(null), undoId ? 6000 : 3400);
   };
   const mutate = (fn: () => Promise<unknown>) => {
-    void fn().then(invalidate).catch(() => toast("Couldn't save on this device — storage may be full."));
+    void fn().then(invalidate).catch((err) =>
+      toast(err instanceof Error ? err.message : "Couldn't save on this device — storage may be full."));
+  };
+  /** Local save first (offline cache), then sync to Supabase if signed in.
+   *  Sync failures are queued in an outbox and surfaced, never silent. */
+  const cloudPush = async (op: Parameters<typeof pushCloudOp>[2]) => {
+    const { user, role } = cloudRef.current;
+    if (!user) return;
+    try { await pushCloudOp(user, role, op); }
+    catch (err) {
+      toast(`Saved on this device; cloud sync pending (${pendingSyncCount(user.id)} queued): ${err instanceof Error ? err.message : "network error"}`);
+    }
+  };
+  const settingsWithLocalOnly = async (nextSettings: D) => {
+    const fresh = await api.getState();
+    return { ...nextSettings, _localRecords: fresh.records.filter((r) => ["profile", "wishlist", "bank", "feedback"].includes(r.kind)) };
   };
 
   const ctx: AppCtx = {
@@ -2425,20 +2484,63 @@ export function App() {
     profiles: byKind("profile"),
     wishlist: byKind("wishlist"),
     trash, reminders,
-    allCatalogue: [...CATALOGUE, ...byKind("adminOffer").filter((r) => r.data.status !== "archived").map(adminOfferToCatalogue)],
+    allCatalogue: [
+      ...(remoteOffers ?? CATALOGUE),
+      ...byKind("adminOffer").filter((r) => r.data.status !== "archived"
+        && !(remoteOffers ?? []).some((o) => o.id === r.id)).map(adminOfferToCatalogue),
+    ],
     adminOffers: byKind("adminOffer"), reports: byKind("report"),
     suggestions: byKind("suggestion"), catalogCards: byKind("catalogCard"),
-    account: api.currentUser(),
+    account: cloudUser
+      ? { id: cloudUser.id, email: cloudUser.email ?? "", name: settings.user?.name ?? "" }
+      : api.currentUser(),
+    cloud: cloudUser ? {
+      configured: isSupabaseConfigured, email: cloudUser.email ?? "", role: cloudRole,
+      syncing: cloudSyncing, pending: pendingSyncCount(cloudUser.id),
+    } : null,
+    catalogueSource: remoteOffers ? "supabase" : "bundled",
+    remoteCatalogCards: remoteCards,
     openReport: (offer) => setReportOffer(offer),
     openSuggest: () => setSuggestOpen(true),
     cur: settings.currency ?? "INR",
     hideBal: !!settings.hideBalances,
     t: (k) => STR[settings.language ?? "en"]?.[k] ?? STR.en?.[k] ?? k,
-    save: (kind, id, data) => mutate(() => api.upsertRecord({ id, kind, data })),
-    remove: (rec) => { mutate(() => api.deleteRecord({ id: rec.id })); toast("Moved to Recycle Bin", rec.id); },
-    restore: (id) => mutate(() => api.restoreRecord({ id })),
-    purge: (id) => mutate(() => api.purgeRecord({ id })),
-    patchSettings: (patch) => mutate(() => api.saveSettings({ settings: { ...settings, ...patch } })),
+    save: (kind, id, data) => mutate(async () => {
+      await api.upsertRecord({ id, kind, data });
+      if (["profile", "wishlist", "bank", "feedback"].includes(kind)) {
+        await cloudPush({ type: "settings", settings: await settingsWithLocalOnly(settings) });
+      } else {
+        await cloudPush({ type: "upsert", record: { id, kind, data, deletedAt: null } });
+      }
+    }),
+    remove: (rec) => {
+      mutate(async () => {
+        await api.deleteRecord({ id: rec.id });
+        if (["card", "wallet", "offer"].includes(rec.kind)) {
+          await cloudPush({ type: "upsert", record: { id: rec.id, kind: rec.kind, data: rec.data, deletedAt: new Date().toISOString() } });
+        } else if (["profile", "wishlist", "bank", "feedback"].includes(rec.kind)) {
+          await cloudPush({ type: "settings", settings: await settingsWithLocalOnly(settings) });
+        } else {
+          await cloudPush({ type: "purge", kind: rec.kind, id: rec.id });
+        }
+      });
+      toast("Moved to Recycle Bin", rec.id);
+    },
+    restore: (id) => mutate(async () => {
+      const rec = trash.find((r) => r.id === id);
+      await api.restoreRecord({ id });
+      if (rec) await cloudPush({ type: "upsert", record: { id: rec.id, kind: rec.kind, data: rec.data, deletedAt: null } });
+    }),
+    purge: (id) => mutate(async () => {
+      const rec = allRecords.find((r) => r.id === id);
+      await api.purgeRecord({ id });
+      if (rec) await cloudPush({ type: "purge", kind: rec.kind, id });
+    }),
+    patchSettings: (patch) => mutate(async () => {
+      const next = { ...settings, ...patch };
+      await api.saveSettings({ settings: next });
+      await cloudPush({ type: "settings", settings: await settingsWithLocalOnly(next) });
+    }),
     toast,
     go: setTab,
     openForm: (kind, rec) => setForm({ kind, rec }),
@@ -2480,6 +2582,81 @@ export function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.data]);
+
+  // Supabase: remote catalogue (falls back to bundled verified seed) and
+  // auth session -> pull wallet into the local cache namespace.
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    void fetchRemoteCatalogue().then(({ offers, cards }) => {
+      if (cancelled) return;
+      if (offers.length > 0) setRemoteOffers(offers);
+      if (cards.length > 0) setRemoteCards(cards);
+    }).catch(() => { /* bundled seed remains; label stays honest */ });
+    return () => { cancelled = true; };
+  }, []);
+
+  const handleCloudUser = async (user: CloudUser | null) => {
+    if (!user) {
+      cloudRef.current = { user: null, role: "user" };
+      setCloudUser(null); setCloudRole("user"); syncedUid.current = "";
+      return;
+    }
+    setCloudUser(user);
+    if (syncedUid.current === user.id) { cloudRef.current.user = user; return; }
+    syncedUid.current = user.id;
+    setCloudSyncing(true);
+    try {
+      api.useCloudNamespace(user.id);
+      setSession(api.session());
+      const localBefore = await api.getState();
+      await flushOutbox(user, cloudRef.current.role).catch(() => undefined);
+      const cloud = await pullCloudWallet(user);
+      const role = cloud.profile?.role ?? "user";
+      cloudRef.current = { user, role };
+      setCloudRole(role);
+      // Merge: remote wins, except local records edited more recently
+      // (offline edits) and local-only kinds, which are preserved.
+      const byId = new Map(cloud.records.map((r) => [r.id, r]));
+      for (const local of localBefore.records) {
+        const remote = byId.get(local.id);
+        if (!remote || local.updatedAt > remote.updatedAt) byId.set(local.id, local);
+      }
+      const records = [...byId.values()];
+      if (!records.some((r) => r.kind === "profile")) {
+        records.push({ id: "profile-main", kind: "profile", data: { name: cloud.profile?.displayName || "Me", color: "#4338ca" }, deletedAt: null, updatedAt: new Date().toISOString() });
+      }
+      const mergedSettings: D = {
+        ...DEFAULT_SETTINGS, ...cloud.settings,
+        onboarded: true, sampleData: false,
+        activeProfileId: cloud.settings.activeProfileId || "profile-main",
+        appLock: localBefore.settings?.appLock ?? DEFAULT_SETTINGS.appLock,
+        adminHash: localBefore.settings?.adminHash ?? "",
+        user: {
+          name: cloud.profile?.displayName || cloud.settings.user?.name || "",
+          email: user.email ?? "", phone: cloud.settings.user?.phone ?? "",
+        },
+      };
+      await api.replaceState({ records, settings: mergedSettings });
+      invalidate();
+      const dismissed = localStorage.getItem(`my-card-offers:migration-dismissed:${user.id}`);
+      const localWallets = dismissed ? [] : api.localNamespacesWithData();
+      setMigration(localWallets.length ? localWallets : null);
+      toast(role === "admin" ? "Signed in as admin — wallet synced" : "Signed in — wallet synced");
+    } catch (err) {
+      syncedUid.current = "";
+      toast(`Cloud sync failed: ${err instanceof Error ? err.message : "network error"}. Your on-device wallet still works.`);
+    } finally {
+      setCloudSyncing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    void cloudSession().then((sess) => { if (sess?.user) void handleCloudUser(sess.user); });
+    return onCloudAuthChange((user) => { void handleCloudUser(user); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const on = () => setOnline(true);
@@ -2530,17 +2707,29 @@ export function App() {
   }, [reminders, settings.onboarded, locked, settings.reminders.browserPush]);
 
   (window as any).__mcoLogout = async () => {
+    if (cloudRef.current.user) await cloudSignOut().catch(() => undefined);
+    cloudRef.current = { user: null, role: "user" };
+    setCloudUser(null); setCloudRole("user"); syncedUid.current = ""; setMigration(null);
     await api.logout();
     setSession(api.session());
     setLocked(false);
     invalidate();
   };
   (window as any).__mcoDeleteAccount = async () => {
+    const cloud = cloudRef.current.user;
+    if (cloud) {
+      await clearCloudWallet(cloud);
+      await cloudSignOut().catch(() => undefined);
+      cloudRef.current = { user: null, role: "user" };
+      setCloudUser(null); setCloudRole("user"); syncedUid.current = "";
+    }
     await api.deleteAccount();
     setSession(api.session());
     setLocked(false);
     invalidate();
-    toast("Account and its data deleted from this device");
+    toast(cloud
+      ? "Cloud wallet rows and this device's data deleted. The auth account itself is removed in the Supabase dashboard."
+      : "Account and its data deleted from this device");
   };
 
   const themeAttr = settings.theme === "dark" ? "dark" : settings.theme === "light" ? "light" : undefined;
@@ -2584,7 +2773,7 @@ export function App() {
         </div>
       )}
 
-      {!settings.onboarded || !session.loggedIn ? (
+      {(!settings.onboarded || !session.loggedIn) && !cloudUser ? (
         <main className="mx-auto max-w-3xl px-4 pb-10">
           <Onboarding returning={!session.loggedIn}
             onStart={(name) => {
@@ -2605,8 +2794,26 @@ export function App() {
               await api.continueAsGuest(); setSession(api.session());
               await api.seedDemo(); toast("Demo wallet loaded");
             })}
-            onAuth={async (mode, email, password, name) => {
+            onGoogle={async () => {
+              try { await cloudSignInGoogle(); return null; }
+              catch (err) { return err instanceof Error ? err.message : "Google sign-in failed."; }
+            }}
+            onAuth={async (mode, email, password, name, localOnly) => {
               try {
+                if (isSupabaseConfigured && !localOnly) {
+                  if (mode === "register") {
+                    const { user, needsEmailConfirm } = await cloudSignUp(email, password, name);
+                    if (needsEmailConfirm) {
+                      toast("Account created — confirm your email, then log in");
+                      return "Check your inbox to confirm your email, then log in.";
+                    }
+                    if (user) await handleCloudUser(user);
+                  } else {
+                    const user = await cloudSignIn(email, password);
+                    await handleCloudUser(user);
+                  }
+                  return null;
+                }
                 const res = mode === "register"
                   ? await api.register({ email, password, name })
                   : await api.login({ email, password });
@@ -2669,14 +2876,63 @@ export function App() {
           </aside>
 
           <main className="min-w-0 flex-1 px-4 pb-32 pt-4 lg:pb-10">
+            {migration && cloudUser && (
+              <section className={`${cardCls} mb-5 p-5`} aria-label="Upload local wallet">
+                <h2 className="font-bold text-[var(--text)]">Upload your on-device wallet?</h2>
+                <p className="mt-1 text-sm text-[var(--dim)]">
+                  Found {migration.map((m) => `${m.count} items (${m.label})`).join(", ")}.
+                  Uploading copies them into your private Supabase account; the local copy stays as a backup.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {migration.map((m) => (
+                    <button key={m.userId} type="button" className={btnPrimary} onClick={() => mutate(async () => {
+                      const snap = api.localSnapshot(m.userId);
+                      const { pushed, failed } = await pushCloudWallet(cloudUser, cloudRole,
+                        snap.records.filter((r) => !r.deletedAt), snap.settings ?? settings);
+                      localStorage.setItem(`my-card-offers:migration-dismissed:${cloudUser.id}`, "1");
+                      setMigration(null);
+                      syncedUid.current = "";
+                      await handleCloudUser(cloudUser);
+                      toast(failed.length
+                        ? `Uploaded ${pushed} items; ${failed.length} failed: ${failed[0]}`
+                        : `Uploaded ${pushed} items to your account`);
+                    })}>Upload {m.label}</button>
+                  ))}
+                  <button type="button" className={btnGhost} onClick={() => {
+                    localStorage.setItem(`my-card-offers:migration-dismissed:${cloudUser.id}`, "1");
+                    setMigration(null);
+                  }}>Not now</button>
+                </div>
+              </section>
+            )}
+            {cloudUser && (
+              <p className="mb-4 text-xs font-semibold text-[var(--dim)]" role="status">
+                {cloudSyncing ? "Syncing with Supabase…" : `Synced with Supabase as ${cloudUser.email}${cloudRole === "admin" ? " (admin)" : ""}${pendingSyncCount(cloudUser.id) ? ` · ${pendingSyncCount(cloudUser.id)} change(s) queued` : ""}`}
+              </p>
+            )}
             {tab === "home" && <Dashboard ctx={ctx} openSearch={() => setSearchOpen(true)} openNotifications={() => setNotifOpen(true)} />}
             {tab === "cards" && <CardsScreen ctx={ctx} detailId={detailCardId} onDetailConsumed={() => setDetailCardId(null)} />}
             {tab === "offers" && <OffersScreen ctx={ctx} />}
             {tab === "wallet" && <WalletScreen ctx={ctx} />}
             {tab === "profile" && (
               <ProfileScreen ctx={ctx} allRecords={allRecords}
-                onImport={(records, importedSettings) => mutate(() => api.importState({ records, settings: importedSettings }))}
-                onClearAll={() => mutate(async () => { await api.clearAll(); setLocked(false); toast("All data deleted from this device"); })}
+                onImport={(records, importedSettings) => mutate(async () => {
+                  await api.importState({ records, settings: importedSettings });
+                  const { user, role } = cloudRef.current;
+                  if (user) {
+                    const { pushed, failed } = await pushCloudWallet(user, role,
+                      records.map((r) => ({ ...r, deletedAt: null })), importedSettings ?? settings);
+                    toast(failed.length
+                      ? `Imported locally; ${pushed} synced, ${failed.length} failed: ${failed[0]}`
+                      : `Imported and synced ${pushed} items to Supabase`);
+                  }
+                })}
+                onClearAll={() => mutate(async () => {
+                  const { user } = cloudRef.current;
+                  if (user) await clearCloudWallet(user);
+                  await api.clearAll(); setLocked(false);
+                  toast(user ? "All data deleted from Supabase and this device" : "All data deleted from this device");
+                })}
                 onLockNow={() => setLocked(true)} />
             )}
           </main>
@@ -2758,11 +3014,13 @@ export function App() {
 function AddCardForm({ ctx, onClose, onAdded }: {
   ctx: AppCtx; onClose: () => void; onAdded: (id: string) => void;
 }) {
-  const customCards: CatalogCard[] = ctx.catalogCards.map((r) => ({
+  const customCards: CatalogCard[] = [
+    ...ctx.remoteCatalogCards.filter((c) => !CARD_CATALOG.some((s) => s.id === c.id)),
+    ...ctx.catalogCards.map((r) => ({
     id: r.id, bank: r.data.bank, name: r.data.name, type: r.data.type,
     networks: r.data.networks ?? [r.data.network ?? "Visa"], tier: r.data.tier ?? "Custom",
     rewardType: r.data.rewardType ?? "Reward points", annualFee: null,
-  }));
+  }))];
   const [bank, setBank] = useState("HDFC Bank");
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<CatalogCard | null>(null);
@@ -2997,6 +3255,7 @@ function adminOfferToCatalogue(rec: Rec): CatalogueOffer {
 }
 
 function AdminPanel({ ctx }: { ctx: AppCtx }) {
+  const cloudAdmin = ctx.cloud?.role === "admin";
   const [unlocked, setUnlocked] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -3017,13 +3276,15 @@ function AdminPanel({ ctx }: { ctx: AppCtx }) {
     else setError("Wrong admin password.");
   };
 
-  if (!unlocked) {
+  if (!unlocked && !cloudAdmin) {
     return (
       <section className={`${cardCls} p-5`} aria-label="Admin panel">
         <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><Lock size={18} className="text-[var(--accent)]" /> Admin panel</h2>
         <p className="mt-1 text-sm text-[var(--dim)]">
-          {adminHash ? "Enter the admin password for this device." : "Set an admin password for this device to manage offers and reviews."}
-          {" "}Local-only protection — production needs real backend auth (Supabase admin role, see README).
+          {ctx.cloud
+            ? "Your Supabase account is not an admin, so catalogue publishing is locked. The local password below only manages offers on this device."
+            : adminHash ? "Enter the admin password for this device." : "Set an admin password for this device to manage offers and reviews."}
+          {" "}Publishing to all users needs the Supabase admin role (see README).
         </p>
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <Field label="Admin password">
@@ -3083,11 +3344,12 @@ function AdminPanel({ ctx }: { ctx: AppCtx }) {
     <section className={`${cardCls} p-5`} aria-label="Admin panel">
       <div className="flex items-center justify-between">
         <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><ShieldCheck size={18} className="text-[var(--accent)]" /> Admin panel</h2>
-        <button type="button" className={btnGhost} onClick={() => setUnlocked(false)}>Lock admin</button>
+        {!cloudAdmin && <button type="button" className={btnGhost} onClick={() => setUnlocked(false)}>Lock admin</button>}
       </div>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        Local admin for this device. Offers you add appear in Verified offers (labelled Unverified until you mark them verified).
-        Production: Supabase tables + admin role (see supabase/schema.sql).
+        {cloudAdmin
+          ? "Supabase admin: offers and catalog cards you save publish to all users; reports/suggestions from signed-in users land in the review queue."
+          : "Local admin for this device. Offers you add appear in Verified offers (labelled Unverified until you mark them verified)." }
       </p>
 
       <h3 className="mt-5 font-bold text-[var(--text)]">Review queue ({pendingReports.length + pendingSuggestions.length})</h3>

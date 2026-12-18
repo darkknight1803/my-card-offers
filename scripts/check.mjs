@@ -24,6 +24,9 @@ transpile("src/services/api.ts", "api.mjs", (src) => src
   .replace("../data/sampleData", "./sampleData.mjs")
   .replace("../lib/logic", "./logic.mjs"));
 transpile("src/lib/logic.ts", "logic.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs"));
+transpile("src/services/supabaseMapping.ts", "supabaseMapping.mjs", (src) => src
+  .replace("../data/catalogue", "./catalogue.mjs")
+  .replace("../data/cardCatalog", "./cardCatalog.mjs"));
 
 const cat = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
 const logic = await import(pathToFileURL(join(tmp, "logic.mjs")).href);
@@ -175,6 +178,64 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("account A data intact after B import", state.records.length === 2);
   const usersRaw = [...store.values()].join(" ");
   check("no plaintext passwords stored", !usersRaw.includes("password-a1") && !usersRaw.includes("password-b1"));
+}
+
+// --- Supabase mapping (pure): ids, rows, round-trips, secret stripping ---
+{
+  const map = await import(pathToFileURL(join(tmp, "supabaseMapping.mjs")).href);
+  const uid = "11111111-2222-4333-8444-555555555555";
+  check("deterministicUuid stable", map.deterministicUuid("card-abc") === map.deterministicUuid("card-abc"));
+  check("deterministicUuid passes uuid through", map.deterministicUuid(uid) === uid);
+  check("deterministicUuid differs per id", map.deterministicUuid("card-abc") !== map.deterministicUuid("card-xyz"));
+
+  const cardRec = { id: "card-1", kind: "card", deletedAt: null, data: {
+    bank: "HDFC Bank", name: "Regalia Gold", network: "Visa", type: "Credit",
+    last4: "4821", expiry: "08/28", billingDay: 12, dueDay: 2, gradient: ["#111", "#222"],
+    profileId: "profile-main", benefits: [{ title: "Lounge" }],
+  } };
+  const cardRow = map.recordToRow(cardRec, uid);
+  check("card maps to user_cards with owner", cardRow.table === "user_cards" && cardRow.row.user_id === uid && cardRow.row.last4 === "4821");
+  const cardBack = map.rowToRecord("user_cards", { ...cardRow.row, created_at: "2026-12-18T00:00:00Z", updated_at: "2026-12-18T00:00:00Z" });
+  check("card round-trips gradient/profile/benefits",
+    cardBack.data.gradient[0] === "#111" && cardBack.data.profileId === "profile-main"
+    && cardBack.data.benefits[0].title === "Lounge" && cardBack.data.billingDay === 12);
+  let badCard = false;
+  try { map.recordToRow({ id: "c", kind: "card", data: { last4: "123456" } }, uid); } catch { badCard = true; }
+  check("card mapping rejects longer-than-last4", badCard);
+
+  const offerRec = { id: "offer-1", kind: "offer", deletedAt: null, data: {
+    merchant: "Faasos", title: "40% off", category: "Food", discountType: "percent",
+    discountValue: 40, code: "INFA40", minSpend: 159, maxBenefit: 110, bank: "RuPay",
+    cardIds: ["card-1"], catalogueId: "rupay-faasos-2027", favorite: true,
+    source: "Verified catalogue", sourceUrl: "https://www.rupay.co.in/domestic-offers/faasos-domestic",
+    lastVerified: "2026-12-18", expiry: "2027-07-31", notes: "terms here", upTo: true,
+  } };
+  const offerRow = map.recordToRow(offerRec, uid);
+  check("offer maps to saved_offers, card ref uuid-ised",
+    offerRow.table === "saved_offers" && offerRow.row.card_ids[0] === map.deterministicUuid("card-1")
+    && offerRow.row.favourite === true && offerRow.row.offer_id === "rupay-faasos-2027");
+  const offerBack = map.rowToRecord("saved_offers", { ...offerRow.row, created_at: "2026-12-18T00:00:00Z", updated_at: "2026-12-18T00:00:00Z" });
+  check("offer round-trips favourite/notes/upTo",
+    offerBack.data.favorite === true && offerBack.data.notes === "terms here" && offerBack.data.upTo === true);
+
+  const giftRow = map.recordToRow({ id: "w1", kind: "wallet", deletedAt: null, data: { kind2: "gift", brand: "Amazon", balance: 250, initialBalance: 500, code: "X", expiry: "2027-01-01", status: "partial" } }, uid);
+  const couponRow = map.recordToRow({ id: "w2", kind: "wallet", deletedAt: null, data: { kind2: "coupon", brand: "Swiggy", balance: 100, code: "Y", status: "active" } }, uid);
+  check("wallet splits gift_cards vs coupons", giftRow.table === "gift_cards" && couponRow.table === "coupons" && couponRow.row.value === 100);
+
+  const adminRow = map.adminOfferToRow({ id: "admin-offer-1", data: {
+    merchant: "Zepto", title: "10% off", issuer: "Kotak Mahindra Bank", sourceUrl: "https://www.kotak.bank.in/en/offers/offers-app.html",
+    discountType: "percent", discountValue: 10, verified: true, lastVerified: "2026-12-18", validTill: "2027-03-31",
+  } });
+  const adminBack = map.offerRowToCatalogue(adminRow);
+  check("admin offer row round-trips to catalogue shape",
+    adminBack.merchant === "Zepto" && adminBack.verified === true && adminBack.validTill === "2027-03-31");
+  let noSource = false;
+  try { map.adminOfferToRow({ id: "x", data: { merchant: "M", title: "T", sourceUrl: "http://insecure.example" } }); } catch { noSource = true; }
+  check("admin offer without https source rejected", noSource);
+
+  const stripped = map.stripLocalSecrets({ adminHash: "secret", appLock: { enabled: true, pinHash: "secret" }, theme: "dark" });
+  check("settings sync strips PIN/admin hashes", !("adminHash" in stripped) && stripped.appLock.pinHash === "" && stripped.theme === "dark");
+  check("local-only kinds have no wallet table", map.recordToRow({ id: "p1", kind: "profile", data: {} }, uid) === null);
 }
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
