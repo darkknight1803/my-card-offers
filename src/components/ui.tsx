@@ -100,7 +100,7 @@ export function SegTabs<T extends string>({ options, value, onChange, label }: {
 export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
   const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
   return (
-    <span aria-hidden className="font-display flex shrink-0 items-center justify-center rounded-xl font-semibold text-[#f7f3e9] ring-1 ring-inset ring-[rgba(212,175,55,.45)]"
+    <span aria-hidden className="font-display flex shrink-0 items-center justify-center rounded-xl font-semibold text-[#f7f3e9] ring-1 ring-inset ring-[var(--border-strong)]"
       style={{ width: size, height: size, background: `linear-gradient(135deg, ${hashColor(name)}, ${hashColor(name + "x")})`, fontSize: size * 0.36 }}>
       {initials}
     </span>

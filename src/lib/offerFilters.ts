@@ -3,7 +3,7 @@
 // catalogueMatchesCard actually establishes (bank + network + card type +
 // card-name keywords). Pure + unit-checked in scripts/check.mjs.
 import {
-  catalogueMatchesCard, isCatalogueLive, offerVerificationStatus,
+  catalogueMatchesCard, isCatalogueLive, offerCardTypes, offerVerificationStatus,
   type CatalogueOffer,
 } from "../data/catalogue";
 import { daysLeft } from "./logic";
@@ -19,6 +19,8 @@ export interface OfferFilterState {
   verification?: string;  // "all" | verified | unverified | expired | under-review | source-changed
   expiry?: string;        // "all" | "7" | "30" | "none" (no end date stated)
   matchesOnly?: boolean;
+  cardType?: string;      // "all" | "Credit" | "Debit" (from verified eligibility wording)
+  verifiedOnly?: boolean;
   showExpired?: boolean;
 }
 
@@ -88,6 +90,9 @@ export function filterCatalogueOffers(
         if (left < 0 || left > within) return false;
       }
     }
+    if (f.cardType && f.cardType !== "all"
+      && !offerCardTypes(o).includes(f.cardType as "Credit" | "Debit")) return false;
+    if (f.verifiedOnly && offerVerificationStatus(o, today) !== "verified") return false;
     if (f.matchesOnly) {
       const active = cards.filter((c) => !c.data.archived && !c.data.inactive);
       if (!active.some((c) => catalogueMatchesCard(o, c.data))) return false;

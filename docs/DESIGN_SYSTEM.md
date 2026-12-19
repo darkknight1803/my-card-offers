@@ -89,3 +89,11 @@ verified/discount moments. Cinematic hero/landing retained.
   semantic ≥6.1:1, black-on-foil 8.9:1 — AA everywhere, AAA body text.
 - Print stylesheet for offer detail/summaries; focus-visible consistent;
   reduced-motion unchanged.
+
+## Black & White premium layer (2026-12-19)
+Dominant palette is now deep matte black + white/warm-white + charcoal
+greys; champagne gold is a sparing accent only (verified, discount,
+active indicator, focus). Primary actions are monochrome. See
+docs/REDESIGN_BLACK_WHITE.md for tokens, contrast evidence, homepage
+structure, navigation and rollback plan. Permanent rule: never add
+clutter to fill space; usability over animation; functionality preserved.

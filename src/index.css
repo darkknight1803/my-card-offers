@@ -1153,3 +1153,142 @@ kbd { font-family: inherit; }
   .panel, .ref-panel { border: 1px solid #ccc !important; break-inside: avoid; }
   a { color: #000 !important; text-decoration: underline; }
 }
+
+/* ==========================================================================
+   Premium Black & White redesign (2026-12-19, Krish: "dark black and
+   white combination"). Dominant palette: deep matte black + white /
+   warm-white + charcoal greys. Champagne gold is ONLY a sparing accent:
+   primary verified/discount moments, active indicator, focus ring.
+   No gold floods, no glow fields, no gradient on every component.
+   ========================================================================== */
+:root {
+  --bw-black: #080909; --bw-charcoal: #101110; --bw-charcoal-2: #181917;
+  --bw-line: #24231f; --bw-white: #fafaf8; --bw-warm: #f5eedc;
+  --bw-grey: #a8a49a; --gold: #d4af37; --gold-soft: #e6cc82;
+  --radius-sm: 10px; --radius-md: 14px; --radius-lg: 18px; --radius-xl: 22px;
+}
+/* Light: white + black combination */
+:root, [data-theme="light"] {
+  --bg: #f6f6f4; --surface: #ffffff; --surface2: #efefec; --surface-3: #e6e6e1;
+  --text: #0b0b0a; --dim: #55534d; --border: #e2e2dc; --border-strong: #c9c9c1;
+  --accent: #7a5e14; --accent2: #6e5510; --on-accent: #ffffff;
+  --good: #1e6b3c; --warn: #8a5700; --bad: #a83226;
+  --hero: linear-gradient(165deg, #141414 0%, #080909 60%, #000 100%);
+  --shadow-card: 0 1px 2px rgba(11,11,10,.05), 0 14px 34px -28px rgba(11,11,10,.35);
+  --focus-ring: 0 0 0 3px rgba(212,175,55,.32);
+}
+/* Dark: matte black + white combination */
+[data-theme="dark"] {
+  --bg: #080909; --surface: #101110; --surface2: #181917; --surface-3: #20201e;
+  --text: #fafaf8; --dim: #a8a49a; --border: #262622; --border-strong: #3a3a35;
+  --accent: #e6cc82; --accent2: #f5eedc; --on-accent: #080909;
+  --good: #7fc79a; --warn: #d9a441; --bad: #e08a7a;
+  --hero: linear-gradient(165deg, #141414 0%, #080909 60%, #000 100%);
+  --shadow-card: 0 1px 0 rgba(250,250,248,.04) inset, 0 18px 40px -30px rgba(0,0,0,.95);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-force-light]):not([data-theme="light"]) {
+    --bg: #080909; --surface: #101110; --surface2: #181917; --surface-3: #20201e;
+    --text: #fafaf8; --dim: #a8a49a; --border: #262622; --border-strong: #3a3a35;
+    --accent: #e6cc82; --accent2: #f5eedc; --on-accent: #080909;
+    --good: #7fc79a; --warn: #d9a441; --bad: #e08a7a;
+  }
+}
+body { background: var(--bg); color: var(--text); }
+body:has([data-theme="dark"]) { background: #080909; }
+
+/* Monochrome primary action: white-on-black (dark) / black-on-white (light).
+   Gold stays for verified + discount + active accents only. */
+.btn-primary, .btn-glow {
+  background: var(--text) !important; color: var(--bg) !important;
+  box-shadow: 0 1px 2px rgba(0,0,0,.3);
+}
+.btn-glow::after { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover, .btn-glow:hover { filter: none; opacity: .88; box-shadow: 0 6px 18px -10px rgba(0,0,0,.7); }
+}
+.btn-secondary { background: var(--surface); border-color: var(--border-strong); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .btn-secondary:hover { border-color: var(--text); background: var(--surface2); } }
+::selection { background: var(--text); color: var(--bg); }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* Kill ambient gold fields / glows; keep one fine gold hairline language */
+.app-shell::before {
+  background: radial-gradient(60rem 26rem at 50% -20%, rgba(250,250,248,.05), transparent 62%);
+  opacity: 1;
+}
+[data-theme="light"] .app-shell::before { background: radial-gradient(60rem 26rem at 50% -20%, rgba(11,11,10,.05), transparent 62%); }
+.app-shell::after { opacity: .012; }
+.hero-glow { display: none; }
+.ref-hero::before { opacity: .28; }
+.ref-waves { opacity: .30; }
+.ref-panel, .panel, .glass-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-xl); box-shadow: var(--shadow-card);
+}
+.ref-medallion { color: var(--text); background: var(--surface2); box-shadow: inset 0 0 0 1px var(--border); }
+.ref-nav-active {
+  background: var(--surface2) !important; color: var(--text) !important;
+  box-shadow: inset 2px 0 0 var(--gold);
+}
+[data-theme="light"] .ref-nav-active { background: var(--surface2) !important; color: var(--text) !important; }
+.ref-gold-card { background: var(--text); color: var(--bg); box-shadow: var(--shadow-card); }
+.ref-expiring { background: var(--surface); border: 1px solid var(--border); box-shadow: none; }
+.glass-nav { background: color-mix(in srgb, var(--surface) 96%, transparent); border-color: var(--border); box-shadow: 0 18px 44px -24px rgba(0,0,0,.8); }
+[data-theme="dark"] .glass-nav { background: rgba(16,17,16,.96); border-color: var(--border); }
+.sticky-appbar { background: color-mix(in srgb, var(--bg) 90%, transparent); border-bottom: 1px solid var(--border); }
+.palette-panel { border-color: var(--border-strong); box-shadow: var(--shadow-lg); }
+.palette-item[aria-selected="true"] { background: var(--surface2); box-shadow: inset 2px 0 0 var(--gold); }
+.winner-panel::before { background: linear-gradient(105deg, transparent 35%, rgba(250,250,248,.10) 50%, transparent 65%); }
+.journey-bar { background: var(--text); }
+.brand-sticker { border-color: var(--border); box-shadow: inset 0 1px 0 rgba(255,255,255,.16); }
+.brand-offer-card { background: var(--surface); border-color: var(--border); color: var(--text); }
+.brand-hero { border-color: var(--border); background: var(--surface); }
+.brand-discount-badge { background: var(--gold-foil); color: #14120c; } /* sparing gold moment */
+.ref-verified { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); box-shadow: none; }
+.intro-overlay { background: #080909; }
+.intro-logo { background: #fafaf8; color: #080909; box-shadow: none; }
+.intro-tag { color: #a8a49a; }
+.intro-hairline { background: linear-gradient(90deg, transparent, var(--gold), transparent); }
+.scroll-progress { background: var(--text); height: 2px; }
+.lp-horizon { border-top-color: rgba(212,175,55,.55); box-shadow: 0 -14px 36px -14px rgba(212,175,55,.35); }
+.lp-final-glow { background: radial-gradient(50% 100% at 50% 100%, rgba(250,250,248,.14), transparent 70%); }
+.lp-spine-dot { border-color: var(--text); box-shadow: none; }
+.empty-rings::before { border-color: var(--border-strong); }
+.empty-rings::after { border-color: var(--border); }
+.section-rule::after { background: linear-gradient(90deg, var(--border-strong), transparent); opacity: 1; }
+.marquee-item::after { color: var(--gold); }
+.gold-text { color: var(--accent); } /* solid, no foil flood */
+.bento-hero { background: #0d0d0d !important; border-color: var(--border-strong) !important; color: #fafaf8; }
+.bento-hero .bento-num { color: #fafaf8 !important; background: none; -webkit-text-fill-color: #fafaf8; }
+.bento-hero .eyebrow { color: #a8a49a !important; }
+.bento-hero .bento-icon { color: #fafaf8 !important; box-shadow: inset 0 0 0 1px #3a3a35; }
+
+/* Touch targets + safe areas + responsive guards (320–1440) */
+@layer base {
+  button, [role="button"], select, summary { min-height: 44px; }
+  button, [role="button"] { min-width: 44px; }
+  .chip, .badge { min-height: 28px; min-width: 0; }
+  button.chip { min-height: 44px; }
+}
+html, body { overflow-x: clip; max-width: 100%; }
+*, *::before, *::after { box-sizing: border-box; }
+main, section, article, aside, header, nav { min-width: 0; }
+h1, h2, h3, p, span, a, button { overflow-wrap: break-word; }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+.safe-top { padding-top: env(safe-area-inset-top); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+@media (max-width: 1023px) {
+  .sticky-appbar { padding-top: calc(.625rem + env(safe-area-inset-top)); }
+}
+@media (max-width: 374px) {
+  .page-title { font-size: 25px; }
+  .panel-pad { padding: 14px; }
+  .btn { padding: 0 16px; }
+}
+@media (min-width: 1440px) {
+  .app-shell main { max-width: 1400px; margin-inline: auto; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .winner-panel::before, .hero-sweep, .marquee-track { animation: none !important; }
+}
