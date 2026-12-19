@@ -261,14 +261,19 @@ export function extractedToCatalogue(
     issuer: o.bank ?? "Issuer not specified",
     matchBanks: bankKeywords(o.bank),
     matchNetworks: o.network ? [o.network] : [],
-    // Type wording first and alone when it restricts type: extracted
-    // eligible text may mention the excluded type ("debit excluded"),
-    // which the catalogue type parser could read as a main subject.
-    eligibleCards: (o.cardType === "credit" || o.cardType === "debit")
-      ? typeWords
-      : [o.eligibleCards ?? "", typeWords].filter(Boolean).join(" "),
+    // Explicit eligible cards are PRESERVED (named variants must not
+    // widen to every card of that bank/type), with the strict type
+    // wording appended when it restricts type. Only when no eligible
+    // text was extracted does the type wording stand alone.
+    eligibleCards: o.eligibleCards
+      ? [o.eligibleCards, (o.cardType === "credit" || o.cardType === "debit")
+          && !/\bonly\b|excluded/i.test(o.eligibleCards) ? typeWords : ""]
+          .filter(Boolean).join(". ")
+      : typeWords,
     discountType, discountValue, upTo: o.upTo,
     minSpend: o.minSpend, maxBenefit: o.maxDiscount,
+    // Explicit maximum qualifying spend, enforced by offerBenefit.
+    maxSpend: o.maxSpend,
     code: o.promoCode ?? "",
     validFrom: o.startDate, validTill: o.endDate,
     emiOnly: !!o.emiEligible,

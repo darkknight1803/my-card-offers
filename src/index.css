@@ -4042,7 +4042,7 @@ main header:has(> .page-title) > p { width: 100%; min-width: 0; }
   --bg: #f3f5ff; --surface: #ffffff; --surface2: #e9edff; --surface-3: #dbe2ff;
   --text: #131a3a; --dim: #535d85; --border: #d9dff5; --border-strong: #aeb9e8;
   --accent: #4338ca; --accent2: #7c3aed; --on-accent: #ffffff;
-  --good: #00755c; --warn: #8f5a00; --bad: #c93a2e;
+  --good: #00755c; --warn: #8f5a00; --bad: #9e241b;
   --hero: linear-gradient(135deg, #2b2380 0%, #4338ca 48%, #7c3aed 100%);
   --shadow-card: 0 1px 2px rgba(19,26,58,.05), 0 16px 36px -24px rgba(67,56,202,.35);
   --shadow-md: 0 2px 4px rgba(19,26,58,.06), 0 18px 40px -24px rgba(67,56,202,.40);
@@ -4407,3 +4407,215 @@ input[type="checkbox"], input[type="radio"], .lp-range { accent-color: var(--m-i
 @media (prefers-reduced-motion: reduce) {
   .master-ai-fab { transition: none; }
 }
+
+/* ==========================================================================
+   FINAL CONTRAST LAYER (2026-12-19) — indigo/violet/mint/coral on
+   periwinkle (light) / navy (dark).
+   Root cause of white-on-white + dark-on-dark: components hardcode the
+   light palette (bg-white, text-[#131A3A], text-[#5B6285], bg-[#F3F5FF],
+   border-[#E1E5FF]…) and ui.tsx bakes some in with Tailwind `!important`,
+   while unlayered heading guards forced var(--text) — periwinkle headings
+   on white panels in dark, navy headings on indigo gradient headers in
+   light, navy labels on navy in dark. This layer maps every hardcoded-ish
+   surface/heading/label/tab/featured/expiry class onto theme tokens in
+   BOTH themes. Explicit gradient/dark panels keep white type.
+   ========================================================================== */
+:root { --dim-strong: #3d4670; --bw-dim-strong: var(--dim-strong); }
+[data-theme="dark"] { --dim-strong: #c3cbf2; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --dim-strong: #c3cbf2; }
+}
+
+/* --- hardcoded light-palette utilities -> theme tokens ----------------- */
+.text-\[\#131A3A\] { color: var(--text) !important; }
+.text-\[\#5B6285\] { color: var(--dim) !important; }
+.text-\[\#4338CA\] { color: var(--accent) !important; }
+.text-\[\#007A5E\] { color: var(--good) !important; }
+.text-\[\#C93A2E\] { color: var(--bad) !important; }
+.text-\[\#9A6200\] { color: var(--warn) !important; }
+.bg-white, .bg-\[\#FFFFFF\] { background-color: var(--surface) !important; }
+.bg-\[\#F3F5FF\] { background-color: var(--surface2) !important; }
+.bg-\[\#E1E5FF\], .bg-\[\#C7CDF5\] { background-color: var(--border-strong) !important; }
+.border-\[\#E1E5FF\] { border-color: var(--border) !important; }
+.border-\[\#C7CDF5\] { border-color: var(--border-strong) !important; }
+.divide-\[\#E1E5FF\] > :not([hidden]) ~ :not([hidden]) { border-color: var(--border) !important; }
+.ring-\[\#C7CDF5\] { --tw-ring-color: var(--border-strong) !important; }
+.ring-\[\#E1E5FF\] { --tw-ring-color: var(--border) !important; }
+.placeholder\:text-\[\#8B93C9\]::placeholder { color: var(--dim) !important; opacity: .85; }
+/* Active indigo fills stay indigo with white type in both themes. */
+.bg-\[\#4338CA\] { background-color: var(--m-indigo) !important; color: #fff !important; }
+.bg-\[\#FFB020\] { background-color: var(--m-amber) !important; color: #131a3a !important; }
+.bg-\[\#00B894\] { background-color: var(--m-mint) !important; color: #131a3a !important; }
+.bg-\[\#FF6B5E\] { background-color: var(--m-coral) !important; color: #131a3a !important; }
+
+/* --- shared ui.tsx surfaces (baked-in light hex + !important) ----------- */
+.panel, .glass-card, .ref-panel, .brand-offer-card, .brand-hero, .sheet-panel {
+  background: var(--surface) !important; color: var(--text) !important;
+  border-color: var(--border) !important;
+}
+.btn-secondary {
+  background: var(--surface) !important; color: var(--accent) !important;
+  border: 1px solid var(--border-strong) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn-secondary:hover { background: var(--surface2) !important; color: var(--accent) !important; }
+}
+.field, input.field, select.field, textarea.field {
+  background: var(--surface) !important; color: var(--text) !important;
+  border-color: var(--border-strong) !important;
+}
+.field::placeholder { color: var(--dim) !important; opacity: .85; }
+.field option { background: var(--surface); color: var(--text); }
+.chip, .badge {
+  background: var(--surface2) !important; color: var(--accent) !important;
+  border-color: var(--border) !important;
+}
+.field-label, label > .field-label { color: var(--text) !important; }
+.eyebrow { color: var(--accent) !important; }
+
+/* --- headings/labels: theme ink, except explicit gradient/dark panels -- */
+main h1, main h2, main h3, main h4,
+.page-title, .section-title, .sheet-title, .lp-root h1, .lp-root h2, .lp-root h3 {
+  color: var(--text) !important; -webkit-text-fill-color: currentColor;
+}
+main label, .lp-root label { color: var(--text); }
+.on-gradient, .hero-panel, .dashboard-hero, .bento-hero, .master-final,
+.sidebar, .intro-overlay, .offer-ticket--featured .ticket-band {
+  color: #fff !important;
+}
+.on-gradient h1, .on-gradient h2, .on-gradient h3, .on-gradient .page-title,
+.on-gradient p, .on-gradient label,
+.hero-panel h1, .hero-panel h2, .hero-panel h3,
+.dashboard-hero h1, .dashboard-hero h2, .dashboard-hero-heading,
+.bento-hero h1, .bento-hero h2, .bento-hero .bento-num,
+.master-final h1, .master-final h2, .master-final p,
+.sidebar h1, .sidebar h2, .sidebar h3,
+.intro-overlay h1, .intro-overlay p,
+.offer-ticket--featured .ticket-band .ticket-merchant,
+.offer-ticket--featured .ticket-band .ticket-band-sub {
+  color: #fff !important; -webkit-text-fill-color: #fff;
+}
+.on-gradient .eyebrow, .hero-panel .eyebrow, .dashboard-hero .eyebrow,
+.bento-hero .eyebrow { color: #7df0d4 !important; }
+.on-gradient .btn-secondary, .dashboard-hero .btn-secondary, .hero-panel .btn-secondary {
+  background: rgba(255,255,255,.16) !important; color: #fff !important;
+  border-color: rgba(255,255,255,.45) !important;
+}
+.on-gradient .btn-primary { background: #fff !important; color: var(--m-indigo) !important; }
+.gold-text { -webkit-text-fill-color: transparent; } /* gradient text stays gradient */
+/* Card art keeps its own ink (designs are dark or light by design). */
+.card-visual h1, .card-visual h2, .card-visual h3 { color: inherit !important; -webkit-text-fill-color: currentColor; }
+
+/* --- tabs / chips / segmented controls: active state always visible ---- */
+.tab, .seg-tab { color: var(--dim) !important; background: transparent; }
+.tab[aria-selected="true"], .tab.is-active,
+.seg-tab[aria-selected="true"], .seg-tab.is-active,
+.chip[aria-pressed="true"], button[aria-pressed="true"].chip,
+.lp-root button[aria-pressed="true"] {
+  background: var(--m-grad) !important; color: #fff !important;
+  border-color: transparent !important;
+  box-shadow: 0 8px 20px -10px rgba(67,56,202,.8);
+}
+.seg-tabs { background: var(--surface) !important; border: 1px solid var(--border); }
+.seg-indicator { background: var(--m-grad) !important; transition-duration: 140ms !important; }
+.wallet-tabs .seg-indicator, .cards-view-tabs .seg-indicator { transition-duration: 140ms !important; }
+
+/* --- featured ticket + expiry countdown -------------------------------- */
+.offer-ticket { background: var(--surface) !important; color: var(--text) !important; border-color: var(--border) !important; }
+.ticket-band { color: var(--text); }
+.ticket-merchant, .ticket-title, .ticket-meta-value { color: var(--text) !important; }
+.ticket-band-sub, .ticket-meta-label, .ticket-code-label, .ticket-foot { color: var(--dim) !important; }
+.ticket-meta, .ticket-stub { background: var(--surface2) !important; }
+.ticket-code { background: var(--surface) !important; color: var(--text) !important; border-color: var(--border-strong) !important; }
+.ticket-code-value { color: var(--accent) !important; }
+.ticket-code--none .ticket-code-value { color: var(--dim) !important; }
+.ticket-discount { color: var(--accent) !important; }
+.offer-ticket--featured .ticket-discount {
+  background: var(--m-grad); -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: var(--accent) !important;
+}
+.ticket-countdown {
+  background: var(--surface2) !important; color: var(--text) !important;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.ticket-countdown[class*="bg-red"] { background: rgba(255,107,94,.18) !important; color: var(--bad) !important; box-shadow: inset 0 0 0 1px var(--bad); }
+.ticket-countdown[class*="bg-amber"] { background: rgba(255,176,32,.20) !important; color: var(--warn) !important; box-shadow: inset 0 0 0 1px var(--warn); }
+.ticket-countdown[class*="bg-[var(--good)]"] { background: rgba(0,184,148,.16) !important; color: var(--good) !important; box-shadow: inset 0 0 0 1px var(--good); }
+/* Featured band expiry pill (amber) + verified stamp stay legible. */
+.offer-ticket--featured .ticket-countdown {
+  background: var(--m-amber) !important; color: #131a3a !important; box-shadow: none;
+  white-space: normal; overflow-wrap: break-word; text-align: center;
+}
+.ticket-stamp { color: var(--good) !important; border-color: var(--good) !important; background: rgba(0,184,148,.14) !important; }
+.expiry-row, .ref-expiring { background: var(--surface) !important; color: var(--text) !important; border-color: var(--border) !important; }
+
+/* --- sidebar: tagline wraps normally, active is instant, footer safe --- */
+.sidebar-brand-name { color: #fff !important; overflow-wrap: normal; word-break: normal; }
+.sidebar-brand-tagline {
+  color: rgba(243,245,255,.85) !important;
+  overflow-wrap: normal; word-break: normal; hyphens: none; text-wrap: balance;
+}
+.sidebar nav button { transition: background-color 120ms ease, color 120ms ease !important; }
+.sidebar .ref-nav-active { animation: none !important; background: #fff !important; color: var(--m-indigo) !important; }
+.sidebar .ref-nav-active .sidebar-nav-label { color: var(--m-indigo) !important; }
+.sidebar-nav-label { overflow-wrap: break-word; word-break: normal; }
+.sidebar-saver { flex: none; margin-top: auto; }
+.sidebar-saver-title, .sidebar-saver-sub { color: #fff !important; overflow-wrap: break-word; }
+aside.sidebar { padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); scroll-padding-bottom: 1.5rem; }
+
+/* --- home summary tiles: caption wraps, value never clips -------------- */
+.summary-tile { min-width: 0; }
+.summary-tile-label, .summary-tile-sub { overflow-wrap: break-word; word-break: normal; hyphens: none; }
+.summary-tile .tabular-nums { white-space: nowrap; }
+
+/* --- horizontal rails: affordance + last item fully reachable ---------- */
+.rail-hint { letter-spacing: .02em; }
+.rail-fade {
+  scroll-padding-inline: 1rem 3.5rem;
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 2.25rem), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 2.25rem), transparent 100%);
+}
+@media (min-width: 1024px) {
+  .cards-carousel.rail-fade, .featured-offer-row.rail-fade {
+    -webkit-mask-image: none; mask-image: none;
+  }
+}
+.featured-offer-row, .cards-carousel { padding-bottom: .75rem; }
+.featured-offer-wrap { width: min(86vw, 340px); max-width: 86vw; }
+.featured-offer-wrap .featured-offer-card { width: 100%; max-width: 100%; flex: 1; }
+.featured-offer-wrap .offer-vote { flex: none; }
+.offer-vote button { min-height: 44px; }
+
+/* --- Cards: stacked wallet last/front card + faint controls ------------ */
+.stacked-wallet { max-width: min(100%, 28rem); margin-inline: auto; }
+.stacked-wallet-stage { padding-bottom: .5rem; }
+.stacked-wallet-card { width: min(100%, 420px); }
+.carousel-dot-mark { background: var(--border-strong); }
+button[aria-selected="true"] > .carousel-dot-mark { background: var(--m-grad); }
+.cards-screen .card-foot-row button, .cards-screen label { color: var(--text); }
+
+/* --- Landing: wordmark, chips, orphan strip ---------------------------- */
+.lp-wordmark { white-space: nowrap; }
+.lp-nav { color: var(--text) !important; }
+.lp-bento-strip .font-display { flex: none; }
+@media (max-width: 420px) {
+  .lp-nav { padding-left: .75rem; }
+  .lp-nav .btn-glow { padding-inline: .9rem; }
+}
+/* Gradient surfaces asserted (layered Tailwind gradient utilities lose to
+   unlayered .ticket-band/.chip backgrounds without these). */
+.on-gradient { background: var(--hero) !important; border: 1px solid rgba(255,255,255,.16); }
+.offer-ticket--featured .ticket-band {
+  background: linear-gradient(135deg, var(--ticket-brand, #4338ca), var(--ticket-brand-2, #7c3aed)) !important;
+}
+.chip[class*="linear-gradient"], .badge[class*="linear-gradient"] {
+  background: var(--m-grad) !important; color: #fff !important; border-color: transparent !important;
+}
+
+/* FRESH FINTECH INTEGRATION FIXES */
+.quick-add-fab { bottom: calc(6.25rem + env(safe-area-inset-bottom)); }
+.badge-bad, .ref-verified--bad { background: rgba(201,58,46,.12) !important; color: #9e241b !important; }
+[data-theme="dark"] .badge-bad { background: rgba(255,107,94,.18) !important; color: #ffb3ab !important; }
+.insights-table-wrap { overflow-x: auto; max-width: 100%; }
+.insights-table-wrap th:first-child, .insights-table-wrap td:first-child { position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.insights-table-wrap td, .insights-table-wrap th { overflow-wrap: break-word; }

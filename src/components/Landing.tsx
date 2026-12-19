@@ -17,7 +17,7 @@ import { BankLogo, BrandBadge, BrandSticker, NetworkLogo } from "./Brand";
 import { landingT } from "./landingStrings";
 import {
   bestCardDemo, landingBankChips, landingStats, offersForIssuer,
-  tickerOffers, landingOfferValue, landingOfferTermsLabel, type DemoCard,
+  tickerOffers, landingShowcase, landingOfferValue, landingOfferTermsLabel, type DemoCard,
 } from "../lib/landing";
 import { daysLeft } from "../lib/logic";
 
@@ -39,6 +39,16 @@ const fmtDate = (iso: string | null) => iso
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
 const offerValue = landingOfferValue;
+
+/** Same merchant+title never shows twice in one rail/grid. */
+function dedupeOffers<T extends { merchant: string; title: string }>(list: T[]): T[] {
+  const seen = new Set<string>();
+  return list.filter((o) => {
+    const key = `${o.merchant.toLowerCase()}|${o.title.toLowerCase()}`;
+    if (seen.has(key)) return false;
+    seen.add(key); return true;
+  });
+}
 
 function Reveal({ children, className = "" }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -65,11 +75,11 @@ function Reveal({ children, className = "" }: { children: ReactNode; className?:
 export default function Landing({ offers, language, onToggleLanguage, onAction, returning, userCards }: LandingProps) {
   const t = (k: string, vars?: Record<string, string | number>) => landingT(language, k, vars);
   const stats = useMemo(() => landingStats(offers), [offers]);
-  const ticker = useMemo(() => tickerOffers(offers), [offers]);
-  const chips = useMemo(() => landingBankChips(offers), [offers]);
+  const ticker = useMemo(() => dedupeOffers(tickerOffers(offers)), [offers]);
+  const chips = useMemo(() => [...new Set(landingBankChips(offers))], [offers]);
   const [bank, setBank] = useState<string>("");
   const activeBank = bank || chips[0] || "";
-  const heroTickets = useMemo(() => offersForIssuer(offers, activeBank), [offers, activeBank]);
+  const heroTickets = useMemo(() => dedupeOffers(offersForIssuer(offers, activeBank)), [offers, activeBank]);
   const [filter, setFilter] = useState("All");
   const [bestCat, setBestCat] = useState("Any");
   const [bestAmt, setBestAmt] = useState(5000);
@@ -88,7 +98,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
   }, [activeBank]);
 
   const live = useMemo(() => tickerOffers(offers, undefined, 100), [offers]);
-  const showcase = (filter === "All" ? live : live.filter((o) => o.category === filter)).slice(0, 4);
+  const showcase = landingShowcase(offers, filter, [...ticker.map((o) => o.id), ...heroTickets.map((o) => o.id)]).slice(0, 4);
   // Counts use the full live catalogue (same source as stats.liveOffers),
   // never the capped ticker list above.
   const allLive = useMemo(() => offers.filter((o) => isCatalogueLive(o)), [offers]);
@@ -114,9 +124,9 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
       {/* ---------------------------------------------------------- nav */}
       <header className="lp-header sticky top-3 z-40 mt-3">
         <nav aria-label="Landing" className="lp-nav glass-nav flex items-center gap-1 rounded-full border py-2 pl-4 pr-2 shadow-[var(--shadow-card)]">
-          <a href="#landing-top" className="font-display mr-auto flex items-center gap-2 text-base font-semibold text-[var(--text)]">
+          <a href="#landing-top" className="font-display mr-auto flex min-w-0 items-center gap-2 text-base font-semibold text-[var(--text)]">
             <span className="master-brand-mark flex p-1.5"><Wallet size={16} /></span>
-            <span className="hidden xs:inline sm:inline">My Card Offers</span>
+            <span className="lp-wordmark min-w-0 truncate">My Card Offers</span>
           </a>
           <a className="hidden min-h-11 items-center px-3 text-sm font-medium text-[var(--dim)] hover:text-[var(--text)] md:inline-flex" href="#lp-offers">{t("navOffers")}</a>
           <a className="hidden min-h-11 items-center px-3 text-sm font-medium text-[var(--dim)] hover:text-[var(--text)] md:inline-flex" href="#lp-best">{t("navBest")}</a>
@@ -252,7 +262,8 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
         <section aria-label={t("tickerTitle")}>
           {sectionTitle(t("verified"), t("tickerTitle"))}
           <p className="-mt-5 mb-6 text-[15px] text-[var(--dim)]">{t("tickerSub")}</p>
-          <div className="snap-row no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+          <p className="rail-hint mb-2 text-right text-xs font-semibold text-[var(--dim)]" aria-hidden>Swipe for more →</p>
+          <div className="snap-row rail-fade no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0">
             {ticker.map((o) => (
               <button key={o.id} type="button" onClick={() => onAction("offers")}
                 className="lp-ticket-card glass-card w-[240px] shrink-0 snap-start rounded-3xl border border-[var(--border)] p-4 text-left transition hover:border-[var(--border-strong)]/60">
@@ -321,7 +332,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                   <li key={o.id}>
                     <button type="button" onClick={() => onAction("offers")} className="brand-row flex w-full items-start gap-3 py-3.5 text-left">
                       <BrandBadge name={o.merchant} kind="merchant" showName={false} />
-                      <span className="min-w-0 flex-1">
+                      <span className="min-w-0 flex-1 truncate">
                         <span className="flex min-w-0 items-center gap-1.5 font-semibold text-[var(--text)]">
                           {o.merchant} <BadgeCheck size={14} className="shrink-0 text-[var(--accent)]" aria-label={t("verified")} />
                         </span>
@@ -359,7 +370,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
               <p className="font-display mt-3 text-[34px] font-semibold leading-none tabular-nums text-[var(--text)]">{codeCount}</p>
               <p className="mt-1.5 text-[13px] font-medium text-[var(--dim)]">{t("codesThatWork")}</p>
             </div>
-            <div className="glass-card col-span-2 rounded-3xl border border-[var(--border)] p-5 max-[380px]:col-span-1 lg:col-span-1">
+            <div className="glass-card lp-bento-strip col-span-2 flex items-center gap-4 rounded-3xl border border-[var(--border)] p-5 max-[380px]:col-span-1 lg:col-span-4">
               <p className="font-display text-[34px] font-semibold leading-none tabular-nums text-[var(--text)]">{stats.issuers}</p>
               <p className="mt-1.5 text-[13px] font-medium text-[var(--dim)]">{t("banksCell")}</p>
             </div>

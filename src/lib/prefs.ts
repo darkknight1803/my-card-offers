@@ -51,10 +51,46 @@ export const DEFAULT_PERSONALISATION: Personalisation = {
   follows: [],
 };
 
-const strList = (v: unknown, cap: number): string[] =>
-  Array.isArray(v)
-    ? [...new Set(v.filter((x): x is string => typeof x === "string" && x.trim() !== "").map((x) => x.trim()))].slice(0, cap)
-    : [];
+/** Case-insensitive dedupe preserving first spelling: "Amazon" and
+ *  "amazon" in favourites/recent/widget lists are ONE entry — duplicate
+ *  chips/tabs came from exact-string Set dedupe. */
+const strList = (v: unknown, cap: number): string[] => {
+  if (!Array.isArray(v)) return [];
+  const seen = new Set<string>(); const out: string[] = [];
+  for (const x of v) {
+    if (typeof x !== "string" || x.trim() === "") continue;
+    const clean = x.trim(); const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key); out.push(clean);
+    if (out.length >= cap) break;
+  }
+  return out;
+};
+
+/* ------------------------------------------------------------ privacy */
+/**
+ * Privacy-mask defaults, one source: codes are hidden by default
+ * (hideCodes true) even for settings saved before the key existed —
+ * `!!settings.hideCodes` read a missing key as "show codes", silently
+ * unmasking gift codes for older accounts. Balances/card details are
+ * opt-in masks (default shown, as the dashboard is built around them).
+ */
+export interface PrivacySettings {
+  hideBalances: boolean; hideCodes: boolean; hideCardDetails: boolean;
+}
+export const DEFAULT_PRIVACY_SETTINGS: PrivacySettings = {
+  hideBalances: false, hideCodes: true, hideCardDetails: false,
+};
+export function normalisePrivacySettings(
+  settings: Record<string, any> | null | undefined,
+): PrivacySettings {
+  const s = settings ?? {};
+  return {
+    hideBalances: s.hideBalances === true,
+    hideCodes: s.hideCodes !== false,
+    hideCardDetails: s.hideCardDetails === true,
+  };
+}
 
 /** Sanitise whatever is in settings into a valid Personalisation. */
 export function normalisePersonalisation(settings: Record<string, any> | null | undefined): Personalisation {
@@ -119,7 +155,12 @@ export function pushRecentSearch(recent: string[], term: string, cap = 8): strin
 }
 
 export function toggleFavourite(list: string[], value: string): string[] {
-  return list.includes(value) ? list.filter((x) => x !== value) : [...list, value];
+  const clean = value.trim();
+  if (!clean) return strList(list, 50);
+  const exists = list.some((x) => x.trim().toLowerCase() === clean.toLowerCase());
+  return exists
+    ? list.filter((x) => x.trim().toLowerCase() !== clean.toLowerCase())
+    : strList([...list, clean], 50);
 }
 
 /* ------------------------------------------------------ command palette */
@@ -155,9 +196,11 @@ export function filterPaletteActions(
   labelOf: (a: PaletteAction) => string,
 ): PaletteAction[] {
   const q = query.trim().toLowerCase();
-  if (!q) return [...PALETTE_ACTIONS];
+  // Duplicate action ids (if the catalogue ever gains one) show once.
+  const unique = [...new Map(PALETTE_ACTIONS.map((a) => [a.id, a] as const)).values()];
+  if (!q) return unique;
   const tokens = q.split(/\s+/);
-  return PALETTE_ACTIONS.filter((a) => {
+  return unique.filter((a) => {
     const hay = `${labelOf(a)} ${a.keywords} ${a.id}`.toLowerCase();
     return tokens.every((t) => hay.includes(t));
   });
@@ -168,16 +211,25 @@ export function normaliseMerchantSearches(
   raw: unknown,
 ): Record<string, { count: number; last: string }> {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-  const out: Record<string, { count: number; last: string }> = {};
+  const byKey = new Map<string, { name: string; count: number; last: string }>();
   for (const [name, v] of Object.entries(raw as Record<string, any>)) {
     const clean = name.trim();
     const count = Number(v?.count);
     if (!clean || !Number.isFinite(count) || count <= 0) continue;
-    out[clean] = {
-      count: Math.min(9999, Math.round(count)),
-      last: typeof v?.last === "string" ? v.last : "",
-    };
+    // Case/punctuation variants of one merchant merge into one chip:
+    // counts add (they were separate searches), latest date wins.
+    const key = clean.toLowerCase().replace(/[^a-z0-9]+/g, "");
+    const last = typeof v?.last === "string" ? v.last : "";
+    const prev = byKey.get(key);
+    if (prev) {
+      prev.count = Math.min(9999, prev.count + Math.round(count));
+      if (last > prev.last) prev.last = last;
+    } else {
+      byKey.set(key, { name: clean, count: Math.min(9999, Math.round(count)), last });
+    }
   }
+  const out: Record<string, { count: number; last: string }> =
+    Object.fromEntries([...byKey.values()].map((e) => [e.name, { count: e.count, last: e.last }]));
   // Keep the 30 most-searched merchants so settings stay small.
   return Object.fromEntries(
     Object.entries(out).sort((a, b) => b[1].count - a[1].count).slice(0, 30),
@@ -211,6 +263,40 @@ export function topMerchants(p: Personalisation, limit = 6): { name: string; cou
     .map(([name, v]) => ({ name, count: v.count }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
     .slice(0, limit);
+}
+
+export interface FinderMerchantChip {
+  name: string; isFavourite: boolean; count: number;
+}
+/**
+ * Finder merchant chips from favourites + most-searched, deduped by
+ * merchant identity (case/punctuation-insensitive) with favourites
+ * first and their spelling/star preserved. The component previously
+ * merged with a Map that let the searched spelling overwrite the
+ * favourite, losing the star and showing near-duplicate chips.
+ */
+export function finderMerchantChips(
+  favouriteMerchants: string[],
+  top: { name: string; count: number }[],
+  limit = 8,
+): FinderMerchantChip[] {
+  const keyOf = (n: string) => n.trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const byKey = new Map<string, FinderMerchantChip>();
+  for (const name of favouriteMerchants ?? []) {
+    const clean = String(name ?? "").trim();
+    if (!clean || byKey.has(keyOf(clean))) continue;
+    byKey.set(keyOf(clean), { name: clean, isFavourite: true, count: 0 });
+  }
+  for (const t of top ?? []) {
+    const clean = String(t?.name ?? "").trim();
+    if (!clean) continue;
+    const prev = byKey.get(keyOf(clean));
+    if (prev) prev.count = Math.max(prev.count, Math.round(Number(t.count) || 0));
+    else byKey.set(keyOf(clean), {
+      name: clean, isFavourite: false, count: Math.round(Number(t.count) || 0),
+    });
+  }
+  return [...byKey.values()].slice(0, Math.max(0, limit));
 }
 
 export { isFollowing, toggleFollow, watchlistAlerts, type FollowEntry, type FollowKind } from "./watchlist";

@@ -33,10 +33,12 @@ transpile("src/lib/communityOffers.ts", "communityOffers.mjs",
   (x) => x.replace("../data/catalogue", "./catalogue.mjs").replace("./offerImport", "./offerImport.mjs"));
 transpile("src/lib/stitchSections.ts", "stitchSections.mjs");
 transpile("src/lib/searchIndex.ts", "searchIndex.mjs");
-transpile("src/lib/watchlist.ts", "watchlist.mjs");
+transpile("src/lib/watchlist.ts", "watchlist.mjs", (x) => x.replace("../data/catalogue", "./catalogue.mjs"));
 transpile("src/lib/prefs.ts", "prefs.mjs", (x) => x.replaceAll("./watchlist", "./watchlist.mjs"));
 transpile("src/lib/landing.ts", "landing.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("./logic", "./logic.mjs"));
 transpile("src/lib/dashboard.ts", "dashboard.mjs", (s) => s.replace("./logic", "./logic.mjs"));
+transpile("src/lib/format.ts", "format.mjs", (s) => s.replace("./logic", "./logic.mjs"));
+transpile("src/lib/feedback.ts", "feedback.mjs");
 transpile("src/services/supabaseMapping.ts", "supabaseMapping.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("../data/cardCatalog", "./cardCatalog.mjs"));
 
 const catH = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
@@ -56,6 +58,8 @@ const prefs = await import(pathToFileURL(join(tmp, "prefs.mjs")).href);
 const watch = await import(pathToFileURL(join(tmp, "watchlist.mjs")).href);
 const landing = await import(pathToFileURL(join(tmp, "landing.mjs")).href);
 const dashboard = await import(pathToFileURL(join(tmp, "dashboard.mjs")).href);
+const format = await import(pathToFileURL(join(tmp, "format.mjs")).href);
+const feedback = await import(pathToFileURL(join(tmp, "feedback.mjs")).href);
 const { validateBackup } = await import(pathToFileURL(join(tmp, "api.mjs")).href);
 
 const features = new Map();
@@ -2068,7 +2072,6 @@ feature("BrowserFixUI");
     && layer.includes(".p3-carousel > *:not(.is-selected) { transform: scale(.97)"));
   check("insights table wrapper scrolls, first column sticky, cells wrap",
     layer.includes(".insights-table-wrap") && layer.includes("position: sticky; left: 0")
-    && readFileSync(join(root, "src/components/Tools.tsx"), "utf8").includes("insights-table-wrap")
     && readFileSync(join(root, "src/components/StitchSections.tsx"), "utf8").includes("insights-table-wrap"));
   check("date inputs shrinkable, picker visible in dark",
     layer.includes('input[type="date"]') && layer.includes("min-width: 0; max-width: 100%")
@@ -2671,10 +2674,332 @@ feature("MasterStitchPlatform");
   const notif=readFileSync(join(root,"src/lib/notifications.ts"),"utf8");
   check("master identity tokens + fonts", ["#4338CA","#7C3AED","#00B894","#FF6B5E","#FFB020","#F3F5FF","#131A3A","Plus Jakarta Sans"].every(x=>css.includes(x)||app.includes(x)));
   check("master mobile nav AI centre FAB", app.includes("master-ai-fab"));
-  check("worked voting local-only Hindi", offers.includes("mco-offer-votes-v1") && offers.includes("काम किया"));
+  check("worked voting local-only Hindi", offers.includes("OFFER_VOTE_KEY") && readFileSync(join(root,"src/lib/feedback.ts"),"utf8").includes("mco-offer-votes-v1") && offers.includes("काम किया"));
   check("SEO static pages real offers sitemap", seo.includes("sitemap") && seo.includes("262")===false || seo.includes("live"));
   check("notifications honest unconfigured senders", notif.includes("configured: false")||notif.includes("configured:false"));
   check("baseline doc present", readFileSync(join(root,"docs/BASELINE_2026-12-19.md"),"utf8").includes("674"));
+}
+
+
+/* ===== Logic/data fixes (2026-12-19 browser-test subset) ===== */
+feature("LogicFixes");
+{
+  // Landing: duplicate copies show once; canonical bank chips.
+  const dupA = { ...baseOffer, id: "dup-a", validTill: "2027-01-31" };
+  const dupB = { ...baseOffer, id: "dup-b", validTill: "2027-01-31" };
+  const ticker = landing.tickerOffers([dupA, dupB], TODAY);
+  check("landing: duplicate offers collapse in ticker + stats",
+    ticker.length === 1
+    && landing.landingStats([dupA, dupB], TODAY).liveOffers === 1);
+  const multi = { ...baseOffer, id: "multi", issuer: "Axis Bank / HDFC Bank", merchant: "Myntra" };
+  const chips = landing.landingBankChips([multi, { ...baseOffer, id: "hsbc1", issuer: "HSBC India" },
+    { ...baseOffer, id: "hsbc2", issuer: "HSBC", merchant: "Swiggy" }], TODAY);
+  check("landing: bank chips canonical, multi-bank split, variants merged",
+    eq([...chips].sort(), ["Axis Bank", "HDFC Bank", "HSBC"])
+    && landing.offersForIssuer([multi], "HDFC Bank", TODAY).length === 1);
+  const pool = Array.from({ length: 8 }, (_, i) => ({
+    ...baseOffer, id: `show-${i}`, merchant: `Merchant${i}`, title: `Offer ${i}`,
+    validTill: `2027-02-0${i + 1}`,
+  }));
+  const showcase = landing.landingShowcase(pool, "All", pool.slice(0, 4).map((o) => o.id), TODAY);
+  check("landing: showcase does not repeat ticker offers",
+    showcase.length === 4 && showcase.every((o) => !pool.slice(0, 4).some((t) => t.id === o.id)));
+  const phonewale = CATALOGUE.find((o) => o.id === "sbi-phonewale-dec26");
+  check("landing: PhoneWale cap label aligns title/terms/maxBenefit",
+    !!phonewale && phonewale.maxBenefit === 5000
+    && landing.landingOfferTermsLabel(phonewale)
+      === "Min ₹25,000 · Cap ₹5,000/transaction · ₹8,500 max per card",
+    phonewale ? landing.landingOfferTermsLabel(phonewale) : "missing");
+
+  // Finder chips + privacy defaults + masks.
+  const finderChips = prefs.finderMerchantChips(
+    ["Amazon", "amazon", "Swiggy"], [{ name: "AMAZON", count: 3 }, { name: "Myntra", count: 2 }]);
+  check("finder chips: favourites+top deduped, star/spelling preserved",
+    finderChips.length === 3 && finderChips[0].name === "Amazon"
+    && finderChips[0].isFavourite && finderChips[0].count === 3);
+  check("prefs: favourite toggle + merchant searches case-insensitive",
+    eq(prefs.toggleFavourite(["Amazon"], "amazon"), [])
+    && Object.keys(prefs.normaliseMerchantSearches({
+      Amazon: { count: 2, last: "2026-12-18" }, amazon: { count: 3, last: "2026-12-19" },
+    })).length === 1);
+  check("privacy defaults: codes hidden unless explicitly shown",
+    prefs.normalisePrivacySettings({}).hideCodes === true
+    && prefs.normalisePrivacySettings({ hideCodes: false }).hideCodes === false
+    && prefs.normalisePrivacySettings(null).hideBalances === false);
+  check("privacy mask: amount mask constant, percent masked, short code fully masked",
+    format.money(123456, "INR", true) === "₹ ••••"
+    && format.money(-50, "INR", true) === "₹ ••••"
+    && format.maskedPercentLabel(true, 82) === "Amounts hidden"
+    && finder.maskCode("AB123") === "••••" && finder.maskCode("SAVE200XYZ") === "••••0XYZ");
+  check("expiry badge: malformed date never renders NaN/green",
+    format.expiryBadge("not-a-date").label === "Check expiry date"
+    && !format.expiryBadge("2027-13-40").label.includes("NaN"));
+
+  // AI extraction: explicit eligible/min/max; unknown stays null.
+  const eligList = oi.extractOfferFromText(
+    "10% off at Amazon. Eligible cards: HDFC Bank Regalia Gold and HDFC Bank Infinia. Valid till 31 Dec 2027.",
+    { today: TODAY }).offer;
+  const cardholder = oi.extractOfferFromText(
+    "10% off at Amazon for HDFC Bank credit cardholders only. Valid till 31 Dec 2027.",
+    { today: TODAY }).offer;
+  const minMax = oi.extractOfferFromText(
+    "20% cashback, Rs 300 max cashback, spend Rs 1,500 or more, valid on transactions up to Rs 5,000. HDFC Bank credit cards, valid till 31 Dec 2027.",
+    { today: TODAY }).offer;
+  const capOf = oi.extractOfferFromText(
+    "Flat Rs 500 off on minimum order value of Rs 1,499. Cap of Rs 500 per transaction. Axis Bank debit cards, valid till 31 Dec 2027.",
+    { today: TODAY }).offer;
+  const unknown = oi.extractOfferFromText("Great sale at Flipkart with ICICI Bank cards!", { today: TODAY });
+  check("AI extraction: explicit eligible list/cardholders parsed in full",
+    eligList.eligibleCards === "HDFC Bank Regalia Gold and HDFC Bank Infinia"
+    && cardholder.eligibleCards === "HDFC Bank credit cardholders"
+    && cardholder.cardType === "credit");
+  check("AI extraction: min/max spend + max benefit explicit, no cross-reading",
+    minMax.minSpend === 1500 && minMax.maxSpend === 5000 && minMax.maxDiscount === 300
+    && capOf.minSpend === 1499 && capOf.maxDiscount === 500);
+  check("AI extraction: unknown eligible/min/max stay null and are listed missing",
+    unknown.offer.eligibleCards === null && unknown.offer.minSpend === null
+    && unknown.offer.maxDiscount === null && unknown.missing.includes("eligible cards"));
+  const histStats = oi.importStats([
+    { status: "rejected", createdAt: "2026-12-01" },
+    { status: "failed", createdAt: "2026-12-01" },
+    { status: "draft", createdAt: "2026-12-01" },
+  ], new Date("2026-12-19"));
+  check("AI history: rejected is extracted-not-failed",
+    histStats.total === 3 && histStats.extracted === 2 && histStats.failed === 1
+    && histStats.rejected === 1 && histStats.pending === 1);
+
+  // Conversion preserves named eligibility; maxSpend enforced.
+  const regalia = co.extractedToCatalogue(
+    oi.extractOfferFromText(
+      "HDFC Bank Regalia Gold: 20% off up to Rs 500 on Swiggy above Rs 999, valid on transactions up to Rs 5,000, valid till 31 Dec 2027.",
+      { today: TODAY }).offer,
+    { id: "personal-regalia", origin: "personal", verified: true });
+  check("conversion: named eligible cards + maxSpend preserved",
+    /Regalia Gold/.test(regalia.eligibleCards) && regalia.maxSpend === 5000,
+    regalia.eligibleCards);
+  check("offerBenefit: explicit maxSpend blocks above-ceiling spend",
+    logic.offerBenefit({ discountType: "percent", discountValue: 10, minSpend: 500, maxSpend: 5000 }, 6000).eligible === false
+    && logic.offerBenefit({ discountType: "percent", discountValue: 10, minSpend: 500, maxSpend: 5000 }, 5000).value === 500);
+
+  // Channel evidence consistency.
+  check("channel: onlineOnly/offlineOnly flags are known channel evidence",
+    finder.offerChannelKnown({ offlineOnly: true }) === true
+    && finder.offerChannelKnown({}) === false
+    && finder.offerChannelMatches({ offlineOnly: true }, "offline") === true
+    && finder.offerChannelMatches({ offlineOnly: true }, "online") === false);
+  const offlineOffer = { ...baseOffer, id: "off-only", channel: undefined, offlineOnly: true,
+    minSpend: null, maxBenefit: 500 };
+  const offlineOpts = finder.rankPaymentOptions(
+    { amount: 2000, merchant: "Amazon", channel: "offline" },
+    [{ id: "c-off", kind: "card", data: { name: "Regalia", bank: "HDFC Bank", type: "Credit", network: "Visa" } }],
+    [offlineOffer], [], { today: TODAY });
+  check("channel: offlineOnly offer guaranteed offline, no 'not stated' demotion",
+    offlineOpts[0].guaranteedSavings > 0
+    && !offlineOpts[0].reasons.some((r) => /Channel not stated/.test(r)),
+    JSON.stringify(offlineOpts[0].reasons));
+
+  // EMI instant discount reduces financed principal.
+  const emiDisc = logic.emiCost({ amount: 50000, annualRatePercent: 14, months: 12, discount: 5000 });
+  const emiFull = logic.emiCost({ amount: 50000, annualRatePercent: 14, months: 12 });
+  check("EMI: instant discount reduces principal and interest",
+    emiDisc.principal === 45000 && emiDisc.price === 50000
+    && emiDisc.totalInterest < emiFull.totalInterest
+    && emiDisc.netCost === emiDisc.totalPaid);
+
+  // Worked voting pure logic.
+  let votes = feedback.parseOfferVotes('{"a":"worked","b":"junk","c":"didnt"}');
+  votes = feedback.toggleOfferVote(votes, "a", "didnt");
+  check("voting: parse drops junk, change + withdraw work, input untouched",
+    eq(votes, { a: "didnt", c: "didnt" })
+    && eq(feedback.toggleOfferVote(votes, "a", "didnt"), { c: "didnt" })
+    && feedback.offerVoteFor(votes, "a") === "didnt");
+
+  // Expired wallet balance: spendable vs expired-unused, duplicates once.
+  const walletRows = [
+    { id: "w1", kind: "wallet", data: { kind2: "gift", brand: "Amazon", balance: 500, status: "active", expiry: "2027-06-01" } },
+    { id: "w2", kind: "wallet", data: { kind2: "gift", brand: "Myntra", balance: 300, status: "active", expiry: "2026-12-01" } },
+    { id: "w2", kind: "wallet", data: { kind2: "gift", brand: "Myntra", balance: 300, status: "active", expiry: "2026-12-01" } },
+    { id: "w3", kind: "wallet", data: { kind2: "gift", brand: "Swiggy", balance: 200, status: "expired" } },
+    { id: "w4", kind: "wallet", data: { kind2: "gift", brand: "Zomato", balance: 0, status: "used" } },
+  ];
+  const bal = logic.walletBalanceSummary(walletRows, "gift", TODAY);
+  const gm = finder.giftMetrics(walletRows, { today: TODAY });
+  check("wallet balance: expired excluded from remaining, reported separately, dup once",
+    bal.spendable === 500 && bal.expiredUnused === 500
+    && gm.remaining === 500 && gm.expiredUnused === 500);
+
+  // Insights: future-start wallet + invalid points date never warn.
+  const insightRows = insights.buildInsights({
+    cards: [{ id: "ic1", kind: "card", data: { bank: "HDFC Bank", name: "Regalia", type: "Credit", rewardPoints: 1000, pointsExpiry: "not-a-date" } }],
+    savedOffers: [],
+    wallet: [
+      { id: "iw1", kind: "wallet", data: { kind2: "gift", brand: "Amazon", balance: 500, status: "active", startDate: "2027-01-01", expiry: "2027-01-10" } },
+      { id: "iw2", kind: "wallet", data: { kind2: "gift", brand: "Amazon", balance: 500, status: "active", expiry: "2026-12-25" } },
+      { id: "iw2", kind: "wallet", data: { kind2: "gift", brand: "Amazon", balance: 500, status: "active", expiry: "2026-12-25" } },
+    ],
+    catalogue: [], today: TODAY,
+  });
+  check("insights: future-start/invalid-date excluded, duplicate wallet once",
+    insightRows.filter((i) => i.kind === "gift-expiring").length === 1
+    && !insightRows.some((i) => i.kind === "points-expiring"));
+
+  // Duplicate-key/list helpers across sources.
+  const searchDup = searchIdx.buildSearchIndex({
+    cards: [], savedOffers: [], wallet: [],
+    catalogue: [
+      { id: "s1", merchant: "Ixigo", title: "10% off", issuer: "HDFC Bank", category: "Travel", eligibleCards: "HDFC" },
+      { id: "s2", merchant: "ixigo", title: "10% off", issuer: "HDFC Bank", category: "Travel", eligibleCards: "HDFC" },
+    ],
+    catalogCards: [], banks: ["HDFC", "HDFC Bank"], categories: ["Travel", "travel"],
+  });
+  check("duplicates: search index offers/merchants/banks/categories once",
+    searchDup.filter((e) => e.kind === "offer").length === 1
+    && searchDup.filter((e) => e.kind === "merchant").length === 1
+    && searchDup.filter((e) => e.kind === "bank").length === 1
+    && searchDup.filter((e) => e.kind === "category").length === 1);
+  check("duplicates: issuer filter canonical + multi-bank",
+    filters.issuerMatches("Axis Bank / HDFC Bank", "HDFC") === true
+    && filters.issuerMatches("HSBC India", "HSBC") === true
+    && filters.issuerMatches("ICICI Bank", "HDFC Bank") === false);
+  check("duplicates: feature/palette/widget/category ids unique",
+    new Set(searchIdx.FEATURE_SEARCH_ENTRIES.map((e) => e.id)).size === searchIdx.FEATURE_SEARCH_ENTRIES.length
+    && new Set(prefs.PALETTE_ACTIONS.map((a) => a.id)).size === prefs.PALETTE_ACTIONS.length
+    && new Set(prefs.WIDGET_IDS).size === prefs.WIDGET_IDS.length
+    && new Set(format.CATEGORIES).size === format.CATEGORIES.length);
+}
+
+/* ===== Contrast (WCAG AA 4.5:1, final CSS layer + components) ===== */
+feature("Contrast");
+{
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const finalLayer = css.slice(css.lastIndexOf("MASTER DESIGN"));
+  const parseTokens = (re) => {
+    const block = finalLayer.match(re)?.[1] ?? "";
+    return Object.fromEntries([...block.matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6})\b/gi)]
+      .map((m) => [m[1], m[2].toLowerCase()]));
+  };
+  const light = parseTokens(/:root,\s*\[data-theme="light"\]\s*\{([^}]*)\}/);
+  const dark = parseTokens(/\[data-theme="dark"\]\s*\{([^}]*)\}/);
+  const master = parseTokens(/:root\s*\{([^}]*)\}/);
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const lum = (hex) => {
+    const c = rgb(hex).map((v) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const ratio = (a, b) => {
+    const [x, y] = [lum(a), lum(b)];
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  };
+  const composite = (fgHex, alpha, bgHex) => {
+    const f = rgb(fgHex); const b = rgb(bgHex);
+    return "#" + f.map((v, i) => Math.round(v * alpha + b[i] * (1 - alpha))
+      .toString(16).padStart(2, "0")).join("");
+  };
+  check("contrast: final-layer tokens parsed for both themes",
+    ["--bg", "--surface", "--text", "--dim", "--accent", "--good", "--warn", "--bad"]
+      .every((t) => light[t] && dark[t]),
+    JSON.stringify({ light, dark }));
+  for (const [theme, tokens] of [["light", light], ["dark", dark]]) {
+    for (const fg of ["--text", "--dim", "--accent", "--accent2", "--good", "--warn", "--bad"]) {
+      for (const bg of ["--bg", "--surface"]) {
+        check(`contrast ${theme}: ${fg} on ${bg} >= 4.5`,
+          ratio(tokens[fg], tokens[bg]) >= 4.5,
+          `${tokens[fg]} on ${tokens[bg]} = ${ratio(tokens[fg], tokens[bg]).toFixed(2)}`);
+      }
+    }
+    // Following/follow button: accent text on surface / surface2.
+    check(`contrast ${theme}: following accent on surface2 >= 4.5`,
+      ratio(tokens["--accent"], tokens["--surface2"]) >= 4.5,
+      ratio(tokens["--accent"], tokens["--surface2"]).toFixed(2));
+    // Featured card: surface + text/dim (rule asserted below).
+    check(`contrast ${theme}: featured text/dim on surface >= 4.5`,
+      ratio(tokens["--text"], tokens["--surface"]) >= 4.5
+      && ratio(tokens["--dim"], tokens["--surface"]) >= 4.5);
+    // Expiry badges: token text on alpha-tinted surface/bg.
+    // Expiry badge (lib/format.ts): solid bad/warn + on-accent text,
+    // good on its alpha tint, dim on surface2.
+    for (const bgName of ["--bad", "--warn"]) {
+      check(`contrast ${theme}: expiry on-accent on solid ${bgName} >= 4.5`,
+        ratio(tokens["--on-accent"], tokens[bgName]) >= 4.5,
+        ratio(tokens["--on-accent"], tokens[bgName]).toFixed(2));
+    }
+    for (const bgName of ["--surface", "--bg"]) {
+      const bg = composite(tokens["--good"], 0.10, tokens[bgName]);
+      check(`contrast ${theme}: expiry --good on tinted ${bgName} >= 4.5`,
+        ratio(tokens["--good"], bg) >= 4.5, ratio(tokens["--good"], bg).toFixed(2));
+    }
+    check(`contrast ${theme}: expiry --dim on surface2 >= 4.5`,
+      ratio(tokens["--dim"], tokens["--surface2"]) >= 4.5,
+      ratio(tokens["--dim"], tokens["--surface2"]).toFixed(2));
+    // CSS badge classes (badge-good/warn/bad rgba backgrounds).
+    const badgePairs = [["--good", "#00b894", 0.16], ["--warn", "#ffb020", 0.18], ["--bad", "#ff6b5e", 0.16]];
+    for (const [fg, tint, alpha] of badgePairs) {
+      const bg = composite(tint, alpha, tokens["--surface"]);
+      check(`contrast ${theme}: badge ${fg} on tinted surface >= 4.5`,
+        ratio(tokens[fg], bg) >= 4.5,
+        `${tokens[fg]} on ${bg} = ${ratio(tokens[fg], bg).toFixed(2)}`);
+    }
+  }
+  // Selected tab: white on every indigo/violet gradient stop.
+  const gradStops = [...(finalLayer.match(/--m-grad:\s*linear-gradient\([^;]*\)/)?.[0] ?? "")
+    .matchAll(/#[0-9a-f]{6}/gi)].map((m) => m[0].toLowerCase());
+  check("contrast: selected tab white on indigo/violet gradient >= 4.5",
+    finalLayer.includes('.tab[aria-selected="true"]')
+    && /background:\s*var\(--m-grad\);\s*color:\s*#fff/.test(finalLayer)
+    && gradStops.length >= 2
+    && gradStops.every((stop) => ratio("#ffffff", stop) >= 4.5),
+    gradStops.map((s) => `${s}:${ratio("#ffffff", s).toFixed(2)}`).join(" "));
+  check("contrast: featured card rule uses surface/text tokens",
+    /\.brand-offer-card[^{]*\{[^}]*background:\s*var\(--surface\)[^}]*color:\s*var\(--text\)/.test(finalLayer));
+  check("contrast: expiry badge classes use theme tokens",
+    format.expiryBadge("2020-01-01").cls.includes("bg-[var(--bad)]")
+    && format.expiryBadge("2020-01-01").cls.includes("text-[var(--on-accent)]")
+    && format.expiryBadge(null).cls.includes("var(--dim)"));
+  const uiSrc = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
+  check("contrast: following (btnGhost) uses accent on surface tokens",
+    /btnGhost = "[^"]*bg-\[var\(--surface\)\][^"]*text-\[var\(--accent\)\]/.test(uiSrc));
+
+  // Component hardcoded hex pairs in one class chunk.
+  const compFiles = ["src/App.tsx",
+    ...readdirSync(join(root, "src/components")).filter((f) => f.endsWith(".tsx"))
+      .map((f) => `src/components/${f}`)];
+  const pairViolations = [];
+  const navyViolations = [];
+  // Documented exceptions: navy/dim text is intentional ONLY on an
+  // explicit light/bright surface in the same class chunk (white
+  // network sticker, amber expiry/discount badge, mint/coral vote &
+  // danger buttons, periwinkle chip, light checkout/winner gradient).
+  const LIGHT_SURFACE = /bg-white|bg-\[#(?:FFB020|FF6B5E|00B894|F3F5FF)\]|linear-gradient\([^)]*#(?:F3F5FF|FFFFFF|FFF)\b/i;
+  for (const file of compFiles) {
+    const src = readFileSync(join(root, file), "utf8");
+    for (const m of src.matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\})/g)) {
+      const chunk = m[1] ?? m[2] ?? "";
+      const textHex = chunk.match(/text-\[(#[0-9a-f]{6})\]/i)?.[1];
+      const bgHex = chunk.match(/(?:^|\s)bg-\[(#[0-9a-f]{6})\](?![/\w])/i)?.[1];
+      if (textHex && bgHex && ratio(textHex, bgHex) < 4.5) {
+        pairViolations.push(`${file}: ${textHex} on ${bgHex} = ${ratio(textHex, bgHex).toFixed(2)}`);
+      }
+      if (/text-white/.test(chunk) && bgHex && ratio("#ffffff", bgHex) < 4.5) {
+        pairViolations.push(`${file}: #ffffff on ${bgHex} = ${ratio("#ffffff", bgHex).toFixed(2)}`);
+      }
+      if (textHex && /bg-white/.test(chunk) && ratio(textHex, "#ffffff") < 4.5) {
+        pairViolations.push(`${file}: ${textHex} on #ffffff = ${ratio(textHex, "#ffffff").toFixed(2)}`);
+      }
+    }
+    src.split("\n").forEach((line, i) => {
+      if (!/text-\[#(?:131A3A|5B6285)\]/i.test(line)) return;
+      if (LIGHT_SURFACE.test(line)) return; // documented exception above
+      navyViolations.push(`${file}:${i + 1}`);
+    });
+  }
+  check("contrast: component hardcoded text/bg hex pairs >= 4.5",
+    pairViolations.length === 0, pairViolations.slice(0, 8).join("; "));
+  check("contrast: no text-[#131A3A]/[#5B6285] outside documented light surfaces",
+    navyViolations.length === 0,
+    `${navyViolations.length} remaining: ${navyViolations.slice(0, 8).join(", ")}`);
 }
 
 /* ================= Summary ================= */

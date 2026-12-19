@@ -112,6 +112,29 @@ export function dedupeCatalogueOffers(
   return out;
 }
 
+const ISSUER_CANON: Record<string, string> = {
+  hsbc: "hsbc", "hsbc india": "hsbc", "hsbc bank": "hsbc",
+  yes: "yes bank", "yes bank": "yes bank",
+  amex: "american express", "american express india": "american express",
+  "standard chartered india": "standard chartered",
+  "dbs bank india": "dbs bank", bob: "bank of baroda", bobcard: "bank of baroda",
+  hdfc: "hdfc bank", icici: "icici bank", axis: "axis bank",
+  kotak: "kotak mahindra bank", "kotak bank": "kotak mahindra bank",
+  idfc: "idfc first bank", pnb: "punjab national bank",
+  sbi: "sbi card", "state bank of india": "sbi card",
+};
+const canonIssuer = (v: string): string => {
+  const norm = String(v ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return ISSUER_CANON[norm] ?? norm;
+};
+/** Issuer filter match: canonical variants and multi-bank "A / B"
+ *  issuers match either side — duplicate bank tabs/filters came from
+ *  exact-string issuer comparison. */
+export function issuerMatches(offerIssuer: string, filterIssuer: string): boolean {
+  const wanted = canonIssuer(filterIssuer);
+  return String(offerIssuer ?? "").split("/").some((part) => canonIssuer(part) === wanted);
+}
+
 export function filterCatalogueOffers(
   offers: CatalogueOffer[],
   f: OfferFilterState,
@@ -123,17 +146,19 @@ export function filterCatalogueOffers(
   // otherwise the showExpired toggle alone governs them. (Before, the
   // Expired verification filter could never return anything.)
   const showExpired = !!f.showExpired || f.verification === "expired";
-  // Same-id rows collapse here; exact-duplicate rows are deduped at the
-  // catalogue source (App allCatalogue / matched / live helpers), so a
-  // merchant filter still matches every row it is given.
+  // Duplicate rows count once HERE too, not only at the catalogue
+  // source: same id or exact-duplicate content under a different id
+  // (bundled vs remote vs admin copy) is one offer in every list.
   const seenIds = new Set<string>();
+  const seenKeys = new Set<string>();
   return (offers ?? []).filter((o) => {
-    if (o?.id) {
-      if (seenIds.has(o.id)) return false;
-      seenIds.add(o.id);
-    }
+    if (!o) return false;
+    const key = catalogueDuplicateKey(o);
+    if ((o.id && seenIds.has(o.id)) || seenKeys.has(key)) return false;
+    if (o.id) seenIds.add(o.id);
+    seenKeys.add(key);
     if (!showExpired && !isCatalogueLive(o, today)) return false;
-    if (f.issuer && f.issuer !== "all" && o.issuer !== f.issuer) return false;
+    if (f.issuer && f.issuer !== "all" && !issuerMatches(o.issuer, f.issuer)) return false;
     if (f.category && f.category !== "all" && !categoryNamesMatch(o.category, f.category)) return false;
     if (f.merchant && f.merchant !== "all" && !merchantNamesMatch(o.merchant, f.merchant)) return false;
     if (f.sourceType && f.sourceType !== "all" && o.sourceType !== f.sourceType) return false;

@@ -51,7 +51,7 @@ import { savingsJourney } from "./lib/savingsJourney";
 import { buildSearchIndex, searchIndex, searchSuggestions } from "./lib/searchIndex";
 import {
   WIDGET_IDS, filterPaletteActions, moveWidget, normalisePersonalisation,
-  personalisationPatch, pushRecentSearch, recordMerchantSearch, toggleFavourite,
+  normalisePrivacySettings, personalisationPatch, pushRecentSearch, recordMerchantSearch, toggleFavourite,
   toggleWidgetHidden, topMerchants, type Personalisation, type WidgetId,
 } from "./lib/prefs";
 import { keyActionFeedback, setFeedbackPrefs } from "./lib/feedback";
@@ -70,7 +70,7 @@ import {
   expiringSoonItems as expiringSoonItemsLib,
   expiringSoonSummary as expiringSoonSummaryLib,
   groupByExpiryMonth, hashPin, isUnconfirmedSampleCard, localTodayISO,
-  offerBenefit, pointsNeededFor, pointsValue, shareOfferText, verifyPin,
+  offerBenefit, pointsNeededFor, walletBalanceSummary, pointsValue, shareOfferText, verifyPin,
   type ReminderItem,
 } from "./lib/logic";
 import {
@@ -717,7 +717,7 @@ export const spendableWalletItems = (wallet: Rec[], kind2?: string): Rec[] =>
     && Number(w.data.balance ?? 0) > 0
     && (!w.data.expiry || daysLeft(w.data.expiry) >= 0));
 export const walletBalanceTotal = (wallet: Rec[], kind2?: string): number =>
-  spendableWalletItems(wallet, kind2).reduce((s, w) => s + Number(w.data.balance ?? 0), 0);
+  walletBalanceSummary(wallet, kind2).spendable;
 /** Reward points balance (new field rewardPoints, legacy points). */
 export const cardPoints = (d: D) => Number(d.rewardPoints ?? d.points ?? 0) || 0;
 
@@ -2063,8 +2063,8 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
       icon: <CreditCard size={20} />, go: () => ctx.goView("cards") },
     { label: ctx.t("verifiedOffers"), num: matchedCatalogue.length,
       fmt: (n) => (ctx.catalogueLoading ? "…" : String(Math.round(n))),
-      sub: ctx.catalogueLoading ? "Loading verified offers…"
-        : matchedCatalogue.length > 0 ? `${liveCatalogue.length} live verified offers` : ctx.t("matchOffersSub"),
+      sub: ctx.catalogueLoading && liveCatalogue.length === 0 ? "Loading verified offers…"
+        : matchedCatalogue.length > 0 ? `matched to your cards · ${liveCatalogue.length} live in catalogue` : ctx.t("matchOffersSub"),
       icon: <BadgeCheck size={20} />, go: () => ctx.goView("allOffers") },
     { label: ctx.t("savingsTracked"), num: totalSaved, fmt: (n) => money(n, ctx.cur, ctx.hideBal),
       sub: totalSaved > 0 ? "Confirmed savings only" : ctx.t("logSavingSub"),
@@ -2220,7 +2220,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
               <span className="block text-2xl font-bold leading-tight tabular-nums text-[var(--text)]">
                 <CountUp value={tile.num} format={tile.fmt} />
               </span>
-              <span className="block text-xs leading-snug text-[var(--dim)]">{tile.sub}</span>
+              <span className="summary-tile-sub block text-xs leading-snug text-[var(--dim)]">{tile.sub}</span>
             </span>
           </button>
         ))}
@@ -2811,7 +2811,7 @@ function Checkout({ items, startId, ctx, onClose }: { items: Rec[]; startId: str
       </div>
       <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6">
         <BrandHero name={String(d.brand)} kind="merchant" brands={ctx.brands} subtitle={d.kind2 === "gift" ? "Gift card" : d.kind2 === "voucher" ? "Voucher" : "Coupon"} />
-        <p className="font-display text-[30px] font-semibold">{money(Number(d.balance ?? 0), ctx.cur, ctx.hideBal)} <span className="text-base font-medium text-neutral-500">balance</span></p>
+        <p className="font-display text-[30px] font-semibold">{money(Number(d.balance ?? 0), ctx.cur)} <span className="text-base font-medium text-neutral-500">balance</span></p>
         <Codes code={String(d.code ?? "")} />
         {d.pin && <p className="font-mono text-lg">PIN {d.pin}</p>}
         <p className="flex items-center gap-2 rounded-full bg-amber-100 px-4 py-2 text-sm font-medium text-amber-800">
@@ -3348,7 +3348,7 @@ export function App() {
   const pushedKey = useRef("");
 
   const settings: D = {
-    ...DEFAULT_SETTINGS, ...(state.data?.settings ?? {}),
+    ...DEFAULT_SETTINGS, ...(state.data?.settings ?? {}), ...normalisePrivacySettings(state.data?.settings ?? {}),
     reminders: { ...DEFAULT_SETTINGS.reminders, ...(state.data?.settings?.reminders ?? {}) },
     appLock: { ...DEFAULT_SETTINGS.appLock, ...(state.data?.settings?.appLock ?? {}) },
     user: { ...DEFAULT_SETTINGS.user, ...(state.data?.settings?.user ?? {}) },
@@ -3503,7 +3503,7 @@ export function App() {
     },
     openSuggest: () => setSuggestOpen(true),
     cur: "INR", // stored amounts are INR; legacy symbol-only currency settings are ignored
-    hideBal: !!settings.hideBalances,
+    hideBal: normalisePrivacySettings(settings).hideBalances,
     t: (k) => STR[settings.language ?? "en"]?.[k] ?? STR.en?.[k] ?? k,
     save: (kind, id, data) => mutate(async () => {
       await api.upsertRecord({ id, kind, data });
@@ -3910,7 +3910,8 @@ export function App() {
     window.scrollTo({ top: 0 });
   };
   const runLandingAction = (action: LandingAction) => {
-    if (action === "add") setForm({ kind: "card" });
+    if (action === "open") goTab("home");
+    else if (action === "add") setForm({ kind: "card" });
     else if (action === "offers") goTab("offers");
     else if (action === "wallet") goTab("wallet");
     else if (action === "tools") goTab("home"); // money tools live on the dashboard
@@ -4143,7 +4144,7 @@ export function App() {
         </main>
       ) : (
         <div className="mx-auto flex w-full max-w-[1440px]">
-          <aside className={`sidebar sticky top-0 hidden h-dvh shrink-0 flex-col overflow-y-auto border-r border-[var(--border)] p-4 lg:flex ${sidebarCollapsed ? "w-[72px]" : "w-[224px]"}`} aria-label="Main">
+          <aside className={`sidebar sticky top-0 hidden h-dvh shrink-0 flex-col overflow-y-auto border-r border-[var(--border)] px-4 pb-6 pt-4 lg:flex ${sidebarCollapsed ? "w-[72px]" : "w-[248px]"}`} aria-label="Main">
             <div className={`flex items-start gap-2.5 ${sidebarCollapsed ? "flex-col items-center" : ""}`}>
               <span aria-hidden className="master-brand-mark flex h-11 w-11 shrink-0 items-center justify-center">
                 <CreditCard size={24} />
@@ -4170,7 +4171,7 @@ export function App() {
                     {group.items.map((item) => (
                       <button key={item.target} type="button"
                         aria-current={item.active && item.target !== "notifications" ? "page" : undefined}
-                        aria-label={item.badge != null ? `${item.label}, ${item.badge} live offers` : item.label} title={sidebarCollapsed ? item.label : undefined}
+                        aria-label={item.badge != null ? `${item.label}, ${item.badge} live offers` : item.label} title={item.label}
                         onClick={() => ctx.goView(item.target)}
                         className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-100 ${sidebarCollapsed ? "justify-center" : ""} ${item.active ? "ref-nav-active" : "text-[var(--dim)] hover:bg-[var(--surface2)] hover:text-[var(--text)]"}`}>
                         <span className="relative flex shrink-0">
@@ -4182,12 +4183,12 @@ export function App() {
                             <span aria-hidden className="absolute -right-2.5 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--text)] px-0.5 text-[9px] font-bold tabular-nums text-[var(--bg)]">{item.badge}</span>
                           )}
                         </span>
-                        {!sidebarCollapsed && <span className="sidebar-nav-label min-w-0 flex-1 text-left">{item.label}</span>}
+                        {!sidebarCollapsed && <span className="sidebar-nav-label min-w-0 flex-1 text-left leading-snug">{item.label}</span>}
                         {!sidebarCollapsed && item.target === "notifications" && unreadCount > 0 && (
                           <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--bad)] px-1 text-[11px] font-bold text-white">{unreadCount}</span>
                         )}
                         {!sidebarCollapsed && item.badge != null && (
-                          <span aria-label={`${item.badge} live offers`} className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--surface2)] px-1.5 text-[11px] font-bold tabular-nums text-[var(--dim)] ring-1 ring-inset ring-[var(--border)]">{item.badge}</span>
+                          <span aria-label={`${item.badge} live offers`} className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface2)] px-1.5 text-[11px] font-bold tabular-nums text-[var(--dim)] ring-1 ring-inset ring-[var(--border)]">{item.badge}</span>
                         )}
                         {!sidebarCollapsed && item.active && item.badge == null && <ChevronRight size={16} aria-hidden />}
                       </button>
@@ -4204,7 +4205,7 @@ export function App() {
             <button type="button" onClick={() => ctx.goView("finder")}
               aria-label={`${ctx.t("smartSaverFree")} — ${ctx.t("freePlanSub")}`}
               title={sidebarCollapsed ? ctx.t("smartSaverFree") : undefined}
-              className={`ref-gold-card mt-auto flex min-h-11 items-center gap-3 p-4 text-left transition hover:brightness-105 ${sidebarCollapsed ? "justify-center" : ""}`}>
+              className={`ref-gold-card sidebar-saver mt-auto flex min-h-11 shrink-0 items-center gap-3 p-4 text-left transition hover:brightness-105 ${sidebarCollapsed ? "justify-center" : ""}`}>
               <Crown size={24} className="shrink-0" />
               {!sidebarCollapsed && (
                 <span className="min-w-0">

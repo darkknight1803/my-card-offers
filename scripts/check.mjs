@@ -40,7 +40,7 @@ transpile("src/lib/finder.ts", "finder.mjs", (src) => src
   .replace("./logic", "./logic.mjs"));
 transpile("src/lib/dashboard.ts", "dashboard.mjs", (src) => src
   .replace("./logic", "./logic.mjs"));
-transpile("src/lib/watchlist.ts", "watchlist.mjs");
+transpile("src/lib/watchlist.ts", "watchlist.mjs", (x) => x.replace("../data/catalogue", "./catalogue.mjs"));
 transpile("src/lib/prefs.ts", "prefs.mjs", (x) => x.replaceAll("./watchlist", "./watchlist.mjs"));
 transpile("src/lib/insights.ts", "insights.mjs", (src) => src
   .replace("../data/catalogue", "./catalogue.mjs")
@@ -301,9 +301,14 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
 // --- money tools: EMI, points, expiry timeline, share text ---------------
 {
   const zero = logic.emiCost({ amount: 12000, annualRatePercent: 0, months: 12, discount: 1000 });
-  check("EMI zero-rate maths", zero.monthly === 1000 && zero.totalInterest === 0 && zero.netCost === 11000 && zero.netExtraVsCash === -1000);
+  // Instant discount reduces financed principal: (12000-1000)/12 = 917.
+  check("EMI zero-rate maths (discount reduces principal)",
+    zero.monthly === 917 && zero.principal === 11000 && zero.price === 12000
+    && zero.totalInterest === 0 && zero.netCost === 11000 && zero.netExtraVsCash === -1000);
   const emi = logic.emiCost({ amount: 50000, annualRatePercent: 14, months: 12, processingFee: 499, discount: 5000 });
-  check("EMI interest eats part of discount", emi.totalInterest > 3000 && emi.netCost === emi.totalPaid + 499 - 5000);
+  check("EMI interest on discounted principal, net = paid + fee",
+    emi.principal === 45000 && emi.totalInterest > 3000 && emi.totalInterest < 4000
+    && emi.netCost === emi.totalPaid + 499);
   check("EMI clamps discount to price", logic.emiCost({ amount: 1000, annualRatePercent: 0, months: 1, discount: 5000 }).discount === 1000);
   check("points value from entered rate", logic.pointsValue(10000, 0.25) === 2500 && logic.pointsValue(100, 0) === 0);
   check("points needed rounds up", logic.pointsNeededFor(5000, 0.3) === 16667 && logic.pointsNeededFor(5000, 0) === 0);
@@ -588,9 +593,10 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     finder.rankPaymentOptions({ amount: 0 }, [hdfc], cat.CATALOGUE, []).length === 0);
 
   // maskCode + giftMetrics.
-  check("maskCode shows last 4 only",
+  check("maskCode shows last 4 only, short codes fully masked",
     finder.maskCode("ABCD-1234-WXYZ") === "••••WXYZ" && finder.maskCode("1234") === "••••"
-    && finder.maskCode("") === "" && finder.maskCode("  ab cd1234 ") === "••••1234");
+    && finder.maskCode("") === "" && finder.maskCode("  ab cd1234 ") === "••••"
+    && finder.maskCode("SAVE200XYZ") === "••••0XYZ");
   const metrics = finder.giftMetrics([
     gift,
     { id: "g2", kind: "wallet", data: { kind2: "gift", brand: "Flipkart", balance: 0, initialBalance: 500, status: "used" } },
@@ -1578,8 +1584,14 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     && !cat.CATALOGUE.some((o) => o.merchant === "Ixigo"));
   check("merchant filter: case-variant synthetic rows collapse + filter matches both",
     JSON.stringify(offerFilters.merchantFilterOptions([{ merchant: "Ixigo" }, { merchant: "ixigo" }, { merchant: "Amazon" }])) === JSON.stringify(["Amazon", "ixigo"])
+    // Exact-duplicate rows (merchant case variant only) count once;
+    // genuinely different offers from case-variant merchants both match.
     && offerFilters.filterCatalogueOffers(
       [{ ...cat.CATALOGUE[0], id: "t1", merchant: "Ixigo" }, { ...cat.CATALOGUE[0], id: "t2", merchant: "ixigo" }],
+      { merchant: "IXIGO" }, [], "2026-12-18").length === 1
+    && offerFilters.filterCatalogueOffers(
+      [{ ...cat.CATALOGUE[0], id: "t1", merchant: "Ixigo" },
+       { ...cat.CATALOGUE[0], id: "t2", merchant: "ixigo", title: "A different ixigo offer" }],
       { merchant: "IXIGO" }, [], "2026-12-18").length === 2);
   check("offers: unlimited catalogue renders incrementally, no hard cap",
     appSrc.includes("const [visibleCount, setVisibleCount] = useState(24)")
@@ -2027,6 +2039,29 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     layer.includes("@media (prefers-reduced-motion: reduce)")
     && layer.includes("animation: none !important")
     && layer.includes("1750ms forwards"));
+}
+
+
+/* Logic/data fixes (full suite: qa-check LogicFixes + Contrast) */
+{
+  const phonewale = cat.CATALOGUE.find((o) => o.id === "sbi-phonewale-dec26");
+  check("landing: PhoneWale cap label aligns title/terms/maxBenefit",
+    !!phonewale && landing.landingOfferTermsLabel(phonewale)
+      === "Min ₹25,000 · Cap ₹5,000/transaction · ₹8,500 max per card");
+  const dup = { ...cat.CATALOGUE[0], id: "dup-check" };
+  check("landing: duplicate offers collapse in ticker",
+    landing.tickerOffers([dup, { ...dup, id: "dup-check-2" }], "2026-12-19").length === 1);
+  check("channel: offlineOnly flag is known evidence",
+    finder.offerChannelKnown({ offlineOnly: true }) === true
+    && finder.offerChannelKnown({}) === false);
+  const bal = logic.walletBalanceSummary([
+    { id: "a", kind: "wallet", data: { kind2: "gift", balance: 500, status: "active", expiry: "2027-06-01" } },
+    { id: "b", kind: "wallet", data: { kind2: "gift", balance: 300, status: "active", expiry: "2026-12-01" } },
+  ], "gift", "2026-12-19");
+  check("wallet: expired balance excluded from spendable, reported separately",
+    bal.spendable === 500 && bal.expiredUnused === 300);
+  check("privacy: codes hidden by default for legacy settings",
+    prefs.normalisePrivacySettings({}).hideCodes === true);
 }
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }

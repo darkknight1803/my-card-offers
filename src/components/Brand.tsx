@@ -52,7 +52,7 @@ export function BrandLogo(props: BrandVisualProps) {
   if (brand?.logoUrl && !imgFailed) {
     return (
       <span role="img" aria-label={label} title={brand.brandName}
-        className={`brand-sticker brand-sticker--img inline-flex max-w-full items-center justify-center overflow-hidden rounded-full border border-[#E1E5FF] bg-white px-2.5 ${props.className ?? ""}`}
+        className={`brand-sticker brand-sticker--img inline-flex max-w-full items-center justify-center overflow-hidden rounded-full border border-[var(--border)] bg-white px-2.5 ${props.className ?? ""}`}
         style={{ height: h, ["--brand-glow" as string]: brand.brandColour } as CSSProperties}>
         <img src={brand.logoUrl} alt={label} loading="lazy" decoding="async"
           style={{ height: h - 10, width: "auto", maxWidth: h * 3.4, objectFit: "contain", display: "block" }}
@@ -69,9 +69,9 @@ export function BrandLogo(props: BrandVisualProps) {
       const word = /fuel/i.test(String(props.name)) ? "⛽ Fuel" : "All merchants";
       return (
         <span role="img" aria-label={label} title={props.name ?? undefined}
-          className={`brand-sticker brand-sticker--generic inline-flex max-w-full items-center justify-center rounded-full border border-[#C7CDF5] bg-[#F3F5FF] px-3 font-bold text-[#4338CA] ${props.className ?? ""}`}
-          style={{ height: h, fontSize: FONT[size] }}>
-          <span className="brand-sticker__word">{word}</span>
+          className={`brand-sticker brand-sticker--generic inline-flex max-w-full items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface2)] px-3 py-1 font-bold text-[var(--accent)] ${props.className ?? ""}`}
+          style={{ minHeight: h, fontSize: FONT[size] }}>
+          <span className="brand-sticker__word whitespace-normal break-words text-center leading-tight [overflow-wrap:anywhere]">{word}</span>
         </span>
       );
     }
@@ -86,14 +86,14 @@ export function BrandLogo(props: BrandVisualProps) {
   const fg = onColour(brand.brandColour);
   return (
     <span role="img" aria-label={label} title={brand.brandName}
-      className={`brand-sticker inline-flex max-w-full items-center justify-center gap-1.5 rounded-full px-3 font-extrabold shadow-[0_8px_20px_-12px_rgba(19,26,58,0.7)] ring-1 ring-inset ring-white/25 ${props.className ?? ""}`}
+      className={`brand-sticker inline-flex max-w-full items-center justify-center gap-1.5 rounded-full px-3 py-1 font-extrabold shadow-[0_8px_20px_-12px_rgba(19,26,58,0.7)] ring-1 ring-inset ring-white/25 ${props.className ?? ""}`}
       style={{
-        height: h, fontSize: FONT[size], color: fg,
+        minHeight: h, fontSize: FONT[size], color: fg,
         background: `linear-gradient(135deg, ${brand.brandColour}, ${brand.secondaryColour})`,
         ["--brand-glow" as string]: brand.brandColour,
       } as CSSProperties}>
       <span aria-hidden className="brand-sticker__dot" style={{ background: brand.secondaryColour }} />
-      <span className="brand-sticker__word">{brand.displayName}</span>
+      <span className="brand-sticker__word min-w-0 whitespace-normal break-words text-center leading-tight [overflow-wrap:anywhere]">{brand.displayName}</span>
     </span>
   );
 }
@@ -107,10 +107,13 @@ export function BrandSticker(props: BrandVisualProps) {
 export function BrandBadge(props: BrandVisualProps & { showName?: boolean }) {
   const brand = resolve(props);
   const name = brand?.brandName ?? props.name ?? "";
+  const wordmarkShowsName = !!brand && !brand.logoUrl;
   return (
-    <span className={`brand-badge inline-flex max-w-full items-center gap-2 rounded-full border border-[#E1E5FF] bg-white py-1 pl-1 pr-3 ${props.className ?? ""}`} title={name || undefined}>
+    <span className={`brand-badge inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] py-1 pl-1 pr-3 text-[var(--text)] ${props.className ?? ""}`} title={name || undefined}>
       <BrandLogo {...props} size="sm" className="brand-badge__tile" />
-      {props.showName !== false && name && <span className="brand-badge__name">{name}</span>}
+      {props.showName !== false && name && !wordmarkShowsName && (
+        <span className="brand-badge__name min-w-0 whitespace-normal break-words leading-tight [overflow-wrap:anywhere]">{name}</span>
+      )}
     </span>
   );
 }
@@ -168,8 +171,8 @@ export function NetworkLogo({ name, brand, brands, size = "md", className }: Bra
   }
   return (
     <span role="img" aria-label={label} title={entry?.brandName ?? name ?? undefined}
-      className={`brand-sticker brand-sticker--network inline-flex max-w-full items-center justify-center rounded-full border border-[#E1E5FF] bg-white px-3 ${className ?? ""}`}
-      style={{ height: h, fontSize: fs }}>
+      className={`brand-sticker brand-sticker--network inline-flex max-w-full items-center justify-center rounded-full border border-[var(--border)] bg-white px-3 py-1 text-[#131A3A] ${className ?? ""}`}
+      style={{ minHeight: h, fontSize: fs }}>
       {mark}
     </span>
   );
@@ -179,13 +182,12 @@ export function NetworkLogo({ name, brand, brands, size = "md", className }: Bra
 export function BrandHero(props: BrandVisualProps & { subtitle?: string }) {
   const brand = resolve(props);
   return (
-    <div className={`brand-hero flex flex-wrap items-center gap-3 rounded-[24px] border border-[#E1E5FF] bg-white p-4 shadow-[0_12px_32px_-18px_rgba(67,56,202,0.35)] ${props.className ?? ""}`}
+    <div className={`brand-hero flex flex-wrap items-center gap-3 rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[0_12px_32px_-18px_rgba(67,56,202,0.35)] ${props.className ?? ""}`}
       style={{ ["--brand-glow" as string]: brand?.brandColour ?? "#7C3AED" } as CSSProperties}>
-      {/* white rounded hero tile on periwinkle */}
       <BrandSticker {...props} size="xl" />
       <div className="min-w-0">
-        <p className="break-words [overflow-wrap:anywhere] font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] text-lg font-extrabold tracking-tight text-[#131A3A]">{brand?.brandName ?? props.name}</p>
-        <p className="break-words [overflow-wrap:anywhere] text-sm text-[#5B6285]">
+        <p className="break-words [overflow-wrap:anywhere] font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] text-lg font-extrabold tracking-tight text-[var(--text)]">{brand?.brandName ?? props.name}</p>
+        <p className="break-words [overflow-wrap:anywhere] text-sm text-[var(--dim)]">
           {props.subtitle ?? brand?.category ?? ""}
         </p>
       </div>
@@ -219,48 +221,48 @@ export interface BrandOfferCardProps {
  *  perforation, tear-off code stub, verified stamp. Text wordmarks only. */
 export function BrandOfferCard(p: BrandOfferCardProps) {
   const brand = merchantBrand(p.merchant, p.brands);
+  const bandFg = onColour(brand?.brandColour ?? "#4338CA");
   return (
-    <article className={`brand-offer-card offer-ticket offer-ticket--featured flex min-w-0 flex-col overflow-hidden rounded-[28px] border border-[#E1E5FF] bg-white text-[#131A3A] shadow-[0_18px_40px_-20px_rgba(67,56,202,0.5)] ${p.className ?? ""}`}
+    <article className={`brand-offer-card offer-ticket offer-ticket--featured flex min-w-0 flex-col overflow-hidden rounded-[28px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-[0_18px_40px_-20px_rgba(67,56,202,0.5)] ${p.className ?? ""}`}
       style={{ ["--ticket-brand" as string]: brand?.brandColour ?? "#4338CA",
         ["--ticket-brand-2" as string]: brand?.secondaryColour ?? "#7C3AED" } as CSSProperties}>
-      <div className="ticket-band flex flex-wrap items-center gap-3 bg-[linear-gradient(135deg,var(--ticket-brand),var(--ticket-brand-2))] p-4 text-white">
+      <div className="ticket-band flex flex-wrap items-center gap-3 bg-[linear-gradient(135deg,var(--ticket-brand),var(--ticket-brand-2))] p-4" style={{ color: bandFg }}>
         <BrandSticker name={p.merchant} kind="merchant" brands={p.brands} size="lg" />
         <div className="min-w-0 flex-1">
-          <h3 className="ticket-merchant break-words font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] text-lg font-extrabold leading-tight tracking-tight text-white">{p.merchant}</h3>
-          {p.bank && <p className="ticket-band-sub break-words text-sm font-medium text-white/85">{p.bank}</p>}
+          <h3 className="ticket-merchant break-words font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] text-lg font-extrabold leading-tight tracking-tight">{p.merchant}</h3>
         </div>
         {p.expiryLabel && <span className="ticket-countdown inline-flex min-h-8 items-center rounded-full bg-[#FFB020] px-3 py-1 text-xs font-extrabold text-[#131A3A]">{p.expiryLabel}</span>}
       </div>
       <div className="ticket-body flex flex-1 flex-col gap-3 p-4">
         <div className="ticket-hero">
-          {p.discountLabel && <p className="ticket-discount bg-[linear-gradient(90deg,#4338CA,#7C3AED)] bg-clip-text font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] text-[28px] font-extrabold leading-none tracking-tight text-transparent">{p.discountLabel}</p>}
-          <p className="ticket-title mt-1.5 break-words font-semibold leading-snug text-[#131A3A]">{p.headline}</p>
+          {p.discountLabel && <p className="ticket-discount font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] text-[28px] font-extrabold leading-none tracking-tight text-[var(--accent)]">{p.discountLabel}</p>}
+          <p className="ticket-title mt-1.5 break-words font-semibold leading-snug text-[var(--text)]">{p.headline}</p>
           {p.verified && p.verificationLabel && (
-            <span className="ticket-stamp mt-2 inline-flex min-h-8 items-center rounded-full bg-[#00B894]/15 px-3 py-1 text-xs font-extrabold text-[#007A5E] ring-1 ring-inset ring-[#00B894]/40" aria-label={p.verificationLabel}>✓ {p.verificationLabel}</span>
+            <span className="ticket-stamp mt-2 inline-flex min-h-8 items-center rounded-full bg-[var(--good)]/15 px-3 py-1 text-xs font-extrabold text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/40" aria-label={p.verificationLabel}>✓ {p.verificationLabel}</span>
           )}
         </div>
         <div className="ticket-identity flex flex-wrap items-center gap-2">
           {p.bank && <BankLogo name={p.bank} brands={p.brands} size="sm" />}
           {p.network && <NetworkLogo name={p.network} brands={p.brands} size="sm" />}
           {p.verificationLabel && !p.verified && (
-            <span className="brand-verify inline-flex min-h-8 items-center rounded-full bg-[#FFB020]/20 px-3 py-1 text-xs font-extrabold text-[#9A6200] ring-1 ring-inset ring-[#FFB020]/60">{p.verificationLabel}</span>
+            <span className="brand-verify inline-flex min-h-8 items-center rounded-full bg-[#FFB020]/20 px-3 py-1 text-xs font-extrabold text-[var(--warn)] ring-1 ring-inset ring-[#FFB020]/60">{p.verificationLabel}</span>
           )}
         </div>
         {(p.eligibleLabel || p.minSpendLabel || p.maxBenefitLabel || p.channelLabel) && (
           <div className="ticket-grid grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
-            {p.eligibleLabel && <div className="ticket-meta min-w-0 rounded-[16px] bg-[#F3F5FF] px-3 py-2.5"><span className="ticket-meta-label block text-[11px] font-bold uppercase tracking-wide text-[#5B6285]">Eligible</span><span className="ticket-meta-value block break-words text-sm font-semibold text-[#131A3A]">{p.eligibleLabel}</span></div>}
-            {p.minSpendLabel && <div className="ticket-meta min-w-0 rounded-[16px] bg-[#F3F5FF] px-3 py-2.5"><span className="ticket-meta-label block text-[11px] font-bold uppercase tracking-wide text-[#5B6285]">Min spend</span><span className="ticket-meta-value block break-words text-sm font-semibold text-[#131A3A]">{p.minSpendLabel}</span></div>}
-            {p.maxBenefitLabel && <div className="ticket-meta min-w-0 rounded-[16px] bg-[#F3F5FF] px-3 py-2.5"><span className="ticket-meta-label block text-[11px] font-bold uppercase tracking-wide text-[#5B6285]">Max discount</span><span className="ticket-meta-value block break-words text-sm font-semibold text-[#131A3A]">{p.maxBenefitLabel}</span></div>}
-            {p.channelLabel && <div className="ticket-meta min-w-0 rounded-[16px] bg-[#F3F5FF] px-3 py-2.5"><span className="ticket-meta-label block text-[11px] font-bold uppercase tracking-wide text-[#5B6285]">Channel</span><span className="ticket-meta-value block break-words text-sm font-semibold text-[#131A3A]">{p.channelLabel}</span></div>}
+            {p.eligibleLabel && <div className="ticket-meta min-w-0 rounded-[16px] bg-[var(--surface2)] px-3 py-2.5"><span className="ticket-meta-label block text-[11px] font-bold uppercase tracking-wide text-[var(--dim)]">Eligible</span><span className="ticket-meta-value block break-words text-sm font-semibold text-[var(--text)]">{p.eligibleLabel}</span></div>}
+            {p.minSpendLabel && <div className="ticket-meta min-w-0 rounded-[16px] bg-[var(--surface2)] px-3 py-2.5"><span className="ticket-meta-label block text-[11px] font-bold uppercase tracking-wide text-[var(--dim)]">Min spend</span><span className="ticket-meta-value block break-words text-sm font-semibold text-[var(--text)]">{p.minSpendLabel}</span></div>}
+            {p.maxBenefitLabel && <div className="ticket-meta min-w-0 rounded-[16px] bg-[var(--surface2)] px-3 py-2.5"><span className="ticket-meta-label block text-[11px] font-bold uppercase tracking-wide text-[var(--dim)]">Max discount</span><span className="ticket-meta-value block break-words text-sm font-semibold text-[var(--text)]">{p.maxBenefitLabel}</span></div>}
+            {p.channelLabel && <div className="ticket-meta min-w-0 rounded-[16px] bg-[var(--surface2)] px-3 py-2.5"><span className="ticket-meta-label block text-[11px] font-bold uppercase tracking-wide text-[var(--dim)]">Channel</span><span className="ticket-meta-value block break-words text-sm font-semibold text-[var(--text)]">{p.channelLabel}</span></div>}
           </div>
         )}
         {p.children}
       </div>
-      <div aria-hidden className="ticket-perforation relative flex items-center gap-2 px-3"><span className="ticket-notch ticket-notch--left" /><span className="ticket-dashes flex-1 border-t-2 border-dashed border-[#C7CDF5]" /><span className="ticket-notch ticket-notch--right" /></div>
-      <div className="ticket-stub flex flex-col gap-3 bg-[#F3F5FF] p-4">
-        <span className={`ticket-code flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-2 border-dashed border-[#C7CDF5] bg-white px-3.5 py-2.5 ${p.code ? "" : "ticket-code--none"}`}>
-          <span className="ticket-code-label text-[11px] font-bold uppercase tracking-wide text-[#5B6285]">Promo code</span>
-          <span className="ticket-code-value break-all font-['JetBrains_Mono',ui-monospace,monospace] text-base font-bold tracking-wider text-[#4338CA]">{p.code || "No code needed"}</span>
+      <div aria-hidden className="ticket-perforation relative flex items-center gap-2 px-3"><span className="ticket-notch ticket-notch--left" /><span className="ticket-dashes flex-1 border-t-2 border-dashed border-[var(--border-strong)]" /><span className="ticket-notch ticket-notch--right" /></div>
+      <div className="ticket-stub flex flex-col gap-3 bg-[var(--surface2)] p-4">
+        <span className={`ticket-code flex flex-wrap items-center justify-between gap-2 rounded-[16px] border-2 border-dashed border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-2.5 ${p.code ? "" : "ticket-code--none"}`}>
+          <span className="ticket-code-label text-[11px] font-bold uppercase tracking-wide text-[var(--dim)]">Promo code</span>
+          <span className="ticket-code-value break-all font-['JetBrains_Mono',ui-monospace,monospace] text-base font-bold tracking-wider text-[var(--accent)]">{p.code || "No code needed"}</span>
         </span>
         {p.actions && <div className="ticket-actions flex flex-wrap gap-2 [&>*]:min-h-11 [&>*]:flex-1 [&>*]:basis-[calc(50%-0.25rem)]">{p.actions}</div>}
       </div>

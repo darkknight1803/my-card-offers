@@ -11,8 +11,7 @@ import { validateBackup } from "../services/api";
 import { isSupabaseConfigured } from "../services/supabase";
 import { Bell, Calculator, Check, ChevronRight, Coins, Copy, Download, Gauge, Gift, Heart, HelpCircle, Landmark, Layers, Lock, Receipt, Search, Settings, ShieldCheck, SlidersHorizontal, Sparkles, Star, Ticket, Trash2, TrendingUp, Upload, User, Wallet, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { copyText, plural, InstallAppRow, CardDesignPreview, download, type AppCtx, type D, type NavTarget, type Rec } from "../App";
-import { Analytics } from "./Analytics";
+import { copyText, money, plural, InstallAppRow, CardDesignPreview, download, type AppCtx, type D, type NavTarget, type Rec } from "../App";
 
 export function HelpScreen({ ctx }: { ctx: AppCtx }) {
   const faqs: [string, string][] = [
@@ -24,36 +23,36 @@ export function HelpScreen({ ctx }: { ctx: AppCtx }) {
     ["An offer looks wrong or expired. What can I do?", "Use \"Report wrong/expired\" on the offer, or suggest a new offer from the Offers tab. Reports land in the admin review queue."],
   ];
   return (
-    <div className="min-w-0 space-y-5 rounded-[28px] bg-[#F3F5FF] p-3 font-[Inter,system-ui,sans-serif] text-[#131A3A] min-[480px]:p-5">
+    <div className="min-w-0 space-y-5 rounded-[28px] bg-[var(--bg)] p-3 font-[Inter,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
       <header className="rounded-[24px] bg-[linear-gradient(135deg,#4338CA,#7C3AED)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5">
         <h1 className="page-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-extrabold tracking-tight text-white">{ctx.t("help")}</h1>
         <p className="mt-1 text-sm font-medium text-white/85">{ctx.t("tagline")}</p>
       </header>
       <section className={`${cardCls} panel-pad`} aria-label="Help and FAQ">
-        <h2 className="mb-2 font-bold text-[#131A3A]">Help & FAQ</h2>
-        <div className="divide-y divide-[#E1E5FF]">
+        <h2 className="mb-2 font-bold text-[var(--text)]">Frequently asked questions</h2>
+        <div className="divide-y divide-[var(--border)]">
           {faqs.map(([q, a]) => (
             <details key={q} className="group py-3">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-medium text-[#131A3A]">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-medium text-[var(--text)]">
                 {q}
-                <ChevronRight size={18} className="shrink-0 text-[#5B6285] transition-transform group-open:rotate-90" />
+                <ChevronRight size={18} className="shrink-0 text-[var(--dim)] transition-transform group-open:rotate-90" />
               </summary>
-              <p className="mt-1 text-sm leading-relaxed text-[#5B6285]">{a}</p>
+              <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{a}</p>
             </details>
           ))}
         </div>
       </section>
       <section className={`${cardCls} panel-pad`} aria-label="Support">
-        <h2 className="mb-2 font-bold text-[#131A3A]">Support</h2>
-        <div className="divide-y divide-[#E1E5FF]">
+        <h2 className="mb-2 font-bold text-[var(--text)]">Support</h2>
+        <div className="divide-y divide-[var(--border)]">
           <Row title={ctx.t("suggestOffer")} sub="Spotted an offer we don't list? Send it for verification"
-            onClick={ctx.openSuggest} right={<ChevronRight size={18} className="text-[#5B6285]" />} />
+            onClick={ctx.openSuggest} right={<ChevronRight size={18} className="text-[var(--dim)]" />} />
           <Row title="Browse verified offers" sub="Check the official page linked on each offer"
-            onClick={() => ctx.goView("allOffers")} right={<ChevronRight size={18} className="text-[#5B6285]" />} />
+            onClick={() => ctx.goView("allOffers")} right={<ChevronRight size={18} className="text-[var(--dim)]" />} />
           <Row title={ctx.t("settingsProfile")} sub="Theme, language, privacy, your data and account"
-            onClick={() => ctx.goView("profile")} right={<ChevronRight size={18} className="text-[#5B6285]" />} />
+            onClick={() => ctx.goView("profile")} right={<ChevronRight size={18} className="text-[var(--dim)]" />} />
         </div>
-        <p className="mt-3 text-xs leading-relaxed text-[#5B6285]">
+        <p className="mt-3 text-xs leading-relaxed text-[var(--dim)]">
           My Card Offers never asks for your full card number, CVV, card PIN or bank login.
           If anyone asks for those claiming to be us, do not share them.
         </p>
@@ -108,10 +107,18 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
     };
     download("my-card-offers.csv", rows.map((r) => r.map(csvCell).join(",")).join("\n"), "text/csv");
   };
-  const issuers = [...new Set(ctx.allCatalogue.map((o) => o.issuer))];
+  const sourceRows = [...new Map(ctx.allCatalogue.map((o) =>
+    [o.issuer.trim().toLowerCase(), o.issuer] as const)).values()]
+    .map((issuer) => {
+      const offers = ctx.allCatalogue.filter((o) =>
+        o.issuer.trim().toLowerCase() === issuer.trim().toLowerCase());
+      return { issuer, offers, live: offers.filter((o) => isCatalogueLive(o)).length,
+        sourceUrl: offers.find((o) => o.sourceUrl)?.sourceUrl };
+    });
+  const seenSourceUrls = new Set<string>();
 
   return (
-    <div className="min-w-0 space-y-5 rounded-[28px] bg-[#F3F5FF] p-3 font-[Inter,system-ui,sans-serif] text-[#131A3A] min-[480px]:p-5">
+    <div className="min-w-0 space-y-5 rounded-[28px] bg-[var(--bg)] p-3 font-[Inter,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
       <header className="page-header profile-page-header flex-wrap rounded-[24px] bg-[linear-gradient(135deg,#4338CA,#7C3AED)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
         <Avatar name={s.user?.name || ""} size={60} />
         <div className="min-w-0 flex-1">
@@ -127,17 +134,17 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
           className="ai-entry-profile flex min-h-11 w-full items-center gap-4 text-left">
           <span className="flex shrink-0 items-center justify-center rounded-[16px] bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white" style={{ width: 48, height: 48 }} aria-hidden><Sparkles size={24} /></span>
           <span className="min-w-0 flex-1">
-            <span className="block font-bold text-[#131A3A]">{ctx.t("offerAssistant")} · {ctx.t("aiAddOffer")}</span>
-            <span className="mt-0.5 block text-sm text-[#5B6285]">{ctx.t("aiAssistantSub")}</span>
+            <span className="block font-bold text-[var(--text)]">{ctx.t("offerAssistant")} · {ctx.t("aiAddOffer")}</span>
+            <span className="mt-0.5 block text-sm text-[var(--dim)]">{ctx.t("aiAssistantSub")}</span>
           </span>
-          <ChevronRight size={20} className="shrink-0 text-[#4338CA]" aria-hidden />
+          <ChevronRight size={20} className="shrink-0 text-[var(--accent)]" aria-hidden />
         </button>
       </section>
 
       {/* Explore menu: every section reachable on mobile too (audit fix) */}
       <section className={`${cardCls} panel-pad`} aria-label={ctx.t("exploreSections")}>
-        <h2 className="font-bold text-[#131A3A]">{ctx.t("exploreSections")}</h2>
-        <div className="profile-explore-menu mt-2 divide-y divide-[#E1E5FF]">
+        <h2 className="font-bold text-[var(--text)]">{ctx.t("exploreSections")}</h2>
+        <div className="profile-explore-menu mt-2 divide-y divide-[var(--border)]">
           {([
             ["gift", ctx.t("giftCards"), <Gift key="i" size={18} />],
             ["coupons", ctx.t("coupons"), <Ticket key="i" size={18} />],
@@ -148,42 +155,52 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
             ["emi", ctx.t("emiCalculator"), <Calculator key="i" size={18} />],
             ["points", ctx.t("rewardPoints"), <Coins key="i" size={18} />],
             ["insights", ctx.t("cardInsights"), <Gauge key="i" size={18} />],
-            ["analytics", ctx.t("savingsAnalytics"), <TrendingUp key="i" size={18} />],
             ["notifications", ctx.t("notifications"), <Bell key="i" size={18} />],
             ["help", ctx.t("helpSupport"), <HelpCircle key="i" size={18} />],
           ] as [NavTarget, string, ReactNode][]).map(([target, label, icon]) => (
             <button key={target} type="button" onClick={() => ctx.goView(target)}
-              className="flex min-h-11 w-full items-center gap-3 py-2.5 text-left font-medium text-[#131A3A]">
-              <span className="text-[#4338CA]">{icon}</span>
+              className="flex min-h-11 w-full items-center gap-3 py-2.5 text-left font-medium text-[var(--text)]">
+              <span className="text-[var(--accent)]">{icon}</span>
               <span className="min-w-0 flex-1">{label}</span>
-              <ChevronRight size={18} className="text-[#5B6285]" aria-hidden />
+              <ChevronRight size={18} className="text-[var(--dim)]" aria-hidden />
             </button>
           ))}
           {(ctx.cloud?.role === "admin" || !!s.adminHash) && (
             <button type="button" onClick={() => ctx.goView("admin")}
-              className="flex min-h-11 w-full items-center gap-3 py-2.5 text-left font-medium text-[#131A3A]">
-              <span className="text-[#4338CA]"><ShieldCheck size={18} /></span>
+              className="flex min-h-11 w-full items-center gap-3 py-2.5 text-left font-medium text-[var(--text)]">
+              <span className="text-[var(--accent)]"><ShieldCheck size={18} /></span>
               <span className="min-w-0 flex-1">{ctx.t("admin")}</span>
-              <ChevronRight size={18} className="text-[#5B6285]" aria-hidden />
+              <ChevronRight size={18} className="text-[var(--dim)]" aria-hidden />
             </button>
           )}
         </div>
       </section>
 
-      <Analytics ctx={ctx} />
+      <section className={`${cardCls} panel-pad`} aria-label={ctx.t("savingsAnalytics")}>
+        <h2 className="flex items-center gap-2 font-bold text-[var(--text)]">
+          <TrendingUp size={18} className="text-[var(--accent)]" /> {ctx.t("savingsAnalytics")}
+        </h2>
+        <p className="mt-1 text-sm text-[var(--dim)]">
+          {money(ctx.savings.reduce((a, x) => a + Number(x.data.amount ?? 0), 0), ctx.cur, ctx.hideBal)}
+          {" "}{ctx.t("realisedSavings")} · {ctx.savings.length} logged saving{ctx.savings.length === 1 ? "" : "s"}
+        </p>
+        <button type="button" className={`${btnGhost} mt-3 min-h-11`} onClick={() => ctx.goView("analytics")}>
+          Open savings analytics <ChevronRight size={16} aria-hidden />
+        </button>
+      </section>
 
       <section id="family-profiles" className={`${cardCls} panel-pad scroll-mt-28`} aria-label="Family profiles">
-        <h2 className="font-bold text-[#131A3A]">{ctx.t("familyProfiles")}</h2>
+        <h2 className="font-bold text-[var(--text)]">{ctx.t("familyProfiles")}</h2>
         <div className="mt-3 flex flex-wrap gap-2">
-          {ctx.profiles.map((p) => (
+          {[...new Map(ctx.profiles.map((p) => [p.id, p] as const)).values()].map((p) => (
             <button key={p.id} type="button" aria-pressed={s.activeProfileId === p.id}
               onClick={() => { ctx.patchSettings({ activeProfileId: p.id }); ctx.toast(`Switched to ${p.data.name}`); }}
-              className={`flex min-h-11 items-center gap-2 rounded-full border px-4 py-2.5 font-semibold ${s.activeProfileId === p.id ? "border-transparent bg-[#4338CA] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[#E1E5FF] text-[#5B6285]"}`}>
+              className={`flex min-h-11 items-center gap-2 rounded-full border px-4 py-2.5 font-semibold ${s.activeProfileId === p.id ? "border-transparent bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)] ring-2 ring-inset ring-white/40" : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
               <span className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: p.data.color }}>{avatarInitials(String(p.data.name ?? ""))}</span>
               {p.data.name}
             </button>
           ))}
-          {ctx.profiles.length === 0 && <p className="text-sm text-[#5B6285]">No profiles yet — add one below.</p>}
+          {ctx.profiles.length === 0 && <p className="text-sm text-[var(--dim)]">No profiles yet — add one below.</p>}
         </div>
         <form className="mt-3 flex gap-2" onSubmit={(e) => {
           e.preventDefault();
@@ -205,13 +222,13 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
             onChange={(e) => { setNewProfile(e.target.value); setProfileError(""); }} />
           <button type="submit" className={btnGhost}>Add</button>
         </form>
-        {profileError && <p id="family-profile-error" role="alert" className="mt-2 text-sm font-medium text-[#C93A2E]">{profileError}</p>}
+        {profileError && <p id="family-profile-error" role="alert" className="mt-2 text-sm font-medium text-[var(--bad)]">{profileError}</p>}
         <Row title="Shared wallet" sub="Profiles see items marked shared"
           right={<Toggle label="Shared wallet" checked={!!s.sharedWallet} onChange={(v) => ctx.patchSettings({ sharedWallet: v })} />} />
       </section>
 
-      <section className={`${cardCls} panel-pad`} aria-label="Settings">
-        <h2 className="font-bold text-[#131A3A]">Settings</h2>
+      <section className={`${cardCls} panel-pad`} aria-label="Appearance, language and currency">
+        <h2 className="font-bold text-[var(--text)]">Appearance, language &amp; currency</h2>
         <div className="mt-3 grid gap-4 sm:grid-cols-3">
           <Field label="Theme">
             <select aria-label="Theme" className={inputCls} value={s.theme ?? "system"} onChange={(e) => ctx.patchSettings({ theme: e.target.value })}>
@@ -244,8 +261,8 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
 
 
       <section className={`${cardCls} panel-pad`} aria-label={ctx.t("personalisation")}>
-        <h2 className="flex items-center gap-2 font-bold text-[#131A3A]">
-          <SlidersHorizontal size={18} className="text-[#4338CA]" /> {ctx.t("personalisation")}
+        <h2 className="flex items-center gap-2 font-bold text-[var(--text)]">
+          <SlidersHorizontal size={18} className="text-[var(--accent)]" /> {ctx.t("personalisation")}
         </h2>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
           <Field label={ctx.t("goldIntensity")}>
@@ -259,11 +276,11 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
             <select aria-label={ctx.t("defaultCategory")} className={inputCls} value={ctx.prefs.defaultCategory}
               onChange={(e) => ctx.patchPrefs({ defaultCategory: e.target.value })}>
               <option value="">Any</option>
-              {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              {[...new Set(CATEGORIES)].map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </Field>
         </div>
-        <div className="divide-y divide-[#E1E5FF]">
+        <div className="divide-y divide-[var(--border)]">
           <Row title={ctx.t("soundEffects")} sub="Generated blips on copy, palette and quick-add. Off by default."
             right={<Toggle label={ctx.t("soundEffects")} checked={ctx.prefs.soundEnabled}
               onChange={(v) => { ctx.patchPrefs({ soundEnabled: v }); if (v) setTimeout(() => keyActionFeedback("open"), 50); }} />} />
@@ -272,21 +289,21 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
               onChange={(v) => ctx.patchPrefs({ hapticsEnabled: v })} />} />
           <Row title={ctx.t("commandCentre")} sub="Show, hide and reorder dashboard widgets from the dashboard Customise button."
             right={<button type="button" className={btnGhost} onClick={() => ctx.go("home")}>{ctx.t("dashboard")}</button>} />
-          <Row title={ctx.t("notifications")} sub="Expiry and bill reminders are managed in the Reminders section below."
-            right={<span className={`${chipCls} bg-[#F3F5FF] text-[#5B6285]`}>
+          <Row title="Notification status" sub="Expiry and bill reminders are managed in the Reminders section below."
+            right={<span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>
               {reminders.browserPush ? "Browser on" : "In-app only"}
             </span>} />
         </div>
         <p className={`${labelCls} mt-4`}>{ctx.t("favouriteMerchants")}</p>
         {ctx.prefs.favouriteMerchants.length === 0
-          ? <p className="text-sm text-[#5B6285]">None yet — star a merchant in the finder and it will appear here and in search suggestions.</p>
+          ? <p className="text-sm text-[var(--dim)]">None yet — star a merchant in the finder and it will appear here and in search suggestions.</p>
           : (
             <div className="flex flex-wrap gap-2">
-              {ctx.prefs.favouriteMerchants.map((m) => (
-                <span key={m} className={`${chipCls} min-h-11 border border-[#C7CDF5]/45 px-3.5 text-[#131A3A]`}>
-                  <Star size={14} fill="currentColor" className="text-[#9A6200]" /> {m}
+              {[...new Map(ctx.prefs.favouriteMerchants.map((m) => [m.trim().toLowerCase(), m] as const)).values()].map((m) => (
+                <span key={m} className={`${chipCls} min-h-11 border border-[var(--border-strong)] px-3.5 text-[var(--text)]`}>
+                  <Star size={14} fill="currentColor" className="text-[var(--warn)]" /> {m}
                   <button type="button" aria-label={`Remove ${m} from favourite merchants`}
-                    className="ml-1 flex min-h-11 min-w-11 items-center justify-center text-[#5B6285]"
+                    className="ml-1 flex min-h-11 min-w-11 items-center justify-center text-[var(--dim)]"
                     onClick={() => ctx.patchPrefs({
                       favouriteMerchants: ctx.prefs.favouriteMerchants.filter((x) => x !== m),
                     })}><X size={14} /></button>
@@ -295,16 +312,16 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
             </div>
           )}
         {ctx.prefs.favouriteCardIds.length > 0 && (
-          <p className="mt-3 text-sm text-[#5B6285]">
+          <p className="mt-3 text-sm text-[var(--dim)]">
             {ctx.t("favouriteCard")}: {ctx.prefs.favouriteCardIds
               .map((id) => ctx.cardName(id)).join(", ")}
           </p>
         )}
       </section>
 
-      <section className={`${cardCls} panel-pad`} aria-label="Privacy">
-        <h2 className="flex items-center gap-2 font-bold text-[#131A3A]"><ShieldCheck size={18} className="text-[#4338CA]" /> Privacy</h2>
-        <div className="divide-y divide-[#E1E5FF]">
+      <section className={`${cardCls} panel-pad`} aria-label="Privacy controls">
+        <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><ShieldCheck size={18} className="text-[var(--accent)]" /> Privacy controls</h2>
+        <div className="divide-y divide-[var(--border)]">
           <Row title={ctx.t("hideBalances")} sub={ctx.t("hideBalancesSub")}
             right={<Toggle label={ctx.t("hideBalances")} checked={!!s.hideBalances} onChange={(v) => ctx.patchSettings({ hideBalances: v })} />} />
           <Row title="Hide codes by default" sub="Tap the eye to reveal a gift card code"
@@ -346,16 +363,16 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
           <button type="submit" className={btnGhost}><Lock size={16} /> Set PIN</button>
           {s.appLock?.enabled && <button type="button" className={btnGhost} onClick={onLockNow}>Lock now</button>}
         </form>
-        <p className="mt-2 text-xs text-[#5B6285]">The PIN only locks this app on this device. It is not your bank/card PIN — never enter that anywhere here.</p>
+        <p className="mt-2 text-xs text-[var(--dim)]">The PIN only locks this app on this device. It is not your bank/card PIN — never enter that anywhere here.</p>
       </section>
 
       <section className={`${cardCls} panel-pad`} aria-label="Reminders">
-        <h2 className="flex items-center gap-2 font-bold text-[#131A3A]"><Bell size={18} className="text-[#4338CA]" /> Reminders</h2>
-        <p className="mt-1 text-sm text-[#5B6285]">
+        <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><Bell size={18} className="text-[var(--accent)]" /> Reminders</h2>
+        <p className="mt-1 text-sm text-[var(--dim)]">
           Reminders are generated on-device from your wallet and shown in the app. There is no email/SMS service —
           browser notifications (below) can alert you while the app is open or installed.
         </p>
-        <div className="divide-y divide-[#E1E5FF]">
+        <div className="divide-y divide-[var(--border)]">
           <Row title="Browser notifications" sub={"Notification" in window ? `Permission: ${Notification.permission}` : "Not supported in this browser"}
             right={<Toggle label="Browser notifications" checked={!!reminders.browserPush} onChange={async (v) => {
               if (v && "Notification" in window) {
@@ -378,7 +395,7 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
             <input aria-label="Quiet hours end" type="time" className={inputCls} value={reminders.quietEnd ?? "07:00"} onChange={(e) => setReminders({ quietEnd: e.target.value })} />
           </Field>
         </div>
-        <div className="divide-y divide-[#E1E5FF]">
+        <div className="divide-y divide-[var(--border)]">
           <Row title="Weekly digest" sub="In-app summary setting; email delivery needs the Supabase backend"
             right={<Toggle label="Weekly digest" checked={!!reminders.weeklyDigest} onChange={(v) => setReminders({ weeklyDigest: v })} />} />
           <Row title="Email reminders (setting only)" sub="Needs backend — nothing is emailed yet"
@@ -387,7 +404,7 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
             right={<Toggle label="SMS reminders setting" checked={!!reminders.sms} onChange={(v) => setReminders({ sms: v })} />} />
         </div>
         <p className={`${labelCls} mt-4`}>Remind me about</p>
-        <div className="divide-y divide-[#E1E5FF]">
+        <div className="divide-y divide-[var(--border)]">
           {([
             ["offerExpiry", "Offer expiry"], ["couponExpiry", "Coupon expiry"], ["giftExpiry", "Gift card expiry"],
             ["cardExpiry", "Card expiry"], ["billDue", "Bill due date"],
@@ -400,27 +417,34 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
       </section>
 
       <section className={`${cardCls} panel-pad`} aria-label="Verified offer sources">
-        <h2 className="flex items-center gap-2 font-bold text-[#131A3A]"><Landmark size={18} className="text-[#4338CA]" /> Verified offer sources</h2>
-        <p className="mt-1 text-sm text-[#5B6285]">
+        <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><Landmark size={18} className="text-[var(--accent)]" /> Verified offer sources</h2>
+        <p className="mt-1 text-sm text-[var(--dim)]">
           No bank account is connected and nothing is auto-fetched. The catalogue holds {ctx.allCatalogue.length} offers
           ({ctx.catalogueSource === "supabase" ? "from Supabase" : `bundled, verified ${fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue))}`};
           {" "}{ctx.allCatalogue.filter((o) => isCatalogueLive(o)).length} currently live).
         </p>
-        <div className="divide-y divide-[#E1E5FF]">
-          {issuers.map((issuer) => {
-            const offers = ctx.allCatalogue.filter((o) => o.issuer === issuer);
-            const live = offers.filter((o) => isCatalogueLive(o)).length;
-            return (
-              <Row key={issuer} title={issuer} sub={`${live} live of ${offers.length} catalogued`}
-                right={<a href={offers[0]?.sourceUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-[#4338CA]">Source</a>} />
-            );
-          })}
-        </div>
+        <details className="mt-2">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center font-semibold text-[var(--accent)]">
+            Show {sourceRows.length} issuers &amp; their official sources
+          </summary>
+          <div className="divide-y divide-[var(--border)]">
+            {sourceRows.map(({ issuer, offers, live, sourceUrl }) => {
+              const firstForUrl = !!sourceUrl && !seenSourceUrls.has(sourceUrl);
+              if (sourceUrl) seenSourceUrls.add(sourceUrl);
+              return (
+                <Row key={issuer} title={issuer} sub={`${live} live of ${offers.length} catalogued`}
+                  right={firstForUrl
+                    ? <a href={sourceUrl} target="_blank" rel="noreferrer" className="flex min-h-11 items-center text-sm font-semibold text-[var(--accent)]">Source</a>
+                    : <span className="text-xs text-[var(--dim)]">same source as above</span>} />
+              );
+            })}
+          </div>
+        </details>
       </section>
 
       <section className={`${cardCls} panel-pad`} aria-label="Your data">
-        <h2 className="font-bold text-[#131A3A]">Your data</h2>
-        <p className="mt-1 text-sm text-[#5B6285]">Backups contain gift-card codes — store the file somewhere private.</p>
+        <h2 className="font-bold text-[var(--text)]">Your data</h2>
+        <p className="mt-1 text-sm text-[var(--dim)]">Backups contain gift-card codes — store the file somewhere private.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className={btnGhost} onClick={exportJSON}><Download size={16} /> Export JSON (backup)</button>
           <button type="button" className={btnGhost} onClick={exportCSV}><Download size={16} /> Export CSV</button>
@@ -443,14 +467,14 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
           </label>
           <button type="button" className={btnGhost} onClick={() => setPanel("trash")}><Trash2 size={16} /> Recycle Bin ({ctx.trash.length})</button>
         </div>
-        <div className="mt-4 border-t border-[#E1E5FF] pt-4">
+        <div className="mt-4 border-t border-[var(--border)] pt-4">
           {!confirmDelete
-            ? <button type="button" className="inline-flex min-h-11 items-center rounded-full border border-[#FF6B5E]/60 bg-[#FF6B5E]/10 px-4 py-2.5 font-bold text-[#C93A2E]" onClick={() => setConfirmDelete(true)}>
+            ? <button type="button" className="inline-flex min-h-11 items-center rounded-full border border-[#FF6B5E]/60 bg-[#FF6B5E]/10 px-4 py-2.5 font-bold text-[var(--bad)]" onClick={() => setConfirmDelete(true)}>
                 {s.sampleData ? "Delete demo data & start fresh" : "Delete all data from this device"}
               </button>
             : (
               <div className="anim-pop flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium text-[#131A3A]">Delete everything permanently?</span>
+                <span className="text-sm font-medium text-[var(--text)]">Delete everything permanently?</span>
                 <button type="button" className={btnDanger} onClick={onClearAll}>Yes, delete all</button>
                 <button type="button" className={btnGhost} onClick={() => setConfirmDelete(false)}>Cancel</button>
               </div>
@@ -459,11 +483,11 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
       </section>
 
       <section className={`${cardCls} panel-pad`} aria-label="Account">
-        <h2 className="flex items-center gap-2 font-bold text-[#131A3A]"><User size={18} className="text-[#4338CA]" /> Account</h2>
+        <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><User size={18} className="text-[var(--accent)]" /> Account</h2>
         {ctx.account ? (
           <>
-            <p className="mt-1 text-sm text-[#5B6285]">
-              Signed in as <strong className="text-[#131A3A]">{ctx.account.email}</strong>
+            <p className="mt-1 text-sm text-[var(--dim)]">
+              Signed in as <strong className="text-[var(--text)]">{ctx.account.email}</strong>
               {ctx.cloud
                 ? <> via Supabase{ctx.cloud.role === "admin" ? " (admin)" : ""} — wallet syncs to your private rows
                     {ctx.cloud.pending ? ` · ${plural(ctx.cloud.pending, "change", "changes")} queued` : ""}.</>
@@ -471,18 +495,18 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" className={btnGhost} onClick={() => void (window as any).__mcoLogout?.()}>Log out</button>
-              <button type="button" className="font-semibold text-[#C93A2E]"
+              <button type="button" className="font-semibold text-[var(--bad)]"
                 onClick={() => { if (window.confirm("Delete this account and all its data from this device?")) void (window as any).__mcoDeleteAccount?.(); }}>
                 Delete account
               </button>
             </div>
           </>
         ) : (
-          <p className="mt-1 text-sm text-[#5B6285]">
+          <p className="mt-1 text-sm text-[var(--dim)]">
             You're using the guest wallet on this device. Go to sign-in to create an account
             {isSupabaseConfigured ? " (Supabase sync or local-only)" : " with its own isolated wallet"},
             or keep using guest — everything works either way.
-            <button type="button" className="ml-2 font-semibold text-[#4338CA]" onClick={() => void (window as any).__mcoLogout?.()}>Go to sign-in</button>
+            <button type="button" className="ml-2 font-semibold text-[var(--accent)]" onClick={() => void (window as any).__mcoLogout?.()}>Go to sign-in</button>
           </p>
         )}
       </section>
@@ -490,26 +514,26 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
       <Suspense fallback={<div className="skeleton h-40 rounded-[24px]" aria-label="Loading admin" />}><AdminPanel ctx={ctx} /></Suspense>
 
       <section className={`${cardCls} panel-pad`} aria-label="Install app">
-        <h2 className="font-bold text-[#131A3A]">Install & offline</h2>
+        <h2 className="font-bold text-[var(--text)]">Offline use</h2>
         <InstallAppRow ctx={ctx} />
-        <p className="text-xs text-[#5B6285]">Installed, the app shell and your wallet work offline; verified offers show their last-verified date so you know how fresh they are.</p>
+        <p className="text-xs text-[var(--dim)]">Installed, the app shell and your wallet work offline; verified offers show their last-verified date so you know how fresh they are.</p>
       </section>
 
       <section className={`${cardCls} panel-pad`} aria-label="Help and about">
-        <div className="divide-y divide-[#E1E5FF]">
-          <Row title="Help & FAQ" onClick={() => setPanel("faq")} right={<ChevronRight size={18} className="text-[#5B6285]" />} />
-          <Row title="Send feedback" sub="Copies a message you can paste anywhere" onClick={() => setPanel("feedback")} right={<ChevronRight size={18} className="text-[#5B6285]" />} />
-          <Row title="About & data honesty" onClick={() => setPanel("about")} right={<ChevronRight size={18} className="text-[#5B6285]" />} />
-          <Row title="Privacy" onClick={() => setPanel("privacy")} right={<ChevronRight size={18} className="text-[#5B6285]" />} />
-          <Row title="Terms" onClick={() => setPanel("terms")} right={<ChevronRight size={18} className="text-[#5B6285]" />} />
+        <div className="divide-y divide-[var(--border)]">
+          <Row title="Help & FAQ" onClick={() => setPanel("faq")} right={<ChevronRight size={18} className="text-[var(--dim)]" />} />
+          <Row title="Send feedback" sub="Copies a message you can paste anywhere" onClick={() => setPanel("feedback")} right={<ChevronRight size={18} className="text-[var(--dim)]" />} />
+          <Row title="About & data honesty" onClick={() => setPanel("about")} right={<ChevronRight size={18} className="text-[var(--dim)]" />} />
+          <Row title="Privacy policy" onClick={() => setPanel("privacy")} right={<ChevronRight size={18} className="text-[var(--dim)]" />} />
+          <Row title="Terms" onClick={() => setPanel("terms")} right={<ChevronRight size={18} className="text-[var(--dim)]" />} />
         </div>
       </section>
 
       {panel === "trash" && (
         <Sheet title="Recycle Bin" onClose={() => setPanel(null)}>
-          <p className="mb-3 text-sm text-[#5B6285]">Deleted items are permanently removed after 30 days.</p>
+          <p className="mb-3 text-sm text-[var(--dim)]">Deleted items are permanently removed after 30 days.</p>
           {ctx.trash.length === 0 && <Empty icon={<Trash2 size={24} />} title="Recycle Bin is empty" sub="Deleted cards, offers and coupons will wait here." />}
-          <div className="divide-y divide-[#E1E5FF]">
+          <div className="divide-y divide-[var(--border)]">
             {ctx.trash.map((r) => {
               const days = r.deletedAt ? Math.max(0, 30 - Math.floor((Date.now() - new Date(r.deletedAt).getTime()) / 86400000)) : 30;
               return (
@@ -536,9 +560,9 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
             ["Where is my data?", "In this browser's local storage, and — if you sign in with Supabase — synced to your private rows there (row-level security). Export a JSON backup from Profile → Your data to move devices."],
             ["What happens when something expires?", "Expired catalogue offers are hidden automatically. Your saved items move to Used/Expired history, and reminders warn you beforehand."],
           ].map(([q, a]) => (
-            <details key={q} className="border-b border-[#E1E5FF] py-3">
-              <summary className="cursor-pointer font-semibold text-[#131A3A]">{q}</summary>
-              <p className="mt-1 text-sm text-[#5B6285]">{a}</p>
+            <details key={q} className="border-b border-[var(--border)] py-3">
+              <summary className="cursor-pointer font-semibold text-[var(--text)]">{q}</summary>
+              <p className="mt-1 text-sm text-[var(--dim)]">{a}</p>
             </details>
           ))}
         </Sheet>
@@ -554,14 +578,14 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
             <Field label="Your feedback">
               <textarea aria-label="Your feedback" className={inputCls} rows={5} value={feedback} onChange={(e) => setFeedback(e.target.value)} placeholder="What would make this better?" />
             </Field>
-            <p className="text-xs text-[#5B6285]">There is no server to send this to — it copies to your clipboard so you can paste it wherever you like.</p>
+            <p className="text-xs text-[var(--dim)]">There is no server to send this to — it copies to your clipboard so you can paste it wherever you like.</p>
             <button type="submit" className={`${btnPrimary} w-full`}>Copy feedback</button>
           </form>
         </Sheet>
       )}
       {(panel === "about" || panel === "privacy" || panel === "terms") && (
-        <Sheet title={panel === "about" ? "About" : panel === "privacy" ? "Privacy" : "Terms"} onClose={() => setPanel(null)}>
-          <div className="space-y-3 text-sm leading-relaxed text-[#5B6285]">
+        <Sheet title={panel === "about" ? "About" : panel === "privacy" ? "Privacy policy" : "Terms"} onClose={() => setPanel(null)}>
+          <div className="space-y-3 text-sm leading-relaxed text-[var(--dim)]">
             {panel === "about" && <>
               <p>My Card Offers keeps your debit and credit card offers, gift cards and coupons in one place, reminds you before they expire, and tracks how much you save. Version 2.1.</p>
               <p>Real offers are a curated catalogue verified on official pages on {fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue))} — not a live bank feed. Wallet data stays on this device unless you sign in with Supabase, in which case it syncs to your private account rows.</p>

@@ -36,6 +36,9 @@ export interface BenefitInput {
    */
   minSpendExclusive?: boolean;
   maxBenefit?: number | null;
+  /** Explicit maximum qualifying spend (AI-extracted offers): above it
+   *  this offer does not apply. Null/absent = not stated, never assumed. */
+  maxSpend?: number | null;
 }
 
 export interface BenefitResult {
@@ -61,6 +64,10 @@ export function offerBenefit(offer: BenefitInput, amount: number): BenefitResult
   if (!Number.isFinite(amount) || amount <= 0) return { value: 0, eligible: false, shortfall: threshold, estimated: false };
   if (exclusive ? amount <= min : amount < min) {
     return { value: 0, eligible: false, shortfall: threshold - amount, estimated: false };
+  }
+  const maxSpend = Math.max(0, Number(offer.maxSpend ?? 0) || 0);
+  if (maxSpend > 0 && amount > maxSpend) {
+    return { value: 0, eligible: false, shortfall: 0, estimated: false };
   }
 
   const v = Math.max(0, Number(offer.discountValue) || 0);
@@ -190,6 +197,52 @@ export function expiringSoonSummary<T extends ExpiryRecLike>(
   };
 }
 
+/* ------------------------------------------------- wallet balances */
+/**
+ * THE wallet-balance rules, shared by Wallet/Analytics/Home/Finder
+ * metrics: spendable = active/partial, balance > 0, started, not past
+ * expiry (status OR date, any alias). Expired-unused = balance left on
+ * an item that expired (status or date) and was not fully used — it is
+ * reported separately and NEVER added to spendable/remaining totals.
+ * Duplicate records (same id) count once.
+ */
+export interface WalletBalanceSummary {
+  spendable: number; expiredUnused: number; usedCount: number; totalCount: number;
+}
+export function walletBalanceSummary<T extends ExpiryRecLike>(
+  wallet: T[], kind2?: string, today = localTodayISO(),
+): WalletBalanceSummary {
+  const seen = new Set<string>();
+  let spendable = 0; let expiredUnused = 0; let usedCount = 0; let totalCount = 0;
+  for (const rec of wallet ?? []) {
+    if (!rec || (rec as any).deletedAt || !rec.data) continue;
+    if (rec.id) { if (seen.has(rec.id)) continue; seen.add(rec.id); }
+    const d = rec.data;
+    if (kind2 && d.kind2 !== kind2) continue;
+    totalCount++;
+    const balance = Math.max(0, Number(d.balance ?? 0) || 0);
+    const expiry = expiryOf(d);
+    const expiryLeft = expiry ? daysLeft(expiry, today) : Number.POSITIVE_INFINITY;
+    const expired = d.status === "expired" || expiryLeft < 0;
+    const start = startOf(d);
+    const started = !start || daysLeft(start, today) <= 0;
+    if (d.status === "used" || d.status === "redeemed") { usedCount++; continue; }
+    if (expired) { expiredUnused += balance; continue; }
+    if ((d.status === "active" || d.status === "partial") && balance > 0
+      && started && Number.isFinite(expiryLeft)) spendable += balance;
+  }
+  return {
+    spendable: Math.round(spendable), expiredUnused: Math.round(expiredUnused),
+    usedCount, totalCount,
+  };
+}
+export const spendableWalletBalance = <T extends ExpiryRecLike>(
+  wallet: T[], kind2?: string, today = localTodayISO(),
+): number => walletBalanceSummary(wallet, kind2, today).spendable;
+export const expiredWalletBalance = <T extends ExpiryRecLike>(
+  wallet: T[], kind2?: string, today = localTodayISO(),
+): number => walletBalanceSummary(wallet, kind2, today).expiredUnused;
+
 export interface ReminderItem {
   id: string;
   title: string;
@@ -241,7 +294,9 @@ export function buildReminders(
     } else if (r.kind === "wallet") {
       const isGift = d.kind2 === "gift";
       const isVoucher = d.kind2 === "voucher";
-      const typeOn = isGift ? opts.types.giftExpiry !== false : opts.types.couponExpiry !== false;
+      const typeOn = isGift ? opts.types.giftExpiry !== false
+        : isVoucher ? (opts.types.voucherExpiry ?? opts.types.couponExpiry) !== false
+        : opts.types.couponExpiry !== false;
       if (typeOn && isExpiringSoonRecord(r, opts.daysBefore, today)) {
         const expiry = expiryOf(d);
         out.push({
@@ -384,18 +439,27 @@ export interface EmiResult {
   noCost: boolean;
   gstOnInterest: number;
   foreclosureFee: number;
-  /** Principal actually financed (price; discount is applied in netCost). */
+  /** Principal actually financed: price minus the INSTANT discount
+   *  (an instant discount reduces the amount converted to EMI, so
+   *  interest is charged on this figure, never on the full price). */
   principal: number;
+  /** Sticker price before the instant discount. */
+  price: number;
   rateType: "reducing" | "flat";
 }
 /**
  * Honest EMI maths from user-entered figures only. Reducing-balance EMI.
- * Identity: netCost = totalPaid + fees + gstOnFees - discount - cashback.
+ * The discount is INSTANT (checkout) so it reduces the financed
+ * principal; cashback arrives later and only reduces netCost.
+ * Identity: netCost = totalPaid + fees + gstOnFees + gstOnInterest
+ *   + foreclosure - cashback, with totalPaid on (price - discount).
  * Worked example: ₹60,000, 0%, 6 months, fee ₹299, GST 18% =>
  * monthly ₹10,000, gstOnFees ₹54.
  */
 export function emiCost({ amount, annualRatePercent, months, processingFee = 0, discount = 0, gstPercentOnFees = 0, cashback = 0, noCost = false, rateType = "reducing", gstPercentOnInterest = 0, foreclosureFee = 0 }: EmiInput): EmiResult {
-  const principal = Math.max(0, amount || 0);
+  const price = Math.max(0, amount || 0);
+  const disc = Math.min(price, Math.max(0, discount || 0));
+  const principal = price - disc;
   const n = Math.max(1, Math.round(months || 1));
   const annual = Math.max(0, annualRatePercent || 0);
   const r = annual / 1200;
@@ -412,29 +476,29 @@ export function emiCost({ amount, annualRatePercent, months, processingFee = 0, 
   const fees = Math.max(0, processingFee || 0);
   const gstPct = Math.min(100, Math.max(0, gstPercentOnFees || 0));
   const gstOnFees = Math.round((fees * gstPct) / 100);
-  const disc = Math.min(principal, Math.max(0, discount || 0));
   // Discount + cashback together can never exceed the price (QA
   // 2026-12-19: each clamped separately allowed net cost -₹1000 on a
-  // ₹1000 purchase, a 200% "effective discount").
-  const cb = Math.min(principal - disc, Math.max(0, cashback || 0));
+  // ₹1000 purchase, a 200% "effective discount"). Cashback is capped
+  // at the financed principal so netCost can never go below fees.
+  const cb = Math.min(principal, Math.max(0, cashback || 0));
   const interestCharged = noCost ? 0 : interestRaw;
   const gstOnInterest = Math.round((interestCharged * Math.min(100, Math.max(0, gstPercentOnInterest || 0))) / 100);
   const foreclosure = Math.max(0, foreclosureFee || 0);
-  const netCost = totalPaidRaw + fees + gstOnFees + gstOnInterest + foreclosure - disc - cb;
+  const netCost = totalPaidRaw + fees + gstOnFees + gstOnInterest + foreclosure - cb;
   return {
     monthly: Math.round(monthlyRaw),
     totalPaid: Math.round(totalPaidRaw),
     totalInterest: Math.round(interestRaw),
     fees: Math.round(fees), discount: Math.round(disc),
     netCost: Math.round(netCost),
-    netExtraVsCash: Math.round(netCost - principal),
-    effectiveDiscountPercent: principal > 0 ? Math.round(((principal - netCost) / principal) * 1000) / 10 : 0,
+    netExtraVsCash: Math.round(netCost - price),
+    effectiveDiscountPercent: price > 0 ? Math.round(((price - netCost) / price) * 1000) / 10 : 0,
     gstOnFees,
     cashback: Math.round(cb),
     totalCharges: Math.round(interestCharged + fees + gstOnFees + gstOnInterest + foreclosure),
     noCost: !!noCost,
     gstOnInterest, foreclosureFee: Math.round(foreclosure),
-    principal: Math.round(principal), rateType,
+    principal: Math.round(principal), price: Math.round(price), rateType,
   };
 }
 /** Points value from user-entered value-per-point; never asserts bank rates. */
@@ -450,7 +514,9 @@ export function pointsNeededFor(targetRupees: number, rupeesPerPoint: number): n
 export function groupByExpiryMonth<T extends { expiry?: string | null }>(items: T[], today = localTodayISO()): { month: string; label: string; items: T[] }[] {
   const map = new Map<string, T[]>();
   for (const item of items) {
-    if (!item.expiry || daysLeft(item.expiry, today) < 0) continue;
+    // Malformed dates (daysLeft NaN) are excluded, never grouped under
+    // a garbage month key.
+    if (!item.expiry || !(daysLeft(item.expiry, today) >= 0)) continue;
     const key = item.expiry.slice(0, 7);
     map.set(key, [...(map.get(key) ?? []), item]);
   }

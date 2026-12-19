@@ -311,7 +311,7 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
   for (const [re, cat] of CATEGORY_HINTS) if (re.test(text)) { set("category", cat, 0.6); set("merchantCategory", cat, 0.5); break; }
 
   // Card type — exclusion wording wins ("debit cards excluded" = credit only).
-  const credit = /\bcredit\b[^.]{0,24}\bcards?\b/i.test(text), debit = /\bdebit\b[^.]{0,24}\bcards?\b/i.test(text);
+  const credit = /\bcredit\b[^.]{0,24}\b(?:cards?|cardholders?)\b/i.test(text), debit = /\bdebit\b[^.]{0,24}\b(?:cards?|cardholders?)\b/i.test(text);
   const debitExcluded = /debit cards?[^.]{0,40}\b(excluded|not eligible|not applicable)\b/i.test(text)
     || /\bcredit cards? only\b/i.test(text);
   const creditExcluded = /credit cards?[^.]{0,40}\b(excluded|not eligible|not applicable)\b/i.test(text)
@@ -359,7 +359,26 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
   // Cap first: "up to ₹500 cashback/off" states a maximum, not a flat
   // amount on top of it — the same ₹500 must never be counted twice
   // (flat + cashback, or amount + cap).
-  set("maxDiscount", firstMoney(text.match(/(?:up ?to|max(?:imum)?(?:\s+discount|\s+cashback|\s+benefit)?|capped(?:\s+at)?)\s*(?:of\s*)?(?:₹|rs\.?|inr)\s*([\d,]+)/i)), 0.85);
+  // Explicit maximum SPEND first: "valid on transactions up to ₹5,000"
+  // is a spend ceiling, not a benefit cap — parsing cap first read it
+  // as maxDiscount ₹5,000 and lost the real ₹300 cap.
+  const maxSpendMatch = text.match(/max(?:imum)?\.?\s*(?:transaction|order|spend|purchase|cart|bill)\s*(?:value|amount)?\s*(?:of\s*)?(?:₹|rs\.?|inr)\s*([\d,]+)/i)
+    ?? text.match(/(?:transactions?|orders?|spends?|purchases?|cart(?:\s+value)?|bills?)\s+(?:of\s+)?up ?to\s*(?:₹|rs\.?|inr)\s*([\d,]+)/i)
+    ?? text.match(/(?:valid|applicable)\s+on\s+(?:transactions?|orders?|spends?)\s+up ?to\s*(?:₹|rs\.?|inr)\s*([\d,]+)/i);
+  if (maxSpendMatch) set("maxSpend", firstMoney(maxSpendMatch), 0.8);
+  const inMaxSpend = (m: RegExpMatchArray | null): boolean =>
+    !!m && !!maxSpendMatch && m.index !== undefined && maxSpendMatch.index !== undefined
+    && m.index >= maxSpendMatch.index
+    && m.index < maxSpendMatch.index + maxSpendMatch[0].length;
+  const capPatterns = [
+    /(?:up ?to|max(?:imum)?\.?\s*(?:discount|cashback|benefit|saving)|capped(?:\s+at)?|cap\s+of)\s*(?:of\s*)?(?:₹|rs\.?|inr)\s*([\d,]+)/i,
+    /(?:₹|rs\.?|inr)\s*([\d,]+)\s*max(?:imum)?\.?\s*(?:discount|cashback|benefit|saving)?\b/i,
+    /max(?:imum)?\.?\s*(?:discount|cashback|benefit|saving)\s*(?:of\s*)?(?:₹|rs\.?|inr)\s*([\d,]+)/i,
+  ];
+  for (const re of capPatterns) {
+    const m = text.match(re);
+    if (m && !inMaxSpend(m)) { set("maxDiscount", firstMoney(m), 0.85); break; }
+  }
   const cappedAmount = (m: RegExpMatchArray | null): boolean =>
     !!m && m.index !== undefined
     && /\b(?:up ?to|max(?:imum)?|capped(?:\s+at)?)\s*(?:of\s*)?$/i.test(text.slice(Math.max(0, m.index - 24), m.index));
@@ -390,9 +409,8 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
       set("benefitKind", "instant-discount", 0.75);
     }
   }
-  set("minSpend", firstMoney(text.match(/(?:min(?:imum)?\s*(?:transaction|order|spend|purchase|cart|bill|billing|invoice)?\s*(?:value|amount)?\s*(?:of\s*)?|on\s+(?:a\s+)?(?:minimum\s+)?(?:transaction|order|spend|purchase|cart|bill|billing|invoice)\s*(?:value|amount\s*)?(?:of\s*)?|spend\s*(?:of\s*)?|(?:orders?|transactions?|spends?|purchases?|cart(?:\s+value)?)\s+(?:of\s+)?(?:above|over|more than|at least)\s*|(?:above|over|more than|at least)\s*)(?:₹|rs\.?|inr)\s*([\d,]+)/i))
-    ?? firstMoney(text.match(/(?:₹|rs\.?|inr)\s*([\d,]+)\s*(?:and above|or above|\+|and more)\b/i)), 0.85);
-  set("maxSpend", firstMoney(text.match(/max(?:imum)?\s*(?:transaction|order|spend)\s*(?:value|amount)?\s*(?:of\s*)?(?:₹|rs\.?|inr)\s*([\d,]+)/i)), 0.7);
+  set("minSpend", firstMoney(text.match(/(?:min(?:imum)?\.?\s*(?:transaction|order|spend|purchase|cart|bill|billing|invoice)?\s*(?:value|amount)?\s*(?:of\s*)?|on\s+(?:a\s+)?(?:minimum\s+)?(?:transaction|order|spend|purchase|cart|bill|billing|invoice)\s*(?:value|amount\s*)?(?:of\s*)?|spend\s*(?:of\s*)?|(?:orders?|transactions?|spends?|purchases?|cart(?:\s+value)?)\s+(?:of\s+)?(?:above|over|more than|at least)\s*|(?:above|over|more than|at least)\s*|mov\s*(?:of\s*)?)(?:₹|rs\.?|inr)\s*([\d,]+)/i))
+    ?? firstMoney(text.match(/(?:₹|rs\.?|inr)\s*([\d,]+)\s*(?:and above|or above|\+|and more|or more)\b/i)), 0.85);
   const pts = text.match(/([\d,]+)\s*(?:reward\s*)?points/i);
   if (pts) { set("rewardPoints", moneyNum(pts[1]), 0.8); if (!o.benefitKind) set("benefitKind", "reward-points", 0.75); }
   const voucher = text.match(/(?:voucher|gift card)[^.]{0,40}?(?:₹|rs\.?|inr)\s*([\d,]+)/i);
@@ -440,13 +458,39 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
     exclClauses.find((c) => /\balcohol\b/i.test(c)) ?? null,
   ].filter((v, i, a): v is string => !!v && a.indexOf(v) === i);
   set("restrictions", restrictionBits.length ? restrictionBits.join("; ") : null, 0.8);
-  set("eligibleCards", grab(text, /\b((?:eligible|applicable)\s*(?:on|for|to)?\s*[^.]{0,100}?(?:cards?|cardholders?)[^.]{0,40})/i), 0.65);
+  // Explicit eligibility statements first, full list preserved:
+  // "Eligible cards: A and B." / "valid on all X credit cards" /
+  // "for X credit cardholders only" / "only for X cards". A bare
+  // "with X Bank cards" is NOT explicit eligibility and stays null.
+  const eligibleList = grab(text, /\beligible\s+cards?\s*[:\-]\s*([^.;]{4,220})/i)
+    ?? grab(text, /\b(?:valid|applicable|eligible)\s+(?:on|for|to)\s+((?:all\s+)?[^.;]{4,160}?(?:cards?|cardholders?)(?:\s+only)?)\b/i)
+    ?? grab(text, /\bfor\s+((?:all\s+)?[A-Z][^.;]{3,120}?(?:credit|debit)\s+cardholders?)(?:\s+only)?\b/)
+    ?? grab(text, /\bonly\s+for\s+((?:all\s+)?[^.;]{4,140}?(?:cards?|cardholders?))\b/i);
+  if (eligibleList) {
+    set("eligibleCards",
+      eligibleList.replace(/\s+(?:valid|offer ends?).*$/i, "").trim(), 0.9);
+  } else {
+    set("eligibleCards", grab(text, /\b((?:eligible|applicable)\s*(?:on|for|to)?\s*[^.]{0,100}?(?:cards?|cardholders?)[^.]{0,40})/i), 0.65);
+  }
   if (!o.eligibleCards && o.bank && (o.cardType === "credit" || o.cardType === "debit" || o.cardType === "both")) {
     // Generic wording like "HDFC Bank credit cards:" — eligibility is the
     // bank's cards of that type generally, NOT specific variants (none named).
-    const generic = new RegExp(
-      `${o.bank.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")}\\s+(credit|debit)(?:\\s+and\\s+(credit|debit))?\\s+cards?\\b(?!\\s+(?:excluded|not eligible))`, "i");
-    const gm = text.match(generic);
+    // Bank short forms count too ("Kotak Bank credit cards" for
+    // Kotak Mahindra Bank) — eligibility is still the bank's cards
+    // of that type generally, no variant invented.
+    const bankForms = [...new Set([
+      o.bank,
+      o.bank.replace(/\s+(?:Mahindra|Small Finance|of India)\b.*$/i, " Bank"),
+      `${o.bank.split(" ")[0]} Bank`,
+      o.bank.split(" ")[0]!,
+    ])].sort((a, b) => b.length - a.length);
+    let gm: RegExpMatchArray | null = null;
+    for (const form of bankForms) {
+      const generic = new RegExp(
+        `${form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")}\\s+(credit|debit)(?:\\s+and\\s+(credit|debit))?\\s+(?:cards?|cardholders?)\\b(?!\\s+(?:excluded|not eligible))`, "i");
+      gm = text.match(generic);
+      if (gm) break;
+    }
     if (gm) set("eligibleCards", `${o.bank} ${gm[2] ? `${gm[1].toLowerCase()} and ${gm[2].toLowerCase()}` : gm[1].toLowerCase()} cards`, 0.8);
   }
   if (!o.eligibleCards && o.bank) {
@@ -488,7 +532,7 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
     const variant = named?.[1]?.trim().replace(/\s+/g, " ")
       .replace(/^(?:offer|offers)\s+for\s+/i, "");
     if (variant && !/^(bank|credit|debit|cards?|offer|offers)$/i.test(variant)
-      && !/\b(credit|debit)\b/i.test(variant)
+      && !/\b(bank|credit|debit|cards?|offer|offers)\b/i.test(variant)
       && variant.split(" ").every((w) => /^[A-Z0-9+]/.test(w))) {
       set("eligibleCards", `${o.bank} ${variant}`, 0.78);
       const stated = (named as RegExpMatchArray)[2]?.toLowerCase();
@@ -497,7 +541,9 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
       else if (!o.cardType && known) set("cardType", known, 0.8);
     }
   }
-  set("excludedCards", grab(text, /\b((?:corporate|commercial|business|debit|credit)[^.]{0,50}?(?:excluded|not eligible)[^.]{0,30})/i), 0.7);
+  set("excludedCards",
+    grab(text, /\bexcluded\s+cards?\s*[:\-]\s*([^.;]{4,180})/i)
+    ?? grab(text, /\b((?:corporate|commercial|business|debit|credit)[^.]{0,50}?(?:excluded|not eligible)[^.]{0,30})/i), 0.75);
   if (/\bemi\b/i.test(text)) set("emiEligible", !/emi[^.]{0,30}\b(not|excluded)\b/i.test(text), 0.75);
   if (/registration|activate|enrol/i.test(text)) set("activationRequired", true, 0.7);
   const pays = ["UPI", "net banking", "wallet", "EMI", "credit card", "debit card"]
@@ -524,6 +570,7 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
   const missing = required.filter((k) => !o[k]).map(String);
   if (!hasBenefit) missing.push("benefit value");
   if (o.minSpend === null) missing.push("minimum spend");
+  if (!o.eligibleCards) missing.push("eligible cards");
   if (o.maxDiscount === null && (o.discountPercent !== null || o.cashbackPercent !== null)) missing.push("maximum discount/cap");
 
   const warnings: string[] = [];
@@ -639,15 +686,19 @@ export function compareExtractions(a: ExtractedOffer, b: ExtractedOffer): { fiel
 
 /** Import-session counts. Identities that always hold:
  *  total = extracted + failed; pending ⊆ extracted; duplicates ⊆ pending;
- *  verified ⊆ extracted; publishedThisMonth ⊆ verified. A session the user
- *  has already saved/submitted ("saved-personal" / "submitted-community")
+ *  rejected ⊆ extracted; verified ⊆ extracted;
+ *  publishedThisMonth ⊆ verified. A REJECTED session was extracted and
+ *  then rejected by the user — it is not a failed extraction and must
+ *  not shrink `extracted` or inflate `failed`. A session the user has
+ *  already saved/submitted ("saved-personal" / "submitted-community")
  *  is extracted but no longer pending — it must not inflate both. */
 export function importStats(sessions: { status: string; createdAt: string }[], now = new Date()) {
   const month = now.toISOString().slice(0, 7);
-  const failed = sessions.filter((s) => s.status === "failed" || s.status === "rejected").length;
+  const failed = sessions.filter((s) => s.status === "failed").length;
   return {
     total: sessions.length,
     extracted: sessions.length - failed,
+    rejected: sessions.filter((s) => s.status === "rejected").length,
     verified: sessions.filter((s) => s.status === "verified" || s.status === "published").length,
     pending: sessions.filter((s) => ["extracted", "pending-verification", "needs-review", "partially-verified", "draft", "duplicate"].includes(s.status)).length,
     duplicates: sessions.filter((s) => s.status === "duplicate").length,

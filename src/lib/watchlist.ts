@@ -10,7 +10,7 @@
 // Follows persist in the existing settings object (localStorage, and
 // Supabase settings sync when signed in) via prefs.ts.
 
-import type { CatalogueOffer } from "../data/catalogue";
+import { merchantNamesMatch, type CatalogueOffer } from "../data/catalogue";
 
 export type FollowKind = "merchant" | "bank" | "category";
 
@@ -74,7 +74,7 @@ const norm = (s: string) => s.trim().toLowerCase();
 export function offerMatchesFollow(offer: CatalogueOffer, follow: FollowEntry): boolean {
   const v = norm(follow.value);
   if (!v) return false;
-  if (follow.kind === "merchant") return norm(offer.merchant) === v;
+  if (follow.kind === "merchant") return merchantNamesMatch(offer.merchant, follow.value);
   if (follow.kind === "category") return norm(offer.category) === v;
   // bank: the issuer string may name several banks ("A / B"); a follow
   // matches any one of them, or a matchBanks keyword for that bank.
@@ -134,7 +134,12 @@ export function watchlistAlerts(
   };
   if (follows.length === 0) return empty;
   const byId = new Map<string, { offer: CatalogueOffer; isNew: boolean }>();
+  const seenExact = new Set<string>();
   for (const offer of catalogue) {
+    const exact = [offer.merchant, offer.issuer, offer.title, offer.validTill ?? "",
+      offer.discountType, offer.discountValue].join("|").toLowerCase().replace(/\s+/g, " ");
+    if (seenExact.has(exact) && !byId.has(offer.id)) continue;
+    seenExact.add(exact);
     if (!isLiveOn(offer, todayISO)) continue;
     const matched = follows.filter((f) => offerMatchesFollow(offer, f));
     if (matched.length === 0) continue;

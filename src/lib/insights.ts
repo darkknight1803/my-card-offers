@@ -9,7 +9,7 @@ import {
   catalogueMatchesCard, categoryNamesMatch, isCatalogueLive, localTodayISO,
   type CatalogueOffer,
 } from "../data/catalogue";
-import { daysLeft, isUnconfirmedSampleCard } from "./logic";
+import { daysLeft, isExpiringSoonRecord, isUnconfirmedSampleCard } from "./logic";
 import {
   guaranteedNetSavingsOf, rankPaymentOptions,
   topPaymentOptions, type FinderRec,
@@ -54,11 +54,15 @@ const firstPositive = (...vals: any[]) => {
   return 0;
 };
 const cardPoints = (d: Record<string, any>) => firstPositive(d.rewardPoints, d.points);
-const isActiveCard = (c: FinderRec) => {
+const isActiveCard = (c: FinderRec, today: string) => {
   if (c.deletedAt || c.data.archived || c.data.inactive) return false;
   if (isUnconfirmedSampleCard(c.data)) return false; // sample != owned
+  // Card expiry judged against the same `today` as every other insight
+  // (was wall-clock new Date(), so injected/test dates disagreed).
   const m = /^(\d{2})\/(\d{2})$/.exec(String(c.data.expiry ?? ""));
-  return !(m && new Date(2000 + Number(m[2]), Number(m[1]), 0, 23, 59, 59) < new Date());
+  if (!m) return true;
+  const end = `${2000 + Number(m[2])}-${m[1]}-${String(new Date(2000 + Number(m[2]), Number(m[1]), 0).getDate()).padStart(2, "0")}`;
+  return end >= today;
 };
 const when = (d: number) => (d === 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`);
 
@@ -69,10 +73,27 @@ export function buildInsights(input: InsightsInput): Insight[] {
   const today = input.today ?? localTodayISO();
   const hide = !!input.hideBalances;
   const amt = (v: number) => (hide ? "••••" : inr(v));
-  const cards = (input.cards ?? []).filter(isActiveCard);
-  const saved = (input.savedOffers ?? []).filter((r) => r && !r.deletedAt);
-  const wallet = (input.wallet ?? []).filter((r) => r && !r.deletedAt);
-  const live = (input.catalogue ?? []).filter((o) => isCatalogueLive(o, today));
+  const cards = (input.cards ?? []).filter((c) => isActiveCard(c, today));
+  const dedupeRecs = (rows: FinderRec[]) => {
+    const seen = new Set<string>();
+    return rows.filter((r) => {
+      if (!r || r.deletedAt) return false;
+      if (r.id) { if (seen.has(r.id)) return false; seen.add(r.id); }
+      return true;
+    });
+  };
+  const saved = dedupeRecs(input.savedOffers ?? []);
+  const wallet = dedupeRecs(input.wallet ?? []);
+  const seenOffer = new Set<string>();
+  const live = (input.catalogue ?? []).filter((o) => {
+    if (!o || !isCatalogueLive(o, today)) return false;
+    const key = o.id || [o.merchant, o.issuer, o.title, o.validTill ?? ""].join("|").toLowerCase();
+    const exact = [o.merchant, o.issuer, o.title, o.validTill ?? "", o.discountType,
+      o.discountValue, o.minSpend ?? "", o.maxBenefit ?? ""].join("|").toLowerCase();
+    if (seenOffer.has(key) || seenOffer.has(exact)) return false;
+    seenOffer.add(key); seenOffer.add(exact);
+    return true;
+  });
   const matched = live.filter((o) => cards.some((c) => catalogueMatchesCard(o, c.data)));
   const out: Insight[] = [];
 
@@ -109,9 +130,12 @@ export function buildInsights(input: InsightsInput): Insight[] {
   for (const r of wallet) {
     const d = r.data;
     const balance = num(d.balance);
-    if (balance <= 0 || d.status === "used" || d.status === "expired" || !d.expiry) continue;
-    const left = daysLeft(d.expiry, today);
-    if (left < 0 || left > 30) continue;
+    // Same predicate as Home/Offers/notifications (active/partial,
+    // started, balance > 0, expiry alias) — a future-start or
+    // non-active item must not insight-warn here while Home hides it.
+    if (!isExpiringSoonRecord({ ...r, kind: "wallet" }, 30, today)) continue;
+    const expiry = String(d.expiry ?? d.validTill ?? d.endDate ?? "");
+    const left = daysLeft(expiry, today);
     const isGift = d.kind2 === "gift";
     const isVoucher = d.kind2 === "voucher";
     out.push({
@@ -119,7 +143,7 @@ export function buildInsights(input: InsightsInput): Insight[] {
       kind: isGift ? "gift-expiring" : isVoucher ? "voucher-expiring" : "coupon-expiring",
       priority: 85 - Math.min(left, 30),
       title: `${amt(balance)} on your ${d.brand ?? "wallet"} ${isGift ? "gift card" : isVoucher ? "voucher" : "coupon"} expires ${when(left)}`,
-      body: `Use it before ${d.expiry} or the balance is lost.`,
+      body: `Use it before ${expiry} or the balance is lost.`,
       actionLabel: isGift ? "Open gift wallet" : isVoucher ? "Open vouchers" : "Open coupons",
       target: isGift ? "gift" : isVoucher ? "vouchers" : "coupons", brandName: d.brand ? String(d.brand) : undefined,
     });
@@ -131,7 +155,7 @@ export function buildInsights(input: InsightsInput): Insight[] {
     const points = cardPoints(c.data);
     if (!expiry || points <= 0) continue;
     const left = daysLeft(String(expiry), today);
-    if (left < 0 || left > 60) continue;
+    if (!Number.isFinite(left) || left < 0 || left > 60) continue;
     const rate = firstPositive(c.data.rewardRate, c.data.rupeesPerPoint);
     out.push({
       id: `points-expiring-${c.id}`, kind: "points-expiring", priority: 80 - Math.min(left, 60) / 2,

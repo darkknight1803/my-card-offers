@@ -36,20 +36,26 @@ const Section = ({ icon, title, sub, children }: {
   icon: React.ReactNode; title: string; sub: string; children: React.ReactNode;
 }) => (
   <section className={`${cardCls} p-4 min-[480px]:p-5`} aria-label={title}>
-    <h2 className="section-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-bold tracking-tight text-[#131A3A] flex items-center gap-2">
+    <h2 className="section-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-bold tracking-tight text-[var(--text)] flex items-center gap-2">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white" aria-hidden>{icon}</span>{title}
     </h2>
-    <p className="mt-1 text-sm text-[#5B6285]">{sub}</p>
+    <p className="mt-1 text-sm text-[var(--dim)]">{sub}</p>
     <div className="mt-4">{children}</div>
   </section>
 );
 
 export default function StitchSections(p: StitchSectionsProps) {
-  const rows = cardComparison(p.cards, p.matchedCounts);
+  const uniqueCards = [...new Map(p.cards.map((c) => [c.id, c] as const)).values()];
+  const rows = [...new Map(cardComparison(uniqueCards, p.matchedCounts)
+    .map((r) => [r.id, r] as const)).values()];
   const miles = milestoneTracker(p.savings.map((s) => ({ amount: s.data.amount })));
-  const expiring = expiringValue([...p.wallet, ...p.savedOffers], p.today);
-  const lounge = benefitOffers(p.catalogue, "lounge", p.today);
-  const insurance = benefitOffers(p.catalogue, "insurance", p.today);
+  const expiring = [...new Map(expiringValue([...p.wallet, ...p.savedOffers], p.today)
+    .map((i) => [`${i.kind}-${i.id}-${i.expiry}`, i] as const)).values()];
+  const lounge = [...new Map(benefitOffers(p.catalogue, "lounge", p.today)
+    .map((o) => [o.id, o] as const)).values()];
+  const loungeIds = new Set(lounge.map((o) => o.id));
+  const insurance = [...new Map(benefitOffers(p.catalogue, "insurance", p.today)
+    .filter((o) => !loungeIds.has(o.id)).map((o) => [o.id, o] as const)).values()];
   const controls = normaliseSpendControls(p.spendControls);
   const [budgetRaw, setBudgetRaw] = useState(
     controls.monthlyBudget === null ? "" : String(controls.monthlyBudget));
@@ -62,7 +68,7 @@ export default function StitchSections(p: StitchSectionsProps) {
       setError("Monthly budget can't be negative."); return;
     }
     const caps: Record<string, number> = {};
-    for (const c of p.cards) {
+    for (const c of uniqueCards) {
       const raw = capRaw[c.id] ?? (controls.perCardCaps[c.id] ? String(controls.perCardCaps[c.id]) : "");
       if (raw.trim() === "") continue;
       const n = Number(raw);
@@ -74,14 +80,14 @@ export default function StitchSections(p: StitchSectionsProps) {
   };
 
   const benefitList = (offers: CatalogueOffer[], empty: string) => offers.length === 0
-    ? <p className="text-sm text-[#5B6285]">{empty}</p>
+    ? <p className="text-sm text-[var(--dim)]">{empty}</p>
     : (
       <ul className="space-y-3">
         {offers.map((o) => (
-          <li key={o.id} className="flex flex-col items-stretch gap-2 rounded-[20px] border border-[#E1E5FF] bg-[#F3F5FF] px-4 py-3 min-[560px]:flex-row min-[560px]:items-center min-[560px]:justify-between">
+          <li key={o.id} className="flex flex-col items-stretch gap-2 rounded-[20px] border border-[var(--border)] bg-[var(--surface2)] px-4 py-3 min-[560px]:flex-row min-[560px]:items-center min-[560px]:justify-between">
             <div className="min-w-0">
-              <p className="font-semibold text-[#131A3A]">{o.merchant} — {o.title}</p>
-              <p className="text-sm text-[#5B6285]">
+              <p className="font-semibold text-[var(--text)]">{o.merchant} — {o.title}</p>
+              <p className="text-sm text-[var(--dim)]">
                 {o.eligibleCards}{o.validTill ? ` · till ${fmtDate(o.validTill)}` : ""}
               </p>
             </div>
@@ -93,13 +99,15 @@ export default function StitchSections(p: StitchSectionsProps) {
     );
 
   return (
-    <div className="min-w-0 space-y-6 rounded-[28px] bg-[#F3F5FF] p-3 font-[Inter,system-ui,sans-serif] text-[#131A3A] min-[480px]:p-5">
+    <div className="min-w-0 space-y-6 rounded-[28px] bg-[var(--bg)] p-3 font-[Inter,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
       <Section icon={<GitCompareArrows size={18} />} title={p.t("cardComparison")}
         sub="Your own cards side by side. Fees, limits and point values appear only where you entered them — blank means not verified, never guessed.">
         {rows.length === 0
-          ? <p className="text-sm text-[#5B6285]">Add a card first — comparison uses only your saved cards.</p>
-          : (
-            <div className="insights-table-wrap max-w-full overflow-x-auto rounded-[20px] border border-[#E1E5FF]">
+          ? <p className="text-sm text-[var(--dim)]">Add a card first — comparison uses only your saved cards.</p>
+          : (<>
+            <p className="mb-2 text-xs text-[var(--dim)]">Scroll sideways to see all columns →</p>
+            <div className="insights-table-wrap max-w-full overflow-x-auto rounded-[20px] border border-[var(--border)]"
+              role="region" aria-label="Card comparison table — scroll sideways for all columns" tabIndex={0}>
               <table className="table-pro w-full min-w-[560px]">
                 <thead><tr>
                   <th>Card</th><th className="num">Verified offers</th>
@@ -111,7 +119,7 @@ export default function StitchSections(p: StitchSectionsProps) {
                     <tr key={r.id}>
                       <td>
                         <span className="font-semibold">{r.bank} {r.name}</span>
-                        <span className="block text-xs text-[#5B6285]">
+                        <span className="block text-xs text-[var(--dim)]">
                           {[r.type, r.network].filter(Boolean).join(" · ")}
                           {r.baseRewardPercent !== null ? ` · ${r.baseRewardPercent}% base rewards (entered)` : ""}
                         </span>
@@ -119,7 +127,7 @@ export default function StitchSections(p: StitchSectionsProps) {
                       <td className="num"><span className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-full bg-[#4338CA] px-2.5 py-1 font-bold text-white">{r.matchedVerifiedOffers}</span></td>
                       <td className="num">{r.rewardPoints.toLocaleString("en-IN")}
                         {r.pointsValue !== null && (
-                          <span className="block text-xs text-[#5B6285]">≈ {money(r.pointsValue, p.cur, p.hideBal)} at your rate</span>)}
+                          <span className="block text-xs text-[var(--dim)]">≈ {money(r.pointsValue, p.cur, p.hideBal)} at your rate</span>)}
                       </td>
                       <td className="num">{r.annualFee === null ? p.t("notVerified") : money(r.annualFee, p.cur, p.hideBal)}</td>
                       <td className="num">{r.creditLimit === null ? "—"
@@ -129,31 +137,31 @@ export default function StitchSections(p: StitchSectionsProps) {
                 </tbody>
               </table>
             </div>
-          )}
+          </>)}
       </Section>
 
       <Section icon={<Trophy size={18} />} title={p.t("savingsMilestones")}
         sub="From savings you actually logged and confirmed — potential savings are never counted here.">
-        <p className="text-2xl font-bold text-[#131A3A]">
+        <p className="text-2xl font-bold text-[var(--text)]">
           {money(miles.realised, p.cur, p.hideBal)}
-          <span className="ml-2 text-sm font-medium text-[#5B6285]">
+          <span className="ml-2 text-sm font-medium text-[var(--dim)]">
             realised across {miles.recordCount} {miles.recordCount === 1 ? "entry" : "entries"}
           </span>
         </p>
-        <div className="mt-3 h-3 overflow-hidden rounded-full bg-[#E1E5FF] [&>span]:block [&>span]:h-full [&>span]:rounded-full [&>span]:bg-[linear-gradient(90deg,#00B894,#4338CA,#7C3AED)]" role="progressbar" aria-valuemin={0} aria-valuemax={100}
+        <div className="mt-3 h-3 overflow-hidden rounded-full bg-[var(--surface-3)] [&>span]:block [&>span]:h-full [&>span]:rounded-full [&>span]:bg-[linear-gradient(90deg,#00B894,#4338CA,#7C3AED)]" role="progressbar" aria-valuemin={0} aria-valuemax={100}
           aria-valuenow={Math.round(miles.progress * 100)}
           aria-label={miles.next ? (p.hideBal ? "Progress to next savings milestone, amounts hidden" : `Progress to ${money(miles.next, p.cur)} milestone`) : "All milestones reached"}>
           <span style={{ width: `${Math.round(miles.progress * 100)}%` }} />
         </div>
-        <p className="mt-2 text-sm text-[#5B6285]">
+        <p className="mt-2 text-sm text-[var(--dim)]">
           {miles.next === null
             ? "Every milestone reached. Incredible saving."
             : `${money(miles.remaining ?? 0, p.cur, p.hideBal)} to your ${money(miles.next, p.cur, p.hideBal)} milestone.`}
         </p>
         {miles.reached.length > 0 && (
           <p className="mt-3 flex flex-wrap gap-2">
-            {miles.reached.map((m) => (
-              <span key={m} className="inline-flex min-h-8 items-center rounded-full bg-[#00B894]/15 px-3 py-1 text-sm font-bold text-[#007A5E] ring-1 ring-inset ring-[#00B894]/40">{money(m, p.cur, p.hideBal)} reached</span>
+            {[...new Set(miles.reached)].map((m) => (
+              <span key={m} className="inline-flex min-h-8 items-center rounded-full bg-[var(--good)]/15 px-3 py-1 text-sm font-bold text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/40">{money(m, p.cur, p.hideBal)} reached</span>
             ))}
           </p>
         )}
@@ -162,19 +170,19 @@ export default function StitchSections(p: StitchSectionsProps) {
       <Section icon={<CalendarClock size={18} />} title={p.t("subscriptionsExpiring")}
         sub="Gift cards, coupons and saved offers you hold, soonest expiry first. We have no bank feed, so nothing here is presented as a recurring charge.">
         {expiring.length === 0
-          ? <p className="text-sm text-[#5B6285]">Nothing with an expiry date in your wallet right now.</p>
+          ? <p className="text-sm text-[var(--dim)]">Nothing with an expiry date in your wallet right now.</p>
           : (
             <ul className="space-y-3">
               {expiring.slice(0, 12).map((i) => (
-                <li key={`${i.kind}-${i.id}`} className="flex flex-col items-stretch gap-2 rounded-[20px] border border-[#E1E5FF] bg-[#F3F5FF] px-4 py-3 min-[560px]:flex-row min-[560px]:items-center min-[560px]:justify-between">
+                <li key={`${i.kind}-${i.id}`} className="flex flex-col items-stretch gap-2 rounded-[20px] border border-[var(--border)] bg-[var(--surface2)] px-4 py-3 min-[560px]:flex-row min-[560px]:items-center min-[560px]:justify-between">
                   <div className="min-w-0">
-                    <p className="font-semibold text-[#131A3A]">{i.label}</p>
-                    <p className="text-sm text-[#5B6285]">
+                    <p className="font-semibold text-[var(--text)]">{i.label}</p>
+                    <p className="text-sm text-[var(--dim)]">
                       Expires {fmtDate(i.expiry)}
                       {i.balance !== null ? ` · ${money(i.balance, p.cur, p.hideBal)} left` : ""}
                     </p>
                   </div>
-                  <span className={`inline-flex min-h-8 shrink-0 items-center self-start rounded-full px-3 py-1 text-sm font-bold min-[560px]:self-center ${i.daysLeft <= 7 ? "bg-[#FFB020]/20 text-[#9A6200] ring-1 ring-inset ring-[#FFB020]/60" : "bg-white text-[#4338CA] ring-1 ring-inset ring-[#C7CDF5]"}`}>
+                  <span className={`inline-flex min-h-8 shrink-0 items-center self-start rounded-full px-3 py-1 text-sm font-bold min-[560px]:self-center ${i.daysLeft <= 7 ? "bg-[#FFB020]/20 text-[var(--warn)] ring-1 ring-inset ring-[#FFB020]/60" : "bg-[var(--surface)] text-[var(--accent)] ring-1 ring-inset ring-[var(--border-strong)]"}`}>
                     {i.daysLeft === 0 ? "Today" : i.daysLeft === 1 ? "1 day left" : `${i.daysLeft} days left`}
                   </span>
                 </li>
@@ -203,7 +211,7 @@ export default function StitchSections(p: StitchSectionsProps) {
               value={budgetRaw} onChange={(e) => setBudgetRaw(e.target.value)}
               placeholder="e.g. 50000" />
           </div>
-          {p.cards.map((c) => {
+          {uniqueCards.map((c) => {
             const cap = controls.perCardCaps[c.id];
             const status = cap ? spendControlStatus(c, cap) : null;
             return (
@@ -235,13 +243,13 @@ export default function StitchSections(p: StitchSectionsProps) {
       <Section icon={<Coins size={18} />} title={p.t("rewardsRedemption")}
         sub="Point balances you entered, valued only where you gave a per-point rate from your bank.">
         {rows.every((r) => r.rewardPoints === 0)
-          ? <p className="text-sm text-[#5B6285]">No reward points entered yet — add them on a card to track redemption value.</p>
+          ? <p className="text-sm text-[var(--dim)]">No reward points entered yet — add them on a card to track redemption value.</p>
           : (
             <ul className="space-y-3">
               {rows.filter((r) => r.rewardPoints > 0).map((r) => (
-                <li key={r.id} className="flex flex-col items-stretch gap-2 rounded-[20px] border border-[#E1E5FF] bg-[#F3F5FF] px-4 py-3 min-[560px]:flex-row min-[560px]:items-center min-[560px]:justify-between">
-                  <span className="font-semibold text-[#131A3A]">{r.bank} {r.name}</span>
-                  <span className="text-sm text-[#5B6285]">
+                <li key={r.id} className="flex flex-col items-stretch gap-2 rounded-[20px] border border-[var(--border)] bg-[var(--surface2)] px-4 py-3 min-[560px]:flex-row min-[560px]:items-center min-[560px]:justify-between">
+                  <span className="font-semibold text-[var(--text)]">{r.bank} {r.name}</span>
+                  <span className="text-sm text-[var(--dim)]">
                     {r.rewardPoints.toLocaleString("en-IN")} points
                     {r.pointsValue !== null
                       ? ` ≈ ${money(r.pointsValue, p.cur, p.hideBal)}`
@@ -254,16 +262,16 @@ export default function StitchSections(p: StitchSectionsProps) {
       </Section>
 
       <section className={`${cardCls} p-4 min-[480px]:p-5`} aria-label="Coming soon">
-        <h2 className="section-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-bold tracking-tight text-[#131A3A]">Coming soon — honestly</h2>
-        <p className="mt-1 text-sm text-[#5B6285]">
+        <h2 className="section-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-bold tracking-tight text-[var(--text)]">Coming soon — honestly</h2>
+        <p className="mt-1 text-sm text-[var(--dim)]">
           Designed in Stitch, not faked in the app. These need real integrations first.
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          {COMING_SOON.map((c) => (
-            <div key={c.id} className="rounded-[20px] border border-dashed border-[#C7CDF5] bg-[#F3F5FF] p-4">
-              <p className="font-semibold text-[#131A3A]">{c.title}
-                <span className="ml-2 inline-flex min-h-7 items-center rounded-full bg-[#F3F5FF] px-2.5 py-0.5 text-xs font-bold text-[#4338CA] ring-1 ring-inset ring-[#C7CDF5]">Coming soon</span></p>
-              <p className="mt-1 text-sm text-[#5B6285]">{c.reason}</p>
+          {[...new Map(COMING_SOON.map((c) => [c.id, c] as const)).values()].map((c) => (
+            <div key={c.id} className="rounded-[20px] border border-dashed border-[var(--border-strong)] bg-[var(--surface2)] p-4">
+              <p className="font-semibold text-[var(--text)]">{c.title}
+                <span className="ml-2 inline-flex min-h-7 items-center rounded-full bg-[var(--surface)] px-2.5 py-0.5 text-xs font-bold text-[var(--accent)] ring-1 ring-inset ring-[var(--border-strong)]">Coming soon</span></p>
+              <p className="mt-1 text-sm text-[var(--dim)]">{c.reason}</p>
             </div>
           ))}
         </div>

@@ -1,10 +1,10 @@
 // Route-level chunk (lazy-loaded from App).
 import { BrandBadge, BrandSticker } from "./Brand";
-import { CountUp, Empty, Reveal, Row, SegTabs, SwipeRow, btnPrimary, cardCls, chipCls, inputCls } from "./ui";
+import { CountUp, Empty, Row, SegTabs, SwipeRow, btnPrimary, cardCls, inputCls } from "./ui";
 import { giftMetrics } from "../lib/finder";
 import { uid } from "../lib/format";
 import { daysLeft } from "../lib/logic";
-import { Gift, Heart, Plus, Ticket, Trash2, Wallet } from "lucide-react";
+import { Gift, Heart, Plus, Ticket, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { money, spendableWalletItems, walletBalanceTotal, WalletCard, type AppCtx, type D, type Rec } from "../App";
 
@@ -46,33 +46,45 @@ export function WalletScreen({ ctx }: { ctx: AppCtx }) {
     .reduce((sum, w) => sum + Math.max(0, Number(w.data.balance ?? 0)), 0);
   const giftExpiring30 = spendableWalletItems(ctx.wallet, "gift")
     .filter((w) => w.data.expiry && daysLeft(w.data.expiry) <= 30).length;
+  // Header total is spendable-only; expired value is labelled as
+  // excluded rather than silently inflating (or vanishing from) it.
+  const expiredBalanceAll = ctx.wallet
+    .filter((w) => w.data.status !== "used"
+      && (w.data.status === "expired" || (!!w.data.expiry && daysLeft(w.data.expiry) < 0)))
+    .reduce((sum, w) => sum + Math.max(0, Number(w.data.balance ?? 0)), 0);
+  const brandKey = (b: string) => b.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+    .replace(/^amazon( pay)?$/, "amazon pay");
+  const giftBrands = [...new Map([
+    ...ctx.wallet.filter((w) => w.data.kind2 === "gift").map((w) => String(w.data.brand ?? "").trim()),
+    "Amazon Pay", "GyFTR", "Woohoo", "Flipkart", "Myntra", "Swiggy", "BookMyShow",
+  ].filter(Boolean).map((b) => [brandKey(b), b] as const)).values()];
+  const wishlist = [...new Map(ctx.wishlist.map((w) =>
+    [brandKey(String(w.data.brand ?? "")), w] as const)).values()];
   return (
-    <div className="min-w-0 space-y-4 rounded-[28px] bg-[#F3F5FF] p-3 font-[Inter,system-ui,sans-serif] text-[#131A3A] min-[480px]:p-5">
+    <div className="min-w-0 space-y-4 rounded-[28px] bg-[var(--bg)] p-3 font-[Inter,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
       <header className="page-header wallet-page-header rounded-[24px] bg-[linear-gradient(135deg,#4338CA,#7C3AED)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
         <div className="min-w-0 flex-1">
           <h1 className="page-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-extrabold tracking-tight text-white">{ctx.t("wallet")}</h1>
-          <p className="text-sm font-medium text-white/85"><CountUp value={totalBalance} format={(n) => money(n, ctx.cur, ctx.hideBal)} /> waiting to be spent</p>
+          <p className="text-sm font-medium text-white/85"><CountUp value={totalBalance} format={(n) => money(n, ctx.cur, ctx.hideBal)} /> spendable now{expiredBalanceAll > 0 ? ` · ${money(expiredBalanceAll, ctx.cur, ctx.hideBal)} expired excluded` : ""}</p>
         </div>
-        <button type="button" className={btnPrimary} onClick={() => ctx.openForm("wallet", undefined, tab === "history" ? undefined : tab)}><Plus size={16} /> Add</button>
+        <button type="button" className="btn min-h-11 shrink-0 rounded-full bg-white px-5 font-bold text-[#4338CA] shadow-[0_10px_24px_-12px_rgba(0,0,0,0.55)]" onClick={() => ctx.openForm("wallet", undefined, tab === "history" ? undefined : tab)}><Plus size={16} /> Add</button>
       </header>
       <SegTabs className="wallet-tabs w-full" label="Wallet sections" value={tab} onChange={setTab}
         options={[["gift", ctx.t("giftCards")], ["coupon", ctx.t("coupons")], ["voucher", ctx.t("vouchers")], ["history", ctx.t("usedExpired")]] as const} />
       {tab === "gift" && (
         <section aria-label="Gift card brands" className={`${cardCls} p-4`}>
-          <p className="eyebrow text-[#5B6285]">Your gift-card brands</p>
-          <div className="swipe-rail no-scrollbar -mx-1 mt-2.5 flex gap-2 overflow-x-auto px-1 pb-1">
-            {[...new Set([
-              ...ctx.wallet.filter((w) => w.data.kind2 === "gift").map((w) => String(w.data.brand ?? "")),
-              "Amazon Pay", "GyFTR", "Woohoo", "Amazon", "Flipkart", "Myntra", "Swiggy", "BookMyShow",
-            ].filter(Boolean))].map((brand) => (
-              <button key={brand} type="button" onClick={() => ctx.openForm("wallet", undefined, "gift", brand)}
+          <p className="eyebrow text-[var(--dim)]">Your gift-card brands</p>
+          <div className="swipe-rail -mx-1 mt-2.5 flex snap-x gap-2 overflow-x-auto scroll-px-4 px-1 pb-2 pr-6"
+            role="region" aria-label="Gift-card brands — scroll sideways for more" tabIndex={0}>
+            {giftBrands.map((brand) => (
+              <button key={brandKey(brand)} type="button" onClick={() => ctx.openForm("wallet", undefined, "gift", brand)}
                 aria-label={`Add a ${brand} gift card`}
-                className="shrink-0 min-h-11 rounded-[20px] border border-[#E1E5FF] bg-[#F3F5FF] px-3 py-2.5 transition hover:border-[#C7CDF5]/60">
-                <BrandSticker name={brand} kind="merchant" brands={ctx.brands} size="md" />
+                className="min-h-11 max-w-[78vw] shrink-0 snap-start rounded-[20px] border border-[var(--border)] bg-[var(--surface2)] px-3 py-2.5 transition hover:border-[var(--border-strong)]">
+                <BrandSticker name={brand} kind="merchant" brands={ctx.brands} size="md" className="max-w-full" />
               </button>
             ))}
           </div>
-          <p className="mt-1.5 text-xs text-[#5B6285]">Tap a brand to add its gift card — balance, expiry and purchase discount tracked.</p>
+          <p className="mt-1.5 text-xs text-[var(--dim)]">Scroll sideways for more brands → Tap a brand to add its gift card — balance, expiry and purchase discount tracked.</p>
         </section>
       )}
       {tab === "gift" && (
@@ -87,9 +99,9 @@ export function WalletScreen({ ctx }: { ctx: AppCtx }) {
             ["Expiring in 30 days", String(giftExpiring30), `${gm.totalCount} gift card${gm.totalCount === 1 ? "" : "s"} total`],
           ] as [string, string, string][]).map(([label, value, sub]) => (
             <div key={label} className={`${cardCls} min-w-0 p-3.5`}>
-              <p className="eyebrow break-words text-[#5B6285]">{label}</p>
-              <p className="font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] tracking-tight mt-1 break-words text-xl font-semibold leading-tight text-[#131A3A]">{value}</p>
-              {sub && <p className="mt-0.5 break-words text-xs text-[#5B6285]">{sub}</p>}
+              <p className="eyebrow break-words text-[var(--dim)]">{label}</p>
+              <p className="font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] tracking-tight mt-1 break-words text-xl font-semibold leading-tight text-[var(--text)]">{value}</p>
+              {sub && <p className="mt-0.5 break-words text-xs text-[var(--dim)]">{sub}</p>}
             </div>
           ))}
         </section>
@@ -98,7 +110,7 @@ export function WalletScreen({ ctx }: { ctx: AppCtx }) {
         <div className="flex flex-wrap gap-2" role="group" aria-label={`Filter ${tab === "gift" ? "gift cards" : `${tab}s`} by status`}>
           {([["all", "All"], ["active", "Active"], ["used", "Used"], ["expired", "Expired"]] as const).map(([v, label]) => (
             <button key={v} type="button" aria-pressed={couponStatus === v} onClick={() => setCouponStatus(v)}
-              className={`${chipCls} min-h-11 border px-4 ${couponStatus === v ? "border-transparent bg-[#4338CA] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[#E1E5FF] text-[#5B6285]"}`}>
+              className={`inline-flex min-h-11 items-center rounded-full border px-4 text-xs font-semibold ${couponStatus === v ? "border-transparent bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)] ring-2 ring-inset ring-white/40" : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
               {label} ({ctx.wallet.filter((w) => w.data.kind2 === tab && (v === "all" || couponState(w) === v)).length})
             </button>
           ))}
@@ -123,25 +135,28 @@ export function WalletScreen({ ctx }: { ctx: AppCtx }) {
             ))}
           </div>
         )}
-      <Reveal><section aria-label="Gift card wishlist" className={`${cardCls} panel-pad`}>
-        <h2 className="flex items-center gap-2 font-bold text-[#131A3A]"><Heart size={18} className="text-[#C93A2E]" /> Wishlist — brands to buy gift cards for</h2>
-        <div className="mt-2 divide-y divide-[#E1E5FF]">
-          {ctx.wishlist.map((w) => (
+      <section aria-label="Gift card wishlist" className={`${cardCls} panel-pad`}>
+        <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><Heart size={18} className="text-[var(--bad)]" /> Wishlist — brands to buy gift cards for</h2>
+        <div className="mt-2 divide-y divide-[var(--border)]">
+          {wishlist.map((w) => (
             <Row key={w.id} title={w.data.brand} sub={w.data.note} leading={<BrandBadge name={String(w.data.brand)} kind="merchant" brands={ctx.brands} showName={false} />}
-              right={<button type="button" aria-label={`Remove ${w.data.brand} from wishlist`} className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-[#5B6285]" onClick={() => ctx.remove(w)}><Trash2 size={16} /></button>} />
+              right={<button type="button" aria-label={`Remove ${w.data.brand} from wishlist`} className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-[var(--dim)]" onClick={() => ctx.remove(w)}><Trash2 size={16} /></button>} />
           ))}
-          {ctx.wishlist.length === 0 && <p className="py-3 text-sm text-[#5B6285]">No wishlist brands yet.</p>}
+          {wishlist.length === 0 && <p className="py-3 text-sm text-[var(--dim)]">No wishlist brands yet.</p>}
         </div>
         <form className="mt-3 flex flex-col gap-2 min-[480px]:flex-row" onSubmit={(e) => {
           e.preventDefault();
           if (!wishBrand.trim()) return;
+          if (wishlist.some((w) => brandKey(String(w.data.brand ?? "")) === brandKey(wishBrand))) {
+            ctx.toast("That brand is already on your wishlist"); return;
+          }
           ctx.save("wishlist", uid("wish"), { brand: wishBrand.trim(), note: "" });
           setWishBrand(""); ctx.toast("Added to wishlist");
         }}>
           <input aria-label="Wishlist brand" className={inputCls} placeholder="Brand name, e.g. Decathlon" value={wishBrand} onChange={(e) => setWishBrand(e.target.value)} />
           <button type="submit" className={btnPrimary}>Add</button>
         </form>
-      </section></Reveal>
+      </section>
     </div>
   );
 }

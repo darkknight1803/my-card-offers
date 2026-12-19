@@ -6,24 +6,26 @@ import { Component, useEffect, useRef, useState, type CSSProperties, type Pointe
 import { createPortal } from "react-dom";
 import { Star, Trash2, X } from "lucide-react";
 
-/* Stitch identity (Master surfaces): Indigo #4338CA, Violet #7C3AED,
-   Mint #00B894, Coral #FF6B5E, Amber #FFB020, Sky/Periwinkle #F3F5FF,
-   white cards, Navy #131A3A. Plus Jakarta Sans display / Inter body /
-   JetBrains Mono numerals. Explicit values (with ! where legacy
-   unlayered .panel/.btn/.field rules would otherwise win) so surfaces
-   carry the identity regardless of theme-token state. */
+/* Stitch identity (Master surfaces): Indigo/Violet gradient actions,
+   periwinkle ground + navy ink in light theme, navy ground +
+   periwinkle ink in dark theme. Shared surfaces use theme tokens
+   (--bg/--surface/--surface2/--text/--dim/--border/--accent) so no
+   label is ever navy-on-navy or white-on-white; only gradient/amber/
+   coral action surfaces keep fixed colours with contrasting text. */
 export const STITCH = {
   indigo: "#4338CA", violet: "#7C3AED", mint: "#00B894", coral: "#FF6B5E",
   amber: "#FFB020", periwinkle: "#F3F5FF", navy: "#131A3A", white: "#FFFFFF",
   gradient: "linear-gradient(135deg,#4338CA 0%,#7C3AED 100%)",
 } as const;
-export const cardCls = "panel min-w-0 rounded-[24px]! border! border-[#E1E5FF]! bg-white! text-[#131A3A] shadow-[0_12px_32px_-18px_rgba(67,56,202,0.35)]";
+export const cardCls = "panel min-w-0 rounded-[24px]! border! border-[var(--border)]! bg-[var(--surface)]! text-[var(--text)] shadow-[0_12px_32px_-18px_rgba(67,56,202,0.35)]";
 export const btnPrimary = "btn btn-primary min-h-11 rounded-full! bg-[linear-gradient(135deg,#4338CA,#7C3AED)]! px-5 font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-bold text-white! shadow-[0_10px_24px_-12px_rgba(67,56,202,0.85)]";
 export const btnDanger = "btn btn-danger min-h-11 rounded-full! bg-[#FF6B5E]! px-5 font-bold text-[#131A3A]!";
-export const btnGhost = "btn btn-secondary min-h-11 rounded-full! border! border-[#C7CDF5]! bg-white! px-5 font-semibold text-[#4338CA]!";
-export const inputCls = "field min-h-11 w-full min-w-0 rounded-[16px]! border! border-[#C7CDF5]! bg-white! px-4 text-[#131A3A]! placeholder:text-[#8B93C9] focus:border-[#4338CA]! focus:outline-none focus:ring-4 focus:ring-[#4338CA]/15";
-export const labelCls = "field-label mb-1.5 block text-[13px] font-semibold text-[#131A3A]";
-export const chipCls = "chip inline-flex min-h-8 items-center gap-1.5 rounded-full bg-[#F3F5FF] px-3 py-1 text-xs font-semibold text-[#4338CA]";
+export const btnGhost = "btn btn-secondary min-h-11 rounded-full! border! border-[var(--border-strong)]! bg-[var(--surface)]! px-5 font-semibold text-[var(--accent)]!";
+export const inputCls = "field min-h-11 w-full min-w-0 rounded-[16px]! border! border-[var(--border-strong)]! bg-[var(--surface)]! px-4 text-[var(--text)]! placeholder:text-[var(--dim)] focus:border-[var(--accent)]! focus:outline-none focus:ring-4 focus:ring-[var(--accent)]/25";
+export const labelCls = "field-label mb-1.5 block text-[13px] font-semibold text-[var(--text)]";
+/* No legacy .chip class: its unlayered CSS overrode Tailwind
+   selected-state/contrast utilities (white-on-periwinkle tabs). */
+export const chipCls = "inline-flex min-h-8 max-w-full items-center gap-1.5 whitespace-normal break-words rounded-full bg-[var(--surface2)] px-3 py-1 text-left text-xs font-semibold text-[var(--accent)]";
 /* Motion helpers: stagger index custom property (delay capped in CSS),
    count-up numerals that always land on the exact real value, and a
    scroll-reveal wrapper that never hides content without JS/observer. */
@@ -100,11 +102,12 @@ export function Reveal({ children, className }: { children: ReactNode; className
 export function SegTabs<T extends string>({ options, value, onChange, label, className = "" }: {
   options: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void; label: string; className?: string;
 }) {
+  const uniqueOptions = [...new Map(options.map((o) => [o[0], o] as const)).values()];
   return (
-    <div className={`seg-tabs flex max-w-full flex-wrap gap-1 rounded-[24px] border border-[#E1E5FF] bg-[#F3F5FF] p-1 min-[560px]:rounded-full ${className}`} role="tablist" aria-label={label}>
-      {options.map(([key, text]) => (
+    <div className={`seg-tabs flex max-w-full flex-wrap gap-1 rounded-[24px] border border-[var(--border)] bg-[var(--surface2)] p-1 min-[560px]:rounded-full ${className}`} role="tablist" aria-label={label}>
+      {uniqueOptions.map(([key, text]) => (
         <button key={key} type="button" role="tab" aria-selected={value === key} onClick={() => onChange(key)}
-          className={`seg-tab min-h-11 min-w-0 flex-1 basis-[calc(50%-0.25rem)] break-words rounded-full px-3 py-2.5 text-center text-[13px] font-bold leading-tight transition min-[560px]:basis-0 sm:px-4 sm:text-sm ${value === key ? "bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.9)]" : "text-[#5B6285]"}`}>
+          className={`seg-tab min-h-11 min-w-0 flex-1 basis-[calc(50%-0.25rem)] break-words rounded-full px-3 py-2.5 text-center text-[13px] font-bold leading-tight transition min-[560px]:basis-0 sm:px-4 sm:text-sm ${value === key ? "bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.9)] ring-2 ring-inset ring-white/40" : "text-[var(--dim)] hover:bg-[var(--surface)] hover:text-[var(--text)]"}`}>
           {text}
         </button>
       ))}
@@ -141,8 +144,8 @@ export function Toggle({ label, checked, onChange }: { label: string; checked: b
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
       className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full">
-      <span aria-hidden className={`toggle-track-stitch relative block h-7 w-12 rounded-full transition-colors ${checked ? "bg-[linear-gradient(135deg,#4338CA,#7C3AED)]" : "bg-[#C7CDF5]"}`}>
-        <span className={`toggle-knob-stitch absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? "left-[26px]" : "left-1"}`} />
+      <span aria-hidden className={`toggle-track-stitch relative block h-7 w-12 rounded-full transition-colors ${checked ? "bg-[linear-gradient(135deg,#4338CA,#7C3AED)]" : "bg-[var(--surface-3)] ring-1 ring-inset ring-[var(--border-strong)]"}`}>
+        <span className={`toggle-knob-stitch absolute top-1 h-5 w-5 rounded-full bg-white shadow ring-1 ring-black/15 transition-all ${checked ? "left-[26px]" : "left-1"}`} />
       </span>
     </button>
   );
@@ -152,8 +155,8 @@ export function Row({ title, sub, right, onClick, leading }: { title: string; su
     <>
       {leading && <span className="shrink-0">{leading}</span>}
       <span className="brand-row-text min-w-0 flex-1 text-left">
-        <span className="block break-words font-medium text-[#131A3A]">{title}</span>
-        {sub && <span className="block break-words text-sm text-[#5B6285]">{sub}</span>}
+        <span className="block break-words font-medium text-[var(--text)]">{title}</span>
+        {sub && <span className="block break-words text-sm text-[var(--dim)]">{sub}</span>}
       </span>
       {right}
     </>
@@ -188,10 +191,10 @@ export function Sheet({ title, onClose, children, wide }: { title: string; onClo
   return createPortal(
     <div className="sheet-backdrop anim-backdrop fixed inset-0 z-50 flex items-end justify-center bg-[#131A3A]/55 backdrop-blur-[2px] sm:items-center" role="dialog" aria-modal="true" aria-label={title}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`anim-sheet sheet-panel max-h-[92dvh] w-full min-w-0 overflow-x-clip overflow-y-auto rounded-t-[28px] border-t border-[#E1E5FF] bg-[#F3F5FF] p-4 min-[480px]:p-5 pb-safe shadow-2xl sm:rounded-[24px] sm:border ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"}`}>
+      <div className={`anim-sheet sheet-panel max-h-[92dvh] w-full min-w-0 overflow-x-clip overflow-y-auto rounded-t-[28px] border-t border-[var(--border)] bg-[var(--bg)] text-[var(--text)] p-4 min-[480px]:p-5 pb-safe shadow-2xl sm:rounded-[24px] sm:border ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"}`}>
         <div className="mb-4 flex items-start justify-between gap-3">
-          <h2 className="sheet-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] tracking-tight min-w-0 flex-1 text-xl font-semibold text-[#131A3A]">{title}</h2>
-          <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[#E1E5FF] bg-white p-2 text-[#4338CA]"><X size={18} /></button>
+          <h2 className="sheet-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] tracking-tight min-w-0 flex-1 text-xl font-semibold text-[var(--text)]">{title}</h2>
+          <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--accent)]"><X size={18} /></button>
         </div>
         {children}
       </div>
@@ -217,7 +220,8 @@ export function Kinetic({ text, className }: { text: string; className?: string 
    galleries, kept to onboarding/auth so daily screens stay calm. */
 export const MARQUEE_NAMES = ["HDFC Bank", "SBI Card", "ICICI Bank", "Axis Bank", "Kotak", "Amex", "RuPay", "Amazon", "Flipkart", "Swiggy", "Zomato", "BookMyShow", "Myntra", "BigBasket", "Blinkit", "Zepto"];
 export function Marquee() {
-  const row = [...MARQUEE_NAMES, ...MARQUEE_NAMES];
+  const uniqueNames = [...new Set(MARQUEE_NAMES)];
+  const row = [...uniqueNames, ...uniqueNames];
   return (
     <div className="marquee mt-7 w-full" aria-hidden>
       <div className="marquee-track">
@@ -228,16 +232,16 @@ export function Marquee() {
 }
 export function Empty({ icon, title, sub, action }: { icon: ReactNode; title: string; sub: string; action?: ReactNode }) {
   return (
-    <div className="anim-rise empty-pool spotlight flex flex-col items-center gap-2 rounded-[24px] border border-dashed border-[#C7CDF5] bg-white px-5 py-10 text-center min-[480px]:px-6 min-[480px]:py-12"
+    <div className="anim-rise empty-pool spotlight flex flex-col items-center gap-2 rounded-[24px] border border-dashed border-[var(--border-strong)] bg-[var(--surface)] px-5 py-10 text-center min-[480px]:px-6 min-[480px]:py-12"
       onPointerMove={spotlightMove}>
-      <span className="empty-rings anim-pop empty-halo mt-4 rounded-full bg-[#F3F5FF] p-4 text-[#4338CA] ring-1 ring-inset ring-[#E1E5FF]">
+      <span className="empty-rings anim-pop empty-halo mt-4 rounded-full bg-[var(--surface2)] p-4 text-[var(--accent)] ring-1 ring-inset ring-[var(--border)]">
         {icon}
-        <svg aria-hidden viewBox="0 0 100 24" className="pointer-events-none absolute -bottom-7 left-1/2 w-24 -translate-x-1/2">
-          <path d="M4 22 C 34 2, 66 2, 96 22" fill="none" stroke="#C7CDF5" strokeWidth="1.2" opacity=".55" />
+        <svg aria-hidden viewBox="0 0 100 24" className="pointer-events-none absolute -bottom-7 left-1/2 w-24 -translate-x-1/2 text-[var(--border-strong)]">
+          <path d="M4 22 C 34 2, 66 2, 96 22" fill="none" stroke="currentColor" strokeWidth="1.2" opacity=".55" />
         </svg>
       </span>
-      <p className="font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] tracking-tight mt-5 text-lg font-semibold text-[#131A3A]">{title}</p>
-      <p className="max-w-xs text-sm text-[#5B6285]">{sub}</p>
+      <p className="font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] tracking-tight mt-5 text-lg font-semibold text-[var(--text)]">{title}</p>
+      <p className="max-w-xs text-sm text-[var(--dim)]">{sub}</p>
       {action}
     </div>
   );
@@ -245,7 +249,7 @@ export function Empty({ icon, title, sub, action }: { icon: ReactNode; title: st
 export function Progress({ value, max, color = "linear-gradient(90deg,#4338CA,#7C3AED)" }: { value: number; max: number; color?: string }) {
   const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
   return (
-    <div className="h-2.5 overflow-hidden rounded-full bg-[#E1E5FF]" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+    <div className="h-2.5 overflow-hidden rounded-full bg-[var(--surface-3)]" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
       <div className="progress-fill h-full w-full rounded-full" style={{ transform: `scaleX(${pct / 100})`, background: color }} />
     </div>
   );
@@ -254,10 +258,10 @@ export function SwipeRow({ onSwipeRight, onSwipeLeft, children }: { onSwipeRight
   const [dx, setDx] = useState(0);
   const start = useRef<number | null>(null);
   return (
-    <div className="swipe-row relative min-w-0 overflow-hidden rounded-[24px]">
+    <div className="swipe-row relative min-w-0 overflow-hidden rounded-[24px] bg-[var(--surface2)]">
       {/* Reveal actions only while actually swiping — at rest they used
           to peek past the card corners as a duplicate delete/star. */}
-      <div aria-hidden className="absolute inset-0 flex items-center justify-between px-4 text-white"
+      <div aria-hidden className="absolute inset-0 flex items-center justify-between bg-[var(--surface2)] px-4 text-[var(--text)]"
         style={{ opacity: dx === 0 ? 0 : 1, pointerEvents: "none" }}>
         <span className="rounded-full bg-[#FFB020] p-2 text-[#131A3A]"><Star size={16} /></span>
         <span className="rounded-full bg-[#FF6B5E] p-2 text-[#131A3A]"><Trash2 size={16} /></span>
@@ -295,8 +299,8 @@ export class LazyBoundary extends Component<
     if (!this.state.failed) return this.props.children;
     return (
       <div className={`${cardCls} p-5 text-center min-[480px]:p-6`} role="alert">
-        <p className="font-bold text-[#131A3A]">{this.props.label} couldn't load</p>
-        <p className="mt-1 text-sm text-[#5B6285]">
+        <p className="font-bold text-[var(--text)]">{this.props.label} couldn't load</p>
+        <p className="mt-1 text-sm text-[var(--dim)]">
           This can happen right after an app update. Retry, or reload to fetch the latest version.
         </p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">

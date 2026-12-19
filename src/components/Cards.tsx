@@ -72,7 +72,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
     },
   });
   const compareBox = (c: Rec) => (
-    <label className="mt-2 flex items-center gap-2 text-sm text-[#5B6285]">
+    <label className="mt-2 flex items-center gap-2 text-sm text-[var(--dim)]">
       <input type="checkbox" aria-label={`Compare ${c.data.bank} ${c.data.name}`} className="h-5 w-5 accent-[#4338CA]"
         checked={compare.includes(c.id)}
         onChange={() => setCompare(compare.includes(c.id) ? compare.filter((x) => x !== c.id) : [...compare.slice(-1), c.id])} />
@@ -94,8 +94,8 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
   const bringToFront = (id: string) => { setFrontId(id); setSelectedId(id); };
 
   return (
-    <div className="min-w-0 space-y-5 rounded-[28px] bg-[#F3F5FF] p-3 font-[Inter,system-ui,sans-serif] text-[#131A3A] min-[480px]:p-5">
-      <header className="page-header cards-page-header rounded-[24px] bg-[linear-gradient(135deg,#4338CA,#7C3AED)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
+    <div className="cards-screen min-w-0 space-y-5 text-[var(--text)]">
+      <header className="page-header cards-page-header on-gradient rounded-[24px] bg-[linear-gradient(135deg,#4338CA,#7C3AED)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
         <h1 className="page-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-extrabold tracking-tight text-white">{ctx.t("myCards")}</h1>
         <div className="page-header-actions cards-header-actions flex flex-wrap items-center gap-2">
           <button type="button" className={`${btnGhost} cards-compare-action`} disabled={compare.length !== 2} onClick={() => setShowCompare(true)}>
@@ -108,7 +108,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
       {allCards.length > 0 && (
         <div className="space-y-3">
           <div className="relative">
-            <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5B6285]" />
+            <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--dim)]" />
             <input aria-label={ctx.t("searchCards")} className={`${inputCls} min-h-11 pl-10`} placeholder={ctx.t("searchCards")}
               value={cardQuery} onChange={(e) => setCardQuery(e.target.value)} />
           </div>
@@ -122,22 +122,23 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                   if (v === "all") { setFType("all"); setFBank("all"); setFNetwork("all"); setCardQuery(""); }
                   else setFType(v);
                 }}
-                className={`${chipCls} min-h-11 border px-4 ${pressed ? "border-transparent bg-[#4338CA] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[#E1E5FF] text-[#5B6285]"}`}>{label}</button>
+                className={`${chipCls} min-h-11 border px-4 ${pressed ? "border-transparent bg-[#4338CA] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{label}</button>
               );
             })}
             {banks.map((b) => (
               <button key={b} type="button" aria-pressed={fBank === b} onClick={() => setFBank(fBank === b ? "all" : b)}
-                className={`${chipCls} min-h-11 border px-4 ${fBank === b ? "border-transparent bg-[#4338CA] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[#E1E5FF] text-[#5B6285]"}`}>{b}</button>
+                className={`${chipCls} min-h-11 border px-4 ${fBank === b ? "border-transparent bg-[#4338CA] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{b}</button>
             ))}
             {networks.map((n) => (
               <button key={n} type="button" aria-pressed={fNetwork === n} onClick={() => setFNetwork(fNetwork === n ? "all" : n)}
-                className={`${chipCls} min-h-11 border px-4 ${fNetwork === n ? "border-transparent bg-[#4338CA] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[#E1E5FF] text-[#5B6285]"}`}>{n}</button>
+                className={`${chipCls} min-h-11 border px-4 ${fNetwork === n ? "border-transparent bg-[#4338CA] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{n}</button>
             ))}
           </div>
         </div>
       )}
       <div className="cards-view-row flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <p className="min-w-0 text-sm text-[#5B6285]">Tap a card to flip it for benefits and offers. {ctx.t("dragToReorder")} with the handle.</p>
+        <p className="min-w-0 text-sm text-[var(--dim)]">Tap a card to flip it for benefits and offers. {ctx.t("dragToReorder")} with the handle.</p>
+        {view === "carousel" && cards.length > 1 && <p className="rail-hint text-xs font-semibold text-[var(--dim)]" aria-hidden>Swipe to see all {cards.length} cards →</p>}
         <SegTabs className="cards-view-tabs w-full sm:w-auto" label="Card view" value={view}
           options={[["carousel", ctx.t("carouselView")], ["stacked", ctx.t("stackedView")]] as const}
           onChange={(v) => ctx.patchSettings({ cardView: v })} />
@@ -157,7 +158,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
               const card = cards[Math.min(cards.length - 1, Math.max(0, idx))];
               if (card && card.id !== selectedId) setSelectedId(card.id);
             }}
-            className="p3-carousel cards-carousel no-scrollbar snap-row -mx-3 flex snap-x snap-mandatory gap-4 overflow-x-auto px-3 pb-3 pr-16 min-[480px]:-mx-5 min-[480px]:px-5 min-[480px]:pr-20 sm:pr-5 lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0">
+            className="p3-carousel cards-carousel rail-fade no-scrollbar snap-row -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pr-20 pb-3 lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0">
             {cards.map((c, i) => (
               <div key={c.id} style={stagger(i)} data-card-id={c.id}
                 className={`anim-stagger w-[86%] max-w-md shrink-0 snap-center lg:w-full ${(selectedId ?? cards[0]?.id) === c.id ? "is-selected" : ""}`}
@@ -165,13 +166,13 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                 <CardTile rec={c} ctx={ctx} size="lg" flippable
                   onClick={() => setDetail(c)} onOffers={() => setDetail(c)} />
                 {c.data.nickname && (
-                  <p className="mt-2 break-words [overflow-wrap:anywhere] text-sm font-semibold text-[#131A3A]">
-                    {c.data.nickname} <span className="font-normal text-[#5B6285]">· {c.data.bank} {c.data.name}</span>
+                  <p className="mt-2 break-words [overflow-wrap:anywhere] text-sm font-semibold text-[var(--text)]">
+                    {c.data.nickname} <span className="font-normal text-[var(--dim)]">· {c.data.bank} {c.data.name}</span>
                   </p>
                 )}
                 <div className="card-foot-row flex flex-wrap items-center justify-between gap-2">
                   {compareBox(c)}
-                  <span className="mt-2 flex items-center gap-2 text-sm text-[#5B6285]">
+                  <span className="mt-2 flex items-center gap-2 text-sm text-[var(--dim)]">
                     {cardIsExpired(c) ? ctx.t("expiredCard") : c.data.inactive ? ctx.t("inactive") : ctx.t("active")}
                     <Toggle label={`${c.data.inactive ? "Activate" : "Deactivate"} ${c.data.bank} ${c.data.name}`}
                       checked={!c.data.inactive}
@@ -179,7 +180,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                   </span>
                   <button type="button" aria-label={`${ctx.t("dragToReorder")}: ${c.data.bank} ${c.data.name}`}
                     title={ctx.t("dragToReorder")}
-                    className="mt-2 flex min-h-11 min-w-11 cursor-grab touch-none items-center justify-center rounded-full border border-[#C7CDF5] bg-white p-2 text-[#4338CA] active:cursor-grabbing"
+                    className="mt-2 flex min-h-11 min-w-11 cursor-grab touch-none items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] p-2 text-[var(--accent)] active:cursor-grabbing"
                     {...dragHandlers(c.id)}>
                     <GripVertical size={16} />
                   </button>
@@ -220,7 +221,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               {frontCard && compareBox(frontCard)}
-              <span className="mt-2 inline-flex items-center gap-1.5 text-xs text-[#5B6285]">
+              <span className="mt-2 inline-flex items-center gap-1.5 text-xs text-[var(--dim)]">
                 <Layers size={14} /> Tap a card behind to bring it to front
               </span>
             </div>
@@ -232,7 +233,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                     aria-label={`${c.data.bank} ${c.data.name}`}
                     className="carousel-dot flex h-11 min-w-11 items-center justify-center rounded-full"
                     onClick={() => bringToFront(c.id)}>
-                    <span aria-hidden className={`carousel-dot-mark block h-2 rounded-full ${frontCard?.id === c.id ? "w-7 bg-[linear-gradient(90deg,#4338CA,#7C3AED)]" : "w-2 bg-[#C7CDF5]"}`} />
+                    <span aria-hidden className={`carousel-dot-mark block h-2 rounded-full ${frontCard?.id === c.id ? "w-7 bg-[linear-gradient(90deg,#4338CA,#7C3AED)]" : "w-2 bg-[var(--border-strong)]"}`} />
                   </button>
                 ))}
               </div>
@@ -251,14 +252,14 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
         return (
           <section aria-label={ctx.t("selectedCard")} className="ref-panel spotlight p-5" onPointerMove={spotlightMove}>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="flex flex-wrap items-center gap-2 font-bold text-[#131A3A]">
-                {d.nickname ? <>{d.nickname} <span className="font-medium text-[#5B6285]">· {d.bank} {d.name}</span></> : <>{d.bank} {d.name}</>}
+              <h2 className="flex flex-wrap items-center gap-2 font-bold text-[var(--text)]">
+                {d.nickname ? <>{d.nickname} <span className="font-medium text-[var(--dim)]">· {d.bank} {d.name}</span></> : <>{d.bank} {d.name}</>}
                 <span className={`${chipCls} bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white`}>{ctx.t("selectedCard")}</span>
               </h2>
               <div className="flex items-center gap-2">
                 <button type="button" aria-pressed={isFav}
                   aria-label={`${ctx.t("favouriteCard")}: ${d.bank} ${d.name}`}
-                  className={`flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition ${isFav ? "border-transparent bg-[#FFB020] text-[#131A3A]" : "border-[#C7CDF5] bg-white text-[#5B6285]"}`}
+                  className={`flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition ${isFav ? "border-transparent bg-[#FFB020] text-[var(--text)]" : "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--dim)]"}`}
                   onClick={() => ctx.patchPrefs({
                     favouriteCardIds: toggleFavourite(ctx.prefs.favouriteCardIds, sel.id),
                   })}>
@@ -269,7 +270,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                 </button>
               </div>
             </div>
-            {cards.length > 1 && (
+            {view === "carousel" && cards.length > 1 && (
               <div className="mt-3 flex justify-center gap-1.5" role="tablist" aria-label={ctx.t("selectedCard")}>
                 {cards.map((c) => (
                   <button key={c.id} type="button" role="tab"
@@ -282,7 +283,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                         ?.querySelector(`[data-card-id="${c.id}"]`)
                         ?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", inline: "center", block: "nearest" });
                     }}>
-                    <span aria-hidden className={`carousel-dot-mark block h-2 rounded-full ${sel.id === c.id ? "w-7 bg-[linear-gradient(90deg,#4338CA,#7C3AED)]" : "w-2 bg-[#C7CDF5]"}`} />
+                    <span aria-hidden className={`carousel-dot-mark block h-2 rounded-full ${sel.id === c.id ? "w-7 bg-[linear-gradient(90deg,#4338CA,#7C3AED)]" : "w-2 bg-[var(--border-strong)]"}`} />
                   </button>
                 ))}
               </div>
@@ -290,7 +291,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
             <div className="mt-4 grid gap-4 md:grid-cols-3">
               <div>
                 <p className={labelCls}>Benefits</p>
-                <ul className="space-y-1 text-sm text-[#5B6285]">
+                <ul className="space-y-1 text-sm text-[var(--dim)]">
                   {Number(d.baseRewardPercent) > 0
                     ? <li>{d.baseRewardPercent}% everyday rewards (entered by you)</li>
                     : <li>No everyday reward rate entered</li>}
@@ -309,9 +310,9 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                   {linkedSaved.length > 0 ? ` · ${linkedSaved.length} saved` : ""})
                 </p>
                 {matched.length + linkedSaved.length === 0
-                  ? <p className="text-sm text-[#5B6285]">No live offers match this card right now.</p>
+                  ? <p className="text-sm text-[var(--dim)]">No live offers match this card right now.</p>
                   : (
-                    <ul className="space-y-1.5 text-sm text-[#5B6285]">
+                    <ul className="space-y-1.5 text-sm text-[var(--dim)]">
                       {matched.slice(0, 3).map((o) => (
                         <li key={o.id} className="brand-row flex items-start gap-2.5 py-0.5">
                           <BrandBadge name={o.merchant} kind="merchant" brands={ctx.brands} showName={false} />
@@ -330,13 +331,13 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
               <div>
                 <p className={labelCls}>{ctx.t("paymentHistory")}</p>
                 {history.length === 0
-                  ? <p className="text-sm text-[#5B6285]">{ctx.t("noPaymentHistory")}</p>
+                  ? <p className="text-sm text-[var(--dim)]">{ctx.t("noPaymentHistory")}</p>
                   : (
-                    <ul className="space-y-1 text-sm text-[#5B6285]">
+                    <ul className="space-y-1 text-sm text-[var(--dim)]">
                       {history.map((h) => (
                         <li key={h.id} className="flex flex-wrap justify-between gap-2">
                           <span className="break-words [overflow-wrap:anywhere]">{h.data.merchant || h.data.category} · {fmtDate(h.data.date)}</span>
-                          <span className="shrink-0 font-semibold text-[#007A5E]">+{money(Number(h.data.amount ?? 0), ctx.cur, ctx.hideBal)}</span>
+                          <span className="shrink-0 font-semibold text-[var(--good)]">+{money(Number(h.data.amount ?? 0), ctx.cur, ctx.hideBal)}</span>
                         </li>
                       ))}
                     </ul>
@@ -346,7 +347,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
           </section>
         );
       })()}
-      <p className="text-center text-xs text-[#5B6285]">{ctx.t("illustrativeNote")}</p>
+      <p className="text-center text-xs text-[var(--dim)]">{ctx.t("illustrativeNote")}</p>
       {live && (
         <Sheet title={`${live.data.bank} ${live.data.name}`} onClose={() => setDetail(null)} wide>
           <CardDetail rec={live} ctx={ctx} onClose={() => setDetail(null)} />
@@ -360,10 +361,10 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
               return c ? <CardTile key={id} rec={c} ctx={ctx} size="md" /> : null;
             })}
           </div>
-          <div className="insights-table-wrap max-w-full overflow-x-auto rounded-[20px] border border-[#E1E5FF]">
+          <div className="insights-table-wrap max-w-full overflow-x-auto rounded-[20px] border border-[var(--border)]">
             <table className="table-pro w-full">
-              <thead><tr><th className="p-2 text-left text-[#5B6285]"> </th>
-                {compare.map((id) => { const c = ctx.cards.find((x) => x.id === id); return <th key={id} className="p-2 text-left text-[#131A3A]">{c?.data.nickname ? `${c.data.nickname} · ` : ""}{c?.data.bank} {c?.data.name}</th>; })}
+              <thead><tr><th className="p-2 text-left text-[var(--dim)]"> </th>
+                {compare.map((id) => { const c = ctx.cards.find((x) => x.id === id); return <th key={id} className="p-2 text-left text-[var(--text)]">{c?.data.nickname ? `${c.data.nickname} · ` : ""}{c?.data.bank} {c?.data.name}</th>; })}
               </tr></thead>
               <tbody>
                 {([
@@ -376,15 +377,15 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                   ["Saved offers linked", (_d: D, id: string) => String(ctx.offers.filter((o) => (o.data.cardIds ?? []).includes(id) && o.data.status === "active").length)],
                   ["Saved so far", (_d: D, id: string) => money(ctx.savings.filter((s) => s.data.cardId === id).reduce((a, s) => a + Number(s.data.amount ?? 0), 0), ctx.cur, ctx.hideBal)],
                 ] as [string, (d: D, id: string) => string][]).map(([label, fn]) => (
-                  <tr key={label} className="border-t border-[#E1E5FF]">
-                    <td className="p-2 font-semibold text-[#5B6285]">{label}</td>
-                    {compare.map((id) => { const c = ctx.cards.find((x) => x.id === id); return <td key={id} className="p-2 text-[#131A3A]">{c ? fn(c.data, id) : "—"}</td>; })}
+                  <tr key={label} className="border-t border-[var(--border)]">
+                    <td className="p-2 font-semibold text-[var(--dim)]">{label}</td>
+                    {compare.map((id) => { const c = ctx.cards.find((x) => x.id === id); return <td key={id} className="p-2 text-[var(--text)]">{c ? fn(c.data, id) : "—"}</td>; })}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-xs text-[#5B6285]">{ctx.t("illustrativeNote")}</p>
+          <p className="mt-3 text-xs text-[var(--dim)]">{ctx.t("illustrativeNote")}</p>
         </Sheet>
       )}
     </div>
@@ -419,20 +420,20 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
     </div>
   );
   return (
-    <div className="min-w-0 space-y-5 rounded-[28px] bg-[#F3F5FF] p-3 font-[Inter,system-ui,sans-serif] text-[#131A3A] min-[480px]:p-5">
+    <div className="min-w-0 space-y-5 text-[var(--text)]">
       {actions}
       {d.nickname && (
-        <p className="text-center text-base font-bold text-[#131A3A]">
-          {d.nickname} <span className="font-medium text-[#5B6285]">· {d.bank} {d.name}</span>
+        <p className="text-center text-base font-bold text-[var(--text)]">
+          {d.nickname} <span className="font-medium text-[var(--dim)]">· {d.bank} {d.name}</span>
         </p>
       )}
       <div className="flex flex-col items-center gap-2">
         <CardTile rec={rec} ctx={ctx} size="lg" flippable onOffers={onClose} />
-        <p className="text-center text-xs text-[#5B6285]">{ctx.t("illustrativeNote")}</p>
+        <p className="text-center text-xs text-[var(--dim)]">{ctx.t("illustrativeNote")}</p>
       </div>
       <div className={`${cardCls} space-y-3 p-4`}>
-        <p className="font-bold text-[#131A3A]">{ctx.t("uploadCardPhoto")}</p>
-        <p className="text-sm text-[#5B6285]">
+        <p className="font-bold text-[var(--text)]">{ctx.t("uploadCardPhoto")}</p>
+        <p className="text-sm text-[var(--dim)]">
           Optional and private: the photo is downscaled and the number area is blurred on this
           device before storing, kept only in this browser for your account — never synced,
           exported or shared. Upload the front only, never the CVV side.
@@ -475,15 +476,15 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
         </div>
       </div>
       <div className="grid grid-cols-1 gap-3 text-sm min-[400px]:grid-cols-2">
-        <div className={`${cardCls} p-4`}><p className="text-[#5B6285]">Reward points</p><p className="text-xl font-extrabold text-[#131A3A]">{cardPoints(d).toLocaleString("en-IN")}</p>{Number(d.rewardRate) > 0 && <p className="text-sm text-[#5B6285]">≈ {money(pointsValue(cardPoints(d), Number(d.rewardRate)), ctx.cur, ctx.hideBal)} at your ₹{d.rewardRate}/point</p>}</div>
-        <div className={`${cardCls} p-4`}><p className="text-[#5B6285]">Annual fee</p><p className="text-xl font-extrabold text-[#131A3A]">{Number(d.annualFee) > 0 ? money(d.annualFee, ctx.cur) : ctx.t("notVerified")}</p>{!(Number(d.annualFee) > 0) && <p className="text-sm text-[#5B6285]">Not stated — add it when editing if your bank charges one.</p>}</div>
+        <div className={`${cardCls} p-4`}><p className="text-[var(--dim)]">Reward points</p><p className="text-xl font-extrabold text-[var(--text)]">{cardPoints(d).toLocaleString("en-IN")}</p>{Number(d.rewardRate) > 0 && <p className="text-sm text-[var(--dim)]">≈ {money(pointsValue(cardPoints(d), Number(d.rewardRate)), ctx.cur, ctx.hideBal)} at your ₹{d.rewardRate}/point</p>}</div>
+        <div className={`${cardCls} p-4`}><p className="text-[var(--dim)]">Annual fee</p><p className="text-xl font-extrabold text-[var(--text)]">{Number(d.annualFee) > 0 ? money(d.annualFee, ctx.cur) : ctx.t("notVerified")}</p>{!(Number(d.annualFee) > 0) && <p className="text-sm text-[var(--dim)]">Not stated — add it when editing if your bank charges one.</p>}</div>
         {d.type === "Credit" && (
           <>
-            <div className={`${cardCls} p-4`}><p className="text-[#5B6285]">Billing date</p><p className="font-bold text-[#131A3A]">{d.billingDay ? `Day ${d.billingDay} of month` : "Not entered"}</p>
-              <p className="mt-1 text-[#5B6285]">Payment due</p><p className="font-bold text-[#131A3A]">{d.dueDayEntered && d.dueDay ? `Day ${d.dueDay} of month` : "Not entered"}</p></div>
+            <div className={`${cardCls} p-4`}><p className="text-[var(--dim)]">Billing date</p><p className="font-bold text-[var(--text)]">{d.billingDay ? `Day ${d.billingDay} of month` : "Not entered"}</p>
+              <p className="mt-1 text-[var(--dim)]">Payment due</p><p className="font-bold text-[var(--text)]">{d.dueDayEntered && d.dueDay ? `Day ${d.dueDay} of month` : "Not entered"}</p></div>
             <div className={`${cardCls} p-4`}>
-              <p className="text-[#5B6285]">Credit limit used</p>
-              <p className="font-bold text-[#131A3A]">{money(d.creditUsed ?? 0, ctx.cur, ctx.hideBal)} / {money(d.creditLimit ?? 0, ctx.cur, ctx.hideBal)}</p>
+              <p className="text-[var(--dim)]">Credit limit used</p>
+              <p className="font-bold text-[var(--text)]">{money(d.creditUsed ?? 0, ctx.cur, ctx.hideBal)} / {money(d.creditLimit ?? 0, ctx.cur, ctx.hideBal)}</p>
               <div className="mt-2"><Progress value={d.creditUsed ?? 0} max={d.creditLimit ?? 1} color={d.creditLimit && d.creditUsed / d.creditLimit > 0.7 ? "#C93A2E" : "#4338CA"} /></div>
             </div>
           </>
@@ -491,8 +492,8 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
       </div>
       {d.feeWaiverTarget > 0 && (
         <div className={`${cardCls} p-4`}>
-          <p className="font-bold text-[#131A3A]">Annual fee waiver progress</p>
-          <p className="text-sm text-[#5B6285]">
+          <p className="font-bold text-[var(--text)]">Annual fee waiver progress</p>
+          <p className="text-sm text-[var(--dim)]">
             {d.feeWaiverSpent >= d.feeWaiverTarget
               ? "Target reached — the annual fee should be waived."
               : `Spend ${money(d.feeWaiverTarget - d.feeWaiverSpent, ctx.cur, ctx.hideBal)} more to waive the ${money(d.annualFee, ctx.cur)} fee.`}
@@ -501,33 +502,33 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
         </div>
       )}
       <div className={`${cardCls} p-4`}>
-          <p className="mb-1 flex flex-wrap items-center gap-2 font-bold text-[#131A3A]">
+          <p className="mb-1 flex flex-wrap items-center gap-2 font-bold text-[var(--text)]">
             Card benefits
             <span className={`${chipCls} bg-amber-500/15 text-[#9A6200]`}>{ctx.t("notVerified")}</span>
           </p>
-          <p className="mb-2 text-sm text-[#5B6285]">
+          <p className="mb-2 text-sm text-[var(--dim)]">
             {d.starter ? "Sample / popular card — benefits are not verified yet. " : ""}
             Anything you entered yourself (everyday rewards %, points, fee) is shown as entered and
             is not checked against your bank. Verified offers for this card are listed below.
           </p>
-          {Number(d.baseRewardPercent) > 0 && <p className="text-sm text-[#131A3A]">Everyday rewards: {d.baseRewardPercent}% <span className="text-[#5B6285]">(entered by you)</span></p>}
+          {Number(d.baseRewardPercent) > 0 && <p className="text-sm text-[var(--text)]">Everyday rewards: {d.baseRewardPercent}% <span className="text-[var(--dim)]">(entered by you)</span></p>}
           {(d.benefits ?? []).length === 0 && !(Number(d.baseRewardPercent) > 0) && (
-            <p className="text-sm text-[#5B6285]">No benefits entered for this card.</p>
+            <p className="text-sm text-[var(--dim)]">No benefits entered for this card.</p>
           )}
           {(d.benefits as D[]).map((b, i) => (
             <div key={i} className="py-2">
-              <div className="flex flex-wrap justify-between gap-2 text-sm"><span className="text-[#131A3A]">{b.label}</span>
-                <span className="font-semibold text-[#5B6285]">{b.total - b.used} of {b.total} left</span></div>
+              <div className="flex flex-wrap justify-between gap-2 text-sm"><span className="text-[var(--text)]">{b.label}</span>
+                <span className="font-semibold text-[var(--dim)]">{b.total - b.used} of {b.total} left</span></div>
               <div className="mt-1"><Progress value={b.total - b.used} max={b.total} color="#7C3AED" /></div>
             </div>
           ))}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="font-bold text-[#131A3A]">
+        <p className="font-bold text-[var(--text)]">
           {ctx.t("verified")} offers for this card ({matched.length})
-          <span className={`${chipCls} ml-2 bg-[#007A5E]/10 text-[#007A5E] ring-1 ring-inset ring-[#007A5E]/30`}><BadgeCheck size={14} /> {ctx.t("verified")}</span>
+          <span className={`${chipCls} ml-2 bg-[#007A5E]/10 text-[var(--good)] ring-1 ring-inset ring-[#007A5E]/30`}><BadgeCheck size={14} /> {ctx.t("verified")}</span>
         </p>
-        <span className="flex items-center gap-2 text-sm text-[#5B6285]">
+        <span className="flex items-center gap-2 text-sm text-[var(--dim)]">
           {cardIsExpired(rec) ? ctx.t("expiredCard") : d.inactive ? ctx.t("inactive") : ctx.t("active")}
           <Toggle label={`${d.inactive ? "Activate" : "Deactivate"} this card`} checked={!d.inactive}
             onChange={(v) => { ctx.save("card", rec.id, { ...d, inactive: !v }); ctx.toast(v ? "Card activated" : "Card deactivated — excluded from finder & matching"); }} />
@@ -540,18 +541,18 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
           : scope === "bank" ? `Bank-wide offers (${scoped.length})` : `Network-wide offers (${scoped.length})`;
         return (
           <div key={scope}>
-            <p className="mb-2 font-bold text-[#131A3A]">{heading}</p>
+            <p className="mb-2 font-bold text-[var(--text)]">{heading}</p>
             <div className="space-y-3">{scoped.map((o, i) => <CatalogueCard key={o.id} offer={o} ctx={ctx} index={i} />)}</div>
           </div>
         );
       })}
       {matched.length === 0 && (
-        <p className="text-sm text-[#5B6285]">No live catalogue offers match this card/bank/network right now. The catalogue was verified on {fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue))} — suggest an offer from the Offers tab if you spot one.</p>
+        <p className="text-sm text-[var(--dim)]">No live catalogue offers match this card/bank/network right now. The catalogue was verified on {fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue))} — suggest an offer from the Offers tab if you spot one.</p>
       )}
       <div>
-        <p className="mb-2 font-bold text-[#131A3A]">Your saved offers linked to this card ({linked.length})</p>
+        <p className="mb-2 font-bold text-[var(--text)]">Your saved offers linked to this card ({linked.length})</p>
         <div className="space-y-3">
-          {linked.length === 0 && <p className="text-sm text-[#5B6285]">None yet — save a verified offer above, or add your own.</p>}
+          {linked.length === 0 && <p className="text-sm text-[var(--dim)]">None yet — save a verified offer above, or add your own.</p>}
           {linked.map((o, i) => <OfferCard key={o.id} rec={o} ctx={ctx} index={i} />)}
         </div>
       </div>

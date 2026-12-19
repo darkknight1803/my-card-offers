@@ -6,41 +6,24 @@ import { CATEGORIES, fmtDate, money, todayISO } from "../lib/format";
 import { daysLeft, expiringSoonSummary } from "../lib/logic";
 import { catalogueDuplicateKey, filterCatalogueOffers, merchantFilterOptions } from "../lib/offerFilters";
 import { isFollowing, toggleFollow, type FollowKind } from "../lib/watchlist";
+import { OFFER_VOTE_EVENT, OFFER_VOTE_KEY, offerVoteFor, parseOfferVotes, toggleOfferVote, type OfferVoteValue } from "../lib/feedback";
 import { BadgeCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Eye, Flag, Pin, Plus, Search, Sparkles, ThumbsDown, ThumbsUp, Ticket, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { cardIsActive, cardIsOwned, copyText, liveCatalogueOffers, matchedCatalogueOffers, plural, issuerFilterOptions, issuerMatchesFilter, networkFilterOptions, offerValue, OfferCard, CatalogueCard, type AppCtx, type D, type Rec } from "../App";
-
-/* Worked / Didn't-work voting. NOTE: src/lib/feedback.ts is sound +
-   haptics only — there is no voting backend, so this is honestly
-   LOCAL-ONLY: one vote per offer stored on this device, changeable
-   (tap the other option, or tap again to withdraw), never shared,
-   never shown as a public count. Anti-spam by construction: a single
-   stored value per offer id, overwritten in place. */
-type OfferVoteValue = "worked" | "didnt";
-const VOTE_KEY = "mco-offer-votes-v1";
-const VOTE_EVENT = "mco-offer-vote";
-function readVotes(): Record<string, OfferVoteValue> {
-  try {
-    const raw = JSON.parse(localStorage.getItem(VOTE_KEY) ?? "{}") as unknown;
-    if (!raw || typeof raw !== "object") return {};
-    return Object.fromEntries(Object.entries(raw as Record<string, unknown>)
-      .filter(([, v]) => v === "worked" || v === "didnt")) as Record<string, OfferVoteValue>;
-  } catch { return {}; }
-}
+function readVotes() { try { return parseOfferVotes(localStorage.getItem(OFFER_VOTE_KEY)); } catch { return {}; } }
 export function OfferVote({ offerId, hindi, merchant }: { offerId: string; hindi: boolean; merchant?: string }) {
-  const [vote, setVote] = useState<OfferVoteValue | null>(() => readVotes()[offerId] ?? null);
+  const [vote, setVote] = useState<OfferVoteValue | null>(() => offerVoteFor(readVotes(), offerId));
   useEffect(() => {
-    const sync = () => setVote(readVotes()[offerId] ?? null);
-    window.addEventListener(VOTE_EVENT, sync);
+    const sync = () => setVote(offerVoteFor(readVotes(), offerId));
+    window.addEventListener(OFFER_VOTE_EVENT, sync);
     window.addEventListener("storage", sync);
-    return () => { window.removeEventListener(VOTE_EVENT, sync); window.removeEventListener("storage", sync); };
+    return () => { window.removeEventListener(OFFER_VOTE_EVENT, sync); window.removeEventListener("storage", sync); };
   }, [offerId]);
   const cast = (next: OfferVoteValue) => {
-    const votes = readVotes();
-    if (votes[offerId] === next) delete votes[offerId]; else votes[offerId] = next;
-    try { localStorage.setItem(VOTE_KEY, JSON.stringify(votes)); } catch { /* private mode: vote still shows for this session */ }
-    setVote(votes[offerId] ?? null);
-    window.dispatchEvent(new Event(VOTE_EVENT));
+    const votes = toggleOfferVote(readVotes(), offerId, next);
+    try { localStorage.setItem(OFFER_VOTE_KEY, JSON.stringify(votes)); } catch { /* private mode: vote still shows for this session */ }
+    setVote(offerVoteFor(votes, offerId));
+    window.dispatchEvent(new Event(OFFER_VOTE_EVENT));
   };
   const L = hindi
     ? { q: "क्या यह ऑफ़र काम किया?", worked: "काम किया", didnt: "काम नहीं किया",
@@ -50,18 +33,18 @@ export function OfferVote({ offerId, hindi, merchant }: { offerId: string; hindi
   const btn = (value: OfferVoteValue, label: string, icon: ReactNode, activeCls: string) => (
     <button type="button" aria-pressed={vote === value} onClick={() => cast(value)}
       aria-label={merchant ? `${label} — ${merchant}` : label}
-      className={`flex min-h-11 min-w-0 flex-1 basis-[calc(50%-0.25rem)] items-center justify-center gap-2 break-words rounded-full border px-3 py-2.5 text-sm font-bold leading-tight transition ${vote === value ? activeCls : "border-[#C7CDF5] bg-white text-[#4338CA]"}`}>
+      className={`flex min-h-11 min-w-[7.5rem] flex-1 basis-[calc(50%-0.25rem)] items-center justify-center gap-2 break-words rounded-full border px-3 py-2.5 text-sm font-bold leading-tight transition ${vote === value ? activeCls : "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--accent)]"}`}>
       {icon}{label}
     </button>
   );
   return (
-    <div className="rounded-[20px] border border-[#E1E5FF] bg-white px-3.5 py-3" role="group" aria-label={L.q}>
-      <p className="text-sm font-bold text-[#131A3A]">{L.q}</p>
+    <div className="offer-vote rounded-[20px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 text-[var(--text)]" role="group" aria-label={L.q}>
+      <p className="text-sm font-bold text-[var(--text)]">{L.q}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {btn("worked", L.worked, <ThumbsUp size={16} aria-hidden />, "border-transparent bg-[#00B894] text-[#131A3A] shadow-[0_8px_20px_-10px_rgba(0,184,148,0.9)]")}
         {btn("didnt", L.didnt, <ThumbsDown size={16} aria-hidden />, "border-transparent bg-[#FF6B5E] text-[#131A3A] shadow-[0_8px_20px_-10px_rgba(255,107,94,0.9)]")}
       </div>
-      <p className="mt-2 text-xs leading-relaxed text-[#5B6285]" aria-live="polite">{L.note}</p>
+      <p className="mt-2 text-xs leading-relaxed text-[var(--dim)]" aria-live="polite">{L.note}</p>
     </div>
   );
 }
@@ -247,8 +230,8 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
   };
 
   return (
-    <div className="min-w-0 space-y-4 rounded-[28px] bg-[#F3F5FF] p-3 font-[Inter,system-ui,sans-serif] text-[#131A3A] min-[480px]:p-5">
-      <header className="page-header offers-page-header rounded-[24px] bg-[linear-gradient(135deg,#4338CA,#7C3AED)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
+    <div className="offers-screen min-w-0 space-y-4 text-[var(--text)]">
+      <header className="page-header offers-page-header on-gradient rounded-[24px] bg-[linear-gradient(135deg,#4338CA,#7C3AED)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
         <h1 className="page-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-extrabold tracking-tight text-white">{tab === "mine" ? ctx.t("savedOffers")
             : fSourceType === "bank" ? ctx.t("bankOffers")
             : fSourceType === "merchant" ? ctx.t("merchantOffers")
@@ -261,20 +244,20 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
         </span>
       </header>
 
-      <div className="flex flex-wrap gap-1 rounded-[24px] border border-[#E1E5FF] bg-white p-1 min-[560px]:rounded-full" role="tablist" aria-label="Offer sections">
-        {([["discover", ctx.catalogueLoading ? `${ctx.t("verifiedOffers")} (…)` : `${ctx.t("verifiedOffers")} (${liveCatalogueOffers(ctx.allCatalogue).length} live)`], ["mine", `${ctx.t("myOffers")} (${ctx.offers.length})`]] as const).map(([key, label]) => (
+      <div className="flex flex-wrap gap-1 rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-1 min-[560px]:rounded-full" role="tablist" aria-label="Offer sections">
+        {([["discover", ctx.catalogueLoading && ctx.allCatalogue.length === 0 ? `${ctx.t("verifiedOffers")} (loading…)` : `${ctx.t("verifiedOffers")} (${liveCatalogueOffers(ctx.allCatalogue).length} live)`], ["mine", `${ctx.t("myOffers")} (${ctx.offers.length})`]] as const).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => chooseTab(key)}
-            className={`min-h-11 min-w-0 flex-1 basis-[calc(50%-0.25rem)] break-words rounded-full px-3 py-2.5 text-sm font-bold leading-tight transition min-[560px]:basis-0 ${tab === key ? "bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.9)]" : "text-[#5B6285]"}`}>
+            className={`min-h-11 min-w-0 flex-1 basis-[calc(50%-0.25rem)] break-words rounded-full px-3 py-2.5 text-sm font-bold leading-tight transition min-[560px]:basis-0 ${tab === key ? "bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.9)]" : "text-[var(--dim)]"}`}>
             {label}
           </button>
         ))}
       </div>
 
       {tab === "discover" && (
-        <p className="rounded-[24px] border border-[#E1E5FF] border-l-4 border-l-[#00B894] bg-white px-4 py-3 text-sm leading-relaxed text-[#131A3A]">
+        <p className="rounded-[24px] border border-[var(--border)] border-l-4 border-l-[#00B894] bg-[var(--surface)] px-4 py-3 text-sm leading-relaxed text-[var(--text)]">
           <BadgeCheck size={16} className="mr-1 inline text-[#007A5E]" />
           {ctx.catalogueLoading
-            ? "Loading verified offers…"
+            ? ctx.allCatalogue.length > 0 ? "Refreshing verified offers — showing the last verified catalogue meanwhile." : "Loading verified offers…"
             : ctx.catalogueSource === "supabase"
               ? ctx.t("offersBannerSupabase")
               : ctx.t("offersBannerVerified").replace("{date}", fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue)))}{" "}
@@ -285,78 +268,26 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
 
       {ctx.reports.length > 0 && (
         <section aria-label="Your reports" className={`${cardCls} p-4`}>
-          <h2 className="flex items-center gap-2 font-bold text-[#131A3A]">
+          <h2 className="flex items-center gap-2 font-bold text-[var(--text)]">
             <Flag size={16} /> Your reports ({ctx.reports.filter((r) => r.data.status === "pending").length} pending in the review queue)
           </h2>
-          <ul className="mt-2 divide-y divide-[#E1E5FF]">
+          <ul className="mt-2 divide-y divide-[var(--border)]">
             {[...ctx.reports].sort((a, b) => String(b.data.date ?? "").localeCompare(String(a.data.date ?? ""))).slice(0, 5).map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
                 <span className="min-w-0 flex-1">
-                  <span className="block break-words [overflow-wrap:anywhere] font-medium text-[#131A3A]">{r.data.merchant} — {r.data.title}</span>
-                  <span className="block text-xs text-[#5B6285]">{r.data.reason}{r.data.date ? ` · ${fmtDate(r.data.date)}` : ""}{r.data.note ? ` · ${r.data.note}` : ""}</span>
+                  <span className="block break-words [overflow-wrap:anywhere] font-medium text-[var(--text)]">{r.data.merchant} — {r.data.title}</span>
+                  <span className="block text-xs text-[var(--dim)]">{r.data.reason}{r.data.date ? ` · ${fmtDate(r.data.date)}` : ""}{r.data.note ? ` · ${r.data.note}` : ""}</span>
                 </span>
                 <span className={chipCls}>{r.data.status === "pending" ? "Pending review" : r.data.status}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-1 text-xs text-[#5B6285]">Reports are checked against the official source before anything changes publicly.</p>
+          <p className="mt-1 text-xs text-[var(--dim)]">Reports are checked against the official source before anything changes publicly.</p>
         </section>
       )}
 
-      {tab === "discover" && featured.length > 0 && (
-        <div className="featured-offer-row no-scrollbar -mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-2 min-[480px]:-mx-5 min-[480px]:px-5" aria-label="Featured brand offers">
-          {featured.map((o) => (
-            <div key={`feat-${o.id}`} id={`offer-${o.id}`}
-              className={`featured-offer-wrap shrink-0 snap-start ${ctx.offersPreset.highlightId === o.id ? "offer-ticket--highlight" : ""}`}>
-            <BrandOfferCard className="featured-offer-card h-full"
-              merchant={o.merchant} headline={o.title}
-              discountLabel={offerValue(o as unknown as D)}
-              bank={o.issuer} code={o.code || undefined}
-              eligibleLabel={o.eligibleCards}
-              minSpendLabel={o.minSpend != null ? money(o.minSpend, ctx.cur) : "Not stated"}
-              maxBenefitLabel={o.maxBenefit != null ? money(o.maxBenefit, ctx.cur) : "Not stated"}
-              channelLabel={o.channel === "offline" || o.offlineOnly ? "Offline" : o.channel === "online" || o.onlineOnly ? "Online" : "Online / offline"}
-              expiryLabel={o.validTill ? `${daysLeft(o.validTill) === 0 ? "Expires today" : daysLeft(o.validTill) === 1 ? "1 day left" : `${daysLeft(o.validTill)} days left`} · till ${fmtDate(o.validTill)}` : "No end date stated"}
-              verificationLabel={o.verified ? ctx.t("verified") : ctx.t("notVerified")}
-              verified={o.verified} brands={ctx.brands}
-              actions={(() => {
-                const alreadySaved = ctx.offers.some((x) => x.data.catalogueId === o.id && x.data.status !== "used");
-                const live = !o.validTill || daysLeft(o.validTill) >= 0;
-                return (<>
-                  <button type="button" className={btnPrimary} aria-label={`View ${o.merchant} deal`}
-                    onClick={() => ctx.goViewOffer(o)}>
-                    {ctx.t("viewDeal")}
-                  </button>
-                  {o.code && (
-                    <button type="button" className={btnGhost} aria-label={`Copy ${o.merchant} code`}
-                      onClick={() => void copyText(o.code, ctx.toast, "Code copied")}>
-                      <Copy size={16} /> Copy code
-                    </button>
-                  )}
-                  {live && (
-                    <button type="button" className={alreadySaved ? btnGhost : btnPrimary}
-                      aria-pressed={alreadySaved}
-                      aria-label={alreadySaved ? `Remove ${o.merchant} offer from my offers` : `Save ${o.merchant} offer to my offers`}
-                      onClick={() => ctx.saveCatalogueOffer(o)}>
-                      {alreadySaved ? <><Check size={16} /> {ctx.t("saved")} · Unsave</> : <><Plus size={16} /> {ctx.t("saveToMyOffers")}</>}
-                    </button>
-                  )}
-                  <a href={o.sourceUrl} target="_blank" rel="noreferrer" className={btnGhost}
-                    aria-label={`Official page for ${o.merchant} offer`}>
-                    <ExternalLink size={16} /> {ctx.t("officialPage")}
-                  </a>
-                  <button type="button" className={btnGhost} aria-label={`Report ${o.merchant} offer`}
-                    onClick={() => ctx.openReport(o)}><Flag size={16} /> {ctx.t("reportWrong")}</button>
-                </>);
-              })()} />
-              <div className="mt-2"><OfferVote offerId={o.id} merchant={o.merchant} hindi={ctx.settings.language === "hi"} /></div>
-            </div>
-          ))}
-        </div>
-      )}
-
       <div className="relative">
-        <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5B6285]" />
+        <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--dim)]" />
         <input aria-label="Search offers" className={`${inputCls} pl-10`} placeholder="Search merchant, code, bank…" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
 
@@ -365,7 +296,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
             {["all", ...CATEGORIES.filter((c) => ctx.allCatalogue.some((o) => o.category === c))].map((c) => (
               <button key={c} type="button" aria-pressed={fCategory === c} onClick={() => chooseCategory(c)}
-                className={`${chipCls} m-chip min-h-11 border px-4 ${fCategory === c ? "border-transparent bg-[#4338CA] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[#E1E5FF] text-[#5B6285]"}`}>
+                className={`${chipCls} m-chip min-h-11 border px-4 ${fCategory === c ? "border-transparent bg-[#4338CA] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
                 {c === "all" ? "All categories" : c}
               </button>
             ))}
@@ -427,15 +358,15 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                 <option value="Credit">{ctx.t("creditCardsOnly")}</option>
                 <option value="Debit">{ctx.t("debitCardsOnly")}</option>
               </select></label>
-            <label className="offers-check flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium text-[#131A3A]">
+            <label className="offers-check flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium text-[var(--text)]">
               <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#4338CA]" checked={verifiedOnly} onChange={(e) => setVerifiedOnly(e.target.checked)} />
               {ctx.t("verifiedOnly")}
             </label>
-            <label className="offers-check flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium text-[#131A3A]">
+            <label className="offers-check flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium text-[var(--text)]">
               <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#4338CA]" checked={matchesOnly} onChange={(e) => setMatchesOnly(e.target.checked)} />
               Only offers matching my cards
             </label>
-            <label className="offers-check flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium text-[#131A3A]">
+            <label className="offers-check flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium text-[var(--text)]">
               <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#4338CA]" checked={showExpired} onChange={(e) => setShowExpired(e.target.checked)} />
               {ctx.t("showExpired")}
             </label>
@@ -446,10 +377,10 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
               category (or a merchant from any offer card). Alerts are
               in-app only — Home + Reminders, no push/email claim. */}
           <section aria-label={ctx.t("watchlist")} className={`${cardCls} p-4`}>
-            <h2 className="flex items-center gap-2 font-bold text-[#131A3A]">
+            <h2 className="flex items-center gap-2 font-bold text-[var(--text)]">
               <Eye size={16} className="text-[#4338CA]" /> {ctx.t("watchlist")}
             </h2>
-            <p className="mt-1 text-sm text-[#5B6285]">{ctx.t("followHint")}</p>
+            <p className="mt-1 text-sm text-[var(--dim)]">{ctx.t("followHint")}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {([
                 ["merchant", fMerchant], ["bank", fIssuer], ["category", fCategory],
@@ -465,7 +396,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                 );
               })}
               {fMerchant === "all" && fIssuer === "all" && fCategory === "all" && (
-                <span className="text-sm text-[#5B6285]">
+                <span className="text-sm text-[var(--dim)]">
                   Pick a merchant, bank or category filter above to follow it — or use Follow on any offer card.
                 </span>
               )}
@@ -484,12 +415,69 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                 ))}
               </div>
             )}
-            <p className="mt-2 text-xs text-[#5B6285]">{ctx.t("inAppOnlyNote")}</p>
+            <p className="mt-2 text-xs text-[var(--dim)]">{ctx.t("inAppOnlyNote")}</p>
           </section>
-          {ctx.catalogueLoading
-            ? <div className="grid gap-3 lg:grid-cols-2" aria-label="Loading verified offers">
+      {tab === "discover" && featured.length > 0 && (
+        <section aria-label="Featured offers">
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <h2 className="section-title">Featured offers</h2>
+            <span className="rail-hint text-xs font-semibold text-[var(--dim)]" aria-hidden>Swipe for more →</span>
+          </div>
+        <div className="featured-offer-row rail-fade no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-3 lg:mx-0 lg:px-0" aria-label="Featured brand offers">
+          {featured.map((o) => (
+            <div key={`feat-${o.id}`} id={`offer-${o.id}`}
+              className={`featured-offer-wrap flex shrink-0 snap-start flex-col ${ctx.offersPreset.highlightId === o.id ? "offer-ticket--highlight" : ""}`}>
+            <BrandOfferCard className="featured-offer-card h-full"
+              merchant={o.merchant} headline={o.title}
+              discountLabel={offerValue(o as unknown as D)}
+              bank={o.issuer} code={o.code || undefined}
+              eligibleLabel={o.eligibleCards}
+              minSpendLabel={o.minSpend != null ? money(o.minSpend, ctx.cur) : "Not stated"}
+              maxBenefitLabel={o.maxBenefit != null ? money(o.maxBenefit, ctx.cur) : "Not stated"}
+              channelLabel={o.channel === "offline" || o.offlineOnly ? "Offline" : o.channel === "online" || o.onlineOnly ? "Online" : "Online / offline"}
+              expiryLabel={o.validTill ? `${daysLeft(o.validTill) === 0 ? "Expires today" : daysLeft(o.validTill) === 1 ? "1 day left" : `${daysLeft(o.validTill)} days left`} · till ${fmtDate(o.validTill)}` : "No end date stated"}
+              verificationLabel={o.verified ? ctx.t("verified") : ctx.t("notVerified")}
+              verified={o.verified} brands={ctx.brands}
+              actions={(() => {
+                const alreadySaved = ctx.offers.some((x) => x.data.catalogueId === o.id && x.data.status !== "used");
+                const live = !o.validTill || daysLeft(o.validTill) >= 0;
+                return (<>
+                  <button type="button" className={btnPrimary} aria-label={`View ${o.merchant} deal`}
+                    onClick={() => ctx.goViewOffer(o)}>
+                    {ctx.t("viewDeal")}
+                  </button>
+                  {o.code && (
+                    <button type="button" className={btnGhost} aria-label={`Copy ${o.merchant} code`}
+                      onClick={() => void copyText(o.code, ctx.toast, "Code copied")}>
+                      <Copy size={16} /> Copy code
+                    </button>
+                  )}
+                  {live && (
+                    <button type="button" className={alreadySaved ? btnGhost : btnPrimary}
+                      aria-pressed={alreadySaved}
+                      aria-label={alreadySaved ? `Remove ${o.merchant} offer from my offers` : `Save ${o.merchant} offer to my offers`}
+                      onClick={() => ctx.saveCatalogueOffer(o)}>
+                      {alreadySaved ? <><Check size={16} /> {ctx.t("saved")} · Unsave</> : <><Plus size={16} /> {ctx.t("saveToMyOffers")}</>}
+                    </button>
+                  )}
+                  <a href={o.sourceUrl} target="_blank" rel="noreferrer" className={btnGhost}
+                    aria-label={`Official page for ${o.merchant} offer`}>
+                    <ExternalLink size={16} /> {ctx.t("officialPage")}
+                  </a>
+                  <button type="button" className={btnGhost} aria-label={`Report ${o.merchant} offer`}
+                    onClick={() => ctx.openReport(o)}><Flag size={16} /> {ctx.t("reportWrong")}</button>
+                </>);
+              })()} />
+              <div className="mt-2"><OfferVote offerId={o.id} merchant={o.merchant} hindi={ctx.settings.language === "hi"} /></div>
+            </div>
+          ))}
+        </div>
+        </section>
+      )}
+          {ctx.catalogueLoading && discover.length === 0
+            ? <div aria-label="Loading verified offers"><p className="mb-2 text-sm font-semibold text-[var(--dim)]" role="status">Loading verified offers…</p><div className="grid gap-3 lg:grid-cols-2">
                 {[1, 2, 3, 4].map((i) => <div key={i} className="skeleton h-36 rounded-[24px]" />)}
-              </div>
+              </div></div>
             : discover.length === 0
             ? <Empty icon={<Ticket size={24} />} title="No verified offers match" sub={matchesOnly && ctx.cards.length === 0
                 ? "Add your card first so offers can match its bank/network."
@@ -498,10 +486,10 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                   ? <button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> Add my card</button>
                   : undefined} />
             : <>
-                <p className="text-sm text-[#5B6285]" aria-live="polite">
+                <p className="text-sm text-[var(--dim)]" aria-live="polite">
                   {"Showing "}{featured.length + Math.min(visibleCount, discoverRest.length)}{" of "}
                   {plural(discover.length, "offer", "offers")}
-                  {featured.length > 0 ? ` (including ${featured.length} featured above)` : ""}
+                  {featured.length > 0 ? ` (including ${featured.length} featured)` : ""}
                   {fExpiryMonth ? ` · expiring in ${fExpiryMonth}` : ""}
                 </p>
                 <div className="grid gap-3 lg:grid-cols-2">
@@ -545,7 +533,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-4">
-            <label className="flex items-center gap-2 text-sm font-medium text-[#131A3A]">
+            <label className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
               <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#4338CA]" checked={expiringOnly} onChange={(e) => setExpiringOnly(e.target.checked)} />
               Expiring in 7 days only ({expiringSummary.offers} saved offer{expiringSummary.offers === 1 ? "" : "s"})
             </label>
@@ -556,11 +544,11 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
             }}>{ctx.t("clearFilters")}</button>
           </div>
           {selectMode && selected.length > 0 && (
-            <div className="anim-pop flex flex-wrap items-center gap-2 rounded-[24px] border border-[#C7CDF5]/50 bg-[#FFFFFF] px-4 py-3 text-[#131A3A]">
+            <div className="anim-pop flex flex-wrap items-center gap-2 rounded-[24px] border border-[var(--border-strong)]/50 bg-[var(--surface)] px-4 py-3 text-[var(--text)]">
               <span className="font-semibold">{selected.length} selected</span>
-              <button type="button" className="rounded-full border border-[#C7CDF5]/50 min-h-11 px-4 py-2.5 text-sm font-semibold text-[#4338CA]" onClick={() => bulk("favorite")}>Pin</button>
-              <button type="button" className="rounded-full border border-[#C7CDF5]/50 min-h-11 px-4 py-2.5 text-sm font-semibold text-[#4338CA]" onClick={() => bulk("used")}>Mark used</button>
-              <button type="button" className="rounded-full border border-[#C7CDF5]/50 min-h-11 px-4 py-2.5 text-sm font-semibold text-[#4338CA]" onClick={() => bulk("delete")}>Delete</button>
+              <button type="button" className="rounded-full border border-[var(--border-strong)]/50 min-h-11 px-4 py-2.5 text-sm font-semibold text-[#4338CA]" onClick={() => bulk("favorite")}>Pin</button>
+              <button type="button" className="rounded-full border border-[var(--border-strong)]/50 min-h-11 px-4 py-2.5 text-sm font-semibold text-[#4338CA]" onClick={() => bulk("used")}>Mark used</button>
+              <button type="button" className="rounded-full border border-[var(--border-strong)]/50 min-h-11 px-4 py-2.5 text-sm font-semibold text-[#4338CA]" onClick={() => bulk("delete")}>Delete</button>
             </div>
           )}
           {view === "calendar" ? <OffersCalendar offers={mine} ctx={ctx} /> : (
@@ -610,24 +598,24 @@ function OffersCalendar({ offers, ctx }: { offers: Rec[]; ctx: AppCtx }) {
     <div className={`${cardCls} offers-calendar p-4`}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <button type="button" aria-label="Previous month" className={btnGhost} onClick={() => setMonthOffset(monthOffset - 1)}><ChevronLeft size={16} /></button>
-        <h2 className="font-bold text-[#131A3A]">{base.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</h2>
+        <h2 className="font-bold text-[var(--text)]">{base.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</h2>
         <button type="button" aria-label="Next month" className={btnGhost} onClick={() => setMonthOffset(monthOffset + 1)}><ChevronRight size={16} /></button>
       </div>
-      <div className="offers-calendar-grid grid grid-cols-7 gap-1 text-center text-xs font-semibold text-[#5B6285]">
+      <div className="offers-calendar-grid grid grid-cols-7 gap-1 text-center text-xs font-semibold text-[var(--dim)]">
         {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => <span key={d} className="py-1">{d}</span>)}
         {cells.map((iso, i) => iso === null ? <span key={i} /> : (
           <button key={iso} type="button" aria-label={`${fmtDate(iso)}${byDay.has(iso) ? `, ${plural(byDay.get(iso)!.length, "offer expires", "offers expire")}` : ""}`}
             onClick={() => setDay(iso)}
-            className={`offers-calendar-day relative min-h-11 rounded-[16px] px-1 py-2.5 font-semibold ${iso === todayISO() ? "bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white" : day === iso ? "bg-[#F3F5FF] text-[#131A3A]" : "text-[#131A3A]"}`}>
+            className={`offers-calendar-day relative min-h-11 rounded-[16px] px-1 py-2.5 font-semibold ${iso === todayISO() ? "bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white" : day === iso ? "bg-[var(--surface2)] text-[var(--text)]" : "text-[var(--text)]"}`}>
             {Number(iso.slice(8))}
             {byDay.has(iso) && <span className="absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[#C93A2E]" />}
           </button>
         ))}
       </div>
       <div className="mt-4 space-y-3">
-        {day && (byDay.get(day) ?? []).length === 0 && <p className="text-sm text-[#5B6285]">Nothing expires on {fmtDate(day)}.</p>}
+        {day && (byDay.get(day) ?? []).length === 0 && <p className="text-sm text-[var(--dim)]">Nothing expires on {fmtDate(day)}.</p>}
         {day && (byDay.get(day) ?? []).map((o, i) => <OfferCard key={o.id} rec={o} ctx={ctx} index={i} />)}
-        {!day && <p className="text-sm text-[#5B6285]">Dots mark offer expiry dates. Tap a day to see them.</p>}
+        {!day && <p className="text-sm text-[var(--dim)]">Dots mark offer expiry dates. Tap a day to see them.</p>}
       </div>
     </div>
   );

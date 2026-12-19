@@ -60,3 +60,43 @@ export function keyActionFeedback(kind: BlipKind = "select"): void {
   playBlip(kind);
   vibrate(kind === "copy" ? [10, 40, 10] : 12);
 }
+
+/* ------------------------------------------- worked / didn't-work votes */
+/**
+ * Pure vote logic (previously detached inside Offers.tsx, untestable):
+ * LOCAL-ONLY, one vote per offer id on this device, tap again to
+ * withdraw, tap the other option to change. Never a public count.
+ * Storage key/event are exported so every surface (list, featured,
+ * saved copy of the same catalogue offer) reads/writes the same map
+ * and stays in sync via the event.
+ */
+export type OfferVoteValue = "worked" | "didnt";
+export const OFFER_VOTE_KEY = "mco-offer-votes-v1";
+export const OFFER_VOTE_EVENT = "mco-offer-vote";
+export type OfferVotes = Record<string, OfferVoteValue>;
+
+/** Parse stored votes, dropping anything that is not a valid vote. */
+export function parseOfferVotes(raw: unknown): OfferVotes {
+  let value = raw;
+  if (typeof raw === "string") {
+    try { value = JSON.parse(raw || "{}"); } catch { return {}; }
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .filter(([id, v]) => id.trim() !== "" && (v === "worked" || v === "didnt")),
+  ) as OfferVotes;
+}
+export const offerVoteFor = (votes: OfferVotes, offerId: string): OfferVoteValue | null =>
+  votes?.[offerId] ?? null;
+/** Cast/change/withdraw a vote. Returns a NEW map; input untouched. */
+export function toggleOfferVote(
+  votes: OfferVotes, offerId: string, next: OfferVoteValue,
+): OfferVotes {
+  const id = String(offerId ?? "").trim();
+  if (!id || (next !== "worked" && next !== "didnt")) return { ...votes };
+  const out = { ...votes };
+  if (out[id] === next) delete out[id];
+  else out[id] = next;
+  return out;
+}

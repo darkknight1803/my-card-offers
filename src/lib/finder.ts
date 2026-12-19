@@ -63,7 +63,7 @@ import {
   isCatalogueLive, localTodayISO, merchantNamesMatch, offerCardTypes,
   offerMinSpendExclusive, offerTimingAllows, type CatalogueOffer,
 } from "../data/catalogue";
-import { daysLeft, emiCost, isUnconfirmedSampleCard, offerBenefit } from "./logic";
+import { daysLeft, emiCost, isUnconfirmedSampleCard, offerBenefit, walletBalanceSummary } from "./logic";
 
 export type PaymentMethodKind = "card" | "upi" | "giftcard" | "coupon" | "offer";
 
@@ -183,6 +183,33 @@ const norm = (s: any) => String(s ?? "").trim().toLowerCase();
 const tokens = (s: string) => s.split(/[^a-z0-9]+/).filter(Boolean);
 
 /**
+ * Channel evidence, one rule everywhere (catalogue offers, wallet
+ * items, saved promos): channel is KNOWN when `channel` states
+ * online/offline/both/any OR an onlineOnly/offlineOnly flag is set.
+ * Before, an offer with only `offlineOnly: true` (no channel string)
+ * passed the channel filter yet was demoted to "channel not stated"
+ * conditional — filter and guarantee disagreed.
+ */
+export function offerChannelKnown(o: {
+  channel?: unknown; onlineOnly?: unknown; offlineOnly?: unknown;
+}): boolean {
+  const ch = norm(o?.channel);
+  return ch === "online" || ch === "offline" || ch === "both" || ch === "any"
+    || o?.onlineOnly === true || o?.offlineOnly === true;
+}
+export function offerChannelMatches(
+  o: { channel?: unknown; onlineOnly?: unknown; offlineOnly?: unknown },
+  channel: "online" | "offline" | "any" | undefined,
+): boolean {
+  if (!channel || channel === "any") return true;
+  const ch = norm(o?.channel);
+  if ((ch === "online" || ch === "offline") && ch !== channel) return false;
+  if (o?.onlineOnly === true && channel !== "online") return false;
+  if (o?.offlineOnly === true && channel !== "offline") return false;
+  return true;
+}
+
+/**
  * Merchant match via canonical aliases (catalogue.ts): District =
  * District Dining = Zomato District, "Levi's Kids" = "Levis Kids",
  * "/" alternatives match on either side. Equality after canonicalising
@@ -241,13 +268,7 @@ function isGenericMerchant(merchant: string, category: string): boolean {
  *    present; input "any" (or absent) never excludes on channel.
  */
 function offerPassesFilters(offer: CatalogueOffer, input: FinderInput): boolean {
-  const channel = input.channel ?? "any";
-  if (channel !== "any") {
-    const oc = norm((offer as any).channel);
-    if (oc && oc !== "any" && oc !== "both" && oc !== channel) return false;
-    if ((offer as any).onlineOnly && channel !== "online") return false;
-    if ((offer as any).offlineOnly && channel !== "offline") return false;
-  }
+  if (!offerChannelMatches(offer as any, input.channel ?? "any")) return false;
   const merchantHit = input.merchant ? merchantMatch(offer.merchant, input.merchant) : false;
   const generic = isGenericMerchant(offer.merchant, offer.category);
   // Generic-merchant scope: a category-specific generic offer (Fuel
@@ -446,8 +467,7 @@ function walletUsability(d: Record<string, any>, today: string): { ok: boolean; 
  * a generic item whose category matches.
  */
 function walletMatches(d: Record<string, any>, input: FinderInput): boolean {
-  const ch = norm(d.channel);
-  if (input.channel && input.channel !== "any" && (ch === "online" || ch === "offline") && ch !== input.channel) return false;
+  if (!offerChannelMatches(d, input.channel)) return false;
   const brandHit = input.merchant ? merchantMatch(d.brand ?? d.merchant ?? "", input.merchant) : false;
   const generic = isGenericMerchant(String(d.brand ?? d.merchant ?? ""), String(d.category ?? ""));
   const categoryHit = !input.category || !d.category
@@ -486,9 +506,11 @@ function couponDiscountFor(
         discountType: d.discountType, discountValue,
         minSpend: minSpend || null, minSpendExclusive: exclusive,
         maxBenefit: num(d.maxBenefit) > 0 ? num(d.maxBenefit) : null,
+        maxSpend: num(d.maxSpend) > 0 ? num(d.maxSpend) : null,
       }, amount).value;
     }
     if (minSpend > 0 && (exclusive ? amount <= minSpend : amount < minSpend)) return 0;
+    if (num(d.maxSpend) > 0 && amount > num(d.maxSpend)) return 0;
     const value = num(d.balance ?? d.value ?? d.amount);
     const cap = num(d.maxBenefit);
     return Math.round(Math.min(amount, cap > 0 ? Math.min(value, cap) : value));
@@ -536,7 +558,8 @@ export function rankPaymentOptions(
         o.discountType, o.discountValue, o.minSpend ?? "", o.maxBenefit ?? ""].join("|").toLowerCase();
       const exact = [o.merchant, o.issuer, o.title, o.validTill ?? "",
         o.discountType, o.discountValue, o.minSpend ?? "", o.maxBenefit ?? "",
-        o.eligibleCards, o.channel ?? "", o.code].join("|").toLowerCase();
+        o.eligibleCards, o.channel ?? "", o.code]
+        .join("|").toLowerCase().replace(/\s+/g, " ");
       if (seen.has(key) || seen.has(exact)) return false;
       seen.add(key); seen.add(exact);
       return true;
@@ -659,7 +682,7 @@ export function rankPaymentOptions(
       const unverified = offer.verified === false
         || (offer.status !== undefined && offer.status !== "verified");
       const flatNoMin = offer.discountType === "flat" && offer.minSpend == null;
-      const channelUnknown = !!input.channel && input.channel !== "any" && !offer.channel;
+      const channelUnknown = !!input.channel && input.channel !== "any" && !offerChannelKnown(offer);
       if (unverified || offer.emiOnly || flatNoMin || channelUnknown || estimated || offer.upTo
         || eligibilityUncertain(offer)
         || offer.discountType === "cashbackPercent" || offer.discountType === "cashbackFlat"
@@ -742,7 +765,7 @@ export function rankPaymentOptions(
       // never guaranteed. Percent scales with the basket and is capped,
       // so verified merchant-matched percent stays guaranteed.
       const flatNoMin = offer.discountType === "flat" && offer.minSpend == null;
-      const channelUnknown = !!input.channel && input.channel !== "any" && !offer.channel;
+      const channelUnknown = !!input.channel && input.channel !== "any" && !offerChannelKnown(offer);
       if (offer.discountType === "cashbackPercent" || offer.discountType === "cashbackFlat") {
         opt.cashback = Math.min(value, gross); // conditional — paid later, terms apply, never instant
       } else {
@@ -993,7 +1016,7 @@ export function rankPaymentOptions(
       // Saved copy of a catalogue offer: already represented via its card.
       if (d.catalogueId && catalogueIds.has(d.catalogueId)) continue;
       const merchant = String(d.merchant ?? d.brand ?? "Saved");
-      if (!walletMatches({ brand: merchant, category: d.category, channel: d.channel }, input)) continue;
+      if (!walletMatches({ brand: merchant, category: d.category, channel: d.channel, onlineOnly: d.onlineOnly, offlineOnly: d.offlineOnly }, input)) continue;
       const opt = blank(rec.id, "offer", `${merchant} promo`, gross);
       const source = String(d.source ?? (d.origin === "personal" ? "Personal" : "Manual"));
       opt.sublabel = `${source} · ${d.title ?? ""}`.trim();
@@ -1047,6 +1070,7 @@ export function rankPaymentOptions(
       });
       const benefitInput = {
         discountType, discountValue, minSpend, minSpendExclusive, maxBenefit,
+        maxSpend: num(d.maxSpend) > 0 ? num(d.maxSpend) : null,
       };
       const b = offerBenefit(benefitInput, gross);
       if (!usable.ok) {
@@ -1094,7 +1118,7 @@ export function rankPaymentOptions(
           // minimum spend (form encodes none as 0), EMI-only, unverified
           // and channel-unstated promos are conditional, never guaranteed.
           const flatNoMin = discountType === "flat" && minSpend == null;
-          const channelUnknown = !!input.channel && input.channel !== "any" && !d.channel;
+          const channelUnknown = !!input.channel && input.channel !== "any" && !offerChannelKnown(d);
           if (verifiedPromo && !b.estimated && !d.upTo && !flatNoMin && !d.emiOnly && !channelUnknown) {
             opt.guaranteedSavings = opt.instantDiscount;
           } else if (verifiedPromo && !flatNoMin && !d.emiOnly && !channelUnknown) {
@@ -1145,13 +1169,14 @@ export function rankPaymentOptions(
 
 /**
  * Mask a gift-card/coupon code for display: only the last 4 characters
- * show ("••••1234"). Codes of 4 characters or fewer are fully masked —
- * showing the whole code would defeat the point.
+ * show ("••••1234"), and only when at least 4 characters stay hidden.
+ * Short codes (<= 8 chars) are fully masked — revealing the last 4 of
+ * a 5-character code leaves one character to guess.
  */
 export function maskCode(code: string): string {
   const clean = String(code ?? "").replace(/\s+/g, "");
   if (!clean) return "";
-  if (clean.length <= 4) return "••••";
+  if (clean.length <= 8) return "••••";
   return `••••${clean.slice(-4)}`;
 }
 
@@ -1181,8 +1206,11 @@ export function walletUseSaving(
 export interface GiftMetrics {
   /** Total face value purchased, ₹. */
   purchased: number;
-  /** Balance still remaining, ₹. */
+  /** Spendable balance still remaining, ₹ (expired/used excluded —
+   *  same rule as walletBalanceSummary in logic.ts). */
   remaining: number;
+  /** Balance that expired unused, ₹ (reported, never spendable). */
+  expiredUnused: number;
   /** Discount received at purchase (face - purchase price), ₹. */
   discountReceived: number;
   usedCount: number;
@@ -1205,26 +1233,29 @@ export function giftMetrics(
   const gifts = (walletItems ?? []).filter(
     (r) => r && !r.deletedAt && r.data && r.data.kind2 === "gift",
   );
-  let purchased = 0; let remaining = 0; let discountReceived = 0;
+  const summary = walletBalanceSummary(gifts, "gift", today);
+  let purchased = 0; let discountReceived = 0;
   let usedCount = 0; let expiringCount = 0;
   for (const { data: d } of gifts) {
     const balance = Math.max(0, num(d.balance));
     const face = num(d.faceValue) || num(d.initialBalance) || balance;
     purchased += face;
-    remaining += balance;
     const purchasePrice = num(d.purchasePrice);
     if (purchasePrice > 0 && face > purchasePrice) discountReceived += face - purchasePrice;
     else if (num(d.discountAmount) > 0) discountReceived += num(d.discountAmount);
     if (d.status === "used" || (balance === 0 && face > 0)) usedCount++;
     const giftExpiry = d.expiry ?? d.validTill ?? d.endDate;
-    if (balance > 0 && d.status !== "used" && giftExpiry) {
+    const startRaw = d.startDate ?? d.validFrom;
+    if (balance > 0 && (d.status === "active" || d.status === "partial") && giftExpiry
+      && (!startRaw || daysLeft(startRaw, today) <= 0)) {
       const left = daysLeft(giftExpiry, today);
       if (left >= 0 && left <= within) expiringCount++;
     }
   }
   return {
     purchased: Math.round(purchased),
-    remaining: Math.round(remaining),
+    remaining: summary.spendable,
+    expiredUnused: summary.expiredUnused,
     discountReceived: Math.round(discountReceived),
     usedCount,
     expiringCount,

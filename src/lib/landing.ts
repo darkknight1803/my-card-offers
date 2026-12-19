@@ -95,17 +95,44 @@ export function canonicalIssuers(issuers: string[]): string[] {
   return [...byNorm.values()].sort((a, b) => a.localeCompare(b));
 }
 
+/** Identity of one offer for landing de-duplication: same id, or the
+ *  same merchant+issuer+title+expiry+benefit under a different id
+ *  (bundled vs remote vs admin copy) is ONE offer on the landing page —
+ *  ticker, hero tickets, showcase and demo must never show it twice. */
+export function landingOfferKey(o: CatalogueOffer): string {
+  const norm = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  return [
+    norm(o.merchant), norm(o.issuer), norm(o.title), o.validTill ?? "",
+    o.discountType, o.discountValue, o.minSpend ?? "", o.maxBenefit ?? "",
+    norm(o.eligibleCards), norm(o.channel), norm(o.code),
+  ].join("|");
+}
+export function dedupeLandingOffers(offers: CatalogueOffer[]): CatalogueOffer[] {
+  const seenIds = new Set<string>(); const seenKeys = new Set<string>();
+  return (offers ?? []).filter((o) => {
+    if (!o) return false;
+    const key = landingOfferKey(o);
+    if ((o.id && seenIds.has(o.id)) || seenKeys.has(key)) return false;
+    if (o.id) seenIds.add(o.id);
+    seenKeys.add(key);
+    return true;
+  });
+}
+
 /** Live counts from the catalogue — the only numbers the landing shows. */
 export function landingStats(
   offers: CatalogueOffer[], today = localTodayISO(),
 ): LandingStats {
-  const live = offers.filter((o) => isCatalogueLive(o, today));
+  const live = dedupeLandingOffers(offers.filter((o) => isCatalogueLive(o, today)));
   const verifiedDates = live.map((o) => o.lastVerified).filter(Boolean).sort();
+  const categories = [...new Map(live.map((o) => [
+    String(o.category ?? "").trim().toLowerCase(), o.category,
+  ] as const)).values()].filter(Boolean).sort();
   return {
     liveOffers: live.length,
     issuers: canonicalIssuers(live.map((o) => o.issuer)).length,
     lastVerified: verifiedDates.length ? verifiedDates[verifiedDates.length - 1]! : null,
-    categories: [...new Set(live.map((o) => o.category))].sort(),
+    categories,
   };
 }
 
@@ -113,8 +140,7 @@ export function landingStats(
 export function tickerOffers(
   offers: CatalogueOffer[], today = localTodayISO(), limit = 12,
 ): CatalogueOffer[] {
-  return offers
-    .filter((o) => isCatalogueLive(o, today))
+  return dedupeLandingOffers(offers.filter((o) => isCatalogueLive(o, today)))
     .sort((a, b) => {
       const da = a.validTill ? daysLeft(a.validTill, today) : Number.POSITIVE_INFINITY;
       const db = b.validTill ? daysLeft(b.validTill, today) : Number.POSITIVE_INFINITY;
@@ -127,21 +153,53 @@ export function tickerOffers(
 export function landingBankChips(
   offers: CatalogueOffer[], today = localTodayISO(), limit = 6,
 ): string[] {
+  // Canonical chips: "Axis Bank / HDFC Bank" is two chips, and variants
+  // ("HSBC" / "HSBC India") collapse to one — the same names the Offers
+  // bank filter and landingStats use, never duplicate chips.
   const counts = new Map<string, number>();
-  for (const o of offers) {
-    if (isCatalogueLive(o, today)) counts.set(o.issuer, (counts.get(o.issuer) ?? 0) + 1);
+  for (const o of dedupeLandingOffers(offers)) {
+    if (!isCatalogueLive(o, today)) continue;
+    for (const issuer of canonicalIssuers([o.issuer])) {
+      counts.set(issuer, (counts.get(issuer) ?? 0) + 1);
+    }
   }
   return [...counts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, limit)
+    .slice(0, Math.max(0, limit))
     .map(([issuer]) => issuer);
 }
 
-/** Live offers for one hero bank chip (issuer match, soonest expiry first). */
+/** Live offers for one hero bank chip (canonical issuer match — a
+ *  multi-bank "A / B" offer belongs to both chips — soonest first). */
 export function offersForIssuer(
   offers: CatalogueOffer[], issuer: string, today = localTodayISO(), limit = 2,
 ): CatalogueOffer[] {
-  return tickerOffers(offers.filter((o) => o.issuer === issuer), today, limit);
+  const wanted = canonicalIssuers([issuer])[0] ?? issuer;
+  return tickerOffers(
+    offers.filter((o) => canonicalIssuers([o.issuer]).includes(wanted)),
+    today, limit,
+  );
+}
+
+/**
+ * Showcase selection that does not repeat the ticker: deduped live
+ * offers (optionally one category), excluding ids already shown in the
+ * ticker/hero when enough distinct offers remain; only backfills from
+ * the excluded set when the category is too small to fill the row.
+ */
+export function landingShowcase(
+  offers: CatalogueOffer[],
+  category = "All",
+  excludeIds: Iterable<string> = [],
+  today = localTodayISO(),
+  limit = 4,
+): CatalogueOffer[] {
+  const excluded = new Set(excludeIds);
+  const pool = tickerOffers(offers, today, Number.MAX_SAFE_INTEGER)
+    .filter((o) => category === "All" || o.category === category);
+  const fresh = pool.filter((o) => !excluded.has(o.id));
+  return (fresh.length >= limit ? fresh : [...fresh, ...pool.filter((o) => excluded.has(o.id))])
+    .slice(0, Math.max(0, limit));
 }
 
 /** Up-to offers and flat offers with no stated minimum spend are
@@ -191,9 +249,21 @@ export function landingOfferTermsLabel(o: CatalogueOffer): string {
   const min = o.minSpend != null && o.minSpend > 0
     ? `${offerMinSpendExclusive(o) ? "Above" : "Min"} ${inrLabel(o.minSpend)}`
     : "Min spend not stated";
-  const cap = o.maxBenefit != null && o.maxBenefit > 0
-    ? `Cap ${inrLabel(o.maxBenefit)}` : "Cap not stated";
-  return `${min} · ${cap}`;
+  if (!(o.maxBenefit != null && o.maxBenefit > 0)) return `${min} · Cap not stated`;
+  // Slab offers whose headline total spans two transactions (e.g.
+  // PhoneWale: title "Up to ₹8,500", maxBenefit ₹5,000, terms "Max per
+  // card ₹8,500 (EMI ₹5,000 + No-EMI ₹3,500)") must say so beside the
+  // title, or the ₹5,000 cap reads as contradicting the ₹8,500 title.
+  // The per-card total is read from the verified terms text only —
+  // never derived by adding slabs ourselves.
+  const perCard = String(o.terms ?? "").match(
+    /max(?:imum)?\s+(?:discount\s+)?per\s+card[^₹]{0,24}₹\s*([\d,]+)/i,
+  );
+  const perCardTotal = perCard ? Number(perCard[1]!.replace(/,/g, "")) : 0;
+  if (perCardTotal > o.maxBenefit) {
+    return `${min} · Cap ${inrLabel(o.maxBenefit)}/transaction · ${inrLabel(perCardTotal)} max per card`;
+  }
+  return `${min} · Cap ${inrLabel(o.maxBenefit)}`;
 }
 
 /**
@@ -211,14 +281,9 @@ export function bestCardDemo(
   userCards: DemoCard[] = [],
   today = localTodayISO(),
 ): { example: boolean; rows: DemoRow[] } {
-  const seen = new Set<string>();
-  const live = offers.filter((o) => {
-    if (!isCatalogueLive(o, today) || (category !== "Any" && o.category !== category)) return false;
-    const key = o.id || [o.merchant, o.issuer, o.title, o.validTill ?? ""].join("|").toLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  const live = dedupeLandingOffers(offers.filter(
+    (o) => isCatalogueLive(o, today) && (category === "Any" || o.category === category),
+  ));
   // Guaranteed-first, like the Finder: an estimated/up-to/flat-no-min
   // saving never outranks a guaranteed eligible saving, however large.
   const rankKey = (r: DemoRow) => r.eligible && !r.estimated ? 2 : r.eligible ? 1 : 0;
@@ -239,9 +304,12 @@ export function bestCardDemo(
     };
   };
 
-  if (userCards.length > 0) {
+  const uniqueCards = [...new Map(userCards.map((c) => [
+    [c.bank, c.name, c.last4 ?? ""].join("|").toLowerCase(), c,
+  ] as const)).values()];
+  if (uniqueCards.length > 0) {
     const rows: DemoRow[] = [];
-    for (const card of userCards) {
+    for (const card of uniqueCards) {
       let best: DemoRow | null = null;
       for (const offer of live) {
         if (!catalogueMatchesCard(offer, card)) continue;
@@ -260,5 +328,7 @@ export function bestCardDemo(
     // Example honesty: a product-specific flat offer worth the whole
     // basket ("Save ₹4,999" on ₹4,999) is not a realistic example saving.
     && r.saving < amount);
+  // Exact-duplicate offers already collapsed in `live` above, so the
+  // demo can never show the same offer twice.
   return { example: true, rows: rank(rows) };
 }

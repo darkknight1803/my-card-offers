@@ -153,9 +153,18 @@ export function buildSearchIndex(input: SearchIndexInput): SearchEntry[] {
     keywords: "ai offer assistant import screenshot pdf url paste extract add offer my card ai chat personal community",
   });
 
-  const merchants = new Set<string>();
+  // Duplicate catalogue rows (same id, or exact content under another
+  // id) and case-variant merchants index once — search must not list
+  // the same offer/merchant twice.
+  const merchants = new Map<string, string>();
+  const seenOffers = new Set<string>();
   for (const o of input.catalogue ?? []) {
-    merchants.add(o.merchant);
+    const mKey = clean(o.merchant).toLowerCase().replace(/[^a-z0-9]+/g, "");
+    if (mKey && !merchants.has(mKey)) merchants.set(mKey, o.merchant);
+    const exact = [o.merchant, o.issuer, o.title, o.category]
+      .join("|").toLowerCase().replace(/\s+/g, " ");
+    if (seenOffers.has(exact)) continue;
+    seenOffers.add(exact);
     push({
       id: o.id, kind: "offer", target: "allOffers",
       title: o.merchant,
@@ -163,7 +172,7 @@ export function buildSearchIndex(input: SearchIndexInput): SearchEntry[] {
       keywords: `${o.merchant} ${o.title} ${o.issuer} ${o.category} ${o.eligibleCards} offer deal`,
     });
   }
-  for (const m of merchants) {
+  for (const m of merchants.values()) {
     push({
       id: `merchant-${m.toLowerCase()}`, kind: "merchant", target: "merchantOffers",
       title: m, sub: "Merchant · verified offers",
@@ -249,8 +258,15 @@ export function searchIndex(entries: SearchEntry[], query: string, limit = 24): 
     }
     scored.push({ e, score });
   }
+  const seen = new Set<string>();
   return scored
     .sort((a, b) => b.score - a.score || a.e.title.localeCompare(b.e.title))
+    .filter(({ e }) => {
+      const key = `${e.kind}|${e.title.toLowerCase()}|${e.sub.toLowerCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
     .slice(0, limit)
     .map(({ e }) => e);
 }

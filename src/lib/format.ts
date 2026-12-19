@@ -25,11 +25,25 @@ export function money(n: number, cur = "INR", hide = false): string {
 export function expiryBadge(iso?: string | null): { label: string; cls: string } {
   if (!iso) return { label: "No end date stated", cls: "bg-[var(--surface2)] text-[var(--dim)]" };
   const d = daysLeft(iso);
-  if (d < 0) return { label: `Expired ${-d}d ago`, cls: "bg-red-500/15 text-[var(--bad)]" };
-  if (d === 0) return { label: "Expires today", cls: "bg-red-500/15 text-[var(--bad)]" };
-  if (d <= 3) return { label: `${d}d left`, cls: "bg-red-500/15 text-[var(--bad)]" };
-  if (d <= 7) return { label: `${d}d left`, cls: "bg-amber-500/15 text-[var(--warn)]" };
+  // Malformed date: daysLeft is NaN and every comparison below is
+  // false, which used to render "NaNd left" in the good/green style.
+  // Solid token background + on-accent text: --bad/--warn text on a
+  // red/amber alpha tint measured 3.85-4.32:1 in light theme (< AA).
+  if (!Number.isFinite(d)) return { label: "Check expiry date", cls: "bg-[var(--bad)] text-[var(--on-accent)]" };
+  if (d < 0) return { label: `Expired ${-d}d ago`, cls: "bg-[var(--bad)] text-[var(--on-accent)]" };
+  if (d === 0) return { label: "Expires today", cls: "bg-[var(--bad)] text-[var(--on-accent)]" };
+  if (d <= 3) return { label: `${d}d left`, cls: "bg-[var(--bad)] text-[var(--on-accent)]" };
+  if (d <= 7) return { label: `${d}d left`, cls: "bg-[var(--warn)] text-[var(--on-accent)]" };
   return { label: `${d}d left`, cls: "bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30" };
+}
+/**
+ * Privacy-masked percentage/progress label: when balances are hidden a
+ * computed percent (e.g. "82% of your ₹50,000 target") must not leak
+ * the underlying amounts through the calculation — callers show this
+ * instead of any derived figure.
+ */
+export function maskedPercentLabel(hide: boolean, pct: number): string {
+  return hide ? "Amounts hidden" : `${Math.round(pct)}%`;
 }
 export const CATEGORIES = ["Food", "Shopping", "Fashion", "Travel", "Groceries", "Entertainment", "Electronics", "Home", "Fuel", "Health", "Bills", "Subscriptions", "Education", "Other"];
 export const CAT_COLORS = ["#d4af37", "#8a7a52", "#3d3a33", "#b08d2e", "#6e675a", "#e9d8a6", "#57534a", "#9a7b24"];
