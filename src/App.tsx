@@ -106,7 +106,7 @@ type NavTarget =
   | "allOffers" | "bankOffers" | "shoppingOffers" | "merchantOffers"
   | "finder" | "emi" | "points" | "analytics" | "insights"
   | "transactions" | "notifications" | "family" | "profile" | "help" | "admin" | "offerAssistant" | "walletHistory";
-type WalletView = "gift" | "coupon" | "history";
+type WalletView = "gift" | "coupon" | "voucher" | "history";
 type ToolsView = "finder" | "emi" | "points" | "insights";
 /** Hash routing: #offers #cards #finder #home #wallet #tools #analytics
  *  #profile #help #admin (+ sub-views). #landing and
@@ -119,7 +119,7 @@ const HASH_ROUTES: Record<string, HashRoute> = {
   wallet: { tab: "wallet", walletView: "gift" },
   "gift-cards": { tab: "wallet", walletView: "gift" },
   coupons: { tab: "wallet", walletView: "coupon" },
-  vouchers: { tab: "wallet", walletView: "coupon" },
+  vouchers: { tab: "wallet", walletView: "voucher" },
   "wallet-history": { tab: "wallet", walletView: "history" },
   tools: { tab: "tools" },
   finder: { tab: "tools", toolsView: "finder" },
@@ -142,7 +142,7 @@ const parseHashRoute = (hash: string): HashRoute | null =>
   HASH_ROUTES[hash.replace(/^#/, "").toLowerCase()] ?? null;
 const hashForRoute = (tab: Tab, toolsView: ToolsView, walletView: WalletView): string =>
   tab === "tools" ? (toolsView === "finder" ? "#finder" : toolsView === "emi" ? "#emi" : toolsView === "insights" ? "#insights" : "#points")
-    : tab === "wallet" ? (walletView === "coupon" ? "#coupons" : walletView === "history" ? "#wallet-history" : "#wallet")
+    : tab === "wallet" ? (walletView === "coupon" ? "#coupons" : walletView === "voucher" ? "#vouchers" : walletView === "history" ? "#wallet-history" : "#wallet")
       : `#${tab}`;
 
 const STR: Record<string, Record<string, string>> = {
@@ -469,7 +469,7 @@ interface AppCtx {
   /** Preset applied to OffersScreen when arriving via sidebar (nonce = re-apply). */
   offersPreset: { tab: "discover" | "mine"; sourceType?: string; category?: string; nonce: number };
   toolsView: ToolsView;
-  openForm: (kind: string, rec?: Rec) => void;
+  openForm: (kind: string, rec?: Rec, presetKind2?: string) => void;
   openCheckout: (rec: Rec) => void;
   markOfferUsed: (rec: Rec) => void;
   saveCatalogueOffer: (offer: CatalogueOffer) => void;
@@ -1120,7 +1120,7 @@ function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; index?: nu
       ...d, balance: nb, status: nb === 0 ? "used" : "partial",
       usageHistory: [...usageHistory, { date: todayISO(), amount: amt, note: "Partial use" }],
     });
-    logUse(amt, d.kind2 === "gift" ? "Gift card partial spend" : "Coupon partial use");
+    logUse(amt, d.kind2 === "gift" ? "Gift card partial spend" : d.kind2 === "voucher" ? "Voucher partial use" : "Coupon partial use");
     setPartialAmt(""); setShowPartial(false);
     ctx.toast(`${money(amt, ctx.cur)} used · ${money(nb, ctx.cur)} left`);
   };
@@ -1133,7 +1133,7 @@ function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; index?: nu
     if (remaining > 0) {
       ctx.save("saving", uid("saving"), {
         amount: remaining, merchant: d.brand, category: d.category, cardId: "", offerId: "",
-        walletId: rec.id, date: todayISO(), note: d.kind2 === "gift" ? "Gift card spent" : "Coupon used",
+        walletId: rec.id, date: todayISO(), note: d.kind2 === "gift" ? "Gift card spent" : d.kind2 === "voucher" ? "Voucher used" : "Coupon used",
       });
     }
     ctx.toast(`${d.brand} marked as used${remaining > 0 ? ` · ${money(remaining, ctx.cur)} logged` : ""}`);
@@ -1147,7 +1147,7 @@ function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; index?: nu
             <h3 className="font-display text-base font-semibold text-[var(--text)]">{d.brand}</h3>
             <span className={`${chipCls} ${badge.cls}`}>{statusLabel} · {badge.label}</span>
           </div>
-          <p className="text-sm text-[var(--dim)]">{d.kind2 === "gift" ? "Gift card" : "Coupon"} · {d.category}{d.expiry ? ` · Till ${fmtDate(d.expiry)}` : " · No expiry"}</p>
+          <p className="text-sm text-[var(--dim)]">{d.kind2 === "gift" ? "Gift card" : d.kind2 === "voucher" ? "Voucher" : "Coupon"} · {d.category}{d.expiry ? ` · Till ${fmtDate(d.expiry)}` : " · No expiry"}</p>
           <p className="font-display mt-1 text-2xl font-semibold tabular-nums text-[var(--text)]">
             <CountUp value={Number(d.balance ?? 0)} format={(n) => money(n, ctx.cur, ctx.hideBal)} />
             <span className="ml-2 text-sm font-medium text-[var(--dim)]">of {money(Number(d.initialBalance ?? d.balance ?? 0), ctx.cur, ctx.hideBal)}</span>
@@ -1203,8 +1203,8 @@ function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; index?: nu
         {d.status !== "used" && !expired && (
           <button type="button" className={btnGhost} onClick={markUsed}><Check size={16} /> Mark used</button>
         )}
-        <button type="button" className={btnGhost} aria-label={`Share ${d.brand} coupon`}
-          onClick={() => copyText(`Here's a ${d.brand} ${d.kind2 === "gift" ? "gift card" : "coupon"} for you: ${d.code}${d.pin ? ` (PIN ${d.pin})` : ""}${d.expiry ? ` — valid till ${fmtDate(d.expiry)}` : ""}. Enjoy!`, ctx.toast, "Share message copied")}>
+        <button type="button" className={btnGhost} aria-label={`Share ${d.brand} ${d.kind2 === "voucher" ? "voucher" : d.kind2 === "gift" ? "gift card" : "coupon"}`}
+          onClick={() => copyText(`Here's a ${d.brand} ${d.kind2 === "gift" ? "gift card" : d.kind2 === "voucher" ? "voucher" : "coupon"} for you: ${d.code}${d.pin ? ` (PIN ${d.pin})` : ""}${d.expiry ? ` — valid till ${fmtDate(d.expiry)}` : ""}. Enjoy!`, ctx.toast, "Share message copied")}>
           <Share2 size={16} /> Gift it
         </button>
         <button type="button" className={btnGhost} onClick={() => setShowHistory(!showHistory)}>History ({usageHistory.length || history.length})</button>
@@ -1305,7 +1305,7 @@ function GenericForm({ fields, initial, submitLabel, onSubmit, extra, patch, onV
   );
 }
 
-function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx: AppCtx; onClose: () => void }) {
+function RecordForm({ kind, rec, ctx, onClose, presetKind2 }: { kind: string; rec?: Rec; ctx: AppCtx; onClose: () => void; presetKind2?: string }) {
   const d = rec?.data ?? {};
   const [design, setDesign] = useState<CardDesignConfig>(() => designForUserCard(d));
   const [liveValues, setLiveValues] = useState<D>({});
@@ -1495,12 +1495,12 @@ function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx:
     );
   }
 
-  // wallet (gift card / coupon)
+  // wallet (gift card / coupon / voucher — distinct kinds, honest labels)
   return (
     <GenericForm submitLabel={rec ? "Save" : "Add to wallet"} patch={patch} onValuesChange={setLiveValues}
-      initial={{ kind2: d.kind2 ?? "gift", brand: d.brand ?? "", category: d.category ?? "Shopping", balance: d.balance ?? 500, code: d.code ?? "", pin: d.pin ?? "", expiry: d.expiry ?? "", notes: d.notes ?? "", purchasePrice: d.purchasePrice ?? 0, purchasePlatform: d.purchasePlatform ?? "", purchaseDate: d.purchaseDate ?? "" }}
+      initial={{ kind2: d.kind2 ?? presetKind2 ?? "gift", brand: d.brand ?? "", category: d.category ?? "Shopping", balance: d.balance ?? 500, code: d.code ?? "", pin: d.pin ?? "", expiry: d.expiry ?? "", notes: d.notes ?? "", purchasePrice: d.purchasePrice ?? 0, purchasePlatform: d.purchasePlatform ?? "", purchaseDate: d.purchaseDate ?? "" }}
       fields={[
-        { key: "kind2", label: "Type", options: ["gift", "coupon"] },
+        { key: "kind2", label: "Type (gift card / coupon / voucher)", options: ["gift", "coupon", "voucher"] },
         { key: "brand", label: "Brand", placeholder: "Amazon" },
         { key: "category", label: "Category", options: CATEGORIES },
         { key: "balance", label: "Balance / value (₹)", type: "number" },
@@ -2179,7 +2179,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
               .filter((r) => r.updatedAt)
               .map((r) => ({
                 id: `r-${r.id}`, when: r.updatedAt.slice(0, 10),
-                title: r.kind === "card" ? `${r.data.bank} ${r.data.name}` : r.kind === "offer" ? `${r.data.merchant} offer` : `${r.data.brand} ${r.data.kind2 === "gift" ? "gift card" : "coupon"}`,
+                title: r.kind === "card" ? `${r.data.bank} ${r.data.name}` : r.kind === "offer" ? `${r.data.merchant} offer` : `${r.data.brand} ${r.data.kind2 === "gift" ? "gift card" : r.data.kind2 === "voucher" ? "voucher" : "coupon"}`,
                 sub: "Updated in your wallet",
               })),
           ].sort((a, b) => b.when.localeCompare(a.when)).slice(0, 5);
@@ -2897,7 +2897,7 @@ function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
     ...ctx.offers.filter((o) => o.data.status === "active" && o.data.expiry)
       .map((o) => ({ id: `my-${o.id}`, brand: String(o.data.merchant ?? ""), label: `${o.data.merchant} — ${o.data.title}`, expiry: o.data.expiry as string })),
     ...ctx.wallet.filter((w) => (w.data.status === "active" || w.data.status === "partial") && w.data.expiry)
-      .map((w) => ({ id: `w-${w.id}`, brand: String(w.data.brand ?? ""), label: `${w.data.brand} ${w.data.kind2 === "gift" ? "gift card" : "coupon"} · ${money(Number(w.data.balance ?? 0), ctx.cur, ctx.hideBal)} left`, expiry: w.data.expiry as string })),
+      .map((w) => ({ id: `w-${w.id}`, brand: String(w.data.brand ?? ""), label: `${w.data.brand} ${w.data.kind2 === "gift" ? "gift card" : w.data.kind2 === "voucher" ? "voucher" : "coupon"} · ${money(Number(w.data.balance ?? 0), ctx.cur, ctx.hideBal)} left`, expiry: w.data.expiry as string })),
     ...ctx.allCatalogue.filter((o) => isCatalogueLive(o) && o.validTill)
       .map((o) => ({ id: `cat-${o.id}`, brand: o.merchant, label: `${o.merchant} (${o.issuer}) — ${o.title}`, expiry: o.validTill as string })),
   ];
@@ -4025,7 +4025,7 @@ function WalletScreen({ ctx }: { ctx: AppCtx }) {
     : w.data.status === "expired" || (!!w.data.expiry && daysLeft(w.data.expiry) < 0) ? "expired" : "active";
   const list = ctx.wallet.filter((w) => {
     if (tab === "history") return isDone(w);
-    if (tab === "coupon") return w.data.kind2 === "coupon" && (couponStatus === "all" || couponState(w) === couponStatus);
+    if (tab === "coupon" || tab === "voucher") return w.data.kind2 === tab && (couponStatus === "all" || couponState(w) === couponStatus);
     return w.data.kind2 === tab && !isDone(w);
   });
   const gm = giftMetrics(ctx.wallet);
@@ -4037,10 +4037,10 @@ function WalletScreen({ ctx }: { ctx: AppCtx }) {
           <h1 className="page-title">{ctx.t("wallet")}</h1>
           <p className="text-sm text-[var(--dim)]"><CountUp value={totalBalance} format={(n) => money(n, ctx.cur, ctx.hideBal)} /> waiting to be spent</p>
         </div>
-        <button type="button" className={btnPrimary} onClick={() => ctx.openForm("wallet")}><Plus size={16} /> Add</button>
+        <button type="button" className={btnPrimary} onClick={() => ctx.openForm("wallet", undefined, tab === "history" ? undefined : tab)}><Plus size={16} /> Add</button>
       </header>
       <SegTabs label="Wallet sections" value={tab} onChange={setTab}
-        options={[["gift", ctx.t("giftCards")], ["coupon", ctx.t("coupons")], ["history", ctx.t("usedExpired")]] as const} />
+        options={[["gift", ctx.t("giftCards")], ["coupon", ctx.t("coupons")], ["voucher", ctx.t("vouchers")], ["history", ctx.t("usedExpired")]] as const} />
       {tab === "gift" && (
         <section aria-label="Gift card brands" className={`${cardCls} p-4`}>
           <p className="eyebrow text-[var(--dim)]">Your gift-card brands</p>
@@ -4076,24 +4076,25 @@ function WalletScreen({ ctx }: { ctx: AppCtx }) {
           ))}
         </section>
       )}
-      {tab === "coupon" && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter coupons by status">
+      {(tab === "coupon" || tab === "voucher") && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label={`Filter ${tab}s by status`}>
           {([["all", "All"], ["active", "Active"], ["used", "Used"], ["expired", "Expired"]] as const).map(([v, label]) => (
             <button key={v} type="button" aria-pressed={couponStatus === v} onClick={() => setCouponStatus(v)}
               className={`${chipCls} min-h-11 border px-4 ${couponStatus === v ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
-              {label} ({ctx.wallet.filter((w) => w.data.kind2 === "coupon" && (v === "all" || couponState(w) === v)).length})
+              {label} ({ctx.wallet.filter((w) => w.data.kind2 === tab && (v === "all" || couponState(w) === v)).length})
             </button>
           ))}
         </div>
       )}
       {list.length === 0
-        ? <Empty icon={tab === "coupon" ? <Ticket size={24} /> : <Gift size={24} />}
+        ? <Empty icon={tab === "coupon" || tab === "voucher" ? <Ticket size={24} /> : <Gift size={24} />}
             title={tab === "history" ? "Nothing used or expired yet"
-              : tab === "coupon" ? "No coupons yet" : "No gift cards yet"}
-            sub={tab === "history" ? "Finished gift cards and coupons will land here, with their history."
+              : tab === "coupon" ? "No coupons yet" : tab === "voucher" ? "No vouchers yet" : "No gift cards yet"}
+            sub={tab === "history" ? "Finished gift cards, coupons and vouchers will land here, with their history."
               : tab === "coupon" ? "Add a coupon code and we'll remind you before it expires."
+              : tab === "voucher" ? "Add a prepaid voucher or e-voucher — its stored value, code and expiry are tracked separately from coupons and gift cards."
               : "Add a gift card — balance, expiry and purchase discount tracked, reminders before money is lost."}
-            action={tab !== "history" ? <button type="button" className={btnPrimary} onClick={() => ctx.openForm("wallet")}><Plus size={16} /> Add</button> : undefined} />
+            action={tab !== "history" ? <button type="button" className={btnPrimary} onClick={() => ctx.openForm("wallet", undefined, tab)}><Plus size={16} /> Add</button> : undefined} />
         : (
           <div className="grid gap-3 lg:grid-cols-2">
             {list.map((w, i) => (
@@ -4632,7 +4633,7 @@ function Checkout({ items, startId, ctx, onClose }: { items: Rec[]; startId: str
         <span className="text-sm text-neutral-500">{safeIndex + 1} / {items.length}</span>
       </div>
       <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6">
-        <BrandHero name={String(d.brand)} kind="merchant" brands={ctx.brands} subtitle={d.kind2 === "gift" ? "Gift card" : "Coupon"} />
+        <BrandHero name={String(d.brand)} kind="merchant" brands={ctx.brands} subtitle={d.kind2 === "gift" ? "Gift card" : d.kind2 === "voucher" ? "Voucher" : "Coupon"} />
         <p className="font-display text-[30px] font-semibold">{money(Number(d.balance ?? 0), ctx.cur)} <span className="text-base font-medium text-neutral-500">balance</span></p>
         <Codes code={String(d.code ?? "")} />
         {d.pin && <p className="font-mono text-lg">PIN {d.pin}</p>}
@@ -4650,7 +4651,7 @@ function Checkout({ items, startId, ctx, onClose }: { items: Rec[]; startId: str
             if (remaining > 0) {
               ctx.save("saving", uid("saving"), {
                 amount: remaining, merchant: d.brand, category: d.category, cardId: "", offerId: "",
-                walletId: item.id, date: todayISO(), note: d.kind2 === "gift" ? "Gift card spent" : "Coupon used",
+                walletId: item.id, date: todayISO(), note: d.kind2 === "gift" ? "Gift card spent" : d.kind2 === "voucher" ? "Voucher used" : "Coupon used",
               });
             }
             ctx.toast(`${d.brand} marked as used`);
@@ -4895,6 +4896,7 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
           {([
             ["gift", ctx.t("giftCards"), <Gift key="i" size={18} />],
             ["coupons", ctx.t("coupons"), <Ticket key="i" size={18} />],
+            ["vouchers", ctx.t("vouchers"), <Ticket key="i" size={18} />],
             ["walletHistory", ctx.t("usedExpired"), <Receipt key="i" size={18} />],
             ["savedOffers", ctx.t("savedOffers"), <Heart key="i" size={18} />],
             ["finder", ctx.t("bestCardFinder"), <Search key="i" size={18} />],
@@ -5560,7 +5562,7 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
   const [toastState, setToastState] = useState<{ msg: string; undoId?: string } | null>(null);
-  const [form, setForm] = useState<{ kind: string; rec?: Rec } | null>(null);
+  const [form, setForm] = useState<{ kind: string; rec?: Rec; presetKind2?: string } | null>(null);
   const [quickAdd, setQuickAdd] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [introDone, setIntroDone] = useState(false);
@@ -5575,6 +5577,9 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   const [notifOpen, setNotifOpen] = useState(false);
+  // Last sidebar destination, so alias items (Transactions→Analytics,
+  // Family→Profile) light up themselves instead of their host section.
+  const [lastNav, setLastNav] = useState<NavTarget | null>(null);
   const [checkoutId, setCheckoutId] = useState<string | null>(null);
   const [markUsedRec, setMarkUsedRec] = useState<Rec | null>(null);
   const [reportOffer, setReportOffer] = useState<CatalogueOffer | null>(null);
@@ -5802,12 +5807,13 @@ export function App() {
     },
     offersPreset, toolsView,
     goView: (target: NavTarget) => {
+      setLastNav(target);
       switch (target) {
         case "dashboard": setTab("home"); writeHash("#home"); break;
         case "cards": setTab("cards"); writeHash("#cards"); break;
         case "gift": setWalletView("gift"); setTab("wallet"); writeHash("#wallet"); break;
         case "coupons": setWalletView("coupon"); setTab("wallet"); writeHash("#coupons"); break;
-        case "vouchers": setWalletView("coupon"); setTab("wallet"); writeHash("#coupons"); break;
+        case "vouchers": setWalletView("voucher"); setTab("wallet"); writeHash("#vouchers"); break;
         case "savedOffers": setOffersPreset({ tab: "mine", nonce: Date.now() }); setTab("offers"); writeHash("#saved-offers"); break;
         case "allOffers": setOffersPreset({ tab: "discover", nonce: Date.now() }); setTab("offers"); writeHash("#offers"); break;
         case "bankOffers": setOffersPreset({ tab: "discover", sourceType: "bank", nonce: Date.now() }); setTab("offers"); writeHash("#offers"); break;
@@ -5828,7 +5834,7 @@ export function App() {
         case "walletHistory": setWalletView("history"); setTab("wallet"); writeHash("#wallet-history"); break;
       }
     },
-    openForm: (kind, rec) => setForm({ kind, rec }),
+    openForm: (kind, rec, presetKind2) => setForm({ kind, rec, presetKind2 }),
     openCheckout: (rec) => setCheckoutId(rec.id),
     markOfferUsed: (rec) => setMarkUsedRec(rec),
     saveCatalogueOffer: (offer) => {
@@ -6121,7 +6127,7 @@ export function App() {
       { target: "cards", label: ctx.t("myCards"), icon: <CreditCard size={18} />, active: tab === "cards" },
       { target: "gift", label: ctx.t("giftCards"), icon: <Gift size={18} />, active: tab === "wallet" && walletView === "gift" },
       { target: "coupons", label: ctx.t("coupons"), icon: <Ticket size={18} />, active: tab === "wallet" && walletView === "coupon" },
-      { target: "vouchers", label: ctx.t("vouchers"), icon: <Ticket size={18} />, active: false },
+      { target: "vouchers", label: ctx.t("vouchers"), icon: <Ticket size={18} />, active: tab === "wallet" && walletView === "voucher" },
       { target: "savedOffers", label: ctx.t("savedOffers"), icon: <Heart size={18} />, active: tab === "offers" && offersPreset.tab === "mine" },
     ] },
     { label: ctx.t("discover"), items: [
@@ -6134,15 +6140,15 @@ export function App() {
       { target: "finder", label: ctx.t("bestCardFinder"), icon: <Sparkles size={18} />, active: tab === "tools" && toolsView === "finder" },
       { target: "emi", label: ctx.t("emiCalculator"), icon: <Calculator size={18} />, active: tab === "tools" && toolsView === "emi" },
       { target: "points", label: ctx.t("rewardPoints"), icon: <Coins size={18} />, active: tab === "tools" && toolsView === "points" },
-      { target: "analytics", label: ctx.t("savingsAnalytics"), icon: <TrendingUp size={18} />, active: tab === "analytics" },
+      { target: "analytics", label: ctx.t("savingsAnalytics"), icon: <TrendingUp size={18} />, active: tab === "analytics" && lastNav !== "transactions" },
       { target: "insights", label: ctx.t("cardInsights"), icon: <Gauge size={18} />, active: tab === "tools" && toolsView === "insights" },
       { target: "offerAssistant", label: ctx.t("offerAssistant"), icon: <Sparkles size={18} />, active: tab === "assistant" },
     ] },
     { label: ctx.t("account"), items: [
-      { target: "transactions", label: ctx.t("transactions"), icon: <Receipt size={18} />, active: false },
-      { target: "notifications", label: ctx.t("notifications"), icon: <Bell size={18} />, active: false },
-      { target: "family", label: ctx.t("familyProfiles"), icon: <Users size={18} />, active: false },
-      { target: "profile", label: ctx.t("settings"), icon: <Settings size={18} />, active: tab === "profile" },
+      { target: "transactions", label: ctx.t("transactions"), icon: <Receipt size={18} />, active: tab === "analytics" && lastNav === "transactions" },
+      { target: "notifications", label: ctx.t("notifications"), icon: <Bell size={18} />, active: notifOpen },
+      { target: "family", label: ctx.t("familyProfiles"), icon: <Users size={18} />, active: tab === "profile" && lastNav === "family" },
+      { target: "profile", label: ctx.t("settings"), icon: <Settings size={18} />, active: tab === "profile" && lastNav !== "family" },
       { target: "help", label: ctx.t("helpSupport"), icon: <HelpCircle size={18} />, active: tab === "help" },
     ] },
     ...(isAdmin ? [{ label: ctx.t("admin"), items: [
@@ -6639,12 +6645,12 @@ export function App() {
       )}
 
       {form && (
-        <Sheet title={`${form.rec ? "Edit" : "New"} ${form.kind === "card" ? "card" : form.kind === "offer" ? "offer" : "gift card / coupon"}`}
+        <Sheet title={`${form.rec ? "Edit" : "New"} ${form.kind === "card" ? "card" : form.kind === "offer" ? "offer" : form.presetKind2 === "voucher" ? "voucher" : form.presetKind2 === "coupon" ? "coupon" : "gift card / coupon / voucher"}`}
           onClose={() => setForm(null)} wide>
           {form.kind === "card" && !form.rec
             ? <AddCardForm ctx={ctx} onClose={() => setForm(null)}
                 onAdded={(id) => { goTab("cards"); setDetailCardId(id); }} />
-            : <RecordForm kind={form.kind} rec={form.rec} ctx={ctx} onClose={() => setForm(null)} />}
+            : <RecordForm kind={form.kind} rec={form.rec} ctx={ctx} presetKind2={form.presetKind2} onClose={() => setForm(null)} />}
         </Sheet>
       )}
       {searchOpen && (

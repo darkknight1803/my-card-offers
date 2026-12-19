@@ -558,12 +558,12 @@ export function rankPaymentOptions(
 
   // ---- gift cards ----------------------------------------------------------
   for (const rec of methodOn("giftcard")
-    ? wallet.filter((r) => r.data.kind2 === "gift" || r.data.kind2 === undefined)
+    ? wallet.filter((r) => r.data.kind2 === "gift" || r.data.kind2 === "voucher" || r.data.kind2 === undefined)
     : []) {
     const d = rec.data;
-    if (d.kind2 !== "gift" && d.kind2 !== undefined) continue;
+    if (d.kind2 !== "gift" && d.kind2 !== "voucher" && d.kind2 !== undefined) continue;
     if (!walletMatches(d, input)) continue;
-    const opt = blank(rec.id, "giftcard", `${d.brand ?? "Gift card"} gift card`, gross);
+    const opt = blank(rec.id, "giftcard", `${d.brand ?? "Gift card"} ${d.kind2 === "voucher" ? "voucher" : "gift card"}`, gross);
     const balance = Math.max(0, num(d.balance));
     const usable = walletUsability(d, today);
     opt.sublabel = `${inr(balance)} balance${d.expiry ? ` · till ${d.expiry}` : ""}`;

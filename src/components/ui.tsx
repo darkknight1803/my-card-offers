@@ -93,7 +93,7 @@ export function SegTabs<T extends string>({ options, value, onChange, label }: {
         style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${idx * 100}%)` }} />
       {options.map(([key, text]) => (
         <button key={key} type="button" role="tab" aria-selected={value === key} onClick={() => onChange(key)}
-          className={`relative z-10 flex-1 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold transition-colors duration-300 ${value === key ? "text-[var(--text)]" : "text-[var(--dim)]"}`}>
+          className={`relative z-10 min-w-0 flex-1 whitespace-nowrap rounded-full px-1.5 py-2.5 text-[13px] font-semibold transition-colors duration-300 sm:px-4 sm:text-sm ${value === key ? "text-[var(--text)]" : "text-[var(--dim)]"}`}>
           {text}
         </button>
       ))}

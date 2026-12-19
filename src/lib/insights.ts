@@ -13,7 +13,7 @@ import { daysLeft } from "./logic";
 import { rankPaymentOptions, type FinderRec } from "./finder";
 
 export type InsightKind =
-  | "unused-matched" | "offer-expiring" | "gift-expiring" | "coupon-expiring"
+  | "unused-matched" | "offer-expiring" | "gift-expiring" | "coupon-expiring" | "voucher-expiring"
   | "points-expiring" | "category-offer" | "better-card" | "fee-waiver";
 
 export interface Insight {
@@ -101,14 +101,15 @@ export function buildInsights(input: InsightsInput): Insight[] {
     const left = daysLeft(d.expiry, today);
     if (left < 0 || left > 30) continue;
     const isGift = d.kind2 === "gift";
+    const isVoucher = d.kind2 === "voucher";
     out.push({
-      id: `${isGift ? "gift" : "coupon"}-expiring-${r.id}`,
-      kind: isGift ? "gift-expiring" : "coupon-expiring",
+      id: `${isGift ? "gift" : isVoucher ? "voucher" : "coupon"}-expiring-${r.id}`,
+      kind: isGift ? "gift-expiring" : isVoucher ? "voucher-expiring" : "coupon-expiring",
       priority: 85 - Math.min(left, 30),
-      title: `${inr(balance)} on your ${d.brand ?? "wallet"} ${isGift ? "gift card" : "coupon"} expires ${when(left)}`,
+      title: `${inr(balance)} on your ${d.brand ?? "wallet"} ${isGift ? "gift card" : isVoucher ? "voucher" : "coupon"} expires ${when(left)}`,
       body: `Use it before ${d.expiry} or the balance is lost.`,
-      actionLabel: isGift ? "Open gift wallet" : "Open coupons",
-      target: isGift ? "gift" : "coupons", brandName: d.brand ? String(d.brand) : undefined,
+      actionLabel: isGift ? "Open gift wallet" : isVoucher ? "Open vouchers" : "Open coupons",
+      target: isGift ? "gift" : isVoucher ? "vouchers" : "coupons", brandName: d.brand ? String(d.brand) : undefined,
     });
   }
 

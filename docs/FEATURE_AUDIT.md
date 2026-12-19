@@ -41,7 +41,8 @@ test and must be zero.
 | Offers calendar | `#offers` view toggle | Offers screen | Implemented |
 | Report wrong/expired, Suggest offer | sheets | offer card actions | Implemented (local/admin queue) |
 | Gift Cards wallet | `#wallet` (`#gift-cards`) | sidebar, Profile menu, Home tile, search | Implemented; codes masked, PIN local-only |
-| Coupons & Vouchers | `#coupons` (`#vouchers`) | sidebar, Profile menu, Quick Add, search | Implemented |
+| Coupons | `#coupons` | sidebar, wallet tab, Profile menu, search | Implemented |
+| Vouchers | `#vouchers` | sidebar, wallet tab, Profile menu, search | Implemented (distinct `kind2:"voucher"` stored-value view; fixed 2026-12-19 — previously aliased to Coupons with no active state) |
 | Wallet history (used/expired) | `#wallet-history` | wallet tabs, Profile menu, search | Implemented |
 | Checkout barcode/QR view | sheet | wallet card action | Implemented, white scanner screen |
 | Best Card Finder | `#finder` (`#tools`) | bottom nav, sidebar, Home, Tools strip, search | Implemented; honesty rules QA-locked |

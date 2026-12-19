@@ -1002,7 +1002,7 @@ feature("RouteReachability");
   const featureRoutes = new Set(searchIdx.FEATURE_SEARCH_ENTRIES.map((f) => f.route));
   // Aliases resolve to a covered canonical screen (same tab/sub-view).
   const aliases = {
-    dashboard: "home", "gift-cards": "wallet", vouchers: "coupons",
+    dashboard: "home", "gift-cards": "wallet",
     rewards: "points", transactions: "analytics", settings: "profile",
     assistant: "offer-assistant",
   };
@@ -1034,7 +1034,8 @@ feature("RouteReachability");
   });
   const queries = {
     insights: "insights", milestones: "insights", "gift cards": "gift",
-    coupons: "coupons", emi: "emi", points: "points", analytics: "analytics",
+    coupons: "coupons", vouchers: "vouchers", "bank offers": "bankOffers",
+    "shopping offers": "shoppingOffers", "merchant offers": "merchantOffers", emi: "emi", points: "points", analytics: "analytics",
     admin: "admin", assistant: "offerAssistant", lounge: "insights",
     insurance: "insights", "spend controls": "insights", compare: "insights",
     subscriptions: "insights", finder: "finder", help: "help",
@@ -1065,6 +1066,54 @@ feature("RouteReachability");
     }
   }
   check(`no dead buttons (found: ${dead.join(", ") || "none"})`, dead.length === 0, dead.join(","));
+}
+
+
+/* ============ Vouchers tab (distinct from coupons/gift cards) ============ */
+feature("VouchersTab");
+{
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  check("wallet view + hash route are distinct voucher view",
+    app.includes('type WalletView = "gift" | "coupon" | "voucher" | "history"')
+    && app.includes('vouchers: { tab: "wallet", walletView: "voucher" }')
+    && app.includes('walletView === "voucher" ? "#vouchers"'));
+  check("goView vouchers opens voucher view + #vouchers (not coupons)",
+    app.includes('case "vouchers": setWalletView("voucher"); setTab("wallet"); writeHash("#vouchers"); break;')
+    && !app.includes('case "vouchers": setWalletView("coupon")'));
+  check("sidebar Vouchers active state follows wallet view (not hardcoded false)",
+    app.includes('active: tab === "wallet" && walletView === "voucher"')
+    && !/target: "vouchers"[^}]*active: false/.test(app));
+  check("no sidebar item has hardcoded active:false (transactions/family/notifications fixed)",
+    !/active: false/.test(app.slice(app.indexOf("const sidebarGroups"), app.indexOf("const pageTitle"))));
+  check("wallet SegTabs includes Vouchers tab + list filters kind2 voucher",
+    app.includes('["voucher", ctx.t("vouchers")]')
+    && app.includes('if (tab === "coupon" || tab === "voucher") return w.data.kind2 === tab'));
+  check("voucher empty state + add form preset + type option",
+    app.includes('"No vouchers yet"')
+    && app.includes('ctx.openForm("wallet", undefined, tab)')
+    && app.includes('options: ["gift", "coupon", "voucher"]'));
+  check("bank/shopping/merchant sidebar presets wired to real offer filters",
+    app.includes('case "bankOffers": setOffersPreset({ tab: "discover", sourceType: "bank"')
+    && app.includes('case "shoppingOffers": setOffersPreset({ tab: "discover", category: "Shopping"')
+    && app.includes('case "merchantOffers": setOffersPreset({ tab: "discover", sourceType: "merchant"')
+    && app.includes("setFSourceType(preset.sourceType ?? \"all\")")
+    && app.includes("setFCategory(preset.category ?? \"all\")"));
+  const idx = searchIdx.buildSearchIndex({
+    cards: [], savedOffers: [],
+    wallet: [{ id: "v1", kind: "wallet", data: { kind2: "voucher", brand: "GyFTR", category: "Shopping" } },
+             { id: "c1", kind: "wallet", data: { kind2: "coupon", brand: "Swiggy", category: "Food" } }],
+    catalogue: [], catalogCards: [], banks: [], categories: [],
+  });
+  const vHits = searchIdx.searchIndex(idx, "vouchers");
+  check("search vouchers -> vouchers section first, voucher record targets vouchers",
+    vHits.length > 0 && vHits[0].target === "vouchers"
+    && idx.some((e) => e.id === "v1" && e.kind === "voucher" && e.target === "vouchers")
+    && idx.some((e) => e.id === "c1" && e.kind === "coupon" && e.target === "coupons"),
+    JSON.stringify(vHits.map((h) => h.target)));
+  const finderSrc = readFileSync(join(root, "src/lib/finder.ts"), "utf8");
+  check("finder treats voucher as stored value, labelled voucher (not coupon discount)",
+    finderSrc.includes('r.data.kind2 === "voucher"')
+    && finderSrc.includes('d.kind2 === "voucher" ? "voucher" : "gift card"'));
 }
 
 

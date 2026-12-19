@@ -122,11 +122,12 @@ export function buildReminders(
       }
     } else if (r.kind === "wallet") {
       const isGift = d.kind2 === "gift";
+      const isVoucher = d.kind2 === "voucher";
       const typeOn = isGift ? opts.types.giftExpiry !== false : opts.types.couponExpiry !== false;
       if (typeOn && (d.status === "active" || d.status === "partial") && Number(d.balance ?? 0) > 0 && within(d.expiry)) {
         out.push({
           id: `rem-wallet-${r.id}`, kind: isGift ? "gift-expiry" : "coupon-expiry", tab: "wallet", date: d.expiry,
-          title: `${d.brand} ${isGift ? "gift card" : "coupon"} expires ${when(d.expiry)}`,
+          title: `${d.brand} ${isGift ? "gift card" : isVoucher ? "voucher" : "coupon"} expires ${when(d.expiry)}`,
           body: `₹${Number(d.balance).toLocaleString("en-IN")} still unused.`,
         });
       }
