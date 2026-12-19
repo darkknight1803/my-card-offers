@@ -1959,6 +1959,22 @@ check("bank-wide SBI offer applies to SBI Card credit",
       return doc.includes("Requires configuration") && doc.includes("AI_API_KEY")
         && (doc.match(/^\| \d+ \|/gm) ?? []).length === 18;
     } catch { return false; } })());
+  check("assistant discoverability: home/profile/quick-add/offers/tools entries + search + palette",
+    ["ai-entry-home", "ai-entry-profile", "ai-entry-quickadd", "ai-entry-offers", "ai-entry-tools", "ai-entry-quicktools"]
+      .every((cls) => app.includes(cls))
+    && app.includes('aiAddOffer: "Add offer with AI"')
+    && app.includes('aiAddOffer: "AI से ऑफ़र जोड़ें"')
+    && app.includes('case "offer-assistant": ctx.goView("offerAssistant")')
+    && readFileSync(join(root, "src/lib/searchIndex.ts"), "utf8").includes('kind: "assistant"')
+    && readFileSync(join(root, "src/lib/prefs.ts"), "utf8").includes('id: "offer-assistant"'));
+  check("feature audit: doc + explore menu + tools strip + feature search entries",
+    (() => { try {
+      const doc = readFileSync(join(root, "docs/FEATURE_AUDIT.md"), "utf8");
+      return doc.includes("RouteReachability") && doc.includes("#offer-assistant")
+        && doc.includes("Coming soon") && doc.includes("no dead buttons");
+    } catch { return false; } })()
+    && app.includes("profile-explore-menu") && app.includes("tools-tab-strip")
+    && readFileSync(join(root, "src/lib/searchIndex.ts"), "utf8").includes("FEATURE_SEARCH_ENTRIES"));
   check("importer: migration RLS owner-only, additive, private bucket",
     mig.includes("enable row level security") && mig.includes("user_id = auth.uid()")
     && mig.includes("'offer-imports', 'offer-imports', false") && !/drop table/i.test(mig));

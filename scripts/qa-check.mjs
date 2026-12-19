@@ -32,6 +32,8 @@ transpile("src/lib/offerImport.ts", "offerImport.mjs");
 transpile("src/lib/communityOffers.ts", "communityOffers.mjs",
   (x) => x.replace("../data/catalogue", "./catalogue.mjs").replace("./offerImport", "./offerImport.mjs"));
 transpile("src/lib/stitchSections.ts", "stitchSections.mjs");
+transpile("src/lib/searchIndex.ts", "searchIndex.mjs");
+transpile("src/lib/prefs.ts", "prefs.mjs");
 transpile("src/services/supabaseMapping.ts", "supabaseMapping.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("../data/cardCatalog", "./cardCatalog.mjs"));
 
 const catH = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
@@ -46,6 +48,8 @@ const mapping = await import(pathToFileURL(join(tmp, "supabaseMapping.mjs")).hre
 const oi = await import(pathToFileURL(join(tmp, "offerImport.mjs")).href);
 const co = await import(pathToFileURL(join(tmp, "communityOffers.mjs")).href);
 const stitch = await import(pathToFileURL(join(tmp, "stitchSections.mjs")).href);
+const searchIdx = await import(pathToFileURL(join(tmp, "searchIndex.mjs")).href);
+const prefs = await import(pathToFileURL(join(tmp, "prefs.mjs")).href);
 const { validateBackup } = await import(pathToFileURL(join(tmp, "api.mjs")).href);
 
 const features = new Map();
@@ -931,6 +935,116 @@ feature("StitchRedesign");
   const comp = readFileSync(join(root, "src/components/StitchSections.tsx"), "utf8");
   check("component labels coming soon + no invented score/rate figures",
     comp.includes("Coming soon") && !/credit score of|score: \d|forex rate of/i.test(comp));
+}
+
+
+/* ============ AI Assistant discoverability (entry points) ============ */
+feature("AssistantDiscoverability");
+{
+  const idx = searchIdx.buildSearchIndex({
+    cards: [], savedOffers: [], wallet: [], catalogue: [], catalogCards: [], banks: [], categories: [],
+  });
+  for (const q of ["offer assistant", "ai", "import screenshot", "add offer with ai", "screenshot pdf"]) {
+    const hits = searchIdx.searchIndex(idx, q);
+    check(`global search "${q}" finds My Card AI first`,
+      hits.length > 0 && hits[0].kind === "assistant" && hits[0].target === "offerAssistant",
+      JSON.stringify(hits.map((h) => h.kind)));
+  }
+  check("search assistant entry present even with empty wallet/catalogue",
+    idx.some((e) => e.kind === "assistant" && e.id === "offer-assistant"));
+  const labelOf = (a) => ({ paletteAssistant: "Add offer with AI assistant" }[a.labelKey] ?? a.labelKey);
+  for (const q of ["offer assistant", "ai", "import screenshot", "screenshot"]) {
+    check(`palette "${q}" includes offer-assistant action`,
+      prefs.filterPaletteActions(q, labelOf).some((a) => a.id === "offer-assistant"));
+  }
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  for (const cls of ["ai-entry-home", "ai-entry-quicktools", "ai-entry-offers",
+    "ai-entry-profile", "ai-entry-tools", "ai-entry-quickadd"]) {
+    const at = app.indexOf(cls);
+    check(`entry point wired: ${cls}`, at >= 0
+      && app.slice(Math.max(0, at - 400), at + 600).includes('goView("offerAssistant")'));
+  }
+  check("quick add + palette handler route to assistant",
+    app.includes('case "offer-assistant": ctx.goView("offerAssistant")'));
+  check("Hindi labels for AI entry points",
+    app.includes('aiAddOffer: "AI से ऑफ़र जोड़ें"')
+    && app.includes('aiAssistantOpen: "My Card AI खोलें"')
+    && app.includes('paletteAssistant: "AI असिस्टेंट से ऑफ़र जोड़ें"'));
+}
+
+
+/* ============ Route reachability + feature search (audit) ============ */
+feature("RouteReachability");
+{
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const hashBlock = app.match(/const HASH_ROUTES[^=]*= \{([\s\S]*?)\n\};/)[1];
+  const hashes = [...hashBlock.matchAll(/(?:^|[,\n])\s*"?([a-z][a-z-]*)"?:\s*\{/g)].map((m) => m[1]);
+  const featureRoutes = new Set(searchIdx.FEATURE_SEARCH_ENTRIES.map((f) => f.route));
+  // Aliases resolve to a covered canonical screen (same tab/sub-view).
+  const aliases = {
+    dashboard: "home", "gift-cards": "wallet", vouchers: "coupons",
+    rewards: "points", transactions: "analytics", settings: "profile",
+    assistant: "offer-assistant",
+  };
+  const orphans = hashes.filter((h) => !featureRoutes.has(h) && !featureRoutes.has(aliases[h] ?? ""));
+  check(`no orphan hash sections (orphans: ${orphans.join(", ") || "none"})`,
+    orphans.length === 0, orphans.join(","));
+  check("hash route inventory is complete (>= 28 routes)", hashes.length >= 28, String(hashes.length));
+  // Visible-UI entry evidence per canonical section: bottom nav / sidebar /
+  // profile explore menu / tools strip / home / quick-add / offers header.
+  const entryEvidence = {
+    home: 'key: "home"', cards: 'key: "cards"', offers: 'key: "offers"',
+    "saved-offers": 'target: "savedOffers"', wallet: '["gift", ctx.t("giftCards")',
+    coupons: '["coupons", ctx.t("coupons")', "wallet-history": '["walletHistory"',
+    tools: 'key: "tools"', finder: '["finder", ctx.t("bestCardFinder")]',
+    emi: '["emi", ctx.t("emiCalculator")]', points: '["points", ctx.t("rewardPoints")]',
+    insights: '["insights", ctx.t("cardInsights")]',
+    analytics: '["analytics", ctx.t("savingsAnalytics")]',
+    profile: 'key: "profile"', help: '["help", ctx.t("helpSupport"),',
+    admin: 'ctx.goView("admin")', "offer-assistant": "ai-entry-home",
+  };
+  for (const [route, evidence] of Object.entries(entryEvidence)) {
+    check(`visible UI entry for #${route}`, app.includes(evidence), evidence);
+  }
+  check("profile explore menu + tools tab strip present (mobile reachability)",
+    app.includes("profile-explore-menu") && app.includes("tools-tab-strip"));
+  // Search must match feature names.
+  const idx = searchIdx.buildSearchIndex({
+    cards: [], savedOffers: [], wallet: [], catalogue: [], catalogCards: [], banks: [], categories: [],
+  });
+  const queries = {
+    insights: "insights", milestones: "insights", "gift cards": "gift",
+    coupons: "coupons", emi: "emi", points: "points", analytics: "analytics",
+    admin: "admin", assistant: "offerAssistant", lounge: "insights",
+    insurance: "insights", "spend controls": "insights", compare: "insights",
+    subscriptions: "insights", finder: "finder", help: "help",
+    "saved offers": "savedOffers", "wallet history": "walletHistory",
+    notifications: "notifications", "family profiles": "family",
+    settings: "profile", rewards: "points", transactions: "analytics",
+  };
+  for (const [q, target] of Object.entries(queries)) {
+    const hits = searchIdx.searchIndex(idx, q);
+    check(`search "${q}" -> ${target}`,
+      hits.some((h) => h.target === target),
+      JSON.stringify(hits.map((h) => h.target)));
+  }
+  // No dead buttons: every <button> has onClick or type=submit nearby.
+  const dead = [];
+  for (const rel of ["src/App.tsx", "src/components/OfferAssistant.tsx", "src/components/StitchSections.tsx"]) {
+    const src = readFileSync(join(root, rel), "utf8");
+    for (const m of src.matchAll(/<button\b/g)) {
+      const window_ = src.slice(m.index, m.index + 700);
+      const tagEnd = window_.indexOf(">");
+      const tag = window_.slice(0, Math.max(tagEnd, 0) + 200);
+      if (!tag.includes("onClick") && !tag.includes('type="submit"')
+        && !window_.slice(0, 700).includes("onPointerDown")
+        && !window_.slice(0, 700).includes("onMouseDown")
+        && !window_.slice(0, 700).includes("dragHandlers")) {
+        dead.push(`${rel}:${src.slice(0, m.index).split("\n").length}`);
+      }
+    }
+  }
+  check(`no dead buttons (found: ${dead.join(", ") || "none"})`, dead.length === 0, dead.join(","));
 }
 
 /* ================= Summary ================= */

@@ -105,7 +105,7 @@ type NavTarget =
   | "dashboard" | "cards" | "gift" | "coupons" | "vouchers" | "savedOffers"
   | "allOffers" | "bankOffers" | "shoppingOffers" | "merchantOffers"
   | "finder" | "emi" | "points" | "analytics" | "insights"
-  | "transactions" | "notifications" | "family" | "profile" | "help" | "admin" | "offerAssistant";
+  | "transactions" | "notifications" | "family" | "profile" | "help" | "admin" | "offerAssistant" | "walletHistory";
 type WalletView = "gift" | "coupon" | "history";
 type ToolsView = "finder" | "emi" | "points" | "insights";
 /** Hash routing: #offers #cards #finder #home #wallet #tools #analytics
@@ -172,6 +172,11 @@ const STR: Record<string, Record<string, string>> = {
     rewardPoints: "Reward Points", savingsAnalytics: "Savings Analytics",
     notifications: "Notifications", settingsProfile: "Settings / Profile", help: "Help", admin: "Admin",
     offerAssistant: "My Card AI",
+    aiAddOffer: "Add offer with AI",
+    aiAssistantSub: "Screenshot, URL, PDF or text — AI extracts the offer, you review before saving",
+    aiAssistantOpen: "Open My Card AI",
+    paletteAssistant: "Add offer with AI assistant",
+    exploreSections: "All sections",
     cardInsights: "Card Insights", cardComparison: "Card Comparison",
     savingsMilestones: "Savings Milestones", subscriptionsExpiring: "Subscriptions & Expiring Value",
     loungeBenefits: "Lounge Benefits", insuranceBenefits: "Insurance Benefits",
@@ -309,6 +314,11 @@ const STR: Record<string, Record<string, string>> = {
     rewardPoints: "रिवॉर्ड पॉइंट्स", savingsAnalytics: "बचत विश्लेषण",
     notifications: "सूचनाएं", settingsProfile: "सेटिंग्स / प्रोफ़ाइल", help: "सहायता", admin: "एडमिन",
     offerAssistant: "My Card AI",
+    aiAddOffer: "AI से ऑफ़र जोड़ें",
+    aiAssistantSub: "स्क्रीनशॉट, URL, PDF या टेक्स्ट — AI ऑफ़र निकालता है, सहेजने से पहले आप जांचते हैं",
+    aiAssistantOpen: "My Card AI खोलें",
+    paletteAssistant: "AI असिस्टेंट से ऑफ़र जोड़ें",
+    exploreSections: "सभी सेक्शन",
     tagline: "आपके कार्ड, ऑफ़र और बचत — सब एक जगह",
     findBestCard: "सर्वश्रेष्ठ कार्ड खोजें", recommendedOffers: "अनुशंसित ऑफ़र",
     bestDeals: "सर्वश्रेष्ठ डील", recentActivity: "हाल की गतिविधि", quickTools: "त्वरित टूल्स",
@@ -1875,6 +1885,19 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
         {ctx.cards.length > 0 && <p className="relative mt-3 text-xs text-[var(--dim)]">{ctx.t("illustrativeNote")}</p>}
       </header>
 
+      {/* My Card AI entry — prominent on Home (discoverability fix) */}
+      <button type="button" onClick={() => ctx.goView("offerAssistant")}
+        aria-label={ctx.t("aiAssistantOpen")}
+        className="ai-entry-home ref-panel ref-tile anim-rise flex min-h-11 w-full items-center gap-4 p-5 text-left">
+        <span className="ref-medallion shrink-0" style={{ width: 52, height: 52 }}><Sparkles size={24} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg font-bold text-[var(--text)]">{ctx.t("offerAssistant")} · {ctx.t("aiAddOffer")}</span>
+          <span className="mt-0.5 block text-sm leading-relaxed text-[var(--dim)]">{ctx.t("aiAssistantSub")}</span>
+        </span>
+        <span className={`${btnPrimary} pointer-events-none hidden min-h-11 shrink-0 px-5 sm:inline-flex`}>{ctx.t("aiAssistantOpen")} <ArrowRight size={16} /></span>
+        <ArrowRight size={20} className="shrink-0 text-[var(--accent)] sm:hidden" aria-hidden />
+      </button>
+
       {ctx.cards.length === 0 && (
         <section className={`${cardCls} panel-pad`} aria-label="Get started">
           <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><Sparkles size={18} className="text-[var(--accent)]" /> {ctx.t("unlockBenefits")}</h2>
@@ -2089,6 +2112,12 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
               <span className="flex h-14 w-14 items-center justify-center rounded-full"
                 style={{ color: "var(--text)", background: "var(--surface2)", boxShadow: "inset 0 0 0 1px var(--border)" }}><Gift size={20} /></span>
               <span className="text-xs font-semibold leading-tight text-[var(--text)]">{ctx.t("addGiftCardTool")}</span>
+            </button>
+            <button type="button" onClick={() => ctx.goView("offerAssistant")} aria-label={ctx.t("aiAssistantOpen")}
+              className="ai-entry-quicktools flex min-h-11 flex-col items-center gap-2 rounded-2xl px-1 py-3 text-center transition hover:bg-[var(--surface2)]">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full"
+                style={{ color: "var(--accent)", background: "var(--surface2)", boxShadow: "inset 0 0 0 1px var(--border)" }}><Sparkles size={20} /></span>
+              <span className="text-xs font-semibold leading-tight text-[var(--text)]">{ctx.t("aiAddOffer")}</span>
             </button>
           </div>
         </section>
@@ -3717,9 +3746,13 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
 
   return (
     <div className="space-y-4">
-      <header className="flex items-center justify-between">
+      <header className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="page-title">{ctx.t("offers")}</h1>
-        <button type="button" className={btnPrimary} onClick={() => ctx.openForm("offer")}><Plus size={16} /> Add my own</button>
+        <span className="flex flex-wrap gap-2">
+          <button type="button" className={`${btnGhost} ai-entry-offers min-h-11`} aria-label={ctx.t("aiAssistantOpen")}
+            onClick={() => ctx.goView("offerAssistant")}><Sparkles size={16} /> {ctx.t("aiAddOffer")}</button>
+          <button type="button" className={`${btnPrimary} min-h-11`} onClick={() => ctx.openForm("offer")}><Plus size={16} /> Add my own</button>
+        </span>
       </header>
 
       <div className="flex rounded-full bg-[var(--surface2)] p-1" role="tablist" aria-label="Offer sections">
@@ -4841,6 +4874,54 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
         {s.sampleData && <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>Demo data</span>}
       </header>
 
+      {/* My Card AI menu entry (discoverability fix) */}
+      <section className={`${cardCls} panel-pad`} aria-label={ctx.t("offerAssistant")}>
+        <button type="button" onClick={() => ctx.goView("offerAssistant")} aria-label={ctx.t("aiAssistantOpen")}
+          className="ai-entry-profile flex min-h-11 w-full items-center gap-4 text-left">
+          <span className="ref-medallion shrink-0" style={{ width: 48, height: 48 }}><Sparkles size={24} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold text-[var(--text)]">{ctx.t("offerAssistant")} · {ctx.t("aiAddOffer")}</span>
+            <span className="mt-0.5 block text-sm text-[var(--dim)]">{ctx.t("aiAssistantSub")}</span>
+          </span>
+          <ChevronRight size={20} className="shrink-0 text-[var(--accent)]" aria-hidden />
+        </button>
+      </section>
+
+      {/* Explore menu: every section reachable on mobile too (audit fix) */}
+      <section className={`${cardCls} panel-pad`} aria-label={ctx.t("exploreSections")}>
+        <h2 className="font-bold text-[var(--text)]">{ctx.t("exploreSections")}</h2>
+        <div className="profile-explore-menu mt-2 divide-y divide-[var(--border)]">
+          {([
+            ["gift", ctx.t("giftCards"), <Gift key="i" size={18} />],
+            ["coupons", ctx.t("coupons"), <Ticket key="i" size={18} />],
+            ["walletHistory", ctx.t("usedExpired"), <Receipt key="i" size={18} />],
+            ["savedOffers", ctx.t("savedOffers"), <Heart key="i" size={18} />],
+            ["finder", ctx.t("bestCardFinder"), <Search key="i" size={18} />],
+            ["emi", ctx.t("emiCalculator"), <Calculator key="i" size={18} />],
+            ["points", ctx.t("rewardPoints"), <Coins key="i" size={18} />],
+            ["insights", ctx.t("cardInsights"), <Gauge key="i" size={18} />],
+            ["analytics", ctx.t("savingsAnalytics"), <TrendingUp key="i" size={18} />],
+            ["notifications", ctx.t("notifications"), <Bell key="i" size={18} />],
+            ["help", ctx.t("helpSupport"), <HelpCircle key="i" size={18} />],
+          ] as [NavTarget, string, ReactNode][]).map(([target, label, icon]) => (
+            <button key={target} type="button" onClick={() => ctx.goView(target)}
+              className="flex min-h-11 w-full items-center gap-3 py-2.5 text-left font-medium text-[var(--text)]">
+              <span className="text-[var(--accent)]">{icon}</span>
+              <span className="flex-1">{label}</span>
+              <ChevronRight size={18} className="text-[var(--dim)]" aria-hidden />
+            </button>
+          ))}
+          {(ctx.cloud?.role === "admin" || !!s.adminHash) && (
+            <button type="button" onClick={() => ctx.goView("admin")}
+              className="flex min-h-11 w-full items-center gap-3 py-2.5 text-left font-medium text-[var(--text)]">
+              <span className="text-[var(--accent)]"><ShieldCheck size={18} /></span>
+              <span className="flex-1">{ctx.t("admin")}</span>
+              <ChevronRight size={18} className="text-[var(--dim)]" aria-hidden />
+            </button>
+          )}
+        </div>
+      </section>
+
       <Analytics ctx={ctx} />
 
       <section className={`${cardCls} panel-pad`} aria-label="Profiles">
@@ -5743,6 +5824,7 @@ export function App() {
         case "help": setTab("help"); writeHash("#help"); break;
         case "admin": setTab("admin"); writeHash("#admin"); break;
         case "offerAssistant": setTab("assistant"); writeHash("#offer-assistant"); break;
+        case "walletHistory": setWalletView("history"); setTab("wallet"); writeHash("#wallet-history"); break;
       }
     },
     openForm: (kind, rec) => setForm({ kind, rec }),
@@ -6375,10 +6457,37 @@ export function App() {
             {tab === "wallet" && <WalletScreen ctx={ctx} />}
             {tab === "tools" && (
               <div className="space-y-6">
-                <header>
-                  <h1 className="page-title">{toolsView === "finder" ? ctx.t("bestCardFinder") : toolsView === "insights" ? ctx.t("cardInsights") : ctx.t("tools")}</h1>
-                  <p className="mt-1 text-sm text-[var(--dim)]">{toolsView === "finder" ? ctx.t("paySmarter") : ctx.t("tagline")}</p>
+                <header className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h1 className="page-title">{toolsView === "finder" ? ctx.t("bestCardFinder") : toolsView === "insights" ? ctx.t("cardInsights") : ctx.t("tools")}</h1>
+                    <p className="mt-1 text-sm text-[var(--dim)]">{toolsView === "finder" ? ctx.t("paySmarter") : ctx.t("tagline")}</p>
+                  </div>
+                  <button type="button" className={`${btnGhost} ai-entry-tools min-h-11`} aria-label={ctx.t("aiAssistantOpen")}
+                    onClick={() => ctx.goView("offerAssistant")}><Sparkles size={16} /> {ctx.t("aiAddOffer")}</button>
                 </header>
+                {/* Tools tab strip: every tool reachable on mobile (audit fix) */}
+                <div className="tools-tab-strip no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label={ctx.t("tools")}>
+                  {([
+                    ["finder", ctx.t("bestCardFinder")],
+                    ["emi", ctx.t("emiCalculator")],
+                    ["points", ctx.t("rewardPoints")],
+                    ["insights", ctx.t("cardInsights")],
+                    ["offerAssistant", ctx.t("offerAssistant")],
+                    ["analytics", ctx.t("savingsAnalytics")],
+                  ] as [NavTarget, string][]).map(([target, label]) => {
+                    const active = (target === "finder" && toolsView === "finder")
+                      || (target === "emi" && toolsView === "emi")
+                      || (target === "points" && toolsView === "points")
+                      || (target === "insights" && toolsView === "insights");
+                    return (
+                      <button key={target} type="button" role="tab" aria-selected={active}
+                        onClick={() => ctx.goView(target)}
+                        className={`${chipCls} min-h-11 shrink-0 border px-4 ${active ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
                 {toolsView === "insights" ? (
                   <Suspense fallback={<div className="skeleton h-64 rounded-2xl" aria-label="Loading Card Insights" />}>
                     <StitchSections
@@ -6496,7 +6605,17 @@ export function App() {
       )}
 
       {quickAdd && (
-        <Sheet title="Quick add" onClose={() => setQuickAdd(false)}>
+        <Sheet title={ctx.t("quickAdd")} onClose={() => setQuickAdd(false)}>
+          <button type="button" aria-label={ctx.t("aiAssistantOpen")}
+            className={`${cardCls} ai-entry-quickadd anim-stagger hover-lift mb-3 flex min-h-11 w-full items-center gap-4 p-5 text-left`}
+            onClick={() => { setQuickAdd(false); ctx.goView("offerAssistant"); }}>
+            <span className="ref-medallion shrink-0" style={{ width: 48, height: 48 }}><Sparkles size={24} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold text-[var(--text)]">{ctx.t("aiAddOffer")}</span>
+              <span className="mt-0.5 block text-sm text-[var(--dim)]">{ctx.t("aiAssistantSub")}</span>
+            </span>
+            <ArrowRight size={20} className="shrink-0 text-[var(--accent)]" aria-hidden />
+          </button>
           <div className="grid grid-cols-2 gap-3">
             {([
               ["card", "Card", <CreditCard key="i" size={24} />],
@@ -6546,6 +6665,7 @@ export function App() {
                 ctx.patchSettings({ language: settings.language === "hi" ? "en" : "hi" });
                 break;
               case "settings": goTab("profile"); break;
+              case "offer-assistant": ctx.goView("offerAssistant"); break;
             }
           }} />
       )}

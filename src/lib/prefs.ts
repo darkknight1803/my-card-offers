@@ -127,6 +127,7 @@ export interface PaletteAction {
 /** Every palette action maps to a real destination in App.tsx. */
 export const PALETTE_ACTIONS: PaletteAction[] = [
   { id: "add-card", labelKey: "paletteAddCard", keywords: "add card new credit debit" },
+  { id: "offer-assistant", labelKey: "paletteAssistant", keywords: "ai offer assistant import screenshot pdf url paste extract add offer my card ai chat" },
   { id: "finder", labelKey: "paletteFinder", keywords: "best card finder which card pay purchase" },
   { id: "search-offers", labelKey: "paletteOffers", keywords: "offers deals discounts verified catalogue" },
   { id: "gift-wallet", labelKey: "paletteGift", keywords: "gift cards wallet balance" },

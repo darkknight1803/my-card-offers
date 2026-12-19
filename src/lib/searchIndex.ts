@@ -6,7 +6,7 @@
 
 export type SearchKind =
   | "card" | "catalog-card" | "bank" | "merchant" | "offer"
-  | "saved-offer" | "gift" | "coupon" | "benefit" | "category";
+  | "saved-offer" | "gift" | "coupon" | "benefit" | "category" | "assistant" | "feature";
 
 export interface SearchEntry {
   id: string;
@@ -18,6 +18,8 @@ export interface SearchEntry {
   target: string;
   /** Record id when the result opens a specific record. */
   recordId?: string;
+  /** Hash route for feature/section entries (route-reachability QA). */
+  route?: string;
 }
 
 interface RecLike { id: string; kind: string; data: Record<string, any> }
@@ -36,6 +38,41 @@ export interface SearchIndexInput {
 }
 
 const clean = (v: any) => String(v ?? "").trim();
+
+
+/** Canonical section catalogue for global search + route-reachability QA.
+ *  `route` is the primary hash; aliases (dashboard, rewards, vouchers…)
+ *  resolve to the same screen and are covered in qa-check. */
+export const FEATURE_SEARCH_ENTRIES: Omit<SearchEntry, "kind">[] = [
+  { id: "feat-home", route: "home", target: "dashboard", title: "Home — Dashboard", sub: "Section · summary, wallet, best deals", keywords: "home dashboard overview summary" },
+  { id: "feat-cards", route: "cards", target: "cards", title: "My Cards", sub: "Section · your credit and debit cards", keywords: "cards wallet credit debit my cards add card" },
+  { id: "feat-offers", route: "offers", target: "allOffers", title: "Verified Offers", sub: "Section · all verified offers", keywords: "offers deals discounts verified catalogue all offers" },
+  { id: "feat-saved-offers", route: "saved-offers", target: "savedOffers", title: "Saved Offers — My Offers", sub: "Section · offers you saved", keywords: "saved offers my offers personal saved" },
+  { id: "feat-bank-offers", route: "offers", target: "bankOffers", title: "Bank Offers", sub: "Section · offers by bank", keywords: "bank offers issuer" },
+  { id: "feat-shopping-offers", route: "offers", target: "shoppingOffers", title: "Shopping Offers", sub: "Section · shopping category offers", keywords: "shopping offers category" },
+  { id: "feat-merchant-offers", route: "offers", target: "merchantOffers", title: "Merchant Offers", sub: "Section · offers by merchant", keywords: "merchant offers brand" },
+  { id: "feat-wallet", route: "wallet", target: "gift", title: "Gift Cards Wallet", sub: "Section · gift card balances", keywords: "gift cards wallet balance vouchers" },
+  { id: "feat-coupons", route: "coupons", target: "coupons", title: "Coupons & Vouchers", sub: "Section · coupon codes", keywords: "coupons vouchers codes promo" },
+  { id: "feat-wallet-history", route: "wallet-history", target: "walletHistory", title: "Wallet History — Used / Expired", sub: "Section · finished gift cards and coupons", keywords: "wallet history used expired" },
+  { id: "feat-tools", route: "tools", target: "finder", title: "Money Tools", sub: "Section · finder, EMI, points, insights", keywords: "tools money tools calculator" },
+  { id: "feat-finder", route: "finder", target: "finder", title: "Best Card Finder", sub: "Tool · which card to pay with", keywords: "best card finder which card pay smartest payment" },
+  { id: "feat-emi", route: "emi", target: "emi", title: "EMI Calculator", sub: "Tool · true cost of EMI", keywords: "emi calculator interest instalment installment loan" },
+  { id: "feat-points", route: "points", target: "points", title: "Reward Points", sub: "Tool · points value calculator", keywords: "reward points rewards calculator value" },
+  { id: "feat-insights", route: "insights", target: "insights", title: "Card Insights", sub: "Section · comparison, milestones, benefits", keywords: "insights card insights comparison milestones subscriptions lounge insurance spend controls" },
+  { id: "feat-compare", route: "compare", target: "insights", title: "Card Comparison", sub: "Insights · compare your cards", keywords: "compare comparison cards versus" },
+  { id: "feat-milestones", route: "milestones", target: "insights", title: "Savings Milestones", sub: "Insights · realised savings milestones", keywords: "milestones savings milestone tracker" },
+  { id: "feat-subscriptions", route: "subscriptions", target: "insights", title: "Subscriptions & Expiring Value", sub: "Insights · expiring gift cards and coupons", keywords: "subscriptions expiring value renewals" },
+  { id: "feat-lounge", route: "lounge", target: "insights", title: "Lounge Benefits", sub: "Insights · verified lounge offers", keywords: "lounge airport access benefits" },
+  { id: "feat-insurance", route: "insurance", target: "insights", title: "Insurance Benefits", sub: "Insights · verified insurance offers", keywords: "insurance protection benefits" },
+  { id: "feat-spend-controls", route: "spend-controls", target: "insights", title: "Spend Controls", sub: "Insights · local budget preferences", keywords: "spend controls limits budget caps" },
+  { id: "feat-analytics", route: "analytics", target: "analytics", title: "Savings Analytics", sub: "Section · savings journey and transactions", keywords: "analytics savings journey transactions history cashback statistics" },
+  { id: "feat-notifications", route: "profile", target: "notifications", title: "Notifications & Reminders", sub: "Expiry and bill reminders", keywords: "notifications reminders alerts expiry bills" },
+  { id: "feat-family", route: "profile", target: "family", title: "Family Profiles", sub: "Profile · family members and shared wallet", keywords: "family profiles members shared" },
+  { id: "feat-profile", route: "profile", target: "profile", title: "Profile & Settings", sub: "Section · account, privacy, language, theme", keywords: "profile settings account privacy language theme hindi" },
+  { id: "feat-help", route: "help", target: "help", title: "Help & Support", sub: "Section · how the app works", keywords: "help support faq guide" },
+  { id: "feat-admin", route: "admin", target: "admin", title: "Admin", sub: "Section · catalogue, moderation, research (admins only)", keywords: "admin moderation research catalogue management" },
+  { id: "feat-assistant-route", route: "offer-assistant", target: "offerAssistant", title: "My AI Offers — Personal & Community", sub: "Offer Assistant · personal offers and submissions", keywords: "my ai offers personal offers community submissions moderation import history" },
+];
 
 export function buildSearchIndex(input: SearchIndexInput): SearchEntry[] {
   const out: SearchEntry[] = [];
@@ -98,6 +135,21 @@ export function buildSearchIndex(input: SearchIndexInput): SearchEntry[] {
     });
   }
 
+
+  // Every app section/feature is searchable by name (discoverability audit):
+  // insights, milestones, gift cards, coupons, EMI, points, analytics,
+  // admin, help, wallet history etc. must never be hash-only orphans.
+  for (const f of FEATURE_SEARCH_ENTRIES) push({ ...f, kind: "feature" });
+
+  // My Card AI entry point — discoverable via "ai", "offer assistant",
+  // "import screenshot" etc. in global search (discoverability fix).
+  push({
+    id: "offer-assistant", kind: "assistant", target: "offerAssistant",
+    title: "My Card AI — Add offer with AI",
+    sub: "Offer Assistant · screenshot, URL, PDF or text",
+    keywords: "ai offer assistant import screenshot pdf url paste extract add offer my card ai chat personal community",
+  });
+
   const merchants = new Set<string>();
   for (const o of input.catalogue ?? []) {
     merchants.add(o.merchant);
@@ -146,7 +198,7 @@ export function buildSearchIndex(input: SearchIndexInput): SearchEntry[] {
 
 const KIND_BOOST: Record<SearchKind, number> = {
   card: 30, "saved-offer": 26, gift: 24, coupon: 24, offer: 20,
-  merchant: 16, bank: 14, benefit: 12, category: 10, "catalog-card": 6,
+  merchant: 16, bank: 14, benefit: 12, category: 10, "catalog-card": 6, assistant: 28, feature: 26,
 };
 
 /**
