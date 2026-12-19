@@ -154,7 +154,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
         `${ctx.t("totalBenefit")}: ${money(winner.netSavings, ctx.cur)} (${ctx.t("guaranteed")} ${money(winner.guaranteedSavings, ctx.cur)}`
           + `${winner.conditionalSavings > 0 ? ` · ${ctx.t("conditional")} ${money(winner.conditionalSavings, ctx.cur)}` : ""}`
           + `${winner.estimatedSavings > 0 ? ` · ${ctx.t("estimated")} ${money(winner.estimatedSavings, ctx.cur)}` : ""})`,
-        `${ctx.t("finalEffectiveCost")}: ${money(winner.finalPayable, ctx.cur)}`,
+        `${ctx.t("finalEffectiveCost")}: ${money(winner.effectiveCost, ctx.cur)}`,
         "Shared from My Card Offers — re-check the official offer page before paying.",
       ].join("\n")
     : "";
@@ -188,7 +188,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
       g.fillText(`${ctx.t("guaranteed")} ${money(winner.guaranteedSavings, ctx.cur)}`
         + (winner.conditionalSavings > 0 ? ` · ${ctx.t("conditional")} ${money(winner.conditionalSavings, ctx.cur)}` : "")
         + (winner.estimatedSavings > 0 ? ` · ${ctx.t("estimated")} ${money(winner.estimatedSavings, ctx.cur)}` : ""), 64, 445);
-      g.fillText(`${ctx.t("finalEffectiveCost")}: ${money(winner.finalPayable, ctx.cur)}`, 64, 510);
+      g.fillText(`${ctx.t("finalEffectiveCost")}: ${money(winner.effectiveCost, ctx.cur)}`, 64, 510);
       g.fillStyle = "#A8A49A"; g.font = "600 28px sans-serif";
       g.fillText("My Card Offers · No card details shared", 64, 565);
       const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/png"));
@@ -380,6 +380,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
           </div>
         )}
 
+        {!winner && options.some(o=>o.matchedHint) && (<div className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]" role="status">{options.filter(o=>o.matchedHint).slice(0,3).map(o=><p key={o.id}>{o.label}: {o.matchedHint!.count} verified offer(s) match this card — enter merchant/category (e.g. {o.matchedHint!.merchant}) to count one. Best potential {money(o.matchedHint!.potentialSaving, ctx.cur)}.</p>)}</div>)}
         {winner && comparison ? (
           <>
             <div className="winner-panel m-result mt-5 rounded-2xl border border-[var(--border-strong)]/55 bg-[var(--accent)]/[0.07] p-5"
@@ -405,10 +406,10 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
                     Save <CountUp value={winner.netSavings} format={(n) => money(n, ctx.cur)} />
                   </p>
                   <p className="mt-1 text-sm text-[var(--dim)]">
-                    {ctx.t("finalEffectiveCost")}: <strong className="text-[var(--text)]">{money(winner.finalPayable, ctx.cur)}</strong>
+                    {ctx.t("finalEffectiveCost")}: <strong className="text-[var(--text)]">{money(winner.effectiveCost, ctx.cur)}</strong>
                     {" "}on {money(amount, ctx.cur)}{merchant.trim() ? ` at ${merchant.trim()}` : ""}
                   </p>
-                  {benefitChips(winner)}
+                  <p className="mt-1 text-sm text-[var(--dim)]">Payable today: <strong className="text-[var(--text)]">{money(winner.payableToday, ctx.cur)}</strong> (later cashback/rewards reduce effective cost, not today's payable)</p>{benefitChips(winner)}
                   <ul className="mt-3 list-disc space-y-0.5 pl-5 text-sm text-[var(--dim)]">
                     {comparison.reasons.map((r, i) => <li key={i}>{r}</li>)}
                   </ul>
@@ -450,7 +451,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
                 </div>
                 <div className="flex justify-between">
                   <dt className="font-semibold text-[var(--text)]">{ctx.t("finalEffectiveCost")}</dt>
-                  <dd className="font-extrabold text-[var(--text)]">{money(winner.finalPayable, ctx.cur)}</dd>
+                  <dd className="font-extrabold text-[var(--text)]">{money(winner.effectiveCost, ctx.cur)}</dd>
                 </div>
               </dl>
             </div>
@@ -467,7 +468,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
             )}
 
             {eligible.length > 1 && (
-              <div className="mt-5 overflow-x-auto">
+              <div className="insights-table-wrap mt-5 overflow-x-auto">
                 <h3 className="mb-2 font-bold text-[var(--text)]">
                   Top {topEligible.length} compared
                   {eligible.length > topEligible.length
@@ -598,7 +599,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
               {nearMisses.map((o) => (
                 <li key={o.id}>
                   <strong className="text-[var(--text)]">{o.label}</strong> — spend {money(o.nearMiss!.shortfall, ctx.cur)} more
-                  to unlock {o.nearMiss!.offerLabel} (save about {money(o.nearMiss!.potentialSaving, ctx.cur)}).
+                  to unlock {o.nearMiss!.offerLabel} (save about {money(o.nearMiss!.potentialSaving, ctx.cur, ctx.hideBal)}).
                 </li>
               ))}
             </ul>
@@ -847,25 +848,25 @@ export function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
                         <span className="font-bold text-[var(--text)]">{c.data.bank} {c.data.name}</span>
                       </span>
                       <span className="text-lg font-extrabold tabular-nums text-[var(--good)]">
-                        <CountUp value={value} format={(n) => money(n, ctx.cur)} />
+                        <CountUp value={value} format={(n) => money(n, ctx.cur, ctx.hideBal)} />
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-[var(--dim)]">
                       {cardPoints(c.data).toLocaleString("en-IN")} points · ₹{rate}/point
                       {knownRate ? " (your card's rate)" : rate > 0 ? " (manual estimate — rate not saved on card)" : " (no rate known — value not shown)"}
                     </p>
-                    <div className="mt-2.5" role="img" aria-label={`${pct}% of your ${money(points.target, ctx.cur)} target`}>
+                    <div className="mt-2.5" role="img" aria-label={ctx.hideBal ? "Points progress towards your target, amounts hidden" : `${pct}% of your ${money(points.target, ctx.cur)} target`}>
                       <div className="h-2 overflow-hidden rounded-full bg-[var(--surface2)]">
                         <div className="m-progress h-full rounded-full" style={{ width: `${pct}%`, background: "var(--text)" }} />
                       </div>
-                      <p className="mt-1 text-xs text-[var(--dim)]">{pct}% of your {money(points.target, ctx.cur)} target</p>
+                      <p className="mt-1 text-xs text-[var(--dim)]">{ctx.hideBal ? "Amounts hidden" : `${pct}% of your ${money(points.target, ctx.cur)} target`}</p>
                     </div>
                   </div>
                 );
               })}
               </div>
               <p className="mt-1 text-sm text-[var(--dim)]">
-                Total at known per-card rates: <strong className="text-[var(--text)]">{money(ctx.cards.reduce((sum, c) => sum + (Number(c.data.rewardRate) > 0 ? pointsValue(cardPoints(c.data), Number(c.data.rewardRate)) : 0), 0), ctx.cur)}</strong>
+                Total at known per-card rates: <strong className="text-[var(--text)]">{money(ctx.cards.reduce((sum, c) => sum + (Number(c.data.rewardRate) > 0 ? pointsValue(cardPoints(c.data), Number(c.data.rewardRate)) : 0), 0), ctx.cur, ctx.hideBal)}</strong>
                 {" "}(cards without a saved rate are excluded — manual estimates above are not added in).
               </p>
             </div>

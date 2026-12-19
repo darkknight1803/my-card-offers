@@ -209,6 +209,8 @@ export interface BrandOfferCardProps {
   verified?: boolean;
   brands?: BrandEntry[];
   children?: ReactNode;
+  /** Action row rendered in the ticket stub (copy/save/official…). */
+  actions?: ReactNode;
   className?: string;
 }
 
@@ -259,6 +261,7 @@ export function BrandOfferCard(p: BrandOfferCardProps) {
           <span className="ticket-code-label">Promo code</span>
           <span className="ticket-code-value">{p.code || "No code needed"}</span>
         </span>
+        {p.actions && <div className="ticket-actions">{p.actions}</div>}
       </div>
     </article>
   );

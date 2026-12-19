@@ -10,7 +10,7 @@ import { pointsValue } from "../lib/logic";
 import { toggleFavourite } from "../lib/prefs";
 import { ArrowLeftRight, ArrowRight, BadgeCheck, CreditCard, Download, GripVertical, ImagePlus, Layers, Pencil, Plus, Search, Share2, Star, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { cardPoints, money, canonicalBankName, canonicalNetworkName, issuerFilterOptions, networkFilterOptions, matchedOffersForCard, StarterCardsButton, orderedCards, photoAccountKey, CardTile, OfferCard, CatalogueCard, type AppCtx, type D, type Rec } from "../App";
+import { cardPoints, money, canonicalBankName, canonicalNetworkName, issuerFilterOptions, networkFilterOptions, matchedOffersForCard, cardIsExpired, StarterCardsButton, orderedCards, photoAccountKey, CardTile, OfferCard, CatalogueCard, type AppCtx, type D, type Rec } from "../App";
 
 export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailId?: string | null; onDetailConsumed?: () => void }) {
   const [detail, setDetail] = useState<Rec | null>(null);
@@ -79,9 +79,11 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
       Compare
     </label>
   );
-  const stackedCards = frontId
-    ? [...cards.filter((c) => c.id !== frontId), ...cards.filter((c) => c.id === frontId)]
+  const frontCard = cards.find((c) => c.id === frontId) ?? cards[cards.length - 1];
+  const stackedCards = frontCard
+    ? [...cards.filter((c) => c.id !== frontCard.id), frontCard]
     : cards;
+  const bringToFront = (id: string) => { setFrontId(id); setSelectedId(id); };
 
   return (
     <div className="space-y-5">
@@ -162,7 +164,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                 <div className="flex items-center justify-between gap-2">
                   {compareBox(c)}
                   <span className="mt-2 flex items-center gap-2 text-sm text-[var(--dim)]">
-                    {c.data.inactive ? ctx.t("inactive") : ctx.t("active")}
+                    {cardIsExpired(c) ? ctx.t("expiredCard") : c.data.inactive ? ctx.t("inactive") : ctx.t("active")}
                     <Toggle label={`${c.data.inactive ? "Activate" : "Deactivate"} ${c.data.bank} ${c.data.name}`}
                       checked={!c.data.inactive}
                       onChange={(v) => { ctx.save("card", c.id, { ...c.data, inactive: !v }); ctx.toast(v ? "Card activated" : "Card deactivated — excluded from finder & matching"); }} />
@@ -178,34 +180,55 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
             ))}
           </div>
         ) : (
-          <div className="mx-auto max-w-md" aria-label={ctx.t("stackedView")}>
-            {stackedCards.map((c, i) => {
-              const isFront = i === stackedCards.length - 1;
-              return (
-                <div key={c.id} className="relative transition-all duration-500"
-                  style={{ marginTop: i === 0 ? 0 : -118, zIndex: i }}>
-                  {isFront ? (
-                    <CardTile rec={c} ctx={ctx} size="lg" flippable
-                      onClick={() => setDetail(c)} onOffers={() => setDetail(c)} />
-                  ) : (
-                    <button type="button" className="block w-full text-left"
-                      aria-label={`Bring ${c.data.bank} ${c.data.name} to front`}
-                      onClick={() => setFrontId(c.id)}>
-                      <CardVisual design={designForUserCard(c.data)} bank={c.data.bank} name={c.data.name}
-                        network={c.data.network} type={c.data.type} last4={c.data.last4} expiry={c.data.expiry}
-                        nickname={c.data.nickname} hideDetails={!!ctx.settings.hideCardDetails}
-                        size="lg" tilt={false} style={{ width: "100%" }} />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-            <div className="mt-3 flex items-center justify-between">
-              {stackedCards.length > 0 && compareBox(stackedCards[stackedCards.length - 1]!)}
+          <div className="stacked-wallet mx-auto w-full max-w-md" aria-label={ctx.t("stackedView")}>
+            {/* Peek stack: each card behind shows a fixed 44px strip
+                (bank/name row) whatever the card width; the front card is
+                fully visible and flippable. Height is reserved up front so
+                the selected-card panel below never jumps or overlaps. */}
+            {/* Grid stack: stage height = front card + peek offsets, so it
+                is exact at every width with no calc() division. */}
+            <div className="stacked-wallet-stage">
+              {stackedCards.map((c, i) => {
+                const isFront = i === stackedCards.length - 1;
+                return (
+                  <div key={c.id} className={`stacked-wallet-card ${isFront ? "is-front" : ""}`}
+                    style={{ marginTop: i * 44, zIndex: i + 1 }}>
+                    {isFront ? (
+                      <CardTile rec={c} ctx={ctx} size="lg" flippable
+                        onClick={() => setDetail(c)} onOffers={() => setDetail(c)} />
+                    ) : (
+                      <button type="button" className="stacked-wallet-peek block w-full text-left"
+                        aria-label={`Bring ${c.data.bank} ${c.data.name} to front`}
+                        onClick={() => bringToFront(c.id)}>
+                        <CardVisual design={designForUserCard(c.data)} bank={c.data.bank} name={c.data.name}
+                          network={c.data.network} type={c.data.type} last4={c.data.last4} expiry={c.data.expiry}
+                          nickname={c.data.nickname} hideDetails={!!ctx.settings.hideCardDetails}
+                          size="lg" tilt={false} style={{ width: "100%" }} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              {frontCard && compareBox(frontCard)}
               <span className="mt-2 inline-flex items-center gap-1.5 text-xs text-[var(--dim)]">
                 <Layers size={14} /> Tap a card behind to bring it to front
               </span>
             </div>
+            {stackedCards.length > 1 && (
+              <div className="mt-1 flex flex-wrap justify-center gap-1.5" role="tablist" aria-label={ctx.t("stackedView")}>
+                {cards.map((c) => (
+                  <button key={c.id} type="button" role="tab"
+                    aria-selected={frontCard?.id === c.id}
+                    aria-label={`${c.data.bank} ${c.data.name}`}
+                    className="carousel-dot flex h-11 min-w-11 items-center justify-center rounded-full"
+                    onClick={() => bringToFront(c.id)}>
+                    <span aria-hidden className={`carousel-dot-mark block h-2 rounded-full ${frontCard?.id === c.id ? "w-7 bg-[var(--text)]" : "w-2 bg-[var(--dim)]"}`} />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
       {cards.length > 0 && (() => {
@@ -263,7 +286,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                     ? <li>{d.baseRewardPercent}% everyday rewards (entered by you)</li>
                     : <li>No everyday reward rate entered</li>}
                   <li>{cardPoints(d).toLocaleString("en-IN")} reward points
-                    {Number(d.rewardRate) > 0 ? ` ≈ ${money(pointsValue(cardPoints(d), Number(d.rewardRate)), ctx.cur)}` : ""}</li>
+                    {Number(d.rewardRate) > 0 ? ` ≈ ${money(pointsValue(cardPoints(d), Number(d.rewardRate)), ctx.cur, ctx.hideBal)}` : ""}</li>
                   <li>Annual fee: {Number(d.annualFee) > 0 ? money(d.annualFee, ctx.cur) : ctx.t("notVerified")}</li>
                   {Number(d.creditLimit) > 0 && (
                     <li>Credit limit: {money(d.creditUsed ?? 0, ctx.cur, ctx.hideBal)} / {money(d.creditLimit, ctx.cur, ctx.hideBal)} used</li>
@@ -328,7 +351,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
               return c ? <CardTile key={id} rec={c} ctx={ctx} size="md" /> : null;
             })}
           </div>
-          <div className="overflow-x-auto">
+          <div className="insights-table-wrap overflow-x-auto">
             <table className="table-pro w-full">
               <thead><tr><th className="p-2 text-left text-[var(--dim)]"> </th>
                 {compare.map((id) => { const c = ctx.cards.find((x) => x.id === id); return <th key={id} className="p-2 text-left text-[var(--text)]">{c?.data.nickname ? `${c.data.nickname} · ` : ""}{c?.data.bank} {c?.data.name}</th>; })}
@@ -339,10 +362,10 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                   ["Annual fee", (d: D) => Number(d.annualFee) > 0 ? money(d.annualFee, ctx.cur) : "Not verified"],
                   ["Everyday rewards", (d: D) => d.baseRewardPercent ? `${d.baseRewardPercent}%` : "—"],
                   ["Reward points", (d: D) => cardPoints(d).toLocaleString("en-IN")],
-                  ["Credit limit", (d: D) => d.creditLimit ? money(d.creditLimit, ctx.cur) : "—"],
+                  ["Credit limit", (d: D) => d.creditLimit ? money(d.creditLimit, ctx.cur, ctx.hideBal) : "—"],
                   ["Verified offers matching", (d: D) => String(matchedOffersForCard(ctx.allCatalogue, d).length)],
                   ["Saved offers linked", (_d: D, id: string) => String(ctx.offers.filter((o) => (o.data.cardIds ?? []).includes(id) && o.data.status === "active").length)],
-                  ["Saved so far", (_d: D, id: string) => money(ctx.savings.filter((s) => s.data.cardId === id).reduce((a, s) => a + Number(s.data.amount ?? 0), 0), ctx.cur)],
+                  ["Saved so far", (_d: D, id: string) => money(ctx.savings.filter((s) => s.data.cardId === id).reduce((a, s) => a + Number(s.data.amount ?? 0), 0), ctx.cur, ctx.hideBal)],
                 ] as [string, (d: D, id: string) => string][]).map(([label, fn]) => (
                   <tr key={label} className="border-t border-[var(--border)]">
                     <td className="p-2 font-semibold text-[var(--dim)]">{label}</td>
@@ -443,7 +466,7 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 text-sm">
-        <div className={`${cardCls} p-4`}><p className="text-[var(--dim)]">Reward points</p><p className="text-xl font-extrabold text-[var(--text)]">{cardPoints(d).toLocaleString("en-IN")}</p>{Number(d.rewardRate) > 0 && <p className="text-sm text-[var(--dim)]">≈ {money(pointsValue(cardPoints(d), Number(d.rewardRate)), ctx.cur)} at your ₹{d.rewardRate}/point</p>}</div>
+        <div className={`${cardCls} p-4`}><p className="text-[var(--dim)]">Reward points</p><p className="text-xl font-extrabold text-[var(--text)]">{cardPoints(d).toLocaleString("en-IN")}</p>{Number(d.rewardRate) > 0 && <p className="text-sm text-[var(--dim)]">≈ {money(pointsValue(cardPoints(d), Number(d.rewardRate)), ctx.cur, ctx.hideBal)} at your ₹{d.rewardRate}/point</p>}</div>
         <div className={`${cardCls} p-4`}><p className="text-[var(--dim)]">Annual fee</p><p className="text-xl font-extrabold text-[var(--text)]">{Number(d.annualFee) > 0 ? money(d.annualFee, ctx.cur) : ctx.t("notVerified")}</p>{!(Number(d.annualFee) > 0) && <p className="text-sm text-[var(--dim)]">Not stated — add it when editing if your bank charges one.</p>}</div>
         {d.type === "Credit" && (
           <>
@@ -463,7 +486,7 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
           <p className="text-sm text-[var(--dim)]">
             {d.feeWaiverSpent >= d.feeWaiverTarget
               ? "Target reached — the annual fee should be waived."
-              : `Spend ${money(d.feeWaiverTarget - d.feeWaiverSpent, ctx.cur)} more to waive the ${money(d.annualFee, ctx.cur)} fee.`}
+              : `Spend ${money(d.feeWaiverTarget - d.feeWaiverSpent, ctx.cur, ctx.hideBal)} more to waive the ${money(d.annualFee, ctx.cur)} fee.`}
           </p>
           <div className="mt-2"><Progress value={d.feeWaiverSpent} max={d.feeWaiverTarget} color="var(--good)" /></div>
         </div>
@@ -496,7 +519,7 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
           <span className={`${chipCls} ml-2 bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}><BadgeCheck size={14} /> {ctx.t("verified")}</span>
         </p>
         <span className="flex items-center gap-2 text-sm text-[var(--dim)]">
-          {d.inactive ? ctx.t("inactive") : ctx.t("active")}
+          {cardIsExpired(rec) ? ctx.t("expiredCard") : d.inactive ? ctx.t("inactive") : ctx.t("active")}
           <Toggle label={`${d.inactive ? "Activate" : "Deactivate"} this card`} checked={!d.inactive}
             onChange={(v) => { ctx.save("card", rec.id, { ...d, inactive: !v }); ctx.toast(v ? "Card activated" : "Card deactivated — excluded from finder & matching"); }} />
         </span>

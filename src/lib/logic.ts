@@ -86,6 +86,85 @@ export function offerBenefit(offer: BenefitInput, amount: number): BenefitResult
   return { value: Math.round(value), eligible: value > 0, shortfall: 0, estimated };
 }
 
+/* ------------------------------------------------- expiring-soon (single source) */
+/**
+ * THE expiring-soon rule, shared by Home (strip/list/widget), Offers
+ * ("Expiring in 7 days only") and notifications (buildReminders below).
+ * Surfaces may choose different windows (7d strip, 30d widget, the user's
+ * reminder window) and must label the window they use, but the item
+ * predicate never differs: a saved offer counts only when active, already
+ * started and expiring within the window; a wallet item only when
+ * active/partial with balance left and expiring within the window.
+ * Used/expired/future-start/zero-balance items never count anywhere.
+ * Exact duplicate records (same kind/merchant-or-brand/title-or-code/
+ * expiry) count once, so a duplicated save cannot inflate Home while
+ * Offers/notifications show one.
+ */
+export interface ExpiryRecLike { id: string; kind: string; data: Record<string, any> }
+export type ExpiringSoonKind = "offer" | "gift" | "coupon" | "voucher";
+export interface ExpiringSoonItem<T extends ExpiryRecLike = ExpiryRecLike> {
+  rec: T; kind: ExpiringSoonKind; expiry: string;
+}
+const expiryOf = (d: Record<string, any>): string =>
+  String(d.expiry ?? d.validTill ?? d.endDate ?? "");
+const startOf = (d: Record<string, any>): string =>
+  String(d.startDate ?? d.validFrom ?? "");
+export function isExpiringSoonRecord(
+  rec: ExpiryRecLike, withinDays = 7, today = localTodayISO(),
+): boolean {
+  const d = rec?.data ?? {};
+  const expiry = expiryOf(d);
+  if (!expiry) return false;
+  const left = daysLeft(expiry, today);
+  if (!(left >= 0 && left <= withinDays)) return false;
+  const start = startOf(d);
+  if (start && daysLeft(start, today) > 0) return false; // not started yet
+  if (rec.kind === "offer") return d.status === "active";
+  if (rec.kind === "wallet") {
+    return (d.status === "active" || d.status === "partial")
+      && Number(d.balance ?? 0) > 0;
+  }
+  return false;
+}
+const expiringDedupeKey = (rec: ExpiryRecLike): string => {
+  const d = rec.data ?? {};
+  const norm = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  return [
+    rec.kind, norm(d.merchant ?? d.brand), norm(d.title ?? d.code ?? d.kind2),
+    expiryOf(d), norm(d.catalogueId),
+  ].join("|");
+};
+export function expiringSoonItems<T extends ExpiryRecLike>(
+  offers: T[], wallet: T[], withinDays = 7, today = localTodayISO(),
+): ExpiringSoonItem<T>[] {
+  const seen = new Set<string>();
+  const pick = (recs: T[], kindOf: (r: T) => ExpiringSoonKind) =>
+    (recs ?? []).filter((r) => r && isExpiringSoonRecord(r, withinDays, today))
+      .filter((r) => {
+        const key = expiringDedupeKey(r);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .map((rec): ExpiringSoonItem<T> => ({ rec, kind: kindOf(rec), expiry: expiryOf(rec.data) }));
+  return [
+    ...pick(offers, () => "offer"),
+    ...pick(wallet, (r) => r.data.kind2 === "gift" ? "gift"
+      : r.data.kind2 === "voucher" ? "voucher" : "coupon"),
+  ].sort((a, b) => daysLeft(a.expiry, today) - daysLeft(b.expiry, today));
+}
+export function expiringSoonSummary<T extends ExpiryRecLike>(
+  offers: T[], wallet: T[], withinDays = 7, today = localTodayISO(),
+) {
+  const items = expiringSoonItems(offers, wallet, withinDays, today);
+  const count = (kind: ExpiringSoonKind) => items.filter((i) => i.kind === kind).length;
+  return {
+    items, total: items.length,
+    offers: count("offer"), giftCards: count("gift"),
+    coupons: count("coupon"), vouchers: count("voucher"),
+  };
+}
+
 export interface ReminderItem {
   id: string;
   title: string;
@@ -105,7 +184,7 @@ interface RecLike { id: string; kind: string; data: Record<string, any> }
  */
 export function buildReminders(
   records: RecLike[],
-  opts: { daysBefore: number; types: Record<string, boolean>; today?: string },
+  opts: { daysBefore: number; types: Record<string, boolean>; today?: string; hideBalances?: boolean },
 ): ReminderItem[] {
   const today = opts.today ?? localTodayISO();
   const out: ReminderItem[] = [];
@@ -124,10 +203,13 @@ export function buildReminders(
     if (d.snoozedUntil && daysLeft(d.snoozedUntil, today) > 0) continue;
 
     if (r.kind === "offer" && opts.types.offerExpiry !== false) {
-      if (d.status === "active" && within(d.expiry)) {
+      // Same predicate as Home/Offers expiring counts (single source):
+      // active + started + within the user's reminder window.
+      if (isExpiringSoonRecord(r, opts.daysBefore, today)) {
+        const expiry = expiryOf(d);
         out.push({
-          id: `rem-offer-${r.id}`, kind: "offer-expiry", tab: "offers", date: d.expiry,
-          title: `${d.merchant} offer expires ${when(d.expiry)}`,
+          id: `rem-offer-${r.id}`, kind: "offer-expiry", tab: "offers", date: expiry,
+          title: `${d.merchant} offer expires ${when(expiry)}`,
           body: d.title ?? "Use it before it expires.",
         });
       }
@@ -135,11 +217,12 @@ export function buildReminders(
       const isGift = d.kind2 === "gift";
       const isVoucher = d.kind2 === "voucher";
       const typeOn = isGift ? opts.types.giftExpiry !== false : opts.types.couponExpiry !== false;
-      if (typeOn && (d.status === "active" || d.status === "partial") && Number(d.balance ?? 0) > 0 && within(d.expiry)) {
+      if (typeOn && isExpiringSoonRecord(r, opts.daysBefore, today)) {
+        const expiry = expiryOf(d);
         out.push({
-          id: `rem-wallet-${r.id}`, kind: isGift ? "gift-expiry" : "coupon-expiry", tab: "wallet", date: d.expiry,
-          title: `${d.brand} ${isGift ? "gift card" : isVoucher ? "voucher" : "coupon"} expires ${when(d.expiry)}`,
-          body: `₹${Number(d.balance).toLocaleString("en-IN")} still unused.`,
+          id: `rem-wallet-${r.id}`, kind: isGift ? "gift-expiry" : "coupon-expiry", tab: "wallet", date: expiry,
+          title: `${d.brand} ${isGift ? "gift card" : isVoucher ? "voucher" : "coupon"} expires ${when(expiry)}`,
+          body: opts.hideBalances ? "Balance still unused (amount hidden)." : `₹${Number(d.balance).toLocaleString("en-IN")} still unused.`,
         });
       }
     } else if (r.kind === "card" && !d.archived) {
@@ -186,10 +269,15 @@ export function buildReminders(
       }
     }
   }
-  // Dedupe: duplicate records must not produce duplicate reminders.
+  // Dedupe: duplicate records (different ids, same event) must not
+  // produce duplicate notifications — Home counts them once too.
   const seen = new Set<string>();
-  return out.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)))
-    .sort((a, b) => a.date.localeCompare(b.date));
+  return out.filter((r) => {
+    const key = `${r.kind}|${r.date}|${r.title.trim().toLowerCase()}|${r.body.trim().toLowerCase()}`;
+    if (seen.has(r.id) || seen.has(key)) return false;
+    seen.add(r.id); seen.add(key);
+    return true;
+  }).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** PBKDF2-HMAC-SHA256 (210k iterations) for local PIN/password hashes.

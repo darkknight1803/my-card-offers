@@ -60,8 +60,8 @@
 
 import {
   canonicalCategoryName, catalogueMatchesCard, categoryNamesMatch,
-  isCatalogueLive, localTodayISO, merchantNamesMatch, offerMinSpendExclusive,
-  offerTimingAllows, type CatalogueOffer,
+  isCatalogueLive, localTodayISO, merchantNamesMatch, offerCardTypes,
+  offerMinSpendExclusive, offerTimingAllows, type CatalogueOffer,
 } from "../data/catalogue";
 import { daysLeft, emiCost, offerBenefit } from "./logic";
 
@@ -98,8 +98,19 @@ export interface FinderOption {
   fees: number;
   /** GST on the fee, ₹ (rounded). */
   gstOnFees: number;
-  /** Effective cost today: gross - instant - coupon - gift + fees + GST. */
+  /** Payable today: gross - instant - coupon - gift + fees + GST.
+   *  Cashback/reward arrive later and do NOT reduce this figure. */
   finalPayable: number;
+  /** Alias of finalPayable, named for UI copy ("payable today"). */
+  payableToday: number;
+  /**
+   * Final effective cost after ALL counted benefit (instant + coupon +
+   * later cashback + estimated reward + gift purchase discount, net of
+   * fees): gross - netSavings, clamped at 0. This — not finalPayable —
+   * is the figure that reconciles with netSavings when a reward or
+   * cashback is counted.
+   */
+  effectiveCost: number;
   /** Total benefit vs paying gross in cash (see identity above). */
   netSavings: number;
   guaranteedSavings: number;
@@ -113,6 +124,18 @@ export interface FinderOption {
   eligible: boolean;
   reasons: string[];
   nearMiss?: { shortfall: number; potentialSaving: number; offerLabel: string };
+  /**
+   * Matched-but-not-counted hint for an unspecified purchase (no
+   * merchant/category entered): how many live offers match this card
+   * and the best one at this amount. Never counted as a saving — the
+   * user must name that merchant/category for it to apply. This is why
+   * the Finder default can say "no eligible saving yet" while Home
+   * shows matched offers, without contradicting either surface.
+   */
+  matchedHint?: {
+    count: number; merchant: string; category: string;
+    potentialSaving: number; shortfall: number; offerLabel: string;
+  };
   offerId?: string;
   /** Source of the counted offer for badges (catalogue/personal/community). */
   sourceKind?: "catalogue" | "personal" | "community";
@@ -195,8 +218,10 @@ function isGenericMerchant(merchant: string, category: string): boolean {
  *    the category matches — a generic/category purchase cannot claim a
  *    Samsung/Amazon-specific benefit. Only generic-merchant offers pass.
  *  - Merchant given: merchant-specific offers require a merchant match;
- *    generic category offers are allowed when the category matches (or no
- *    category was given).
+ *    generic category offers are allowed only when the purchase category
+ *    is stated and matches (a Fuel/Grocery generic offer never applies
+ *    to a named-merchant purchase of unstated category), or the offer's
+ *    own category is explicitly all/any.
  *  - Category given + offer category set + mismatch + no merchant match
  *    => excluded (a merchant match overrides a category mismatch, e.g.
  *    "Zomato / District" filed under Food for a Dining purchase).
@@ -213,15 +238,20 @@ function offerPassesFilters(offer: CatalogueOffer, input: FinderInput): boolean 
   }
   const merchantHit = input.merchant ? merchantMatch(offer.merchant, input.merchant) : false;
   const generic = isGenericMerchant(offer.merchant, offer.category);
-  // A generic-merchant offer with no stated / all-category applies to a
-  // category purchase; a stated category must alias-match.
+  // Generic-merchant scope: a category-specific generic offer (Fuel
+  // stations, Grocery merchants, Utility bills…) applies only to a
+  // purchase whose category is stated and alias-matches. With no
+  // category stated it is unrelated-merchant leakage to count it for a
+  // named merchant (Amazon ≠ fuel) or an unspecified purchase. An
+  // explicitly all/any-category generic offer applies anywhere.
+  const offerCategory = canonicalCategoryName(offer.category ?? "");
+  const genericScopeOk = !offer.category || offerCategory === "all"
+    || (!!input.category && categoryMatch(offer.category, input.category));
   const categoryHit = !input.category || !offer.category
     || categoryMatch(offer.category, input.category);
   if (!input.merchant && !generic) return false;
-  if (input.merchant && !merchantHit) {
-    if (!generic) return false;
-    if (!categoryHit) return false;
-  }
+  if (generic && !merchantHit && !genericScopeOk) return false;
+  if (input.merchant && !merchantHit && !generic) return false;
   if (input.category && offer.category && !categoryHit && !merchantHit) return false;
   return true;
 }
@@ -266,22 +296,69 @@ function offerReason(offer: CatalogueOffer, value: number): string {
  * (first-positive wins, not `??` — 0 ?? x is 0).
  * Capped at the amount charged to the card, so rewards alone can never
  * claim more than the purchase costs.
+ * Category/merchant scope: an explicitly scoped rate
+ * (categoryRewardPercents map, rewardCategories, rewardCategory,
+ * rewardMerchants, excludedRewardCategories…) counts only inside its
+ * scope — a Dining rate is never claimed for Fuel, and a scoped rate
+ * with no stated purchase category/merchant counts 0, not the headline
+ * rate. An unscoped everyday rate applies to every category and its
+ * reason says so, so category tiles never imply a category-specific
+ * reward that is really the everyday rate.
  */
-function rewardValueFor(cardData: Record<string, any>, charged: number): { value: number; reason?: string } {
+function rewardValueFor(cardData: Record<string, any>, charged: number, input: FinderInput = { amount: charged }): { value: number; reason?: string } {
   if (charged <= 0) return { value: 0 };
   const firstPositive = (...vals: any[]) => {
     for (const v of vals) { const n = num(v); if (n > 0) return n; }
     return 0;
   };
-  const pct = firstPositive(
+  // --- scope -------------------------------------------------------------
+  const asList = (v: any): string[] => Array.isArray(v) ? v.map(String).filter(Boolean)
+    : typeof v === "string" && v.trim() ? v.split(/[,/]/).map((x) => x.trim()).filter(Boolean) : [];
+  const scopedCategories = [
+    ...asList(cardData.rewardCategories), ...asList(cardData.rewardCategory),
+    ...asList(cardData.rewardScopeCategories),
+  ];
+  const scopedMerchants = [...asList(cardData.rewardMerchants), ...asList(cardData.rewardMerchant)];
+  const excludedCategories = [
+    ...asList(cardData.excludedRewardCategories), ...asList(cardData.rewardExcludedCategories),
+  ];
+  if (input.category && excludedCategories.some((c) => categoryMatch(c, input.category!))) {
+    return { value: 0, reason: `Entered reward rate excludes ${input.category} — counted as ₹0 for this category` };
+  }
+  const categoryScoped = scopedCategories.length > 0;
+  const merchantScoped = scopedMerchants.length > 0;
+  const inCategoryScope = !categoryScoped
+    || (!!input.category && scopedCategories.some((c) => categoryMatch(c, input.category!)));
+  const inMerchantScope = !merchantScoped
+    || (!!input.merchant && scopedMerchants.some((m) => merchantMatch(m, input.merchant!)));
+  if (!inCategoryScope || !inMerchantScope) {
+    return {
+      value: 0,
+      reason: `Entered reward rate is scoped to ${[...scopedCategories, ...scopedMerchants].join(", ")} — counted as ₹0 outside that scope`,
+    };
+  }
+  // Category-specific rate map wins over the everyday rate in its
+  // category; outside the map only the everyday rate (if any) applies.
+  const rateMap = (cardData.categoryRewardPercents ?? cardData.rewardPercentsByCategory) as
+    Record<string, any> | undefined;
+  let categoryPct = 0;
+  if (rateMap && typeof rateMap === "object" && input.category) {
+    for (const [cat, v] of Object.entries(rateMap)) {
+      if (categoryMatch(cat, input.category)) { categoryPct = num(v); break; }
+    }
+  }
+  const pct = categoryPct > 0 ? categoryPct : firstPositive(
     cardData.baseRewardPercent, cardData.rewardPercent, cardData.rewardRatePercent,
     cardData.everydayRewardPercent, cardData.everydayCashbackPercent, cardData.cashbackPercent,
   );
   if (pct > 0) {
     const clamped = Math.min(pct, 50);
+    const scopeLabel = categoryPct > 0
+      ? `${input.category} category rewards`
+      : categoryScoped || merchantScoped ? "scoped rewards" : "everyday rewards (all categories)";
     return {
       value: Math.min(charged, Math.round((charged * clamped) / 100)),
-      reason: `${clamped}% everyday rewards on ${inr(charged)} (your entered rate, estimated)`,
+      reason: `${clamped}% ${scopeLabel} on ${inr(charged)} (your entered rate, estimated)`,
     };
   }
   const perRupee = firstPositive(cardData.pointsPerRupee, num(cardData.pointsPer100) / 100);
@@ -346,13 +423,14 @@ function walletMatches(d: Record<string, any>, input: FinderInput): boolean {
   const generic = isGenericMerchant(String(d.brand ?? d.merchant ?? ""), String(d.category ?? ""));
   const categoryHit = !input.category || !d.category
     || categoryMatch(String(d.category ?? ""), input.category);
+  // Same generic scope as catalogue offers: a category-specific generic
+  // voucher needs a stated, matching purchase category.
+  const itemCategory = canonicalCategoryName(String(d.category ?? ""));
+  const genericScopeOk = !d.category || itemCategory === "all"
+    || (!!input.category && categoryMatch(String(d.category ?? ""), input.category));
   if (!input.merchant && !generic) return false;
-  if (input.merchant && !brandHit) {
-    // A coupon/gift card is merchant-specific money: a category match alone
-    // only counts when no merchant was named for it (generic voucher).
-    if (!generic) return false;
-    if (!categoryHit) return false;
-  }
+  if (generic && !brandHit && !genericScopeOk) return false;
+  if (input.merchant && !brandHit && !generic) return false;
   if (input.category && d.category && !categoryHit && !brandHit) return false;
   return true;
 }
@@ -399,7 +477,8 @@ const blank = (id: string, kind: FinderOption["kind"], label: string, gross: num
   id, kind, label, gross,
   instantDiscount: 0, couponDiscount: 0, cashback: 0, rewardValue: 0,
   giftCardValue: 0, giftCardDiscountRealised: 0, fees: 0, gstOnFees: 0,
-  finalPayable: gross, netSavings: 0, guaranteedSavings: 0, guaranteedNetSavings: 0,
+  finalPayable: gross, payableToday: gross, effectiveCost: gross,
+  netSavings: 0, guaranteedSavings: 0, guaranteedNetSavings: 0,
   conditionalSavings: 0, estimatedSavings: 0,
   eligible: true, reasons: [],
 });
@@ -419,9 +498,25 @@ export function rankPaymentOptions(
   const gstOnFees = Math.round((fees * gstPct) / 100);
   const methods = input.methods && input.methods.length > 0 ? new Set(input.methods) : null;
   const methodOn = (k: PaymentMethodKind) => !methods || methods.has(k);
-  const liveOffers = (catalogueOffers ?? []).filter(
-    (o) => isCatalogueLive(o, today) && offerPassesFilters(o, input),
-  );
+  // Duplicate catalogue rows (same id, or same merchant/issuer/title/
+  // expiry/benefit from bundled+remote+admin copies) count once.
+  const dedupeOffers = (list: CatalogueOffer[]): CatalogueOffer[] => {
+    const seen = new Set<string>();
+    return list.filter((o) => {
+      const key = o.id || [o.merchant, o.issuer, o.title, o.validTill ?? "",
+        o.discountType, o.discountValue, o.minSpend ?? "", o.maxBenefit ?? ""].join("|").toLowerCase();
+      const exact = [o.merchant, o.issuer, o.title, o.validTill ?? "",
+        o.discountType, o.discountValue, o.minSpend ?? "", o.maxBenefit ?? "",
+        o.eligibleCards, o.channel ?? "", o.code].join("|").toLowerCase();
+      if (seen.has(key) || seen.has(exact)) return false;
+      seen.add(key); seen.add(exact);
+      return true;
+    });
+  };
+  const liveCatalogue = dedupeOffers((catalogueOffers ?? []).filter(
+    (o) => o && isCatalogueLive(o, today),
+  ));
+  const liveOffers = liveCatalogue.filter((o) => offerPassesFilters(o, input));
   const wallet = (walletItems ?? []).filter((r) => r && !r.deletedAt && r.data);
 
   // ---- wallet coupons: find the single best matching one -----------------
@@ -495,12 +590,19 @@ export function rankPaymentOptions(
     let best: { offer: CatalogueOffer; value: number; estimated: boolean; guaranteed: number } | null = null;
     let nearMiss: FinderOption["nearMiss"];
     let nearMissGuaranteed = -1;
+    // Eligibility the source itself leaves uncertain ("eligible BINs",
+    // "select cards", "tier/type not stated", "variants not stated") is
+    // conditional, never guaranteed — matching is plausible, not proven.
+    const eligibilityUncertain = (offer: CatalogueOffer): boolean =>
+      /not stated|eligible bins|select(?:ed)? [^.;]{0,40}cards|specific tiers|variants not stated|eligible [a-z ]*cards?$/i
+        .test(String(offer.eligibleCards ?? "").trim());
     const guaranteedValueFor = (offer: CatalogueOffer, value: number, estimated: boolean): number => {
       const unverified = offer.verified === false
         || (offer.status !== undefined && offer.status !== "verified");
       const flatNoMin = offer.discountType === "flat" && offer.minSpend == null;
       const channelUnknown = !!input.channel && input.channel !== "any" && !offer.channel;
       if (unverified || offer.emiOnly || flatNoMin || channelUnknown || estimated || offer.upTo
+        || eligibilityUncertain(offer)
         || offer.discountType === "cashbackPercent" || offer.discountType === "cashbackFlat"
         || offer.discountType === "waiverPercent") return 0;
       return Math.min(value, gross);
@@ -513,8 +615,15 @@ export function rankPaymentOptions(
       if (!matches) continue;
       // Day/date-window restriction (Sunday-only etc.): not counted today.
       if (!offerTimingAllows(offer, today)) continue;
-      // Incompatible: EMI-only offers cannot run on UPI or a debit card.
-      if (offer.emiOnly && (viaUpi || d.type !== "Credit")) { incompatibleEmi = true; continue; }
+      // Incompatible: EMI-only offers cannot run on UPI. On a debit card
+      // they count only when the source explicitly includes debit cards
+      // (debit-card EMI), never by loose type-unrestricted wording.
+      const debitEmiExplicit = d.type === "Debit"
+        && /\bdebit\b/i.test(String(offer.eligibleCards ?? ""))
+        && offerCardTypes(offer).includes("Debit");
+      if (offer.emiOnly && (viaUpi || (d.type !== "Credit" && !debitEmiExplicit))) {
+        incompatibleEmi = true; continue;
+      }
       const benefitInput = { ...offer, minSpendExclusive: offerMinSpendExclusive(offer) };
       const b = offerBenefit(benefitInput, gross);
       if (b.eligible && b.value > 0) {
@@ -568,7 +677,7 @@ export function rankPaymentOptions(
         // EMI-only: interest/fees are not in this figure, so it is never
         // "guaranteed" net saving. Waiver: only offsets an actual
         // surcharge, so conditional. BOGO/"up to": estimated.
-        if (unverified || offer.emiOnly || offer.discountType === "waiverPercent" || flatNoMin || channelUnknown) instantConditional = opt.instantDiscount;
+        if (unverified || offer.emiOnly || offer.discountType === "waiverPercent" || flatNoMin || channelUnknown || eligibilityUncertain(offer)) instantConditional = opt.instantDiscount;
         else if (best.estimated || offer.upTo) instantEstimated = opt.instantDiscount;
       }
       opt.reasons.push(offerReason(offer, value));
@@ -576,6 +685,9 @@ export function rankPaymentOptions(
         opt.reasons.push(`Minimum spend not stated on source — counted as conditional, not guaranteed; check the product/minimum terms at ${offer.merchant} before relying on it`);
       }
       if (unverified) opt.reasons.push("Unverified offer — counted as conditional, never guaranteed");
+      if (eligibilityUncertain(offer)) {
+        opt.reasons.push(`Eligibility is selective/not fully stated on source (${offer.eligibleCards}) — counted as conditional, never guaranteed; check your card/BIN on the official page`);
+      }
       if (channelUnknown) opt.reasons.push(`Channel not stated on source — counted as conditional for ${input.channel} purchase, check terms`);
       if (offer.emiOnly && input.emi && input.emi.months > 0) {
         const ec = emiCost({ amount: gross, annualRatePercent: Math.max(0, num(input.emi.annualRatePercent)),
@@ -597,11 +709,46 @@ export function rankPaymentOptions(
         `Spend ${inr(nearMiss.shortfall)} more to unlock ${inr(nearMiss.potentialSaving)} — ${nearMiss.offerLabel}`,
       );
     } else {
-      opt.reasons.push(incompatibleEmi
-        ? viaUpi
-          ? "Matching offer is EMI-only — incompatible with UPI, so excluded"
-          : "Matching offer is EMI-only — incompatible with a debit card, so excluded"
-        : "No matching verified offer for this purchase");
+      // Unspecified purchase: matched offers exist but are merchant/
+      // category-specific, so none can be counted yet. Surface the best
+      // as a hint (never a saving) instead of a bare "no eligible"
+      // that contradicts the matched count on Home/Offers.
+      if (!input.merchant && !input.category && !viaUpi) {
+        const matched = liveCatalogue.filter((o) =>
+          catalogueMatchesCard(o, d) && offerTimingAllows(o, today)
+          && !(o.emiOnly && d.type !== "Credit"
+            && !(/\bdebit\b/i.test(String(o.eligibleCards ?? ""))
+              && offerCardTypes(o).includes("Debit"))));
+        let hint: FinderOption["matchedHint"];
+        for (const offer of matched) {
+          const benefitInput = { ...offer, minSpendExclusive: offerMinSpendExclusive(offer) };
+          const b = offerBenefit(benefitInput, gross);
+          const threshold = offer.minSpend
+            ? (benefitInput.minSpendExclusive ? offer.minSpend + 1 : offer.minSpend) : gross;
+          const potential = b.value > 0 ? b.value : offerBenefit(benefitInput, threshold).value;
+          if (potential <= 0) continue;
+          if (!hint || potential > hint.potentialSaving) {
+            hint = {
+              count: matched.length, merchant: offer.merchant, category: offer.category,
+              potentialSaving: potential, shortfall: Math.round(b.shortfall),
+              offerLabel: `${offer.merchant}: ${offer.title}`,
+            };
+          }
+        }
+        if (hint) {
+          opt.matchedHint = hint;
+          opt.reasons.push(
+            `${hint.count} verified offer${hint.count === 1 ? "" : "s"} match this card, but they are merchant/category-specific — enter a merchant or category to count one (e.g. ${hint.offerLabel} could save about ${inr(hint.potentialSaving)} at this amount${hint.shortfall > 0 ? ` after spending ${inr(hint.shortfall)} more` : ""})`,
+          );
+        }
+      }
+      if (!opt.matchedHint) {
+        opt.reasons.push(incompatibleEmi
+          ? viaUpi
+            ? "Matching offer is EMI-only — incompatible with UPI, so excluded"
+            : "Matching offer is EMI-only — incompatible with a debit card, so excluded"
+          : "No matching verified offer for this purchase");
+      }
     }
 
     if (stackCoupon && bestCoupon
@@ -617,9 +764,11 @@ export function rankPaymentOptions(
     }
 
     const charged = Math.max(0, gross - opt.instantDiscount - opt.couponDiscount);
-    const reward = rewardValueFor(d, charged);
+    const reward = rewardValueFor(d, charged, input);
     opt.rewardValue = reward.value;
-    if (reward.reason && reward.value > 0) opt.reasons.push(reward.reason);
+    if (reward.reason && (reward.value > 0 || /scoped|excludes/.test(reward.reason))) {
+      opt.reasons.push(reward.reason);
+    }
     // Totals consistency: instant+coupon+cashback+reward can never claim
     // more than the purchase plus its fees/GST (e.g. 100% cashback plus
     // 50% rewards on the same basket). Trim estimated reward first,
@@ -643,6 +792,17 @@ export function rankPaymentOptions(
     opt.conditionalSavings = opt.cashback + instantConditional;
     opt.estimatedSavings = instantEstimated + opt.rewardValue;
     opt.netSavings = gross - opt.finalPayable + opt.cashback + opt.rewardValue - emiCostTotal;
+    opt.payableToday = opt.finalPayable;
+    opt.effectiveCost = Math.max(0, gross - opt.netSavings);
+    if (opt.cashback > 0 || opt.rewardValue > 0) {
+      opt.reasons.push(
+        `Payable today ${inr(opt.payableToday)}; final effective cost ${inr(opt.effectiveCost)} after ${opt.cashback > 0 ? "conditional cashback" : ""}${opt.cashback > 0 && opt.rewardValue > 0 ? " and " : ""}${opt.rewardValue > 0 ? "estimated reward value" : ""} (later benefit does not reduce today's payable)`,
+      );
+    }
+    // A near-miss-only card is not eligible for a saving at this amount;
+    // marking it so lets near-miss lists surface it (coupon/saved-promo
+    // near misses already behave this way).
+    if (opt.nearMiss && opt.netSavings <= 0) opt.eligible = false;
     opt.guaranteedNetSavings = opt.guaranteedSavings - opt.fees - opt.gstOnFees;
     if (opt.guaranteedNetSavings < 0) {
       opt.reasons.push(
@@ -849,6 +1009,11 @@ export function rankPaymentOptions(
   // sink below every zero/positive guaranteed option.
   for (const o of options) {
     o.guaranteedNetSavings = o.guaranteedSavings - o.fees - o.gstOnFees;
+    // One identity for every kind: payableToday is what leaves the
+    // account today; effectiveCost reconciles with netSavings after
+    // later cashback / estimated reward / gift purchase discount.
+    o.payableToday = o.finalPayable;
+    o.effectiveCost = Math.max(0, o.gross - o.netSavings);
   }
   return options
     .map((o, i) => ({ o, i }))
@@ -866,6 +1031,29 @@ export function maskCode(code: string): string {
   if (!clean) return "";
   if (clean.length <= 4) return "••••";
   return `••••${clean.slice(-4)}`;
+}
+
+/**
+ * Realised saving from using `amount` of a wallet item. A coupon's value
+ * is a discount, so using it saves that amount. A gift card / voucher is
+ * the user's own prepaid money — spending it is NOT a saving; only the
+ * purchase discount (face value minus price paid, when entered) is
+ * realised, in proportion to the amount spent.
+ */
+export function walletUseSaving(
+  data: { kind2?: unknown; balance?: unknown; initialBalance?: unknown; faceValue?: unknown; purchasePrice?: unknown; discountAmount?: unknown },
+  amount: number,
+): number {
+  const used = Number.isFinite(amount) ? Math.max(0, amount) : 0;
+  if (used === 0) return 0;
+  if (data?.kind2 === "coupon") return Math.round(used);
+  const face = Number(data?.faceValue) || Number(data?.initialBalance) || Number(data?.balance) || 0;
+  if (face <= 0) return 0;
+  const paid = Number(data?.purchasePrice) || 0;
+  const discount = paid > 0 && face > paid ? face - paid
+    : Math.max(0, Number(data?.discountAmount) || 0);
+  if (discount <= 0) return 0;
+  return Math.min(Math.round(used), Math.round((used / face) * discount));
 }
 
 export interface GiftMetrics {

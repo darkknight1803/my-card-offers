@@ -32,7 +32,7 @@ export interface SearchIndexInput {
     id: string; merchant: string; title: string; issuer: string;
     category: string; eligibleCards: string;
   }[];
-  catalogCards: { id: string; bank: string; name: string; type: string; networks: string[] }[];
+  catalogCards: { id: string; bank: string; name: string; type: string; networks: string[]; placeholder?: boolean }[];
   banks: string[];
   categories: string[];
 }
@@ -175,7 +175,7 @@ export function buildSearchIndex(input: SearchIndexInput): SearchEntry[] {
     push({
       id: c.id, kind: "catalog-card", target: "cards",
       title: `${c.bank} ${c.name}`,
-      sub: `Card catalog · ${c.type} · ${c.networks.join("/")}`,
+      sub: `Card catalog · ${c.type} · ${c.networks.join("/")}${c.placeholder ? " · generic tier (not a named card)" : ""}`,
       keywords: `${c.bank} ${c.name} ${c.type} ${c.networks.join(" ")} card`,
     });
   }
@@ -183,9 +183,13 @@ export function buildSearchIndex(input: SearchIndexInput): SearchEntry[] {
   const CANON_BANK: Record<string, string> = {
     hsbc: "HSBC", "hsbc india": "HSBC", "hsbc bank": "HSBC",
     yes: "YES Bank", "yes bank": "YES Bank",
-    "american express india": "American Express",
+    "american express india": "American Express", amex: "American Express",
     "standard chartered india": "Standard Chartered",
-    "dbs bank india": "DBS Bank",
+    "dbs bank india": "DBS Bank", bobcard: "Bank of Baroda", bob: "Bank of Baroda",
+    hdfc: "HDFC Bank", icici: "ICICI Bank", axis: "Axis Bank",
+    kotak: "Kotak Mahindra Bank", "kotak bank": "Kotak Mahindra Bank",
+    idfc: "IDFC FIRST Bank", "idfc first": "IDFC FIRST Bank",
+    pnb: "Punjab National Bank", "state bank of india": "SBI",
   };
   const seenBanks = new Set<string>();
   for (const rawBank of input.banks ?? []) {

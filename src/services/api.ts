@@ -312,14 +312,38 @@ export const api = {
   /**
    * Load the clearly-labelled DEMO wallet (sample cards/gift card only —
    * no fake offers; real offers always come from the verified catalogue).
-   * No-op if data already exists.
+   * PRESERVES existing data: if the wallet already holds live records,
+   * nothing is cleared or overwritten and seeded:false is returned so the
+   * UI can warn instead of claiming the demo loaded. Trash is kept, and
+   * existing preferences (language/theme/hide-balances/name) survive.
    */
   async seedDemo() {
-    if (readRecords().length > 0) return { ok: true, seeded: false };
+    const existing = readRecords();
+    const liveExisting = existing.filter((r) => !r.deletedAt);
+    if (liveExisting.some((r) => r.data?.demo === true)) {
+      return { ok: true, seeded: false, reason: "already-demo" as const };
+    }
+    if (liveExisting.length > 0) {
+      return { ok: true, seeded: false, reason: "existing-data" as const };
+    }
     const { records, settings } = buildSeed();
     const now = new Date().toISOString();
-    writeRecords(records.map((r) => ({ ...r, deletedAt: null, updatedAt: now })));
-    localStorage.setItem(settingsKey(), JSON.stringify(settings));
-    return { ok: true, seeded: true };
+    const keptTrash = existing.filter((r) => r.deletedAt
+      && !records.some((s) => s.id === r.id));
+    writeRecords([
+      ...keptTrash,
+      ...records.map((r) => ({ ...r, deletedAt: null, updatedAt: now })),
+    ]);
+    const prev = readSettings() ?? {};
+    localStorage.setItem(settingsKey(), JSON.stringify({
+      ...settings,
+      // Preferences the user already chose are never reset by the demo.
+      ...(prev.language ? { language: prev.language } : {}),
+      ...(prev.theme ? { theme: prev.theme } : {}),
+      ...(typeof prev.hideBalances === "boolean" ? { hideBalances: prev.hideBalances } : {}),
+      ...(typeof prev.hideCodes === "boolean" ? { hideCodes: prev.hideCodes } : {}),
+      ...(prev.user?.name ? { user: { ...(settings.user as object), name: prev.user.name } } : {}),
+    }));
+    return { ok: true, seeded: true, reason: "seeded" as const };
   },
 };

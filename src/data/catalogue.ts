@@ -158,6 +158,17 @@ const MERCHANT_ALIASES: Record<string, string> = {
   "zomato district dining": "district",
   "district dining zomato": "district",
   "district app": "district",
+  // Spacing/casing variants of the same merchant (sub-brands stay distinct:
+  // "ajio" !== "ajio luxe", "amazon" !== "amazon pay").
+  "book my show": "bookmyshow", "make my trip": "makemytrip",
+  "clear trip": "cleartrip", "big basket": "bigbasket",
+  "first cry": "firstcry", "health kart": "healthkart",
+  "ease my trip": "easemytrip", "go ibibo": "goibibo",
+  "ud chalo": "udchalo", "sony liv": "sonyliv",
+  "jio hotstar": "jiohotstar", "tata cliq": "tatacliq",
+  "ajio luxe": "ajio luxe", "kaya skin clinic": "kaya",
+  "starbucks": "starbucks", "apollo 24 7": "apollo247",
+  "gyftr": "gyftr", "gift tr": "gyftr",
 };
 const MERCHANT_GENERIC_TOKENS = new Set([
   "store", "stores", "india", "online", "app", "com", "in", "the",
@@ -204,6 +215,13 @@ const CATEGORY_ALIASES: Record<string, string> = {
   flights: "travel", flight: "travel", hotels: "travel", hotel: "travel",
   airlines: "travel", airline: "travel",
   all: "all", any: "all", general: "all", other: "all", miscellaneous: "all",
+  "food delivery": "food", "dining out": "food",
+  "online grocery": "groceries", "grocery shopping": "groceries",
+  "bill recharge": "bills", "utility bills": "bills",
+  "movie tickets": "entertainment", "event tickets": "entertainment",
+  "fuel station": "fuel", "fuel stations": "fuel", "petrol pump": "fuel",
+  "home decor": "home", "home improvement": "home", furniture: "home",
+  "health and wellness": "health", wellness: "health",
 };
 
 /** Canonical category key ("Dining" -> "food", "Grocery" -> "groceries"). */
@@ -305,6 +323,9 @@ export interface CardLike {
   secured?: boolean;
   supplementary?: boolean;
   addOn?: boolean;
+  /** Printed card expiry MM/YY when known; a card past its expiry month
+   *  never matches an offer (blank = unknown, not treated as expired). */
+  expiry?: string;
 }
 
 /* ------------------------------------------- eligibility parsing core */
@@ -738,6 +759,23 @@ function baseOfferCardTypes(
     if (item.named.length || item.segments.length) continue;
     eligible = eligible.filter((t) => !item.types.includes(t));
   }
+  // Loose-wording guard: eligibleCards may be generic ("Visa Cards",
+  // "HDFC Bank Cards") while the terms restrict the type ("valid on
+  // Credit Cards only", "Debit Card transactions only"). A type stated
+  // as the only eligible type in terms wins over generic eligibility;
+  // it never widens a type eligibleCards already restricted.
+  if (eligible.length > 1 && !(mentioned.Credit && mentioned.Debit)) {
+    const terms = parseText([offer.terms, offer.exclusions].filter(Boolean).join(". "));
+    const onlyType = (t: string) => new RegExp(
+      `\\b${t} cards? (?:only|transactions? only|cardholders? only)\\b`
+      + `|\\bonly (?:for|on|with|using) [^.;]{0,60}?\\b${t} cards?\\b`
+      + `|\\bvalid (?:only )?(?:on|for) [^.;]{0,60}?\\b${t} cards?\\b[^.;]{0,20}?\\bonly\\b`,
+    ).test(terms);
+    const creditOnly = onlyType("credit") && !onlyType("debit");
+    const debitOnly = onlyType("debit") && !onlyType("credit");
+    if (creditOnly) eligible = ["Credit"];
+    else if (debitOnly) eligible = ["Debit"];
+  }
   return eligible;
 }
 
@@ -946,6 +984,33 @@ function tierAlternativeMatches(
 }
 
 /**
+ * Consumer vs business/corporate scope stated positively in
+ * eligibleCards. "Visa Consumer Debit/Credit", "Retail Credit Cards" and
+ * "Personal Cards" never match a business/corporate card (Business
+ * Regalia, BizPower…), and "Business/Corporate Cards" never match a
+ * consumer card — unless the wording names both sides ("Consumer,
+ * Corporate & Network Cards"). Exclusion clauses are stripped first, so
+ * "(corporate excluded)" is handled by the exclusion parser, not here.
+ */
+function segmentScopeMatches(offer: CatalogueOffer, card: CardLike, id: CardIdentity): boolean {
+  const positive = stripExclusionClauses(offer.eligibleCards ?? "");
+  const consumerSide = /\b(consumer|retail|personal)\b/.test(positive);
+  const businessSide = /\b(business|corporate|commercial|b2b)\b/.test(positive);
+  if (consumerSide === businessSide) return true; // both or neither stated
+  const isBusiness = cardHasSegment("corporate", offer, card, id);
+  return businessSide ? isBusiness : !isBusiness;
+}
+
+/** Printed MM/YY expiry in the past (blank/unknown never counts). */
+function cardExpiryPassed(card: CardLike): boolean {
+  const m = /^(\d{2})\/(\d{2})$/.exec(String(card.expiry ?? "").trim());
+  if (!m) return false;
+  const month = Number(m[1]);
+  if (month < 1 || month > 12) return false;
+  return new Date(2000 + Number(m[2]), month, 0, 23, 59, 59) < new Date();
+}
+
+/**
  * Does this catalogue offer plausibly apply to one of the user's cards?
  * Bank + network must be established and an explicit wrong card type
  * never matches (type is inferred from the name when absent; a network
@@ -956,6 +1021,7 @@ function tierAlternativeMatches(
  * an unknown custom card never matches a tier-only offer.
  */
 export function catalogueMatchesCard(offer: CatalogueOffer, card: CardLike): boolean {
+  if (cardExpiryPassed(card)) return false;
   const id = cardIdentity(card);
   const parsed = parsedOffer(offer);
   const bankOk = bankMatches(offer, id);
@@ -974,6 +1040,7 @@ export function catalogueMatchesCard(offer: CatalogueOffer, card: CardLike): boo
   if (parsed.exclusions.some((item) => exclusionMatches(item, offer, card, id))) {
     return false;
   }
+  if (!segmentScopeMatches(offer, card, id)) return false;
   if (offer.matchCardKeywords?.length) {
     // Token-boundary phrase match: keyword "live" must not match "Olivera".
     return offer.matchCardKeywords.some((kw) =>

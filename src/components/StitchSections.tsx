@@ -99,7 +99,7 @@ export default function StitchSections(p: StitchSectionsProps) {
         {rows.length === 0
           ? <p className="text-sm text-[var(--dim)]">Add a card first — comparison uses only your saved cards.</p>
           : (
-            <div className="overflow-x-auto">
+            <div className="insights-table-wrap overflow-x-auto">
               <table className="table-pro w-full min-w-[560px]">
                 <thead><tr>
                   <th>Card</th><th className="num">Verified offers</th>
@@ -142,18 +142,18 @@ export default function StitchSections(p: StitchSectionsProps) {
         </p>
         <div className="stitch-progress mt-3" role="progressbar" aria-valuemin={0} aria-valuemax={100}
           aria-valuenow={Math.round(miles.progress * 100)}
-          aria-label={miles.next ? `Progress to ${money(miles.next, p.cur)} milestone` : "All milestones reached"}>
+          aria-label={miles.next ? (p.hideBal ? "Progress to next savings milestone, amounts hidden" : `Progress to ${money(miles.next, p.cur)} milestone`) : "All milestones reached"}>
           <span style={{ width: `${Math.round(miles.progress * 100)}%` }} />
         </div>
         <p className="mt-2 text-sm text-[var(--dim)]">
           {miles.next === null
             ? "Every milestone reached. Incredible saving."
-            : `${money(miles.remaining ?? 0, p.cur, p.hideBal)} to your ${money(miles.next, p.cur)} milestone.`}
+            : `${money(miles.remaining ?? 0, p.cur, p.hideBal)} to your ${money(miles.next, p.cur, p.hideBal)} milestone.`}
         </p>
         {miles.reached.length > 0 && (
           <p className="mt-3 flex flex-wrap gap-2">
             {miles.reached.map((m) => (
-              <span key={m} className="badge badge-good">{money(m, p.cur)} reached</span>
+              <span key={m} className="badge badge-good">{money(m, p.cur, p.hideBal)} reached</span>
             ))}
           </p>
         )}
@@ -175,7 +175,7 @@ export default function StitchSections(p: StitchSectionsProps) {
                     </p>
                   </div>
                   <span className={`badge shrink-0 ${i.daysLeft <= 7 ? "badge-warn" : "badge-neutral"}`}>
-                    {i.daysLeft === 0 ? "Today" : `${i.daysLeft}d left`}
+                    {i.daysLeft === 0 ? "Today" : i.daysLeft === 1 ? "1 day left" : `${i.daysLeft} days left`}
                   </span>
                 </li>
               ))}
@@ -219,7 +219,7 @@ export default function StitchSections(p: StitchSectionsProps) {
                   <p className="field-help">
                     {status.used === null
                       ? "Usage unknown — add credit used on the card to track against this cap."
-                      : `${money(status.used, p.cur, p.hideBal)} entered as used of ${money(status.cap, p.cur)} cap${status.overCap ? " — over your cap" : ""}.`}
+                      : `${money(status.used, p.cur, p.hideBal)} entered as used of ${money(status.cap, p.cur, p.hideBal)} cap${status.overCap ? " — over your cap" : ""}.`}
                   </p>
                 )}
               </div>

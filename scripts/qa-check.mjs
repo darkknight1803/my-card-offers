@@ -34,6 +34,8 @@ transpile("src/lib/communityOffers.ts", "communityOffers.mjs",
 transpile("src/lib/stitchSections.ts", "stitchSections.mjs");
 transpile("src/lib/searchIndex.ts", "searchIndex.mjs");
 transpile("src/lib/prefs.ts", "prefs.mjs");
+transpile("src/lib/landing.ts", "landing.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("./logic", "./logic.mjs"));
+transpile("src/lib/dashboard.ts", "dashboard.mjs", (s) => s.replace("./logic", "./logic.mjs"));
 transpile("src/services/supabaseMapping.ts", "supabaseMapping.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("../data/cardCatalog", "./cardCatalog.mjs"));
 
 const catH = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
@@ -50,6 +52,8 @@ const co = await import(pathToFileURL(join(tmp, "communityOffers.mjs")).href);
 const stitch = await import(pathToFileURL(join(tmp, "stitchSections.mjs")).href);
 const searchIdx = await import(pathToFileURL(join(tmp, "searchIndex.mjs")).href);
 const prefs = await import(pathToFileURL(join(tmp, "prefs.mjs")).href);
+const landing = await import(pathToFileURL(join(tmp, "landing.mjs")).href);
+const dashboard = await import(pathToFileURL(join(tmp, "dashboard.mjs")).href);
 const { validateBackup } = await import(pathToFileURL(join(tmp, "api.mjs")).href);
 
 const features = new Map();
@@ -1087,11 +1091,11 @@ feature("VouchersTab");
     !/active: false/.test(app.slice(app.indexOf("const sidebarGroups"), app.indexOf("const pageTitle"))));
   check("wallet SegTabs includes Vouchers tab + list filters kind2 voucher",
     app.includes('["voucher", ctx.t("vouchers")]')
-    && app.includes('if (tab === "coupon" || tab === "voucher") return w.data.kind2 === tab'));
+    && app.includes('return w.data.kind2 === tab && (couponStatus === "all"'));
   check("voucher empty state + add form preset + type option",
     app.includes('"No vouchers yet"')
     && app.includes('ctx.openForm("wallet", undefined, tab)')
-    && app.includes('options: ["gift", "coupon", "voucher"]'));
+    && app.includes('["voucher", "Voucher"]'));
   check("bank/shopping/merchant sidebar presets wired to real offer filters",
     app.includes('case "bankOffers": setOffersPreset({ tab: "discover", sourceType: "bank"')
     && app.includes('case "shoppingOffers": setOffersPreset({ tab: "discover", category: "Shopping"')
@@ -1766,6 +1770,544 @@ feature("OfferTicket");
     layer.includes(".sticky-appbar") && layer.includes("background: var(--bg)")
     && layer.includes("backdrop-filter: none")
     && layer.includes("scroll-margin-top: calc(5.5rem"));
+}
+
+
+/* ===== Browser QA groups 6/7/13: AI Ask, Wallet, Featured ===== */
+feature("BrowserFixAIWallet");
+{
+  const read = (rel) => readFileSync(join(root, rel), "utf8");
+  const app = read("src/App.tsx");
+  const assistant = read("src/components/OfferAssistant.tsx");
+  const wallet = read("src/components/Wallet.tsx");
+  const offers = read("src/components/Offers.tsx");
+  const brand = read("src/components/Brand.tsx");
+  const analytics = read("src/components/Analytics.tsx");
+
+  // 6 AI Ask: promo-code and minimum-spend questions answer from fields.
+  const draft = oi.extractOfferFromText(
+    "HDFC Bank credit cards: 10% off up to Rs 500 at FreshKart, min spend Rs 2000, valid till 31 Dec 2027, use code FRESH10",
+    { today: TODAY }).offer;
+  const ask = (q, d = draft) => co.answerAssistantQuestion(q, { draft: d, catalogue: [], userCards: [] });
+  check("AI Ask promo code answer names the code + min spend",
+    ask("What is the promo code?").includes("FRESH10") && ask("What is the promo code?").includes("2,000"));
+  check("AI Ask 'which code do I use' is not eligibility/generic",
+    ask("Which code do I use?").includes("FRESH10"));
+  check("AI Ask minimum spend answer names amount + cap",
+    ask("What is the minimum spend?").includes("2,000") && /cap/i.test(ask("What is the minimum spend?")));
+  check("AI Ask promo/min honest when not stated (nothing invented)",
+    /No promo code was stated/.test(ask("promo code?", { ...draft, promoCode: null }))
+    && /No minimum spend was stated/.test(ask("minimum spend?", { ...draft, minSpend: null })));
+  // 6 unknown merchant extraction (known-list misses still extracted).
+  const merchantOf = (t) => oi.extractOfferFromText(t, { today: TODAY }).offer.merchant;
+  check("unknown merchant: at-brand, heading, stores, merchant label",
+    merchantOf("HDFC Bank credit cards: 10% off at FreshKart, valid till 31 Dec 2027") === "FreshKart"
+    && merchantOf("BookBazaar: 20% off with Axis Bank credit cards, valid till 31 Dec 2027") === "BookBazaar"
+    && merchantOf("Get 15% cashback on StyleNest Stores with ICICI Bank credit cards, valid till 31 Dec 2027") === "StyleNest"
+    && merchantOf("Merchant: UrbanNest Living. 10% off with HDFC Bank credit cards, valid till 31 Dec 2027") === "UrbanNest Living");
+  check("unknown merchant: generic venue / bank / card words never merchant",
+    merchantOf("10% off at participating stores only. HDFC Bank credit cards, valid till 31 Dec 2027") === null
+    && merchantOf("10% off on credit cards. HDFC Bank offer, valid till 31 Dec 2027") === null);
+  // 6 stats: invalid URL is a recorded failed attempt, totals increment.
+  const before = oi.importStats([], new Date(TODAY));
+  const after = oi.importStats([{ status: "failed", createdAt: TODAY }], new Date(TODAY));
+  check("import stats: failed attempt increments total + failed, not extracted",
+    after.total === before.total + 1 && after.failed === before.failed + 1 && after.extracted === before.extracted);
+  check("invalid URL recorded as failed session (raw URL never a link)",
+    assistant.includes('title: `Invalid URL: ${url.trim().slice(0, 80)}`')
+    && assistant.includes("sourceUrl: null") && assistant.includes("recorded in Import history as failed"));
+
+  // 7 wallet savings: coupon value is saving; gift/voucher spend is own
+  // money except the entered purchase discount, realised proportionally.
+  check("walletUseSaving coupon full value counts as saving",
+    finder.walletUseSaving({ kind2: "coupon", balance: 500 }, 500) === 500
+    && finder.walletUseSaving({ kind2: "coupon", balance: 500 }, 200) === 200);
+  check("walletUseSaving gift without purchase discount = 0 (own money)",
+    finder.walletUseSaving({ kind2: "gift", balance: 1000, initialBalance: 1000 }, 1000) === 0);
+  check("walletUseSaving gift discount realised proportionally (1000 face, 900 paid)",
+    finder.walletUseSaving({ kind2: "gift", balance: 1000, initialBalance: 1000, purchasePrice: 900 }, 500) === 50
+    && finder.walletUseSaving({ kind2: "gift", balance: 1000, initialBalance: 1000, purchasePrice: 900 }, 1000) === 100
+    && finder.walletUseSaving({ kind2: "voucher", balance: 1000, initialBalance: 1000, purchasePrice: 900 }, 500) === 50);
+  check("wallet card + checkout log savings via walletUseSaving",
+    (app.match(/walletUseSaving\(/g) ?? []).length >= 2 && app.includes("Coupon used"));
+  // 7 unused balance is gift-only in Analytics.
+  check("unused gift balance excludes coupons/vouchers",
+    analytics.includes('w.data.kind2 === "gift" && (w.data.status === "active"')
+    && analytics.includes("Unused gift balance"));
+  // 7 expired gift visible in gift tab with status filter; actions gated.
+  check("expired gift in gift tab filter (All/Active/Used/Expired)",
+    wallet.includes('tab === "gift" || tab === "coupon" || tab === "voucher"')
+    && wallet.includes("couponState(w) === couponStatus")
+    && !wallet.includes('return w.data.kind2 === tab && !isDone(w);'));
+  check("expired/used wallet actions gated (no checkout/update/gift-it)",
+    app.includes("const done = expired || d.status === \"used\"")
+    && app.includes("{!done && <button type=\"button\" className={btnPrimary} onClick={() => ctx.openCheckout(rec)}>")
+    && app.includes("balance is no longer spendable"));
+  // 7 brand prefill from gift brand tiles.
+  check("brand tile prefills wallet form brand + gift type",
+    wallet.includes('ctx.openForm("wallet", undefined, "gift", brand)')
+    && app.includes("brand: d.brand ?? presetBrand ?? \"\"")
+    && app.includes("presetBrand={form.presetBrand}"));
+  // 7 over-use: explicit error, no silent cap, no native max blocking.
+  check("over-use error visible and nothing deducted (no silent cap)",
+    app.includes("more than your") && app.includes("Nothing was deducted")
+    && app.includes('role="alert" className="w-full text-sm font-medium text-[var(--bad)]">{partialError}')
+    && !app.includes("const amt = Math.min(Number(d.balance ?? 0), Number(partialAmt));"));
+  // 7 masked code: display masked, copy toast never echoes code/PIN.
+  check("masked code display + copy toast does not leak copied text",
+    finder.maskCode("AMZN-XXXX-1234") === "••••1234" && finder.maskCode("AB12") === "••••"
+    && app.includes("maskCode(String(d.code ?? \"\"))")
+    && !app.includes("toast(`${label}: ${text}`)") && !app.includes("catch { toast(text); }"));
+
+  // 13 featured actions copy/save/official (+report) in the stub.
+  check("featured card actions: copy code, save, official page, report",
+    brand.includes("actions?: ReactNode") && brand.includes("ticket-actions")
+    && offers.includes("actions={(() => {") && offers.includes("Copy code")
+    && offers.includes("ctx.saveCatalogueOffer(o)") && offers.includes("officialPage")
+    && offers.includes("ctx.openReport(o)"));
+  // 13 share toast visible on success/cancel/copy; toast centred w/o animation.
+  check("share always toasts; toast centred without animation fill",
+    app.includes('toast("Offer shared")') && app.includes('toast("Share cancelled")')
+    && app.includes('"Offer copied to share"') && app.includes("-translate-x-1/2"));
+  // 13 report queue visible to reporter with pending status.
+  check("report queue visible on Offers with pending count/status",
+    offers.includes('aria-label="Your reports"')
+    && offers.includes("pending in the review queue")
+    && offers.includes("Pending review") && offers.includes("ctx.reports"));
+}
+
+
+/* ===== Browser QA groups 8/9/10/12: cards, hide-balances, routes, data ===== */
+feature("BrowserFixData");
+{
+  const read = (rel) => readFileSync(join(root, rel), "utf8");
+  const app = read("src/App.tsx");
+  const cards = read("src/components/Cards.tsx");
+  const profile = read("src/components/Profile.tsx");
+  const charts = read("src/components/Charts.tsx");
+  const analytics = read("src/components/Analytics.tsx");
+  const stitch = read("src/components/StitchSections.tsx");
+  const tools = read("src/components/Tools.tsx");
+  const ui = read("src/components/ui.tsx");
+  const apiSrc = read("src/services/api.ts");
+
+  // 8 duplicate/expired cards + duplicate family + demo preserve.
+  check("duplicate card: blank last4, aliases, catalogId, all family profiles",
+    app.includes("canonicalCardNameKey") && app.includes("ctx.allCards")
+    && app.includes("findDuplicateCard(ctx.allCards")
+    && app.includes("only") && app.includes("second physical card")
+    && app.includes('bobcard: "Bank of Baroda"') && app.includes('hdfc: "HDFC Bank"'));
+  check("expired card: inactive for matching, labelled, past expiry rejected on add",
+    app.includes("cardIsExpired") && app.includes("!cardIsExpired(c)")
+    && app.includes("That expiry is in the past")
+    && cards.includes('ctx.t("expiredCard")')
+    && read("src/lib/offerFilters.ts").includes("Expired (past printed MM/YY month)")
+    && read("src/lib/insights.ts").includes("c.data.expiry"));
+  check("duplicate family profile blocked with inline error",
+    profile.includes("familyDuplicate") && profile.includes("family-profile-error")
+    && profile.includes("aria-invalid={!!profileError}"));
+  check("load demo preserves existing data + warns, never clears",
+    apiSrc.includes('"existing-data"') && apiSrc.includes('"already-demo"')
+    && apiSrc.includes("keptTrash") && app.includes("Demo not loaded")
+    && app.includes("existing data is preserved, never cleared"));
+  // Functional: seedDemo against a stubbed localStorage.
+  {
+    const store = new Map();
+    globalThis.localStorage = {
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+    };
+    const apiMod = await import(pathToFileURL(join(tmp, "api.mjs")).href);
+    store.set("my-card-offers:u:guest:records", JSON.stringify([
+      { id: "real-1", kind: "card", data: { bank: "HDFC Bank", name: "Regalia" }, deletedAt: null, updatedAt: "2026-12-19" },
+    ]));
+    const blocked = await apiMod.api.seedDemo();
+    const after = JSON.parse(store.get("my-card-offers:u:guest:records"));
+    check("seedDemo functional: existing wallet untouched",
+      blocked.seeded === false && blocked.reason === "existing-data"
+      && after.length === 1 && after[0].id === "real-1", JSON.stringify(blocked));
+    store.set("my-card-offers:u:guest:records", JSON.stringify([
+      { id: "trash-1", kind: "card", data: {}, deletedAt: "2026-12-18T00:00:00Z", updatedAt: "2026-12-18" },
+    ]));
+    store.set("my-card-offers:u:guest:settings", JSON.stringify({ language: "hi", hideBalances: true }));
+    const seeded = await apiMod.api.seedDemo();
+    const recs = JSON.parse(store.get("my-card-offers:u:guest:records"));
+    const settings = JSON.parse(store.get("my-card-offers:u:guest:settings"));
+    check("seedDemo functional: trash + preferences preserved",
+      seeded.seeded === true && recs.some((r) => r.id === "trash-1")
+      && settings.language === "hi" && settings.hideBalances === true
+      && settings.sampleData === true, JSON.stringify(settings));
+    const again = await apiMod.api.seedDemo();
+    check("seedDemo functional: second load is already-demo no-op",
+      again.seeded === false && again.reason === "already-demo");
+    delete globalThis.localStorage;
+  }
+
+  // 9 hide balances: chart axis/tooltip, aria, expiry, potential.
+  check("hide balances: chart ticks + tooltips masked, hideBal passed",
+    charts.includes("hideBal") && charts.includes('return "••••"')
+    && charts.includes("tickFormatter={fmt(cur, hideBal)}")
+    && app.includes("hideBal={ctx.hideBal}") && analytics.includes("hideBal={ctx.hideBal}"));
+  check("hide balances: aria + expiry + potential masked",
+    analytics.includes("amounts hidden") && analytics.includes("money(lostWallet, ctx.cur, ctx.hideBal)")
+    && analytics.includes("money(journey.potential, ctx.cur, ctx.hideBal)")
+    && stitch.includes("amounts hidden") && stitch.includes("money(miles.next, p.cur, p.hideBal)")
+    && tools.includes("money(o.nearMiss!.potentialSaving, ctx.cur, ctx.hideBal)")
+    && app.includes("hideBalances: !!settings.hideBalances"));
+  {
+    const rems = logic.buildReminders(
+      [{ id: "g1", kind: "wallet", data: { kind2: "gift", brand: "Amazon", balance: 777, status: "active", expiry: "2026-12-20" } }],
+      { daysBefore: 3, types: {}, today: TODAY, hideBalances: true });
+    check("hide balances functional: expiry reminder hides amount",
+      rems.length === 1 && !rems[0].body.includes("777"), JSON.stringify(rems));
+  }
+
+  // 10 unknown route + sign-in hash + field errors.
+  check("auth hash functional: login/register/guest variants",
+    landing.authModeForHash("#login") === "login"
+    && landing.authModeForHash("#/sign-in/") === "login"
+    && landing.authModeForHash("#signup") === "register"
+    && landing.authModeForHash("#guest") === "guest"
+    && landing.authModeForHash("#offers") === null
+    && landing.APP_ROUTE_HASHES.has("family")
+    && landing.APP_ROUTE_HASHES.has("bank-offers")
+    && landing.shouldShowLanding({ onboarded: false, loggedIn: false, cloud: false, hash: "#login", dismissed: false }) === false
+    && landing.shouldShowLanding({ onboarded: false, loggedIn: false, cloud: false, hash: "#family", dismissed: false }) === false);
+  check("unknown route: named in toast + normalised, #/ variants canonicalised",
+    app.includes("isn't recognised") && app.includes("hashRouteName")
+    && app.includes("already signed in"));
+  check("sign-in field errors: per-field, aria, autocomplete, focus",
+    app.includes("fieldErrors") && app.includes('id="auth-email"')
+    && app.includes("aria-describedby") && app.includes('"current-password"') && app.includes('"new-password"')
+    && app.includes("document.getElementById(firstBad)?.focus()"));
+
+  // 12 aliases / placeholder + raw labels / Hindi / grammar / avatar.
+  check("merchant/category aliases functional",
+    catH.canonicalMerchantName("Book My Show") === "bookmyshow"
+    && catH.canonicalMerchantName("Tata CLiQ") === "tatacliq"
+    && catH.canonicalMerchantName("Tata CLiQ Luxury") !== "tatacliq"
+    && catH.canonicalMerchantName("Kaya Skin Clinic") === "kaya"
+    && catH.canonicalCategoryName("food delivery") === "food"
+    && catH.canonicalCategoryName("petrol pump") === "fuel");
+  {
+    const opts = filters.merchantFilterOptions([
+      { merchant: "AJIO LUXE" }, { merchant: "AJIO Luxe" }, { merchant: "Oppo" }, { merchant: "OPPO" },
+    ]);
+    check("merchant display aliases collapse casing variants",
+      eq(opts, ["AJIO Luxe", "OPPO"]), JSON.stringify(opts));
+  }
+  check("placeholder + raw labels humanised",
+    app.includes("generic tier (not a named card)")
+    && !app.includes('" · placeholder"')
+    && app.includes('"Cashback (%)"') && app.includes('["gift", "Gift card"]')
+    && read("src/components/Admin.tsx").includes('"Network-wide"')
+    && read("src/lib/searchIndex.ts").includes("generic tier (not a named card)"));
+  check("Hindi + grammar: singular expiring strip, plural helpers, no offer(s)",
+    app.includes("expiringSoonStripOne") && app.includes("समाप्त हो जाएगा")
+    && app.includes('ctx.t("hideBalances")') === false
+    && profile.includes('ctx.t("hideBalances")')
+    && !read("src/components/Offers.tsx").includes("offer(s)")
+    && read("src/components/Offers.tsx").includes('plural(discover.length, "offer", "offers")'));
+  check("avatar initials grapheme-safe, placeholder names hidden",
+    ui.includes("avatarInitials") && ui.includes("Intl.Segmenter")
+    && ui.includes("^(me|u|user|guest)$")
+    && profile.includes("avatarInitials(String(p.data.name"));
+}
+
+/* ===== BrowserFixUI: audit groups 1, 2, 11, 14 (UI/layout) ===== */
+feature("BrowserFixUI");
+{
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const ui = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
+  const cards = readFileSync(join(root, "src/components/Cards.tsx"), "utf8");
+  const visual = readFileSync(join(root, "src/components/CardVisual.tsx"), "utf8");
+  const offers = readFileSync(join(root, "src/components/Offers.tsx"), "utf8");
+  const layer = css.slice(css.indexOf("BrowserFixUI layer"));
+  check("BrowserFixUI layer present and last",
+    layer.length > 2000 && css.lastIndexOf("BrowserFixUI layer") > css.lastIndexOf("FEATURED TICKET MOBILE FIX"));
+  // Group 1: theme + headings + diagonal header
+  check("system theme resolves to concrete dark/light (no unset data-theme)",
+    app.includes("effectiveTheme") && app.includes('matchMedia("(prefers-color-scheme: dark)")')
+    && app.includes("const themeAttr = effectiveTheme"));
+  check("theme mirrored to <html> for body/portals/native popups",
+    app.includes("document.documentElement.dataset.theme = effectiveTheme")
+    && app.includes("document.documentElement.style.colorScheme = effectiveTheme"));
+  check("toggle acts on effective theme (first tap never a no-op)",
+    app.includes("const toggleTheme") && app.includes("onClick={toggleTheme}")
+    && !app.includes('settings.theme === "dark" ? "light" : "dark"'));
+  check("headings take theme text colour; black bands keep white type",
+    layer.includes("main h1, main h2, main h3") && layer.includes("color: var(--text)")
+    && layer.includes('[data-theme="light"] .dashboard-hero h1')
+    && layer.includes("color: #FAFAF8 !important"));
+  check("diagonal hero shine/glow/waves behind copy, not in flow",
+    layer.includes(".dashboard-hero > .hero-glow") && layer.includes("position: absolute; z-index: 0")
+    && layer.includes("z-index: 1") && layer.includes(".ref-waves"));
+  // Group 2: stacking, dialogs, toast, calendar
+  check("explicit z scale: nav < fab < sheet < palette < toast",
+    layer.includes("--z-nav: 40") && layer.includes("--z-fab: 41")
+    && layer.includes("--z-sheet: 80") && layer.includes("--z-palette: 90")
+    && layer.includes("--z-toast: 100"));
+  check("sheet portalled to body + scroll lock (no thin strip / FAB cover)",
+    ui.includes("createPortal") && ui.includes("document.body")
+    && ui.includes('document.body.style.overflow = "hidden"')
+    && ui.includes("sheet-backdrop"));
+  check("dialog panel bounded by dvh + safe area",
+    layer.includes(".sheet-backdrop .sheet-panel")
+    && layer.includes("max-height: calc(100dvh - env(safe-area-inset-top))")
+    && layer.includes("env(safe-area-inset-bottom)"));
+  check("toast clears bottom nav + FAB and wraps",
+    layer.includes("bottom: calc(10.75rem + env(safe-area-inset-bottom))")
+    && layer.includes("width: calc(100vw - 2rem)"));
+  check("content scroll clearance from FAB/nav",
+    layer.includes("scroll-margin-bottom: calc(11rem + env(safe-area-inset-bottom))"));
+  check("calendar 7 cols fit 320px (no 44px min-width clip)",
+    offers.includes("offers-calendar-grid") && offers.includes("offers-calendar-day")
+    && layer.includes("grid-template-columns: repeat(7, minmax(0, 1fr))")
+    && layer.includes(".offers-calendar-day"));
+  // Group 11: clipping
+  check("carousels: end padding + snap padding, items shrinkable",
+    layer.includes(".cards-carousel { scroll-padding-inline: 1rem 5.5rem")
+    && layer.includes("overscroll-behavior-x: contain")
+    && layer.includes(".p3-carousel > *:not(.is-selected) { transform: scale(.97)"));
+  check("insights table wrapper scrolls, first column sticky, cells wrap",
+    layer.includes(".insights-table-wrap") && layer.includes("position: sticky; left: 0")
+    && readFileSync(join(root, "src/components/Tools.tsx"), "utf8").includes("insights-table-wrap")
+    && readFileSync(join(root, "src/components/StitchSections.tsx"), "utf8").includes("insights-table-wrap"));
+  check("date inputs shrinkable, picker visible in dark",
+    layer.includes('input[type="date"]') && layer.includes("min-width: 0; max-width: 100%")
+    && layer.includes("::-webkit-calendar-picker-indicator"));
+  check("offline banner wraps with readable pair",
+    app.includes("offline-banner") && layer.includes(".offline-banner")
+    && layer.includes("flex-wrap: wrap"));
+  check("design thumbnails shrinkable + captions wrap",
+    app.includes("design-thumb") && layer.includes(".design-thumb")
+    && layer.includes(".card-visual { max-width: 100%"));
+  check("onboarding short-viewport + wrap rules",
+    app.includes("onboarding-shell") && layer.includes("@media (max-height: 640px)")
+    && layer.includes(".onboarding-shell h1"));
+  check("search palette bounded + icon padding kept",
+    layer.includes(".palette-panel [role=\"listbox\"]")
+    && layer.includes(".field.pl-10 { padding-left: 2.75rem; }")
+    && app.includes("palette-backdrop"));
+  // Group 14: stacked wallet + flip art
+  check("stacked wallet peek stack with reserved height + front=selected",
+    cards.includes("stacked-wallet-stage") && cards.includes("bringToFront")
+    && cards.includes("setSelectedId(id)") && !cards.includes("marginTop: i === 0 ? 0 : -118")
+    && layer.includes(".stacked-wallet-card"));
+  check("stale stacked frontId falls back to a real card",
+    cards.includes("cards.find((c) => c.id === frontId) ?? cards[cards.length - 1]"));
+  check("flip back reuses front art (pattern/sheen/network/masked digits)",
+    visual.includes("card-flip-back-body") && visual.includes("<PatternOverlay design={props.design} />")
+    && visual.includes("maskedDigits(props.last4"));
+  check("hidden flip face inert (no keyboard focus through the card)",
+    visual.includes("inert={flipped") && visual.includes("inert={!flipped"));
+  check("flip back actions readable on light + dark card art, body scrolls",
+    layer.includes(".card-flip-back .btn") && layer.includes("rgba(8,9,9,.62) !important")
+    && layer.includes(".card-flip-back-body") && layer.includes("overflow-y: auto"));
+}
+
+
+/* ===== BrowserFixFinder: groups 3 (expiry counts), 4 (Finder),
+ * 5 (eligibility / Best Deals / landing flat-cap-min) ===== */
+feature("BrowserFixFinder");
+{
+  const appSrc = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const offersSrc = readFileSync(join(root, "src/components/Offers.tsx"), "utf8");
+  const logicSrc = readFileSync(join(root, "src/lib/logic.ts"), "utf8");
+
+  /* --- 3: expiry counts single source (Home vs Offers vs notifications) --- */
+  const expOffers = [
+    { id: "e1", kind: "offer", data: { merchant: "Amazon", title: "10% off", status: "active", expiry: "2026-12-25" } },
+    { id: "e1-dup", kind: "offer", data: { merchant: "Amazon", title: "10% off", status: "active", expiry: "2026-12-25" } },
+    { id: "e2", kind: "offer", data: { merchant: "Future", title: "later", status: "active", startDate: "2026-12-24", expiry: "2026-12-25" } },
+    { id: "e3", kind: "offer", data: { merchant: "Used", title: "done", status: "used", expiry: "2026-12-25" } },
+    { id: "e4", kind: "offer", data: { merchant: "Later", title: "jan", status: "active", expiry: "2027-01-10" } },
+  ];
+  const expWallet = [
+    { id: "w1", kind: "wallet", data: { brand: "Amazon", kind2: "gift", status: "active", balance: 100, expiry: "2026-12-24" } },
+    { id: "w2", kind: "wallet", data: { brand: "Zero", kind2: "coupon", status: "partial", balance: 0, expiry: "2026-12-24" } },
+    { id: "w3", kind: "wallet", data: { brand: "BookMyShow", kind2: "voucher", status: "active", balance: 50, expiry: "2026-12-26" } },
+  ];
+  const sum7 = logic.expiringSoonSummary(expOffers, expWallet, 7, TODAY);
+  check("expiry 7d single source: 1 offer (dup/future/used excluded) + gift + voucher = 3",
+    sum7.offers === 1 && sum7.giftCards === 1 && sum7.coupons === 0 && sum7.vouchers === 1 && sum7.total === 3,
+    JSON.stringify(sum7));
+  const sum30 = logic.expiringSoonSummary(expOffers, expWallet, 30, TODAY);
+  check("expiry 30d same predicate, wider window: 2 offers + gift + voucher = 4",
+    sum30.offers === 2 && sum30.total === 4, JSON.stringify(sum30));
+  const rems7 = logic.buildReminders([...expOffers, ...expWallet],
+    { daysBefore: 7, types: {}, today: TODAY });
+  check("notifications 7d agree with Home/Offers count (3, no duplicates)",
+    rems7.length === sum7.total && new Set(rems7.map((r) => r.title)).size === 3,
+    JSON.stringify(rems7.map((r) => r.title)));
+  const rems5 = logic.buildReminders([...expOffers, ...expWallet],
+    { daysBefore: 5, types: {}, today: TODAY });
+  check("notifications 5d window: only the gift card (same rule, labelled window)",
+    rems5.length === 1 && rems5[0].kind === "gift-expiry", JSON.stringify(rems5));
+  const inDays = (n) => {
+    const d = new Date(); d.setDate(d.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const dashCounts = dashboard.expiringSoonCounts(
+    [{ expiry: inDays(3), status: "active", merchant: "A", title: "a" },
+     { expiry: inDays(3), status: "active", merchant: "A", title: "a" },
+     { expiry: inDays(2), status: "used", merchant: "B", title: "b" },
+     { expiry: inDays(9), status: "active", merchant: "C", title: "c" }],
+    [{ expiry: inDays(1), status: "active", kind2: "gift", balance: 10, brand: "G" },
+     { expiry: inDays(1), status: "active", kind2: "coupon", balance: 0, brand: "Z" }],
+  );
+  check("dashboard expiringSoonCounts delegates to same predicate (dup/used/zero excluded)",
+    dashCounts.offers === 1 && dashCounts.giftCards === 1 && dashCounts.coupons === 0 && dashCounts.total === 2,
+    JSON.stringify(dashCounts));
+  check("expiry wiring: App/Offers/notifications share lib helper, window labelled",
+    appSrc.includes("expiringSoonItemsLib") && appSrc.includes("reminder window")
+    && offersSrc.includes("expiringSoonSummary") && offersSrc.includes("expiringOfferIds")
+    && logicSrc.includes("isExpiringSoonRecord(r, opts.daysBefore, today)"));
+
+  /* --- 4: Finder default / reward final cost / category scope / unrelated --- */
+  const [defOpt] = finder.rankPaymentOptions(
+    { amount: 2000, channel: "online" }, [credit], [baseOffer], [], { today: TODAY });
+  check("finder default unspecified: no saving counted, matched hint explains matched offers",
+    defOpt.netSavings === 0 && defOpt.instantDiscount === 0
+    && defOpt.matchedHint?.count === 1 && defOpt.matchedHint?.merchant === "Amazon"
+    && defOpt.matchedHint?.potentialSaving === 150
+    && defOpt.reasons.some((r) => /match this card/.test(r) && /enter a merchant or category/.test(r)),
+    JSON.stringify(defOpt));
+  const [nearOpt] = finder.rankPaymentOptions(
+    { amount: 100, merchant: "Amazon", channel: "online" }, [credit], [baseOffer], [], { today: TODAY });
+  check("finder near-miss card is not eligible at this amount (near-miss list can surface it)",
+    nearOpt.eligible === false && nearOpt.nearMiss?.shortfall === 400 && nearOpt.nearMiss?.potentialSaving === 50,
+    JSON.stringify(nearOpt));
+  const rewardCard2 = { ...credit, data: { ...credit.data, baseRewardPercent: 2 } };
+  const [rewOpt] = finder.rankPaymentOptions(
+    { amount: 1000, merchant: "Amazon", channel: "online" }, [rewardCard2], [baseOffer], [], { today: TODAY });
+  check("reward final cost: payable today 900, effective cost 882, net 118 (gross-net=effective)",
+    rewOpt.instantDiscount === 100 && rewOpt.rewardValue === 18 && rewOpt.netSavings === 118
+    && rewOpt.payableToday === 900 && rewOpt.finalPayable === 900 && rewOpt.effectiveCost === 882
+    && rewOpt.gross - rewOpt.netSavings === rewOpt.effectiveCost
+    && rewOpt.reasons.some((r) => /Payable today/.test(r) && /final effective cost/.test(r)),
+    JSON.stringify(rewOpt));
+  const cbOffer2 = { ...baseOffer, id: "bf-cb", discountType: "cashbackPercent", discountValue: 5, minSpend: null, maxBenefit: 200 };
+  const [cbOpt] = finder.rankPaymentOptions(
+    { amount: 10000, merchant: "Amazon", channel: "online" }, [credit], [cbOffer2], [], { today: TODAY });
+  check("cashback final cost: payable today 10000, effective cost 9800, net 200",
+    cbOpt.cashback === 200 && cbOpt.payableToday === 10000 && cbOpt.effectiveCost === 9800 && cbOpt.netSavings === 200,
+    JSON.stringify(cbOpt));
+  const rewardOfCat = (data, input) => finder.rankPaymentOptions(
+    { amount: 1000, ...input }, [{ ...credit, data: { ...credit.data, ...data } }], [], [], { today: TODAY })[0];
+  check("category reward map: Dining 5% counts in Dining only, never Fuel/unspecified",
+    rewardOfCat({ categoryRewardPercents: { Dining: 5 } }, { category: "Dining" }).rewardValue === 50
+    && rewardOfCat({ categoryRewardPercents: { Dining: 5 } }, { category: "Fuel" }).rewardValue === 0
+    && rewardOfCat({ categoryRewardPercents: { Dining: 5 } }, {}).rewardValue === 0);
+  check("scoped reward rate: Dining-scoped 5% is 0 outside scope with reason",
+    rewardOfCat({ baseRewardPercent: 5, rewardCategories: ["Dining"] }, { category: "Dining" }).rewardValue === 50
+    && rewardOfCat({ baseRewardPercent: 5, rewardCategories: ["Dining"] }, { category: "Fuel" }).rewardValue === 0
+    && rewardOfCat({ baseRewardPercent: 5, rewardCategories: ["Dining"] }, {})
+      .reasons.some((r) => /scoped to Dining/.test(r)));
+  check("excluded reward category: Fuel excluded, Shopping counts",
+    rewardOfCat({ baseRewardPercent: 5, excludedRewardCategories: ["Fuel"] }, { category: "Fuel" }).rewardValue === 0
+    && rewardOfCat({ baseRewardPercent: 5, excludedRewardCategories: ["Fuel"] }, { category: "Shopping" }).rewardValue === 50);
+  const fuelGeneric = { ...baseOffer, id: "bf-fuel", merchant: "Fuel stations", category: "Fuel", minSpend: null, maxBenefit: 100 };
+  const fuelAt = (input) => finder.rankPaymentOptions(
+    { amount: 1000, ...input }, [credit], [fuelGeneric], [], { today: TODAY })[0].instantDiscount;
+  check("unrelated generic offer: Fuel generic never applies to Amazon/unspecified, applies to Fuel",
+    fuelAt({ merchant: "Amazon" }) === 0 && fuelAt({}) === 0
+    && fuelAt({ category: "Fuel" }) === 100 && fuelAt({ merchant: "Amazon", category: "Fuel" }) === 100);
+  const shopGeneric = { ...baseOffer, id: "bf-shopgen", merchant: "All merchants", category: "Shopping", minSpend: null, maxBenefit: 100 };
+  check("generic Shopping offer needs stated Shopping category (named merchant alone is not enough)",
+    finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon" }, [credit], [shopGeneric], [], { today: TODAY })[0].instantDiscount === 0
+    && finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon", category: "Shopping" }, [credit], [shopGeneric], [], { today: TODAY })[0].instantDiscount === 100);
+  const fuelCoupon = { id: "bf-coupon", kind: "wallet", data: { kind2: "coupon", brand: "All merchants", category: "Fuel", balance: 200, status: "active" } };
+  check("generic wallet coupon scope: no Fuel coupon on Amazon/unspecified, counts for Fuel",
+    !finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon" }, [credit], [], [fuelCoupon], { today: TODAY })
+      .some((o) => o.kind === "coupon" && o.couponDiscount > 0)
+    && finder.rankPaymentOptions({ amount: 1000, category: "Fuel" }, [credit], [], [fuelCoupon], { today: TODAY })
+      .some((o) => o.kind === "coupon" && o.couponDiscount === 200));
+
+  /* --- 5: eligibility loose debit/business, duplicate/expired, Best Deals, landing --- */
+  const consumerOffer = { ...baseOffer, id: "bf-consumer", issuer: "Visa", matchBanks: [], matchNetworks: ["Visa"],
+    eligibleCards: "Visa Consumer Credit Cards" };
+  const businessCard = { bank: "HDFC Bank", name: "Business Regalia", type: "Credit", network: "Visa" };
+  const bizPowerCard = { bank: "HDFC Bank", name: "BizPower", type: "Credit", network: "Visa" };
+  const consumerCard = { bank: "HDFC Bank", name: "Regalia Gold", type: "Credit", network: "Visa" };
+  check("consumer-scope offer never matches business cards, matches consumer card",
+    !catH.catalogueMatchesCard(consumerOffer, businessCard)
+    && !catH.catalogueMatchesCard(consumerOffer, bizPowerCard)
+    && catH.catalogueMatchesCard(consumerOffer, consumerCard));
+  const businessOffer = { ...baseOffer, id: "bf-business", eligibleCards: "HDFC Bank Business Credit Cards" };
+  check("business-scope offer matches business cards only, never consumer card",
+    catH.catalogueMatchesCard(businessOffer, businessCard)
+    && catH.catalogueMatchesCard(businessOffer, bizPowerCard)
+    && !catH.catalogueMatchesCard(businessOffer, consumerCard));
+  const termsCreditOnly = { ...baseOffer, id: "bf-terms-credit", issuer: "Visa", matchBanks: [],
+    matchNetworks: ["Visa"], eligibleCards: "Visa Cards", terms: "Valid on Credit Cards only. Min spend 500." };
+  check("terms Credit-only restricts generic eligible wording (debit excluded)",
+    eq(catH.offerCardTypes(termsCreditOnly), ["Credit"])
+    && !catH.catalogueMatchesCard(termsCreditOnly, { bank: "HDFC Bank", name: "Millennia Debit", type: "Debit", network: "Visa" })
+    && catH.catalogueMatchesCard(termsCreditOnly, consumerCard));
+  const termsDebitOnly = { ...termsCreditOnly, id: "bf-terms-debit", terms: "Valid on Debit Cards only. Min spend 500." };
+  check("terms Debit-only restricts generic eligible wording (credit excluded)",
+    eq(catH.offerCardTypes(termsDebitOnly), ["Debit"])
+    && catH.catalogueMatchesCard(termsDebitOnly, { bank: "HDFC Bank", name: "Millennia Debit", type: "Debit", network: "Visa" })
+    && !catH.catalogueMatchesCard(termsDebitOnly, consumerCard));
+  check("expired printed card expiry never matches; blank/future expiry still matches",
+    !catH.catalogueMatchesCard(baseOffer, { ...consumerCard, expiry: "01/20" })
+    && catH.catalogueMatchesCard(baseOffer, { ...consumerCard, expiry: "12/99" })
+    && catH.catalogueMatchesCard(baseOffer, consumerCard));
+  const emiDebitOffer = { ...baseOffer, id: "bf-emi-debit", emiOnly: true,
+    eligibleCards: "HDFC Bank Credit Cards and Debit Cards (EMI only)" };
+  const [emiDebit] = finder.rankPaymentOptions(
+    { amount: 10000, merchant: "Amazon", channel: "online" }, [debit], [emiDebitOffer], [], { today: TODAY });
+  const emiCreditOnly = { ...baseOffer, id: "bf-emi-credit", emiOnly: true };
+  const [emiDebitLoose] = finder.rankPaymentOptions(
+    { amount: 10000, merchant: "Amazon", channel: "online" }, [debit], [emiCreditOnly], [], { today: TODAY });
+  check("EMI on debit counts only when source explicitly includes debit (conditional)",
+    emiDebit.instantDiscount === 150 && emiDebit.conditionalSavings === 150 && emiDebit.guaranteedSavings === 0
+    && emiDebitLoose.instantDiscount === 0,
+    JSON.stringify([emiDebit, emiDebitLoose]));
+  const uncertainOffer = { ...baseOffer, id: "bf-uncertain",
+    eligibleCards: "Eligible HDFC Bank Credit Cards (eligible BINs)" };
+  const [uncertain] = finder.rankPaymentOptions(
+    { amount: 1000, merchant: "Amazon", channel: "online" }, [credit], [uncertainOffer], [], { today: TODAY });
+  check("selective/BIN eligibility is conditional, never guaranteed",
+    uncertain.instantDiscount === 100 && uncertain.guaranteedSavings === 0 && uncertain.conditionalSavings === 100
+    && uncertain.reasons.some((r) => /conditional, never guaranteed/.test(r)),
+    JSON.stringify(uncertain));
+  const expiredOffer = { ...baseOffer, id: "bf-expired", validTill: "2026-12-18" };
+  check("duplicate/expired: expired filter returns expired, exact duplicates count once",
+    filters.filterCatalogueOffers([expiredOffer], { verification: "expired" }, [], TODAY).length === 1
+    && filters.filterCatalogueOffers([baseOffer, { ...baseOffer }], {}, [], TODAY).length === 1
+    && filters.dedupeCatalogueOffers([baseOffer, { ...baseOffer, id: "bf-dup" }], TODAY).length === 1
+    && filters.dedupeCatalogueOffers([expiredOffer, { ...expiredOffer, id: "bf-exp-dup" }], TODAY).length === 1
+    && filters.filterCatalogueOffers([expiredOffer], {}, [], TODAY).length === 0);
+  check("Best Deals for You uses matched (owned) offers only, never whole live catalogue",
+    appSrc.includes("const byBenefit = [...matchedCatalogue]")
+    && !appSrc.includes("const byBenefit = [...liveCatalogue]"));
+  check("landing flat cap/min labels: flat shown at cap, percent names cap, terms line states min+cap",
+    landing.landingOfferValue({ ...baseOffer, discountType: "flat", discountValue: 5000, maxBenefit: 500 }) === "Up to ₹500 off"
+    && landing.landingOfferValue(baseOffer) === "10% off up to ₹150"
+    && landing.landingOfferTermsLabel(baseOffer) === "Min ₹500 · Cap ₹150"
+    && landing.landingOfferTermsLabel({ ...baseOffer, minSpend: null, maxBenefit: null }) === "Min spend not stated · Cap not stated");
+  const strictOffer = { ...baseOffer, id: "bf-strict", minSpend: 1000, maxBenefit: 100,
+    terms: "10% instant discount above ₹1000, capped 100. Credit cards only." };
+  const strictDemo = landing.bestCardDemo([strictOffer], "Shopping", 1000, [], TODAY);
+  const strictDemo2 = landing.bestCardDemo([strictOffer], "Shopping", 1001, [], TODAY);
+  check("landing demo strict above-min: exactly ₹1000 ineligible shortfall 1, ₹1001 eligible capped",
+    strictDemo.rows[0].eligible === false && strictDemo.rows[0].shortfall === 1
+    && strictDemo.rows[0].minSpend === 1000 && strictDemo.rows[0].minSpendExclusive === true
+    && strictDemo2.rows[0].eligible === true && strictDemo2.rows[0].saving === 100
+    && strictDemo2.rows[0].maxBenefit === 100,
+    JSON.stringify([strictDemo.rows, strictDemo2.rows]));
+  const flatNoMinDemo = { ...baseOffer, id: "bf-flat-demo", discountType: "flat", discountValue: 300, minSpend: null, maxBenefit: 300 };
+  const pctDemo = { ...baseOffer, id: "bf-pct-demo", discountValue: 10, minSpend: 500, maxBenefit: 100 };
+  const demoRank = landing.bestCardDemo([flatNoMinDemo, pctDemo], "Shopping", 1000, [], TODAY);
+  check("landing demo guaranteed percent outranks larger estimated flat-no-min",
+    demoRank.rows[0].offer.id === "bf-pct-demo" && demoRank.rows[0].estimated === false
+    && demoRank.rows[1].offer.id === "bf-flat-demo" && demoRank.rows[1].estimated === true
+    && demoRank.rows[1].saving === 300,
+    JSON.stringify(demoRank.rows.map((r) => [r.offer.id, r.saving, r.estimated])));
 }
 
 /* ================= Summary ================= */

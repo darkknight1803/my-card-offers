@@ -66,14 +66,14 @@ export function SavingsJourneySection({ ctx }: { ctx: AppCtx }) {
       ) : (
         <>
           <div className="mt-4 flex h-36 items-end gap-1.5" role="img"
-            aria-label={`${period} realised savings, total ${money(buckets.reduce((a, b) => a + b.saved, 0), ctx.cur)}`}>
+            aria-label={ctx.hideBal ? `${period} realised savings, amounts hidden` : `${period} realised savings, total ${money(buckets.reduce((a, b) => a + b.saved, 0), ctx.cur)}`}>
             {buckets.map((b, i) => (
               <div key={`${b.label}-${i}`} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
                 <span className="text-[10px] font-semibold tabular-nums text-[var(--dim)]">
                   {b.saved > 0 ? money(b.saved, ctx.cur, ctx.hideBal) : ""}
                 </span>
                 <div className={`journey-bar w-full ${b.saved > 0 ? "" : "journey-bar-empty"}`}
-                  style={{ height: 96, transform: `scaleY(${Math.max(0.03, b.saved / max)})`, transitionDelay: `${i * 35}ms` }} />
+                  style={{ height: 96, transform: `scaleY(${ctx.hideBal ? (b.saved > 0 ? 0.5 : 0.03) : Math.max(0.03, b.saved / max)})`, transitionDelay: `${i * 35}ms` }} />
                 <span className="w-full truncate text-center text-[10px] text-[var(--dim)]">{b.label}</span>
               </div>
             ))}
@@ -136,7 +136,7 @@ export function Analytics({ ctx }: { ctx: AppCtx }) {
   const thisYear = ctx.savings.filter((s) => new Date(`${s.data.date}T00:00:00`).getFullYear() === now.getFullYear())
     .reduce((a, s) => a + Number(s.data.amount ?? 0), 0);
   const unused = ctx.wallet
-    .filter((w) => (w.data.status === "active" || w.data.status === "partial") && (!w.data.expiry || daysLeft(w.data.expiry) >= 0))
+    .filter((w) => w.data.kind2 === "gift" && (w.data.status === "active" || w.data.status === "partial") && (!w.data.expiry || daysLeft(w.data.expiry) >= 0))
     .reduce((a, w) => a + Number(w.data.balance ?? 0), 0);
   const lostWallet = ctx.wallet
     .filter((w) => w.data.status !== "used" && w.data.expiry && daysLeft(w.data.expiry) < 0)
@@ -192,7 +192,7 @@ export function Analytics({ ctx }: { ctx: AppCtx }) {
           ["Saved this month", money(thisMonth, ctx.cur, ctx.hideBal), "var(--good)"],
           ["Saved this year", money(thisYear, ctx.cur, ctx.hideBal), "var(--good)"],
           ["Unused gift balance", money(unused, ctx.cur, ctx.hideBal), "var(--warn)"],
-          ["Gift balance lost to expiry", money(lostWallet, ctx.cur, ctx.hideBal), "var(--bad)"],
+          ["Wallet balance lost to expiry", money(lostWallet, ctx.cur, ctx.hideBal), "var(--bad)"],
         ].map(([label, value, color]) => (
           <div key={label} className={`${cardCls} p-4`}>
             <p className="text-xs font-semibold uppercase tracking-wide text-[var(--dim)]">{label}</p>
@@ -200,17 +200,17 @@ export function Analytics({ ctx }: { ctx: AppCtx }) {
           </div>
         ))}
       </div>
-      {lostWallet > 0 && <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm font-medium text-[var(--bad)]">{money(lostWallet, ctx.cur)} of gift-card/coupon balance expired unused. Expiry reminders are on by default in this app.</p>}
+      {lostWallet > 0 && <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm font-medium text-[var(--bad)]">{money(lostWallet, ctx.cur, ctx.hideBal)} of gift-card/coupon/voucher balance expired unused. Expiry reminders are on by default in this app.</p>}
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="ref-panel m-panel p-5" aria-label="Monthly savings trend">
           <h3 className="mb-3 font-bold text-[var(--text)]">Monthly trend</h3>
-          <Suspense fallback={<ChartFallback />}><MonthlyLine data={monthly} cur={ctx.cur} /></Suspense>
+          <Suspense fallback={<ChartFallback />}><MonthlyLine data={monthly} cur={ctx.cur} hideBal={ctx.hideBal} /></Suspense>
         </section>
         <section className="ref-panel m-panel p-5" aria-label="Savings by category">
           <h3 className="mb-3 font-bold text-[var(--text)]">By category</h3>
           {byCategory.length === 0 ? <p className="text-sm text-[var(--dim)]">No savings in this range yet.</p> : (
             <div className="flex items-center gap-4">
-              <Suspense fallback={<ChartFallback />}><CategoryPie data={byCategory} cur={ctx.cur} colors={CAT_COLORS} /></Suspense>
+              <Suspense fallback={<ChartFallback />}><CategoryPie data={byCategory} cur={ctx.cur} hideBal={ctx.hideBal} colors={CAT_COLORS} /></Suspense>
               <ul className="flex-1 space-y-1.5 text-sm">
                 {byCategory.map((c, i) => (
                   <li key={c.name} className="flex items-center gap-2">
@@ -231,7 +231,7 @@ export function Analytics({ ctx }: { ctx: AppCtx }) {
               <Row title={c.name} leading={<BankLogo name={c.name} brands={ctx.brands} size="sm" />} right={<span className="font-bold text-[var(--good)]">{money(c.value, ctx.cur, ctx.hideBal)}</span>} />
               <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface2)]" aria-hidden>
                 <div className="m-progress h-full rounded-full" style={{
-                  width: `${byCard[0] && byCard[0].value > 0 ? Math.round((c.value / byCard[0].value) * 100) : 0}%`,
+                  width: `${ctx.hideBal ? (c.value > 0 ? 50 : 0) : byCard[0] && byCard[0].value > 0 ? Math.round((c.value / byCard[0].value) * 100) : 0}%`,
                   background: "var(--text)",
                 }} />
               </div>
@@ -251,7 +251,7 @@ export function Analytics({ ctx }: { ctx: AppCtx }) {
                     </span>
                   ))}
                 </div>
-                <Suspense fallback={<ChartFallback />}><MerchantBar data={byMerchant} cur={ctx.cur} /></Suspense>
+                <Suspense fallback={<ChartFallback />}><MerchantBar data={byMerchant} cur={ctx.cur} hideBal={ctx.hideBal} /></Suspense>
               </>)}
         </section>
         <section className="ref-panel m-panel p-5" aria-label="Savings by payment method">

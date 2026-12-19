@@ -43,6 +43,11 @@ export function normalizeMerchantName(name: string): string {
  * Display name = most frequent variant; ties prefer the all-lowercase
  * brand styling, then alphabetical, so the result is deterministic.
  */
+/** Preferred display styling when catalogue rows disagree on casing. */
+const MERCHANT_DISPLAY: Record<string, string> = {
+  ajioluxe: "AJIO Luxe", oppo: "OPPO", kaya: "Kaya", avis: "Avis",
+  ixigo: "ixigo", gyftr: "GyFTR", tatacliq: "Tata CLiQ",
+};
 export function merchantFilterOptions(offers: readonly { merchant: string }[]): string[] {
   const groups = new Map<string, Map<string, number>>();
   for (const o of offers ?? []) {
@@ -53,12 +58,58 @@ export function merchantFilterOptions(offers: readonly { merchant: string }[]): 
     const variants = groups.get(key)!;
     variants.set(name, (variants.get(name) ?? 0) + 1);
   }
-  return [...groups.values()].map((variants) =>
-    [...variants.entries()].sort((a, b) =>
+  return [...groups.entries()].map(([key, variants]) =>
+    MERCHANT_DISPLAY[key] ?? [...variants.entries()].sort((a, b) =>
       b[1] - a[1]
       || Number(a[0] !== a[0].toLowerCase()) - Number(b[0] !== b[0].toLowerCase())
       || a[0].localeCompare(b[0]))[0]![0],
   ).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+}
+
+/**
+ * Duplicate catalogue rows count once everywhere (Home matched/live
+ * counts, Offers list, Best Deals, Finder): same id, or the same
+ * merchant+issuer+title+validTill+benefit under a different id (bundled
+ * vs remote vs admin copy). The live/verified/most-recently-verified
+ * copy wins, so an expired duplicate never shadows its live twin and a
+ * live duplicate never appears twice.
+ */
+export function catalogueDuplicateKey(o: CatalogueOffer): string {
+  const norm = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  return [
+    normalizeMerchantName(o.merchant ?? ""), norm(o.issuer), norm(o.title),
+    o.validTill ?? "", o.discountType, o.discountValue, o.minSpend ?? "", o.maxBenefit ?? "",
+    norm(o.eligibleCards), norm(o.channel), norm(o.code),
+  ].join("|");
+}
+export function dedupeCatalogueOffers(
+  offers: readonly CatalogueOffer[], today?: string,
+): CatalogueOffer[] {
+  const rank = (o: CatalogueOffer) =>
+    (isCatalogueLive(o, today) ? 4 : 0)
+    + (offerVerificationStatus(o, today) === "verified" ? 2 : 0)
+    + (o.verified ? 1 : 0);
+  const byId = new Map<string, CatalogueOffer>();
+  const byKey = new Map<string, CatalogueOffer>();
+  const out: CatalogueOffer[] = [];
+  for (const o of offers ?? []) {
+    if (!o) continue;
+    const prev = (o.id && byId.get(o.id)) || byKey.get(catalogueDuplicateKey(o));
+    if (prev) {
+      const better = rank(o) > rank(prev)
+        || (rank(o) === rank(prev) && String(o.lastVerified ?? "") > String(prev.lastVerified ?? ""));
+      if (better) {
+        out[out.indexOf(prev)] = o;
+        if (o.id) byId.set(o.id, o);
+        byKey.set(catalogueDuplicateKey(o), o);
+      }
+      continue;
+    }
+    out.push(o);
+    if (o.id) byId.set(o.id, o);
+    byKey.set(catalogueDuplicateKey(o), o);
+  }
+  return out;
 }
 
 export function filterCatalogueOffers(
@@ -68,8 +119,20 @@ export function filterCatalogueOffers(
   today?: string,
 ): CatalogueOffer[] {
   const q = (f.query ?? "").trim().toLowerCase();
+  // Asking for verification="expired" explicitly shows expired offers;
+  // otherwise the showExpired toggle alone governs them. (Before, the
+  // Expired verification filter could never return anything.)
+  const showExpired = !!f.showExpired || f.verification === "expired";
+  // Same-id rows collapse here; exact-duplicate rows are deduped at the
+  // catalogue source (App allCatalogue / matched / live helpers), so a
+  // merchant filter still matches every row it is given.
+  const seenIds = new Set<string>();
   return (offers ?? []).filter((o) => {
-    if (!f.showExpired && !isCatalogueLive(o, today)) return false;
+    if (o?.id) {
+      if (seenIds.has(o.id)) return false;
+      seenIds.add(o.id);
+    }
+    if (!showExpired && !isCatalogueLive(o, today)) return false;
     if (f.issuer && f.issuer !== "all" && o.issuer !== f.issuer) return false;
     if (f.category && f.category !== "all" && !categoryNamesMatch(o.category, f.category)) return false;
     if (f.merchant && f.merchant !== "all" && !merchantNamesMatch(o.merchant, f.merchant)) return false;
@@ -103,7 +166,13 @@ export function filterCatalogueOffers(
       && !offerCardTypes(o).includes(f.cardType as "Credit" | "Debit")) return false;
     if (f.verifiedOnly && offerVerificationStatus(o, today) !== "verified") return false;
     if (f.matchesOnly) {
-      const active = cards.filter((c) => !c.data.archived && !c.data.inactive);
+      // Expired (past printed MM/YY month) cards never match offers.
+      const now = new Date();
+      const expired = (d: Record<string, any>) => {
+        const m = /^(\d{2})\/(\d{2})$/.exec(String(d.expiry ?? ""));
+        return !!m && new Date(2000 + Number(m[2]), Number(m[1]), 0, 23, 59, 59) < now;
+      };
+      const active = cards.filter((c) => !c.data.archived && !c.data.inactive && !expired(c.data));
       if (!active.some((c) => catalogueMatchesCard(o, c.data))) return false;
     }
     if (q && !merchantNamesMatch(o.merchant, q)

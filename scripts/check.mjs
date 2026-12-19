@@ -1194,7 +1194,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     appSrc.includes("lg:grid-cols-5") && appSrc.includes("lg:col-span-3")
     && appSrc.includes("EMI result summary"));
   check("polish: reward balance cards with progress",
-    appSrc.includes("of your {money(points.target") && appSrc.includes("m-progress"));
+    appSrc.includes("Points needed for {money(points.target") && appSrc.includes("m-progress"));
   check("polish: expiry timeline brand stickers + indicators",
     appSrc.includes("brand: o.merchant") && appSrc.includes("daysLeft(item.expiry) <= 7"));
   check("polish: gift branded marketplace strip",
@@ -1883,7 +1883,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
   const cv = readFileSync(join(root, "src/components/CardVisual.tsx"), "utf8");
   check("qa-ui: duplicate card blocked in AddCard + form save, edit existing offered",
     app.includes("function findDuplicateCard(") && app.includes("duplicateCardError(dup)")
-    && app.includes("Edit existing card") && app.includes("return last4 === other4"));
+    && app.includes("Edit existing card") && app.includes("findDuplicateCard(ctx.allCards"));
   check("qa-ui: hash routing for tabs/tools/wallet, landing+preview preserved",
     app.includes('finder: { tab: "tools", toolsView: "finder" }')
     && app.includes('offers: { tab: "offers", offersTab: "discover" }') && app.includes('admin: { tab: "admin" }')

@@ -204,7 +204,14 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
 
   const fromUrl = async () => {
     const v = validateImportUrl(url);
-    if (!v.ok || !v.url) { say("assistant", `That URL can't be fetched: ${v.reason}`); return; }
+    if (!v.ok || !v.url) {
+      // A rejected URL is still an import attempt: record it as failed so
+      // Import stats / history increment instead of silently swallowing it.
+      // The raw invalid URL is kept only as a title, never as a link.
+      if (url.trim()) record({ inputType: "url", status: "failed", title: `Invalid URL: ${url.trim().slice(0, 80)}`, sourceUrl: null, offer: null, confidence: 0, duplicateOf: null, approvedBy: null, note: v.reason ?? "Invalid URL" });
+      say("assistant", `That URL can't be fetched: ${v.reason} This attempt is recorded in Import history as failed.`);
+      return;
+    }
     say("user", v.url);
     setBusy("Fetching the webpage securely via the backend…");
     const data = await offerImportInvoke({ action: "fetch-url", url: v.url });

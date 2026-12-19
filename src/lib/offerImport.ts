@@ -227,6 +227,40 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
 
   for (const [re, name] of BANKS) if (re.test(text)) { set("bank", name, 0.9); break; }
   for (const m of MERCHANTS) if (new RegExp(`\\b${m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text)) { set("merchant", m, 0.85); break; }
+  if (!o.merchant) {
+    // Unknown merchant: a capitalised brand named as the offer's venue
+    // ("10% off at FreshKart", "BookBazaar: 20% off", "Merchant: X") is
+    // extracted at lower confidence instead of staying Not specified.
+    // Bank names and generic venue words are never taken as a merchant.
+    const STOP = new Set(["bank", "credit", "debit", "card", "cards", "offer", "offers", "get", "valid",
+      "minimum", "online", "offline", "participating", "selected", "all", "any", "upi", "visa",
+      "mastercard", "rupay", "stores", "store", "website", "app", "orders", "order", "checkout",
+      "india", "indian", "the", "this", "your", "with", "cashback", "discount", "emi", "wallet"]);
+    const bankWords = new Set((o.bank ?? "").toLowerCase().split(/\s+/));
+    const cleanCandidate = (raw: string | undefined): string | null => {
+      if (!raw) return null;
+      const words = raw.trim().replace(/\s+/g, " ").split(" ")
+        .filter((w) => !/^(stores?|website|app|online|offline|india)$/i.test(w));
+      const name = words.join(" ").replace(/[.,;:]+$/, "");
+      if (!name || name.length < 3 || !/^[A-Z]/.test(name)) return null;
+      const lowerWords = name.toLowerCase().split(" ");
+      if (lowerWords.some((w) => STOP.has(w) || bankWords.has(w))) return null;
+      if (o.bank && name.toLowerCase() === o.bank.toLowerCase()) return null;
+      return name;
+    };
+    const NAME = "([A-Z][A-Za-z0-9&'.-]*(?:\\s+[A-Z][A-Za-z0-9&'.-]*){0,3})";
+    const patterns = [
+      new RegExp(`\\b(?:merchant|brand)\\s*[:\\-]\\s*${NAME}`, "i"),
+      new RegExp(`(?:^|\\n)\\s*${NAME}\\s*[:\\-–]\\s*(?:get\\s+)?\\d`, "m"),
+      new RegExp(`\\b${NAME}\\s+offer\\s*[:\\-–]`),
+      new RegExp(`\\b(?:off|cashback|discount|save)\\b[^.]{0,40}?\\b(?:at|on)\\s+${NAME}`),
+      new RegExp(`\\b(?:at|on)\\s+${NAME}(?=\\s+(?:stores?|website|app|online|offline)\\b|[.,;:]|\\s+with\\b|\\s+using\\b|$)`),
+    ];
+    for (const re of patterns) {
+      const candidate = cleanCandidate(text.match(re)?.[1]);
+      if (candidate) { set("merchant", candidate, 0.65); break; }
+    }
+  }
   for (const [re, name] of NETWORKS) if (re.test(text)) { set("network", name, 0.85); break; }
   for (const [re, cat] of CATEGORY_HINTS) if (re.test(text)) { set("category", cat, 0.6); set("merchantCategory", cat, 0.5); break; }
 

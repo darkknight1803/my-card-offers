@@ -3,6 +3,7 @@
 // Identical names/props; no behaviour change.
 
 import { Component, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Star, Trash2, X } from "lucide-react";
 
 export const cardCls = "panel";
@@ -102,8 +103,23 @@ export function SegTabs<T extends string>({ options, value, onChange, label, cla
 }
 
 /* -------------------------------------------------------- small components */
+/** Avatar initials: first grapheme of the first two name words.
+ *  Handles Hindi/combining marks and emoji without splitting them,
+ *  strips an email domain, and never shows placeholder names ("Me"/"U"). */
+export function avatarInitials(name: string): string {
+  const clean = String(name ?? "").split("@")[0]!.replace(/[._-]+/g, " ").trim();
+  if (!clean || /^(me|u|user|guest)$/i.test(clean)) return "?";
+  const firstGrapheme = (word: string): string => {
+    try {
+      const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+      return [...seg.segment(word)][0]?.segment ?? "";
+    } catch { return Array.from(word)[0] ?? ""; }
+  };
+  return clean.split(/\s+/).filter(Boolean).slice(0, 2)
+    .map(firstGrapheme).join("").toUpperCase() || "?";
+}
 export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
-  const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
+  const initials = avatarInitials(name);
   return (
     <span aria-hidden className="flex shrink-0 items-center justify-center rounded-xl font-semibold text-[var(--bg)] ring-1 ring-inset ring-[var(--border-strong)]"
       style={{ width: size, height: size, background: "var(--text)", fontSize: size * 0.36 }}>
@@ -142,13 +158,23 @@ export function Sheet({ title, onClose, children, wide }: { title: string; onClo
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
+    // Lock background scroll while a sheet is open (nested sheets restore
+    // the previous value, so closing the top one keeps the lock).
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
       if (restoreRef.current instanceof HTMLElement) restoreRef.current.focus();
     };
   }, [onClose]);
-  return (
-    <div className="anim-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center" role="dialog" aria-modal="true" aria-label={title}
+  // Portal to <body>: sheets opened from inside transformed/animated page
+  // sections (carousel, reveal) otherwise inherit that containing block —
+  // the dialog rendered as an offscreen thin strip and the fixed FAB /
+  // bottom nav (later siblings) painted over its controls. Theme tokens
+  // still apply: data-theme is mirrored onto <html> by App.
+  return createPortal(
+    <div className="sheet-backdrop anim-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center" role="dialog" aria-modal="true" aria-label={title}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={`anim-sheet sheet-panel max-h-[92dvh] w-full min-w-0 overflow-x-clip overflow-y-auto rounded-t-2xl border-t border-[var(--border)] bg-[var(--bg)] p-5 pb-safe shadow-2xl sm:rounded-2xl sm:border ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"}`}>
         <div className="mb-4 flex items-start justify-between gap-3">
@@ -157,7 +183,8 @@ export function Sheet({ title, onClose, children, wide }: { title: string; onClo
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 export function Field({ label, children }: { label: string; children: ReactNode }) {

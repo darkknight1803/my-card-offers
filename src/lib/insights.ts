@@ -51,7 +51,11 @@ const firstPositive = (...vals: any[]) => {
   return 0;
 };
 const cardPoints = (d: Record<string, any>) => firstPositive(d.rewardPoints, d.points);
-const isActiveCard = (c: FinderRec) => !c.deletedAt && !c.data.archived && !c.data.inactive;
+const isActiveCard = (c: FinderRec) => {
+  if (c.deletedAt || c.data.archived || c.data.inactive) return false;
+  const m = /^(\d{2})\/(\d{2})$/.exec(String(c.data.expiry ?? ""));
+  return !(m && new Date(2000 + Number(m[2]), Number(m[1]), 0, 23, 59, 59) < new Date());
+};
 const when = (d: number) => (d === 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`);
 
 /** Reference spend for better-card comparisons — always stated in copy. */

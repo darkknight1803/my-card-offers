@@ -22,7 +22,7 @@ export const ChartFallback = () => <div className="skeleton h-[200px] rounded-2x
 // and never download it; new/guest visitors get it as the entry screen.
 const Landing = lazy(() => import("./components/Landing"));
 import type { LandingAction } from "./components/Landing";
-import { canonicalIssuers, shouldShowLanding } from "./lib/landing";
+import { authModeForHash, canonicalIssuers, shouldShowLanding } from "./lib/landing";
 import {
   AlarmClock, ArrowLeftRight, BadgeCheck, Bell, BellOff, Calculator, CalendarDays, Camera, Coins,
   Check, ChevronLeft, ChevronRight, Copy, CreditCard, Download, ExternalLink,
@@ -44,9 +44,9 @@ import {
   catalogueMatchesCard, latestCatalogueVerifiedOn, isCatalogueLive, offerVerificationStatus,
   type CatalogueOffer, type VerificationStatus,
 } from "./data/catalogue";
-import { SMART_CATEGORIES, giftMetrics, maskCode } from "./lib/finder";
+import { SMART_CATEGORIES, giftMetrics, maskCode, walletUseSaving } from "./lib/finder";
 import { buildInsights } from "./lib/insights";
-import { filterCatalogueOffers, merchantFilterOptions } from "./lib/offerFilters";
+import { dedupeCatalogueOffers, filterCatalogueOffers, merchantFilterOptions } from "./lib/offerFilters";
 import { savingsJourney } from "./lib/savingsJourney";
 import { buildSearchIndex, searchIndex, searchSuggestions } from "./lib/searchIndex";
 import {
@@ -66,7 +66,10 @@ import {
 } from "./data/cardDesigns";
 import { deleteCardPhoto, loadCardPhoto, saveCardPhoto } from "./lib/cardPhoto";
 import {
-  buildReminders, daysLeft, emiCost, groupByExpiryMonth, hashPin, localTodayISO,
+  buildReminders, daysLeft, emiCost,
+  expiringSoonItems as expiringSoonItemsLib,
+  expiringSoonSummary as expiringSoonSummaryLib,
+  groupByExpiryMonth, hashPin, localTodayISO,
   offerBenefit, pointsNeededFor, pointsValue, shareOfferText, verifyPin,
   type ReminderItem,
 } from "./lib/logic";
@@ -141,8 +144,11 @@ const HASH_ROUTES: Record<string, HashRoute> = {
   help: { tab: "help" }, admin: { tab: "admin" },
   "offer-assistant": { tab: "assistant" }, assistant: { tab: "assistant" },
 };
+/** Normalised hash name: "#/Offers/" and "#offers?x=1" both -> "offers". */
+export const hashRouteName = (hash: string): string =>
+  hash.replace(/^#+\/?/, "").replace(/\/+$/, "").split(/[?#]/)[0]!.toLowerCase();
 const parseHashRoute = (hash: string): HashRoute | null =>
-  HASH_ROUTES[hash.replace(/^#+/, "").replace(/\/+$/, "").toLowerCase()] ?? null;
+  HASH_ROUTES[hashRouteName(hash)] ?? null;
 const hashForRoute = (
   tab: Tab, toolsView: ToolsView, walletView: WalletView,
   offersPreset?: { tab: "discover" | "mine"; sourceType?: string; category?: string },
@@ -215,6 +221,10 @@ const STR: Record<string, Record<string, string>> = {
     last6Months: "Last 6 Months", last12Months: "Last 12 Months",
     bestDealsForYou: "Best Deals for You", tillDate: "Till {date}", anyCard: "Any Card",
     expiringSoonStrip: "Expiring Soon — {text} will expire in the next 7 days.",
+    expiringSoonStripOne: "Expiring Soon — {text} will expire in the next 7 days.",
+    hideBalances: "Hide balances", hideBalancesSub: "Show •••• instead of amounts",
+    familyDuplicate: "A family profile with this name already exists — switch to it above instead of adding it again.",
+    expiredCard: "Expired",
     expiringAllClear: "All clear — nothing expires in the next 7 days.",
     offersWord: "offers", offerWord: "offer", giftCardsWord: "gift cards", giftCardWord: "gift card", couponsWord: "coupons", couponWord: "coupon", vouchersWord: "vouchers", voucherWord: "voucher", andWord: "and",
     hindiPartialNote: "Hindi translation is partial — main navigation is in Hindi, some detailed labels and offer terms remain in English.",
@@ -242,7 +252,7 @@ const STR: Record<string, Record<string, string>> = {
     findBestDeal: "Find My Best Deal",
     bestPaymentMethod: "Your Best Payment Method",
     conditional: "Conditional", totalBenefit: "Total benefit",
-    finalEffectiveCost: "Final effective cost",
+    finalEffectiveCost: "Payable today (before later cashback/rewards)",
     whatIfSpend: "What if I spend",
     bestByCategory: "Best card by category",
     merchantIntelligence: "Merchant Intelligence",
@@ -355,6 +365,10 @@ const STR: Record<string, Record<string, string>> = {
     last6Months: "पिछले 6 महीने", last12Months: "पिछले 12 महीने",
     bestDealsForYou: "आपके लिए सर्वश्रेष्ठ डील", tillDate: "{date} तक", anyCard: "कोई भी कार्ड",
     expiringSoonStrip: "जल्द समाप्त: {text} अगले 7 दिनों में समाप्त हो जाएंगे।",
+    expiringSoonStripOne: "जल्द समाप्त: {text} अगले 7 दिनों में समाप्त हो जाएगा।",
+    hideBalances: "बैलेंस छिपाएं", hideBalancesSub: "राशि के बजाय •••• दिखाएं",
+    familyDuplicate: "इस नाम की परिवार प्रोफ़ाइल पहले से मौजूद है — उसे फिर से जोड़ने के बजाय ऊपर से उसी पर जाएं।",
+    expiredCard: "समाप्त",
     expiringAllClear: "सब ठीक है — अगले 7 दिनों में कुछ समाप्त नहीं होगा।",
     offersWord: "ऑफ़र", offerWord: "ऑफ़र", giftCardsWord: "गिफ्ट कार्ड", giftCardWord: "गिफ्ट कार्ड", couponsWord: "कूपन", couponWord: "कूपन", vouchersWord: "वाउचर", voucherWord: "वाउचर", andWord: "और",
     hindiPartialNote: "हिन्दी अनुवाद आंशिक है — मुख्य नेविगेशन हिन्दी में है, कुछ विस्तृत लेबल और ऑफ़र शर्तें अंग्रेज़ी में रहती हैं।",
@@ -382,7 +396,7 @@ const STR: Record<string, Record<string, string>> = {
     findBestDeal: "मेरी सर्वश्रेष्ठ डील खोजें",
     bestPaymentMethod: "आपका सर्वश्रेष्ठ भुगतान तरीका",
     conditional: "शर्तों के अधीन", totalBenefit: "कुल लाभ",
-    finalEffectiveCost: "अंतिम प्रभावी लागत",
+    finalEffectiveCost: "आज देय (बाद के कैशबैक/रिवॉर्ड से पहले)",
     whatIfSpend: "अगर मैं खर्च करूँ",
     bestByCategory: "श्रेणी के अनुसार सर्वश्रेष्ठ कार्ड",
     merchantIntelligence: "मर्चेंट इंटेलिजेंस",
@@ -454,7 +468,8 @@ export interface AppCtx {
   /** Phase 3 personalisation (normalised from settings, compat defaults). */
   prefs: Personalisation;
   patchPrefs: (patch: Partial<Personalisation>) => void;
-  cards: Rec[]; offers: Rec[]; wallet: Rec[]; savings: Rec[];
+  cards: Rec[]; /** Every live card across family profiles (duplicate checks). */ allCards: Rec[];
+  offers: Rec[]; wallet: Rec[]; savings: Rec[];
   profiles: Rec[]; wishlist: Rec[]; trash: Rec[]; reminders: ReminderItem[];
   allCatalogue: CatalogueOffer[]; adminOffers: Rec[]; reports: Rec[];
   suggestions: Rec[]; catalogCards: Rec[];
@@ -485,7 +500,7 @@ export interface AppCtx {
   /** Sync Offers sub-tab/filters with hash + sidebar without resetting filters. */
   setOffersView: (view: { tab: "discover" | "mine"; sourceType?: string; category?: string }) => void;
   toolsView: ToolsView;
-  openForm: (kind: string, rec?: Rec, presetKind2?: string) => void;
+  openForm: (kind: string, rec?: Rec, presetKind2?: string, presetBrand?: string) => void;
   openCheckout: (rec: Rec) => void;
   markOfferUsed: (rec: Rec) => void;
   saveCatalogueOffer: (offer: CatalogueOffer) => void;
@@ -495,8 +510,9 @@ export const copyText = async (text: string, toast: (m: string) => void, label =
   try {
     await navigator.clipboard.writeText(text);
     keyActionFeedback("copy"); // sound/haptics only if user enabled them
-    toast(`${label}: ${text}`);
-  } catch { toast(text); }
+    // Never echo the copied text in the toast: wallet codes/PINs stay masked.
+    toast(label);
+  } catch { toast("Couldn't copy — your browser blocked clipboard access"); }
 };
 /** Subtle magnetic pull on desktop (fine pointer, motion allowed). */
 export function Magnetic({ children, className }: { children: ReactNode; className?: string }) {
@@ -556,62 +572,61 @@ const shareOffer = async (
   const text = shareOfferText(offer);
   const nav = navigator as Navigator & { share?: (d: { title: string; text: string; url?: string }) => Promise<void> };
   if (nav.share) {
-    try { await nav.share({ title: `${offer.merchant} offer`, text, url: offer.sourceUrl }); return; }
-    catch { /* user cancelled or share failed — fall through to copy */ }
+    try {
+      await nav.share({ title: `${offer.merchant} offer`, text, url: offer.sourceUrl });
+      toast("Offer shared");
+      return;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") { toast("Share cancelled"); return; }
+      /* share failed — fall through to copy */
+    }
   }
   await copyText(text, toast, "Offer copied to share");
 };
 
 /* ------------------------------------------------------------- card tile */
-/** A card counts for matching/finder/dashboard only when not archived/inactive. */
-export const cardIsActive = (c: Rec) => !c.data.archived && !c.data.inactive;
+/** Card expiry MM/YY: valid through the END of that month. */
+export function cardExpiryEnd(expiry: unknown): Date | null {
+  const m = /^(\d{2})\/(\d{2})$/.exec(String(expiry ?? "").trim());
+  if (!m || Number(m[1]) < 1 || Number(m[1]) > 12) return null;
+  return new Date(2000 + Number(m[2]), Number(m[1]), 0, 23, 59, 59, 999);
+}
+export const cardIsExpired = (c: { data: D }, now = new Date()): boolean => {
+  const end = cardExpiryEnd(c.data.expiry);
+  return !!end && end.getTime() < now.getTime();
+};
+/** A card counts for matching/finder/dashboard only when not
+ *  archived/inactive and not past its printed expiry month. */
+export const cardIsActive = (c: Rec) => !c.data.archived && !c.data.inactive && !cardIsExpired(c);
 
 /* ---- single-source counts (bug 4): every surface must derive matched
  * offers, expiring-soon items and wallet balances from these helpers,
  * never from a local re-implementation with slightly different rules. */
 /** Live verified catalogue offers matching ONE card (detail/list/tile). */
 export const matchedOffersForCard = (catalogue: CatalogueOffer[], cardData: D): CatalogueOffer[] =>
-  catalogue.filter((o) => isCatalogueLive(o) && catalogueMatchesCard(o, cardData));
+  cardIsExpired({ data: cardData }) || cardData.archived || cardData.inactive
+    ? []
+    : dedupeCatalogueOffers(catalogue).filter(
+      (o) => isCatalogueLive(o) && catalogueMatchesCard(o, cardData));
 /** Live verified offers matching ANY active card, each offer once (dashboard). */
 export const matchedCatalogueOffers = (catalogue: CatalogueOffer[], cards: Rec[]): CatalogueOffer[] =>
-  catalogue.filter((o) => isCatalogueLive(o)
+  dedupeCatalogueOffers(catalogue).filter((o) => isCatalogueLive(o)
     && cards.some((c) => cardIsActive(c) && catalogueMatchesCard(o, c.data)));
 export const liveCatalogueOffers = (catalogue: CatalogueOffer[]): CatalogueOffer[] =>
-  catalogue.filter((o) => isCatalogueLive(o));
+  dedupeCatalogueOffers(catalogue).filter((o) => isCatalogueLive(o));
 
-export interface ExpiringSoonItem { rec: Rec; kind: "offer" | "gift" | "coupon" | "voucher" }
+export interface ExpiringSoonItem { rec: Rec; kind: "offer" | "gift" | "coupon" | "voucher"; expiry: string }
 /**
- * The one expiring-soon rule: saved offers that are active and have
- * started, plus wallet items (gift/coupon/voucher) that are active or
- * partially used with balance left — all expiring within `withinDays`
- * (inclusive, not yet expired). Strip, list, widget and counts all use
- * this, so they can never contradict each other.
+ * The one expiring-soon rule lives in lib/logic.ts and is shared by
+ * Home (strip/list/widget), Offers ("Expiring in 7 days only") and
+ * notifications (buildReminders). Windows may differ by surface and
+ * are labelled where shown; the item predicate never does.
  */
 export function expiringSoonItems(offers: Rec[], wallet: Rec[], withinDays = 7): ExpiringSoonItem[] {
-  const soon = (expiry: unknown) => !!expiry
-    && daysLeft(String(expiry)) >= 0 && daysLeft(String(expiry)) <= withinDays;
-  const offerItems = offers
-    .filter((o) => o.data.status === "active" && soon(o.data.expiry)
-      && (!o.data.startDate || daysLeft(o.data.startDate) <= 0))
-    .map((rec): ExpiringSoonItem => ({ rec, kind: "offer" }));
-  const walletItems = wallet
-    .filter((w) => (w.data.status === "active" || w.data.status === "partial")
-      && Number(w.data.balance ?? 0) > 0 && soon(w.data.expiry))
-    .map((rec): ExpiringSoonItem => ({
-      rec, kind: rec.data.kind2 === "gift" ? "gift" : rec.data.kind2 === "voucher" ? "voucher" : "coupon",
-    }));
-  return [...offerItems, ...walletItems]
-    .sort((a, b) => daysLeft(a.rec.data.expiry) - daysLeft(b.rec.data.expiry));
+  return expiringSoonItemsLib(offers, wallet, withinDays);
 }
-export const expiringSoonSummary = (offers: Rec[], wallet: Rec[], withinDays = 7) => {
-  const items = expiringSoonItems(offers, wallet, withinDays);
-  const count = (kind: ExpiringSoonItem["kind"]) => items.filter((i) => i.kind === kind).length;
-  return {
-    items, total: items.length,
-    offers: count("offer"), giftCards: count("gift"),
-    coupons: count("coupon"), vouchers: count("voucher"),
-  };
-};
+export const expiringSoonSummary = (offers: Rec[], wallet: Rec[], withinDays = 7) =>
+  expiringSoonSummaryLib(offers, wallet, withinDays);
 
 /** Wallet items that still hold spendable value (not used/expired, balance > 0). */
 export const spendableWalletItems = (wallet: Rec[], kind2?: string): Rec[] =>
@@ -632,9 +647,20 @@ export const normKey = (v: unknown) => String(v ?? "").trim().toLowerCase().repl
 const CANON_BANK: Record<string, string> = {
   hsbc: "HSBC", "hsbc india": "HSBC", "hsbc bank": "HSBC",
   "yes bank": "YES Bank", yes: "YES Bank",
-  "american express india": "American Express",
-  "standard chartered india": "Standard Chartered",
-  "dbs bank india": "DBS Bank", "au small finance bank": "AU Small Finance Bank",
+  "american express india": "American Express", amex: "American Express",
+  "standard chartered india": "Standard Chartered", "standard chartered bank": "Standard Chartered",
+  "dbs bank india": "DBS Bank", dbs: "DBS Bank",
+  "au small finance bank": "AU Small Finance Bank", "au sfb": "AU Small Finance Bank",
+  hdfc: "HDFC Bank", icici: "ICICI Bank", axis: "Axis Bank",
+  kotak: "Kotak Mahindra Bank", "kotak bank": "Kotak Mahindra Bank",
+  idfc: "IDFC FIRST Bank", "idfc bank": "IDFC FIRST Bank", "idfc first": "IDFC FIRST Bank",
+  rbl: "RBL Bank", indusind: "IndusInd Bank", "indusind bank": "IndusInd Bank",
+  pnb: "Punjab National Bank", bob: "Bank of Baroda", bobcard: "Bank of Baroda",
+  "bank of baroda card": "Bank of Baroda", canara: "Canara Bank",
+  union: "Union Bank of India", "union bank": "Union Bank of India",
+  boi: "Bank of India", federal: "Federal Bank", idbi: "IDBI Bank",
+  "state bank": "SBI", "state bank of india": "SBI",
+  "j k bank": "J&K Bank", "jammu and kashmir bank": "J&K Bank",
 };
 export const canonicalBankName = (v: unknown): string => {
   const raw = String(v ?? "").trim();
@@ -659,26 +685,35 @@ export const issuerMatchesFilter = (issuer: string, filter: string): boolean =>
   filter === "all" || String(issuer).split("/").some((x) => canonicalBankName(x) === filter);
 export const networkFilterOptions = (networks: string[]): string[] =>
   [...new Set(networks.map(canonicalNetworkName).filter(Boolean))].sort();
-/** Exact-duplicate card: same bank+name (canonical), same type when the
- *  card came from the catalogue, and same last4 when both are present
- *  (both blank also counts; one blank + one present does not). */
+/** Card-name key for duplicate checks: drops "(demo)" and a trailing
+ *  "credit/debit card" so "Regalia Gold Credit Card" === "Regalia Gold". */
+export const canonicalCardNameKey = (v: unknown): string =>
+  normKey(v).replace(/\bdemo\b/g, " ").replace(/\s+/g, " ").trim()
+    .replace(/\s+(credit|debit)(\s+card)?$/, "").replace(/\s+card$/, "").trim();
+/** Exact-duplicate card: same bank+name (canonical aliases), same type
+ *  when known, and last4 not provably different. A blank last4 (starter /
+ *  sample cards) still duplicates the same card added with digits — only
+ *  two different present last4 values prove a second physical card. The
+ *  same catalogue id + non-conflicting last4 is a duplicate even when the
+ *  typed name differs. Callers pass cards from ALL family profiles. */
 export function findDuplicateCard(
   cards: Rec[],
   cand: { bank?: unknown; name?: unknown; type?: unknown; last4?: unknown; catalogId?: unknown },
   excludeId?: string,
 ): Rec | undefined {
   const bank = normKey(canonicalBankName(cand.bank));
-  const name = normKey(cand.name);
-  const last4 = String(cand.last4 ?? "").trim();
-  if (!bank || !name) return undefined;
+  const name = canonicalCardNameKey(cand.name);
+  const last4 = String(cand.last4 ?? "").replace(/\D/g, "");
+  if (!bank && !cand.catalogId) return undefined;
   return cards.find((c) => {
     if (excludeId && c.id === excludeId) return false;
-    if (normKey(canonicalBankName(c.data.bank)) !== bank || normKey(c.data.name) !== name) return false;
-    const catalogue = Boolean(cand.catalogId || c.data.catalogId);
-    if (catalogue && cand.type && c.data.type
-      && normKey(cand.type) !== normKey(c.data.type)) return false;
-    const other4 = String(c.data.last4 ?? "").trim();
-    return last4 === other4; // both present+equal, or both blank
+    const other4 = String(c.data.last4 ?? "").replace(/\D/g, "");
+    if (last4 && other4 && last4 !== other4) return false; // second physical card
+    if (cand.type && c.data.type && normKey(cand.type) !== normKey(c.data.type)) return false;
+    if (cand.catalogId && c.data.catalogId && String(cand.catalogId) === String(c.data.catalogId)) return true;
+    return !!bank && !!name
+      && normKey(canonicalBankName(c.data.bank)) === bank
+      && canonicalCardNameKey(c.data.name) === name;
   });
 }
 export const duplicateCardError = (dup: Rec) =>
@@ -735,9 +770,8 @@ export function VerificationBadge({ offer, ctx }: { offer: CatalogueOffer; ctx: 
  */
 export function StarterCardsButton({ ctx, className }: { ctx: AppCtx; className?: string }) {
   const [open, setOpen] = useState(false);
-  const missing = STARTER_CARDS.filter((s) => !ctx.cards.some((c) =>
-    String(c.data.bank).toLowerCase() === s.bank.toLowerCase()
-    && String(c.data.name).toLowerCase() === s.name.toLowerCase()));
+  const missing = STARTER_CARDS.filter((s) =>
+    !findDuplicateCard(ctx.allCards, { bank: s.bank, name: s.name, type: s.type, last4: "" }));
   return (
     <>
       <button type="button" className={className ?? btnGhost} onClick={() => setOpen(true)}>
@@ -969,14 +1003,26 @@ export function ExpandableTerms({ ctx, text, extra }: { ctx: AppCtx; text: strin
 
 export function offerValue(d: D): string {
   const v = Number(d.discountValue) || 0;
+  const cap = Number(d.maxBenefit) > 0 ? Number(d.maxBenefit) : null;
+  const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
   switch (d.discountType) {
-    case "percent": return `${d.upTo ? "Up to " : ""}${v}% off`;
-    case "cashbackPercent": return `${v}% cashback`;
-    case "cashbackFlat": return `₹${v.toLocaleString("en-IN")} cashback`;
-    case "waiverPercent": return `${v}% waiver`;
+    // Percent headline names its cap; flat headline is shown at its cap
+    // when lower ("₹5,000 off" capped at ₹500 reads "Up to ₹500 off").
+    case "percent": return `${d.upTo ? "Up to " : ""}${v}% off${cap != null ? ` up to ${inr(cap)}` : ""}`;
+    case "cashbackPercent": return `${d.upTo ? "Up to " : ""}${v}% cashback${cap != null ? ` up to ${inr(cap)}` : ""}`;
+    case "cashbackFlat": {
+      const shown = cap != null ? Math.min(v, cap) : v;
+      return `${d.upTo || (cap != null && cap < v) ? "Up to " : ""}${inr(shown)} cashback`;
+    }
+    case "waiverPercent": return `${v}% waiver${cap != null ? ` up to ${inr(cap)}` : ""}`;
     case "bogo": return "Buy 1 Get 1";
-    case "cashback": return v <= 20 ? `${v}% cashback` : `₹${v.toLocaleString("en-IN")} cashback`;
-    default: return `₹${v.toLocaleString("en-IN")} off`;
+    case "cashback": return v <= 20
+      ? `${v}% cashback${cap != null ? ` up to ${inr(cap)}` : ""}`
+      : `${cap != null && cap < v ? "Up to " : ""}${inr(cap != null ? Math.min(v, cap) : v)} cashback`;
+    default: {
+      const shown = cap != null ? Math.min(v, cap) : v;
+      return `${d.upTo || (cap != null && cap < v) ? "Up to " : ""}${inr(shown)} off`;
+    }
   }
 }
 
@@ -1223,28 +1269,40 @@ export function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; ind
   }, [revealed]);
   const badge = expiryBadge(d.expiry || null);
   const history = ctx.savings.filter((s) => s.data.walletId === rec.id);
-  const expired = !!d.expiry && daysLeft(d.expiry) < 0;
-  const statusLabel = d.status === "used" ? "Used" : expired || d.status === "expired" ? "Expired" : d.status === "partial" ? "Partially used" : "Active";
+  const expired = d.status === "expired" || (!!d.expiry && daysLeft(d.expiry) < 0);
+  const done = expired || d.status === "used";
+  const statusLabel = d.status === "used" ? "Used" : expired ? "Expired" : d.status === "partial" ? "Partially used" : "Active";
   const usageHistory: D[] = Array.isArray(d.usageHistory) ? d.usageHistory : [];
   const [partialAmt, setPartialAmt] = useState("");
   const [showPartial, setShowPartial] = useState(false);
+  const [partialError, setPartialError] = useState("");
   const logUse = (amt: number, note: string) => {
-    if (amt > 0) ctx.save("saving", uid("saving"), {
-      amount: amt, merchant: d.brand, category: d.category, cardId: "", offerId: "",
+    const saving = walletUseSaving(d, amt);
+    if (saving > 0) ctx.save("saving", uid("saving"), {
+      amount: saving, merchant: d.brand, category: d.category, cardId: "", offerId: "",
       walletId: rec.id, date: todayISO(), note,
     });
+    return saving;
   };
   const usePartial = () => {
-    if (!(Number(partialAmt) > 0)) { ctx.toast("Enter an amount above ₹0 — negative amounts aren't accepted."); return; }
-    const amt = Math.min(Number(d.balance ?? 0), Number(partialAmt));
+    if (!(Number(partialAmt) > 0)) {
+      setPartialError("Enter an amount above ₹0 — negative amounts aren't accepted.");
+      ctx.toast("Enter an amount above ₹0 — negative amounts aren't accepted."); return;
+    }
+    if (Number(partialAmt) > Number(d.balance ?? 0)) {
+      const msg = `Can't use ${money(Number(partialAmt), ctx.cur, ctx.hideBal)} — that's more than your ${money(Number(d.balance ?? 0), ctx.cur, ctx.hideBal)} balance. Nothing was deducted.`;
+      setPartialError(msg); ctx.toast(msg); return;
+    }
+    setPartialError("");
+    const amt = Number(partialAmt);
     const nb = Number(d.balance ?? 0) - amt;
     ctx.save("wallet", rec.id, {
       ...d, balance: nb, status: nb === 0 ? "used" : "partial",
       usageHistory: [...usageHistory, { date: todayISO(), amount: amt, note: "Partial use" }],
     });
-    logUse(amt, d.kind2 === "gift" ? "Gift card partial spend" : d.kind2 === "voucher" ? "Voucher partial use" : "Coupon partial use");
+    const saving = logUse(amt, d.kind2 === "gift" ? "Gift card partial spend (purchase discount realised)" : d.kind2 === "voucher" ? "Voucher partial use" : "Coupon partial use");
     setPartialAmt(""); setShowPartial(false);
-    ctx.toast(`${money(amt, ctx.cur)} used · ${money(nb, ctx.cur)} left`);
+    ctx.toast(`${money(amt, ctx.cur, ctx.hideBal)} used · ${money(nb, ctx.cur, ctx.hideBal)} left${saving > 0 ? ` · ${money(saving, ctx.cur, ctx.hideBal)} saved` : ""}`);
   };
   const markUsed = () => {
     const remaining = Number(d.balance ?? 0);
@@ -1252,13 +1310,10 @@ export function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; ind
       ...d, balance: 0, status: "used",
       usageHistory: remaining > 0 ? [...usageHistory, { date: todayISO(), amount: remaining, note: "Marked used" }] : usageHistory,
     });
-    if (remaining > 0) {
-      ctx.save("saving", uid("saving"), {
-        amount: remaining, merchant: d.brand, category: d.category, cardId: "", offerId: "",
-        walletId: rec.id, date: todayISO(), note: d.kind2 === "gift" ? "Gift card spent" : d.kind2 === "voucher" ? "Voucher used" : "Coupon used",
-      });
-    }
-    ctx.toast(`${d.brand} marked as used${remaining > 0 ? ` · ${money(remaining, ctx.cur)} logged` : ""}`);
+    const saving = remaining > 0
+      ? logUse(remaining, d.kind2 === "gift" ? "Gift card spent (purchase discount realised)" : d.kind2 === "voucher" ? "Voucher used" : "Coupon used")
+      : 0;
+    ctx.toast(`${d.brand} marked as used${saving > 0 ? ` · ${money(saving, ctx.cur, ctx.hideBal)} saved` : remaining > 0 && d.kind2 !== "coupon" ? " · balance spent is your own money, not counted as savings" : ""}`);
   };
   return (
     <article style={stagger(index)} className="ref-panel m-panel anim-stagger p-4">
@@ -1294,7 +1349,7 @@ export function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; ind
         {d.pin ? " PIN stays on this device only — never synced." : ""}</p>
       {(d.purchasePrice > 0 || d.purchasePlatform || d.purchaseDate) && (
         <p className="mt-1 text-xs text-[var(--dim)]">
-          {d.purchasePrice > 0 && <>Bought for {money(Number(d.purchasePrice), ctx.cur)}{Number(d.initialBalance) > Number(d.purchasePrice) ? ` (${(((Number(d.initialBalance) - Number(d.purchasePrice)) / Number(d.initialBalance)) * 100).toFixed(1)}% discount)` : ""}</>}
+          {d.purchasePrice > 0 && <>Bought for {money(Number(d.purchasePrice), ctx.cur, ctx.hideBal)}{Number(d.initialBalance) > Number(d.purchasePrice) ? ` (${(((Number(d.initialBalance) - Number(d.purchasePrice)) / Number(d.initialBalance)) * 100).toFixed(1)}% discount)` : ""}</>}
           {d.purchasePlatform ? ` · ${d.purchasePlatform}` : ""}
           {d.purchaseDate ? ` · ${fmtDate(d.purchaseDate)}` : ""}
         </p>
@@ -1307,46 +1362,48 @@ export function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; ind
           }
           const nb = Number(balance);
           const spent = Number(d.balance ?? 0) - nb;
-          ctx.save("wallet", rec.id, { ...d, balance: nb, status: nb === 0 ? "used" : nb < Number(d.initialBalance ?? nb) ? "partial" : "active",
+          ctx.save("wallet", rec.id, { ...d, balance: nb, status: expired ? "expired" : nb === 0 ? "used" : nb < Number(d.initialBalance ?? nb) ? "partial" : "active",
             usageHistory: spent > 0 ? [...usageHistory, { date: todayISO(), amount: spent, note: "Balance update" }] : usageHistory });
-          if (spent > 0) ctx.save("saving", uid("saving"), { amount: spent, merchant: d.brand, category: d.category, cardId: "", offerId: "", walletId: rec.id, date: todayISO(), note: "Gift card spend" });
+          if (spent > 0 && !expired) logUse(spent, d.kind2 === "coupon" ? "Coupon used" : "Gift card spend (purchase discount realised)");
           setEditingBalance(false); ctx.toast("Balance updated");
         }}>
           <Field label="New balance"><input aria-label="New balance" type="number" min={0} className={inputCls} value={balance} onChange={(e) => setBalance(e.target.value)} /></Field>
           <button type="submit" className={btnPrimary}>Save</button>
         </form>
       )}
+      {expired && <p role="status" className="mt-2 text-sm font-medium text-[var(--bad)]">Expired — the {money(Number(d.balance ?? 0), ctx.cur, ctx.hideBal)} balance is no longer spendable. It stays here and in Used / Expired for your records.</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className={btnPrimary} onClick={() => ctx.openCheckout(rec)}><ScanBarcode size={16} /> Show at checkout</button>
-        <button type="button" className={btnGhost} onClick={() => { setBalance(String(d.balance ?? 0)); setEditingBalance(!editingBalance); }}>Update balance</button>
+        {!done && <button type="button" className={btnPrimary} onClick={() => ctx.openCheckout(rec)}><ScanBarcode size={16} /> Show at checkout</button>}
+        {!done && <button type="button" className={btnGhost} onClick={() => { setBalance(String(d.balance ?? 0)); setEditingBalance(!editingBalance); }}>Update balance</button>}
         {d.status !== "used" && !expired && Number(d.balance ?? 0) > 0 && (
           <button type="button" className={btnGhost} aria-expanded={showPartial} onClick={() => setShowPartial(!showPartial)}>Use part</button>
         )}
         {d.status !== "used" && !expired && (
           <button type="button" className={btnGhost} onClick={markUsed}><Check size={16} /> Mark used</button>
         )}
-        <button type="button" className={btnGhost} aria-label={`Share ${d.brand} ${d.kind2 === "voucher" ? "voucher" : d.kind2 === "gift" ? "gift card" : "coupon"}`}
+        {!done && <button type="button" className={btnGhost} aria-label={`Share ${d.brand} ${d.kind2 === "voucher" ? "voucher" : d.kind2 === "gift" ? "gift card" : "coupon"}`}
           onClick={() => copyText(`Here's a ${d.brand} ${d.kind2 === "gift" ? "gift card" : d.kind2 === "voucher" ? "voucher" : "coupon"} for you: ${d.code}${d.pin ? ` (PIN ${d.pin})` : ""}${d.expiry ? ` — valid till ${fmtDate(d.expiry)}` : ""}. Enjoy!`, ctx.toast, "Share message copied")}>
           <Share2 size={16} /> Gift it
-        </button>
+        </button>}
         <button type="button" className={btnGhost} onClick={() => setShowHistory(!showHistory)}>History ({usageHistory.length || history.length})</button>
         <button type="button" className={btnGhost} aria-label={`Edit ${d.brand}`} onClick={() => ctx.openForm("wallet", rec)}><Pencil size={16} /></button>
         <button type="button" className={btnGhost} aria-label={`Delete ${d.brand}`} onClick={() => ctx.remove(rec)}><Trash2 size={16} /></button>
       </div>
       {showPartial && (
         <form className="mt-3 flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); usePartial(); }}>
-          <Field label={`Amount used (₹, max ${money(Number(d.balance ?? 0), ctx.cur)})`}>
-            <input aria-label="Partial amount used" type="number" min={0} max={Number(d.balance ?? 0)} className={inputCls}
-              value={partialAmt} onChange={(e) => setPartialAmt(e.target.value)} placeholder="e.g. 250" />
+          <Field label={`Amount used (₹, max ${money(Number(d.balance ?? 0), ctx.cur, ctx.hideBal)})`}>
+            <input aria-label="Partial amount used" type="number" min={0} className={inputCls} aria-invalid={!!partialError}
+              value={partialAmt} onChange={(e) => { setPartialAmt(e.target.value); setPartialError(""); }} placeholder="e.g. 250" />
           </Field>
           <button type="submit" className={btnPrimary}>Use</button>
+          {partialError && <p role="alert" className="w-full text-sm font-medium text-[var(--bad)]">{partialError}</p>}
         </form>
       )}
       {showHistory && (
         <ul className="mt-3 space-y-1 border-t border-[var(--border)] pt-3 text-sm text-[var(--dim)]">
           {usageHistory.length === 0 && history.length === 0 && <li>No usage yet.</li>}
-          {usageHistory.map((h, i) => <li key={`u-${i}`} className="flex justify-between"><span>{fmtDate(h.date)} · {h.note || "Used"}</span><span className="font-semibold text-[var(--text)]">−{money(Number(h.amount ?? 0), ctx.cur)}</span></li>)}
-          {usageHistory.length === 0 && history.map((h) => <li key={h.id} className="flex justify-between"><span>{fmtDate(h.data.date)} · {h.data.note || "Spent"}</span><span className="font-semibold text-[var(--text)]">−{money(h.data.amount, ctx.cur)}</span></li>)}
+          {usageHistory.map((h, i) => <li key={`u-${i}`} className="flex justify-between"><span>{fmtDate(h.date)} · {h.note || "Used"}</span><span className="font-semibold text-[var(--text)]">−{money(Number(h.amount ?? 0), ctx.cur, ctx.hideBal)}</span></li>)}
+          {usageHistory.length === 0 && history.map((h) => <li key={h.id} className="flex justify-between"><span>{fmtDate(h.data.date)} · {h.data.note || "Spent"}</span><span className="font-semibold text-[var(--text)]">−{money(h.data.amount, ctx.cur, ctx.hideBal)}</span></li>)}
         </ul>
       )}
     </article>
@@ -1355,9 +1412,14 @@ export function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; ind
 
 /* ------------------------------------------------------------------ forms */
 interface FieldDef {
-  key: string; label: string; type?: string; options?: string[];
+  key: string; label: string; type?: string;
+  /** Plain values, or [value, human label] — raw enum keys (cashbackPercent,
+   *  kind2 "gift") must never be shown to the user as-is. */
+  options?: (string | [string, string])[];
   placeholder?: string; optional?: boolean; min?: number; max?: number; step?: string;
 }
+const optionValue = (o: string | [string, string]) => (Array.isArray(o) ? o[0] : o);
+const optionLabel = (o: string | [string, string]) => (Array.isArray(o) ? o[1] : o);
 export function GenericForm({ fields, initial, submitLabel, onSubmit, extra, patch, onValuesChange }: {
   fields: FieldDef[]; initial: D; submitLabel: string;
   onSubmit: (values: D) => string | null; extra?: ReactNode;
@@ -1408,9 +1470,9 @@ export function GenericForm({ fields, initial, submitLabel, onSubmit, extra, pat
         {fields.map((f) => (
           <Field key={f.key} label={f.label}>
             {f.options ? (
-              <select aria-label={f.label} className={inputCls} value={String(values[f.key] ?? f.options[0])}
+              <select aria-label={f.label} className={inputCls} value={String(values[f.key] ?? optionValue(f.options[0]!))}
                 onChange={(e) => { setError(""); setValues({ ...values, [f.key]: e.target.value }); }}>
-                {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
+                {f.options.map((o) => <option key={optionValue(o)} value={optionValue(o)}>{optionLabel(o)}</option>)}
               </select>
             ) : (
               <input aria-label={f.label} className={inputCls} type={f.type ?? "text"} placeholder={f.placeholder}
@@ -1428,7 +1490,7 @@ export function GenericForm({ fields, initial, submitLabel, onSubmit, extra, pat
   );
 }
 
-export function RecordForm({ kind, rec, ctx, onClose, presetKind2 }: { kind: string; rec?: Rec; ctx: AppCtx; onClose: () => void; presetKind2?: string }) {
+export function RecordForm({ kind, rec, ctx, onClose, presetKind2, presetBrand }: { kind: string; rec?: Rec; ctx: AppCtx; onClose: () => void; presetKind2?: string; presetBrand?: string }) {
   const d = rec?.data ?? {};
   const [design, setDesign] = useState<CardDesignConfig>(() => designForUserCard(d));
   const [designTouched, setDesignTouched] = useState(false);
@@ -1540,11 +1602,18 @@ export function RecordForm({ kind, rec, ctx, onClose, presetKind2 }: { kind: str
           if (!/^\d{4}$/.test(String(v.last4))) return "Enter exactly the last 4 digits.";
           const m = /^(\d{2})\/(\d{2})$/.exec(String(v.expiry));
           if (!m || Number(m[1]) < 1 || Number(m[1]) > 12) return "Expiry must look like MM/YY with a real month.";
+          // New cards (or a changed expiry) may not already be expired;
+          // editing an existing expired card without touching its expiry
+          // stays allowed so its record can be maintained/archived.
+          if (cardIsExpired({ data: { expiry: v.expiry } })
+            && (!rec || String(d.expiry ?? "") !== String(v.expiry))) {
+            return "That expiry is in the past — check the MM/YY on the card. Expired cards don't match offers.";
+          }
           if ((v.billingDay !== "" && (v.billingDay < 1 || v.billingDay > 28))
             || (v.dueDay !== "" && (v.dueDay < 1 || v.dueDay > 28)))
             return "Billing/due days must be between 1 and 28, or left blank.";
           if (v.baseRewardPercent > 50) return "Everyday rewards % looks too high — check the value.";
-          const dup = findDuplicateCard(ctx.cards,
+          const dup = findDuplicateCard(ctx.allCards,
             { bank: v.bank, name: v.name, type: v.type, last4: v.last4, catalogId: d.catalogId }, rec?.id);
           if (dup) return duplicateCardError(dup);
           ctx.save("card", rec?.id ?? uid("card"), {
@@ -1571,7 +1640,7 @@ export function RecordForm({ kind, rec, ctx, onClose, presetKind2 }: { kind: str
           { key: "merchant", label: "Merchant", placeholder: "Swiggy" },
           { key: "category", label: "Category", options: CATEGORIES },
           { key: "title", label: "Offer title", placeholder: "40% off up to ₹120" },
-          { key: "discountType", label: "Discount type", options: ["percent", "flat", "cashbackPercent", "cashbackFlat", "bogo"] },
+          { key: "discountType", label: "Discount type", options: [["percent", "Percentage off"], ["flat", "Flat amount off (₹)"], ["cashbackPercent", "Cashback (%)"], ["cashbackFlat", "Cashback (flat ₹)"], ["bogo", "Buy one get one"]] },
           { key: "discountValue", label: "Discount value (% or ₹; 0 for BOGO)", type: "number", optional: true, min: 0, step: "0.1" },
           { key: "code", label: "Promo code", optional: true, placeholder: "HDFC40" },
           { key: "minSpend", label: "Min spend (₹, 0 = none)", type: "number", optional: true },
@@ -1630,9 +1699,9 @@ export function RecordForm({ kind, rec, ctx, onClose, presetKind2 }: { kind: str
   // wallet (gift card / coupon / voucher — distinct kinds, honest labels)
   return (
     <GenericForm submitLabel={rec ? "Save" : "Add to wallet"} patch={patch} onValuesChange={setLiveValues}
-      initial={{ kind2: d.kind2 ?? presetKind2 ?? "gift", brand: d.brand ?? "", category: d.category ?? "Shopping", balance: d.balance ?? 500, code: d.code ?? "", pin: d.pin ?? "", expiry: d.expiry ?? "", notes: d.notes ?? "", purchasePrice: d.purchasePrice ?? 0, purchasePlatform: d.purchasePlatform ?? "", purchaseDate: d.purchaseDate ?? "" }}
+      initial={{ kind2: d.kind2 ?? presetKind2 ?? "gift", brand: d.brand ?? presetBrand ?? "", category: d.category ?? "Shopping", balance: d.balance ?? 500, code: d.code ?? "", pin: d.pin ?? "", expiry: d.expiry ?? "", notes: d.notes ?? "", purchasePrice: d.purchasePrice ?? 0, purchasePlatform: d.purchasePlatform ?? "", purchaseDate: d.purchaseDate ?? "" }}
       fields={[
-        { key: "kind2", label: "Type (gift card / coupon / voucher)", options: ["gift", "coupon", "voucher"] },
+        { key: "kind2", label: "Type", options: [["gift", "Gift card"], ["coupon", "Coupon"], ["voucher", "Voucher"]] },
         { key: "brand", label: "Brand", placeholder: "Amazon" },
         { key: "category", label: "Category", options: CATEGORIES },
         { key: "balance", label: "Balance / value (₹)", type: "number" },
@@ -1687,7 +1756,7 @@ export function RecordForm({ kind, rec, ctx, onClose, presetKind2 }: { kind: str
         ctx.save("wallet", rec?.id ?? uid("wallet"), {
           ...d, ...v,
           initialBalance: rec ? Math.max(Number(d.initialBalance ?? v.balance), Number(v.balance)) : v.balance,
-          status: Number(v.balance) > 0 ? (rec && Number(v.balance) < Number(d.initialBalance ?? v.balance) ? "partial" : "active") : "used",
+          status: v.expiry && daysLeft(v.expiry) < 0 ? "expired" : Number(v.balance) > 0 ? (rec && Number(v.balance) < Number(d.initialBalance ?? v.balance) ? "partial" : "active") : "used",
           profileId: d.profileId ?? ctx.settings.activeProfileId, shared: d.shared ?? false,
         });
         ctx.toast(rec ? "Updated" : "Added to wallet"); onClose(); return null;
@@ -1925,8 +1994,12 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
   const heroUserCards = orderedCards(ctx.cards.filter(cardIsActive), ctx)
     .sort((a, b) => Number(ctx.prefs.favouriteCardIds.includes(b.id)) - Number(ctx.prefs.favouriteCardIds.includes(a.id)))
     .slice(0, 3);
-  const byBenefit = [...liveCatalogue].sort((a, b) => Number(b.maxBenefit ?? 0) - Number(a.maxBenefit ?? 0));
-  const recommended = [...matchedCatalogue].sort((a, b) => Number(b.maxBenefit ?? 0) - Number(a.maxBenefit ?? 0))[0]; // eligible only — never recommend an offer the user cannot use
+  const byBenefit = [...matchedCatalogue].sort((a, b) => Number(b.maxBenefit ?? 0) - Number(a.maxBenefit ?? 0));
+  const recommended = byBenefit[0]; // eligible only — never recommend an offer the user cannot use
+  // "Best Deals for You" = deals on cards the user actually holds
+  // (matchedCatalogue), never the whole live catalogue. With no matched
+  // offers the section shows its honest empty state instead of
+  // unowned-bank deals.
   const bestDeals = byBenefit.filter((o) => o.id !== recommended?.id).slice(0, 6);
   // Same helper as the expiring list below — strip and list always agree.
   const expCounts = expiringSoonSummary(ctx.offers, ctx.wallet, 7);
@@ -2124,7 +2197,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
           </p>
           <p className="text-sm text-[var(--dim)]">{ctx.t("totalSavings")}</p>
           {totalSaved > 0
-            ? <Suspense fallback={<ChartFallback />}><MonthlyLine data={monthly} cur={ctx.cur} /></Suspense>
+            ? <Suspense fallback={<ChartFallback />}><MonthlyLine data={monthly} cur={ctx.cur} hideBal={ctx.hideBal} /></Suspense>
             : <p className="py-8 text-center text-sm text-[var(--dim)]">{ctx.t("savingsEmpty")}</p>}
         </section>
 
@@ -2260,7 +2333,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
           <Zap size={18} className="shrink-0 text-[var(--accent)]" />
           <p className="min-w-0 flex-1 basis-48 text-sm font-medium text-[var(--text)]">
             {expCounts.total > 0
-              ? ctx.t("expiringSoonStrip").replace("{text}", expText)
+              ? ctx.t(expCounts.total === 1 ? "expiringSoonStripOne" : "expiringSoonStrip").replace("{text}", expText)
               : ctx.t("expiringAllClear")}
           </p>
           <button type="button" onClick={() => ctx.go("wallet")}
@@ -2422,6 +2495,7 @@ function Notifications({ ctx, onClose }: { ctx: AppCtx; onClose: () => void }) {
     <Sheet title="Reminders" onClose={onClose}>
       <p className="mb-3 text-sm text-[var(--dim)]">
         Generated from your real wallet — expiring offers (including personal AI offers), gift cards, card expiry, bill due dates and community moderation updates.
+        Expiry reminders use your {Number(ctx.settings.reminders?.daysBefore ?? 3)}-day reminder window (Profile → Reminders); Home's expiring strip uses 7 days, so counts differ by window, never by rule.
         They appear when you open the app; enable browser notifications in Profile for alerts while it's open in the background.
       </p>
       <div className="mb-3 flex justify-end">
@@ -2535,7 +2609,7 @@ function CommandPalette({ ctx, onClose, onAction, onOpenCard }: {
   };
 
   return (
-    <div className="anim-backdrop fixed inset-0 z-[65] flex items-start justify-center bg-black/60 px-3 pt-[8dvh] backdrop-blur-[3px]"
+    <div className="palette-backdrop anim-backdrop fixed inset-0 z-[65] flex items-start justify-center bg-black/60 px-3 pt-[8dvh] backdrop-blur-[3px]"
       role="dialog" aria-modal="true" aria-label={ctx.t("searchEverything")}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="palette-panel w-full max-w-xl overflow-hidden rounded-2xl bg-[var(--bg)]">
@@ -2625,7 +2699,7 @@ function Checkout({ items, startId, ctx, onClose }: { items: Rec[]; startId: str
   if (!item) return null;
   const d = item.data;
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-white text-neutral-900" role="dialog" aria-modal="true" aria-label="Show at checkout"
+    <div className="checkout-screen fixed inset-0 z-[60] flex flex-col bg-white text-neutral-900" role="dialog" aria-modal="true" aria-label="Show at checkout"
       onTouchStart={(e) => { touchX.current = e.touches[0]?.clientX ?? null; }}
       onTouchEnd={(e) => {
         if (touchX.current == null) return;
@@ -2641,7 +2715,7 @@ function Checkout({ items, startId, ctx, onClose }: { items: Rec[]; startId: str
       </div>
       <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6">
         <BrandHero name={String(d.brand)} kind="merchant" brands={ctx.brands} subtitle={d.kind2 === "gift" ? "Gift card" : d.kind2 === "voucher" ? "Voucher" : "Coupon"} />
-        <p className="font-display text-[30px] font-semibold">{money(Number(d.balance ?? 0), ctx.cur)} <span className="text-base font-medium text-neutral-500">balance</span></p>
+        <p className="font-display text-[30px] font-semibold">{money(Number(d.balance ?? 0), ctx.cur, ctx.hideBal)} <span className="text-base font-medium text-neutral-500">balance</span></p>
         <Codes code={String(d.code ?? "")} />
         {d.pin && <p className="font-mono text-lg">PIN {d.pin}</p>}
         <p className="flex items-center gap-2 rounded-full bg-amber-100 px-4 py-2 text-sm font-medium text-amber-800">
@@ -2655,10 +2729,11 @@ function Checkout({ items, startId, ctx, onClose }: { items: Rec[]; startId: str
             const remaining = Number(d.balance ?? 0);
             ctx.save("wallet", item.id, { ...d, balance: 0, status: "used",
               usageHistory: remaining > 0 ? [...(Array.isArray(d.usageHistory) ? d.usageHistory : []), { date: todayISO(), amount: remaining, note: "Marked used at checkout" }] : d.usageHistory });
-            if (remaining > 0) {
+            const saving = remaining > 0 ? walletUseSaving(d, remaining) : 0;
+            if (saving > 0) {
               ctx.save("saving", uid("saving"), {
-                amount: remaining, merchant: d.brand, category: d.category, cardId: "", offerId: "",
-                walletId: item.id, date: todayISO(), note: d.kind2 === "gift" ? "Gift card spent" : d.kind2 === "voucher" ? "Voucher used" : "Coupon used",
+                amount: saving, merchant: d.brand, category: d.category, cardId: "", offerId: "",
+                walletId: item.id, date: todayISO(), note: d.kind2 === "gift" ? "Gift card spent (purchase discount realised)" : d.kind2 === "voucher" ? "Voucher used" : "Coupon used",
               });
             }
             ctx.toast(`${d.brand} marked as used`);
@@ -2744,13 +2819,13 @@ export function CardDesignPreview({ ctx }: { ctx: AppCtx }) {
             {cards.map((card) => {
               const design = designForCatalogCard(card);
               return (
-                <figure key={card.id} className="m-0">
+                <figure key={card.id} className="design-thumb m-0 min-w-0">
                   <CardVisual design={design} bank={card.bank} name={card.name}
                     network={card.networks[0] ?? "Visa"} type={card.type}
                     last4="1234" expiry="12/28" size="md" style={{ width: "100%" }} />
                   <figcaption className="mt-2 space-y-0.5 text-[13px] text-[var(--dim)]">
                     <strong className="block text-sm text-[var(--text)]">{card.bank} {card.name}</strong>
-                    <span className="block">{card.type} · {card.networks.join(" / ")} · {card.tier}{card.placeholder ? " · placeholder" : ""}</span>
+                    <span className="block">{card.type} · {card.networks.join(" / ")} · {card.tier}{card.placeholder ? " · generic tier (not a named card)" : ""}</span>
                     <span className="block text-[var(--accent)]">
                       {design.source === "hand" ? "Hand-matched" : "Auto-generated"} — {design.note}
                     </span>
@@ -2792,6 +2867,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; email?: string; password?: string }>({});
   const [busy, setBusy] = useState(false);
   const [localOnly, setLocalOnly] = useState(false);
   const supabaseConfigured = isSupabaseConfigured;
@@ -2803,7 +2879,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
   if (step < 3) {
     const slide = slides[step]!;
     return (
-      <div className="mx-auto flex min-h-[80dvh] max-w-md flex-col items-center justify-center px-6 text-center">
+      <div className="onboarding-shell mx-auto flex min-h-[80dvh] max-w-md flex-col items-center justify-center px-6 text-center">
         <div key={step} className="hero-panel cine-hero card-gloss anim-pop relative w-full overflow-hidden rounded-2xl px-6 pb-9 pt-11">
           <span aria-hidden className="hero-glint absolute inset-0" />
           <span aria-hidden className="hero-sweep absolute inset-y-0 left-0 w-1/2" />
@@ -2834,7 +2910,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
     );
   }
   return (
-    <div className="mx-auto max-w-md px-2 py-8">
+    <div className="onboarding-shell onboarding-auth mx-auto max-w-md px-2 py-8">
       <div className="hero-panel cine-hero card-gloss anim-pop relative overflow-hidden rounded-2xl p-7">
         <span aria-hidden className="hero-glint absolute inset-0" />
         <span aria-hidden className="hero-sweep absolute inset-y-0 left-0 w-1/2" />
@@ -2847,7 +2923,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
       </div>
       <div style={stagger(2)} className={`${cardCls} anim-stagger mt-5 p-6`}>
         <SegTabs label="Sign in options" value={authMode}
-          onChange={(key) => { setAuthMode(key); setAuthError(""); }}
+          onChange={(key) => { setAuthMode(key); setAuthError(""); setFieldErrors({}); }}
           options={[["guest", "Guest"], ["login", "Log in"], ["register", "Create account"]] as const} />
         {authMode === "guest" ? (
           <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); onStart(name.trim()); }}>
@@ -2859,23 +2935,49 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
 <p className="text-xs text-[var(--dim)]">Guest wallet lives only in this browser{supabaseConfigured ? " — it can be uploaded to your account later" : ""}. Or create an account below.</p>
           </form>
         ) : (
-          <form className="mt-4 space-y-4" onSubmit={async (e) => {
-            e.preventDefault(); setBusy(true); setAuthError("");
-            const err = await onAuth(authMode, email, password, name.trim(), localOnly);
+          <form className="mt-4 space-y-4" noValidate onSubmit={async (e) => {
+            e.preventDefault();
+            // Per-field errors first (never a generic failure for a
+            // fixable typo), with focus moved to the first bad field.
+            const errs: typeof fieldErrors = {};
+            if (authMode === "register" && !name.trim()) errs.name = "Enter your name.";
+            if (!email.trim()) errs.email = "Enter your email address.";
+            else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errs.email = "That email address doesn't look valid — check it and try again.";
+            if (!password) errs.password = "Enter your password.";
+            else if (authMode === "register" && password.length < 8) errs.password = "Choose a password of at least 8 characters.";
+            setFieldErrors(errs);
+            const firstBad = errs.name ? "auth-name" : errs.email ? "auth-email" : errs.password ? "auth-password" : null;
+            if (firstBad) { document.getElementById(firstBad)?.focus(); return; }
+            setBusy(true); setAuthError("");
+            const err = await onAuth(authMode, email.trim(), password, name.trim(), localOnly);
             setBusy(false);
             if (err) setAuthError(friendlyAuthError(err));
           }}>
             <h2 className="section-title">{authMode === "login" ? "Welcome back" : "Create your account"}</h2>
             {authMode === "register" && (
               <Field label="Your name">
-                <input aria-label="Your name" className={inputCls} value={name} onChange={(e) => { setName(e.target.value); setAuthError(""); }} placeholder="e.g. Krish" />
+                <input id="auth-name" aria-label="Your name" autoComplete="name" required
+                  aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "auth-name-error" : undefined}
+                  className={inputCls} value={name}
+                  onChange={(e) => { setName(e.target.value); setAuthError(""); setFieldErrors((f) => ({ ...f, name: undefined })); }} placeholder="e.g. Krish" />
+                {fieldErrors.name && <span id="auth-name-error" role="alert" className="mt-1 block text-sm font-medium text-[var(--bad)]">{fieldErrors.name}</span>}
               </Field>
             )}
             <Field label="Email">
-              <input aria-label="Email" type="email" className={inputCls} value={email} onChange={(e) => { setEmail(e.target.value); setAuthError(""); }} placeholder="you@example.com" />
+              <input id="auth-email" aria-label="Email" type="email" autoComplete="email" required
+                aria-invalid={!!fieldErrors.email} aria-describedby={fieldErrors.email ? "auth-email-error" : undefined}
+                className={inputCls} value={email}
+                onChange={(e) => { setEmail(e.target.value); setAuthError(""); setFieldErrors((f) => ({ ...f, email: undefined })); }} placeholder="you@example.com" />
+              {fieldErrors.email && <span id="auth-email-error" role="alert" className="mt-1 block text-sm font-medium text-[var(--bad)]">{fieldErrors.email}</span>}
             </Field>
             <Field label="Password">
-              <input aria-label="Password" type="password" className={inputCls} value={password} onChange={(e) => { setPassword(e.target.value); setAuthError(""); }} placeholder={authMode === "register" ? "At least 8 characters" : "Your password"} />
+              <input id="auth-password" aria-label="Password" type="password" required
+                autoComplete={authMode === "register" ? "new-password" : "current-password"}
+                aria-invalid={!!fieldErrors.password} aria-describedby={fieldErrors.password ? "auth-password-error" : undefined}
+                className={inputCls} value={password}
+                onChange={(e) => { setPassword(e.target.value); setAuthError(""); setFieldErrors((f) => ({ ...f, password: undefined })); }}
+                placeholder={authMode === "register" ? "At least 8 characters" : "Your password"} />
+              {fieldErrors.password && <span id="auth-password-error" role="alert" className="mt-1 block text-sm font-medium text-[var(--bad)]">{fieldErrors.password}</span>}
             </Field>
             {authError && <p role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm font-medium text-[var(--bad)]">{authError}</p>}
             <button type="submit" disabled={busy} className={`${btnPrimary} w-full`}>
@@ -2913,7 +3015,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
       </div>
       <div style={stagger(3)} className={`${cardCls} anim-stagger mt-4 p-5 text-center`}>
         <p className="font-bold text-[var(--text)]">Just looking?</p>
-        <p className="mt-1 text-sm text-[var(--dim)]">Load a clearly-labelled demo wallet (sample cards only — offers are always the real verified catalogue).</p>
+        <p className="mt-1 text-sm text-[var(--dim)]">Load a clearly-labelled demo wallet (sample cards only — offers are always the real verified catalogue). It only loads into an empty wallet: existing data is preserved, never cleared.</p>
         <button type="button" className={`${btnGhost} mt-3`} onClick={onLoadDemo}>Load demo wallet</button>
       </div>
     </div>
@@ -3030,7 +3132,7 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
   const [toastState, setToastState] = useState<{ msg: string; undoId?: string } | null>(null);
-  const [form, setForm] = useState<{ kind: string; rec?: Rec; presetKind2?: string } | null>(null);
+  const [form, setForm] = useState<{ kind: string; rec?: Rec; presetKind2?: string; presetBrand?: string } | null>(null);
   const [quickAdd, setQuickAdd] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [introDone, setIntroDone] = useState(false);
@@ -3057,30 +3159,54 @@ export function App() {
   const [hash, setHash] = useState(() => (typeof window !== "undefined" ? window.location.hash : ""));
   const [pendingLandingAction, setPendingLandingAction] = useState<LandingAction | null>(null);
   // Latest route/gating snapshot for the hashchange handler (registered once).
-  const routeStateRef = useRef({ tab, toolsView, walletView, offersPreset, showLanding: false });
-  const [onboardingStart, setOnboardingStart] = useState<{ step: number; mode: "guest" | "login" | "register"; nonce: number }>(
-    { step: 0, mode: "guest", nonce: 0 });
+  const routeStateRef = useRef({ tab, toolsView, walletView, offersPreset, showLanding: false, inApp: false });
+  const [onboardingStart, setOnboardingStart] = useState<{ step: number; mode: "guest" | "login" | "register"; nonce: number }>(() => {
+    const mode = typeof window !== "undefined" ? authModeForHash(window.location.hash) : null;
+    return mode ? { step: 3, mode, nonce: 1 } : { step: 0, mode: "guest", nonce: 0 };
+  });
+  const unknownHashRef = useRef<string>("");
   useEffect(() => {
     const onHash = () => {
       const h = window.location.hash;
-      if (h === "#landing") { setHash(h); return; } // landing gating reads hash state
-      if (h === "#card-design-preview") { setHash(h); setTab("profile"); setLastNav("profile"); return; }
+      const name0 = hashRouteName(h);
+      if (name0 === "landing") { setHash("#landing"); return; } // landing gating reads hash state
+      if (name0 === "card-design-preview") { setHash("#card-design-preview"); setTab("profile"); setLastNav("profile"); return; }
+      const authMode = authModeForHash(h);
+      if (authMode) {
+        // Sign-in deep link (#login / #register / #guest): signed-out
+        // visitors land on that auth step; signed-in users go to Profile.
+        setHash(h);
+        if (routeStateRef.current.inApp) {
+          window.history.replaceState(null, "", window.location.pathname + window.location.search + "#profile");
+          setHash("#profile"); setTab("profile"); setLastNav("profile");
+          setToastState({ msg: "You're already signed in — showing your profile" });
+        } else {
+          setLandingDismissed(true);
+          setOnboardingStart((prev) => ({ step: 3, mode: authMode, nonce: prev.nonce + 1 }));
+        }
+        return;
+      }
       const route = parseHashRoute(h);
       if (!route) {
-        // Invalid/empty hash: normalise (replace, no history pollution)
-        // to the screen actually showing, instead of leaving a hash that
-        // disagrees with the tab/sidebar. Guests stay on the landing.
+        // Unknown hash: tell the user (once per bad link), then normalise
+        // (replace, no history pollution) to the screen actually showing
+        // instead of leaving a hash that disagrees with the tab/sidebar.
+        // Guests stay on the landing. An empty hash is not an error.
         const r = routeStateRef.current;
         const target = r.showLanding ? "#landing"
           : hashForRoute(r.tab, r.toolsView, r.walletView, r.offersPreset);
+        if (h && h !== "#" && unknownHashRef.current !== h) {
+          unknownHashRef.current = h;
+          setToastState({ msg: `That page link (${h}) isn't recognised — showing ${target === "#landing" ? "the home page" : "your current section"} instead` });
+        }
         if (h !== target) {
           window.history.replaceState(null, "", window.location.pathname + window.location.search + target);
         }
         setHash(target);
         return;
       }
-      // Canonicalise case/trailing-slash variants (#OFFERS/, #Offers).
-      const name = h.replace(/^#+/, "").replace(/\/+$/, "").toLowerCase();
+      // Canonicalise case/slash/query variants (#OFFERS/, #/Offers).
+      const name = name0;
       if (h !== `#${name}`) {
         window.history.replaceState(null, "", window.location.pathname + window.location.search + `#${name}`);
       }
@@ -3162,17 +3288,23 @@ export function App() {
       ...buildReminders(live.filter(visible), {
         daysBefore: Number(settings.reminders.daysBefore ?? 3),
         types: settings.reminders.types ?? {},
+        hideBalances: !!settings.hideBalances,
       }),
       // My Card AI events (real local data): personal offers expiring
       // soon + moderation status changes on the user's own submissions.
       ...assistantNotifications(
         loadPersonalOffers(), loadCommunitySubmissions(),
         cloudUser?.id ?? cloudUser?.email ?? "guest-local",
-        { daysBefore: Math.max(7, Number(settings.reminders.daysBefore ?? 3)) },
+        // Same reminder window as wallet reminders — personal offers
+        // must not remind on a different clock than saved offers.
+        { daysBefore: Number(settings.reminders.daysBefore ?? 3) },
       ),
-    ].sort((a, b) => a.date.localeCompare(b.date)),
+    ].filter((r, i, all) => all.findIndex((x) =>
+      x.kind === r.kind && x.date === r.date
+      && x.title.trim().toLowerCase() === r.title.trim().toLowerCase()) === i)
+      .sort((a, b) => a.date.localeCompare(b.date)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.data, settings.activeProfileId, settings.sharedWallet, settings.reminders.daysBefore, JSON.stringify(settings.reminders.types ?? {}), cloudUser?.id, hash],
+    [state.data, settings.activeProfileId, settings.sharedWallet, settings.hideBalances, settings.reminders.daysBefore, JSON.stringify(settings.reminders.types ?? {}), cloudUser?.id, hash],
   );
 
   const toast = (msg: string, undoId?: string) => {
@@ -3227,17 +3359,18 @@ export function App() {
     settings, prefs, patchPrefs,
     brands: applyBrandOverrides(BRAND_REGISTRY, settings.brandOverrides as BrandOverride[] | undefined),
     cards: byKind("card").filter(visible),
+    allCards: byKind("card"),
     offers: byKind("offer").filter(visible),
     wallet: byKind("wallet").filter(visible),
     savings: byKind("saving"),
     profiles: byKind("profile"),
     wishlist: byKind("wishlist"),
     trash, reminders,
-    allCatalogue: [
+    allCatalogue: dedupeCatalogueOffers([
       ...(remoteOffers ?? bundledOffers ?? []),
       ...byKind("adminOffer").filter((r) => r.data.status !== "archived"
         && !(remoteOffers ?? []).some((o) => o.id === r.id)).map(adminOfferToCatalogue),
-    ],
+    ]),
     adminOffers: byKind("adminOffer"), reports: byKind("report"),
     suggestions: byKind("suggestion"), catalogCards: byKind("catalogCard"),
     account: cloudUser
@@ -3343,7 +3476,7 @@ export function App() {
         case "walletHistory": setWalletView("history"); setTab("wallet"); writeHash("#wallet-history"); break;
       }
     },
-    openForm: (kind, rec, presetKind2) => setForm({ kind, rec, presetKind2 }),
+    openForm: (kind, rec, presetKind2, presetBrand) => setForm({ kind, rec, presetKind2, presetBrand }),
     openCheckout: (rec) => setCheckoutId(rec.id),
     markOfferUsed: (rec) => setMarkUsedRec(rec),
     saveCatalogueOffer: (offer) => {
@@ -3548,7 +3681,28 @@ export function App() {
     setFeedbackPrefs({ sound: prefs.soundEnabled, haptics: prefs.hapticsEnabled });
   }, [prefs.soundEnabled, prefs.hapticsEnabled]);
 
-  const themeAttr = settings.theme === "dark" ? "dark" : settings.theme === "light" ? "light" : undefined;
+  // Theme: "system" (stored default for older/cloud profiles) must resolve
+  // to a concrete theme — leaving data-theme unset made :root's dark tokens
+  // win on light devices and the first toggle tap a visible no-op.
+  const [systemDark, setSystemDark] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    setSystemDark(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  const effectiveTheme = settings.theme === "light" ? "light"
+    : settings.theme === "dark" ? "dark" : systemDark ? "dark" : "light";
+  const themeAttr = effectiveTheme;
+  useEffect(() => {
+    // Mirror onto <html>: body background, overscroll, scrollbars, native
+    // date/select popups and portalled dialogs live outside .app-shell.
+    document.documentElement.dataset.theme = effectiveTheme;
+    document.documentElement.style.colorScheme = effectiveTheme;
+  }, [effectiveTheme]);
+  const toggleTheme = () => ctx.patchSettings({ theme: effectiveTheme === "dark" ? "light" : "dark" });
 
   // Landing gating (src/lib/landing.ts): new/guest visitors see the
   // landing page first; returning users go straight into the app;
@@ -3557,7 +3711,10 @@ export function App() {
     onboarded: !!settings.onboarded, loggedIn: !!session.loggedIn,
     cloud: !!cloudUser, hash, dismissed: landingDismissed,
   }) && !locked;
-  routeStateRef.current = { tab, toolsView, walletView, offersPreset, showLanding };
+  routeStateRef.current = {
+    tab, toolsView, walletView, offersPreset, showLanding,
+    inApp: !!cloudUser || (!!settings.onboarded && !!session.loggedIn),
+  };
   // Warm the lazy Landing chunk while the catalogue chunk loads, so the
   // two never waterfall; the skeleton below covers both.
   useEffect(() => {
@@ -3569,9 +3726,19 @@ export function App() {
     if (!state.data) return; // wait until onboarded/session state is real
     const inApp = !!cloudUser || (!!settings.onboarded && !!session.loggedIn);
     const h = window.location.hash;
-    if (!locked && h && !parseHashRoute(h) && h !== "#landing" && h !== "#card-design-preview") {
-      // Initial invalid hash: in-app users land on their current route,
-      // guests on the landing — never a hash/tab mismatch.
+    const authMode = authModeForHash(h);
+    if (!locked && authMode && inApp) {
+      // #login while already signed in: profile, with an explanation.
+      writeHash("#profile", true); setTab("profile"); setLastNav("profile");
+      setToastState({ msg: "You're already signed in — showing your profile" });
+    } else if (!locked && h && h !== "#" && !authMode && !parseHashRoute(h)
+      && hashRouteName(h) !== "landing" && hashRouteName(h) !== "card-design-preview") {
+      // Initial unknown hash: say so once, then land in-app users on
+      // their current route and guests on the landing.
+      if (unknownHashRef.current !== h) {
+        unknownHashRef.current = h;
+        setToastState({ msg: `That page link (${h}) isn't recognised — showing ${inApp ? "your current section" : "the home page"} instead` });
+      }
       writeHash(inApp ? hashForRoute(tab, toolsView, walletView, offersPreset) : "#landing", true);
     } else if (inApp && !locked && !h) {
       writeHash(hashForRoute(tab, toolsView, walletView, offersPreset), true);
@@ -3696,8 +3863,9 @@ export function App() {
         </div>
       )}
       {!online && (
-        <div role="alert" className="anim-banner sticky top-0 z-40 flex items-center justify-center gap-2 bg-[var(--warn)] px-4 py-2 text-sm font-semibold text-white">
-          <WifiOff size={16} /> You're offline — your wallet is on this device, so everything still works.
+        <div role="alert" className="offline-banner anim-banner">
+          <WifiOff size={16} aria-hidden className="shrink-0" />
+          <span>You're offline — your wallet is on this device, so everything still works.</span>
         </div>
       )}
 
@@ -3746,7 +3914,10 @@ export function App() {
             }}
             onLoadDemo={() => mutate(async () => {
               await api.continueAsGuest(); setSession(api.session());
-              await api.seedDemo(); toast("Demo wallet loaded");
+              const res = await api.seedDemo();
+              toast(res.seeded ? "Demo wallet loaded"
+                : res.reason === "already-demo" ? "Demo wallet is already loaded"
+                : "Demo not loaded — this wallet already has data, and it was kept exactly as it was");
             })}
             onGoogle={async () => {
               try { await cloudSignInGoogle(); return null; }
@@ -3896,14 +4067,14 @@ export function App() {
                 className="appbar-lang flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[11px] font-bold text-[var(--text)]">
                 {settings.language === "hi" ? "हिं" : "EN"}
               </button>
-              <button type="button" aria-label={settings.theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-                onClick={() => ctx.patchSettings({ theme: settings.theme === "dark" ? "light" : "dark" })}
+              <button type="button" aria-label={effectiveTheme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+                onClick={toggleTheme}
                 className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[var(--text)]">
-                {settings.theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+                {effectiveTheme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
               </button>
               <button type="button" aria-label={ctx.t("settingsProfile")} onClick={() => goTab("profile")}
                 className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[var(--text)]">
-                <Avatar name={settings.user?.name || "Me"} size={28} />
+                <Avatar name={settings.user?.name || ""} size={28} />
               </button>
               <button type="button" aria-label={ctx.t("searchEverything")} onClick={() => setSearchOpen(true)}
                 className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[var(--text)]">
@@ -3932,11 +4103,11 @@ export function App() {
                 <span aria-hidden className="flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold text-[#0a0a0a]" style={{ background: "linear-gradient(180deg,#f4a259 33%,#fffdf6 33% 66%,#3d9970 66%)" }}>IN</span>
                 {settings.language === "hi" ? "हिन्दी" : "English"}
               </button>
-              <button type="button" aria-label={settings.theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-                title={settings.theme === "dark" ? "Light theme" : "Dark theme"}
-                onClick={() => ctx.patchSettings({ theme: settings.theme === "dark" ? "light" : "dark" })}
+              <button type="button" aria-label={effectiveTheme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+                title={effectiveTheme === "dark" ? "Light theme" : "Dark theme"}
+                onClick={toggleTheme}
                 className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] transition hover:bg-[var(--surface2)]">
-                {settings.theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+                {effectiveTheme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
               </button>
               <button type="button" aria-label={`${ctx.t("notifications")}${unreadCount ? `, ${unreadCount} unread` : ""}`}
                 title={ctx.t("notifications")} onClick={() => setNotifOpen(true)}
@@ -3946,7 +4117,7 @@ export function App() {
               </button>
               <button type="button" aria-label={ctx.t("settingsProfile")} title={ctx.t("settingsProfile")} onClick={() => goTab("profile")}
                 className="flex min-h-11 items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] py-1 pl-1 pr-4 transition hover:bg-[var(--surface2)]">
-                <Avatar name={settings.user?.name || "Me"} size={36} />
+                <Avatar name={settings.user?.name || ""} size={36} />
                 <span className="max-w-[120px] truncate text-sm font-semibold text-[var(--text)]">
                   {(settings.user?.name || "Me").trim().split(/\s+/)[0]}
                 </span>
@@ -4133,7 +4304,7 @@ export function App() {
             onClickCapture={() => keyActionFeedback("open")}>
             <Plus size={24} className="transition-transform duration-300 group-hover:rotate-90 group-active:rotate-45" />
           </button>
-          <nav aria-label="Main" className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 lg:hidden">
+          <nav aria-label="Main" className="bottom-nav fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 lg:hidden">
             <div className="relative mx-auto grid max-w-lg grid-cols-5 glass-nav rounded-2xl border p-1.5 pb-safe">
               {nav.some((n) => n.key === tab) && (
                 <span aria-hidden className="nav-indicator absolute left-1.5 top-1.5 h-[2px] rounded-full bg-[var(--text)]"
@@ -4188,7 +4359,7 @@ export function App() {
           {form.kind === "card" && !form.rec
             ? <AddCardForm ctx={ctx} onClose={() => setForm(null)}
                 onAdded={(id) => { goTab("cards"); setDetailCardId(id); }} />
-            : <RecordForm kind={form.kind} rec={form.rec} ctx={ctx} presetKind2={form.presetKind2} onClose={() => setForm(null)} />}
+            : <RecordForm kind={form.kind} rec={form.rec} ctx={ctx} presetKind2={form.presetKind2} presetBrand={form.presetBrand} onClose={() => setForm(null)} />}
         </Sheet>
       )}
       {searchOpen && (
@@ -4207,7 +4378,7 @@ export function App() {
               case "analytics": ctx.goView("analytics"); break;
               case "notifications": setNotifOpen(true); break;
               case "theme-toggle":
-                ctx.patchSettings({ theme: settings.theme === "dark" ? "light" : "dark" });
+                toggleTheme();
                 break;
               case "language-toggle":
                 ctx.patchSettings({ language: settings.language === "hi" ? "en" : "hi" });
@@ -4226,7 +4397,7 @@ export function App() {
       )}
 
       {toastState && (
-        <div role="status" className="toast anim-toast fixed bottom-safe-offset-24 left-1/2 z-[70] flex w-[calc(100%-2rem)] max-w-md items-center gap-3 lg:bottom-6">
+        <div role="status" className="toast anim-toast fixed bottom-safe-offset-24 left-1/2 z-[70] -translate-x-1/2 flex w-[calc(100%-2rem)] max-w-md items-center gap-3 lg:bottom-6">
           <span className="min-w-0 flex-1 text-sm">{toastState.msg}</span>
           {toastState.undoId && (
             <button type="button" className="font-bold text-[var(--accent2)]" onClick={() => { ctx.restore(toastState.undoId!); setToastState(null); }}>Undo</button>
@@ -4296,11 +4467,14 @@ function AddCardForm({ ctx, onClose, onAdded }: {
           setError(`${label} must be a day between 1 and 28, or left blank.`); return;
         }
       }
-      const dup = findDuplicateCard(ctx.cards,
+      const dup = findDuplicateCard(ctx.allCards,
         { bank: finalBank, name, type, last4, catalogId: picked?.id ?? "" });
       if (dup) { setDupId(dup.id); setError(duplicateCardError(dup)); return; }
       const m = /^(\d{2})\/(\d{2})$/.exec(expiry);
       if (!m || Number(m[1]) < 1 || Number(m[1]) > 12) { setError("Expiry must look like MM/YY with a real month."); return; }
+      if (cardIsExpired({ data: { expiry } })) {
+        setError("That expiry is in the past — check the MM/YY on the card. Expired cards don't match offers."); return;
+      }
       const id = uid("card");
       ctx.save("card", id, {
         bank: finalBank, name, nickname: nickname.trim(), network, type, last4, expiry,
@@ -4316,7 +4490,9 @@ function AddCardForm({ ctx, onClose, onAdded }: {
         benefits: [], archived: false,
         profileId: ctx.settings.activeProfileId, shared: false,
       });
-      ctx.toast("Card added — here are its offers");
+      ctx.toast(picked?.placeholder
+        ? "Card added as a generic tier — edit it to the exact name printed on your card"
+        : "Card added — here are its offers");
       onAdded(id);
       onClose();
     }}>
@@ -4356,7 +4532,7 @@ function AddCardForm({ ctx, onClose, onAdded }: {
           network={network} type={type} last4={last4} expiry={expiry} nickname={nickname}
           hideDetails={!!ctx.settings.hideCardDetails} size="md" />
         <p className="text-center text-xs font-semibold text-[var(--text)]" role="status">
-          {picked ? `Selected: ${picked.bank} ${picked.name} · ${picked.type} · ${network}`
+          {picked ? `Selected: ${picked.bank} ${picked.name} · ${picked.type} · ${network}${picked.placeholder ? " · generic tier placeholder — not a named card product; add a custom card for the exact name" : ""}`
             : custom ? "Custom card preview — check the name, type and network below"
             : "Preview only — pick your card from the list below, or add a custom card"}
         </p>
@@ -4452,9 +4628,9 @@ function AddCardForm({ ctx, onClose, onAdded }: {
       {error && (
         <div role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm font-medium text-[var(--bad)]">
           <p>{error}</p>
-          {dupId && ctx.cards.find((c) => c.id === dupId) && (
+          {dupId && ctx.allCards.find((c) => c.id === dupId) && (
             <button type="button" className={`${btnGhost} mt-2`}
-              onClick={() => ctx.openForm("card", ctx.cards.find((c) => c.id === dupId))}>
+              onClick={() => ctx.openForm("card", ctx.allCards.find((c) => c.id === dupId))}>
               <Pencil size={16} /> Edit existing card
             </button>
           )}

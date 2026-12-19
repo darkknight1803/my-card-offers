@@ -3,11 +3,11 @@ import { BrandOfferCard } from "./Brand";
 import { Empty, SwipeRow, btnGhost, btnPrimary, cardCls, chipCls, inputCls, labelCls } from "./ui";
 import { latestCatalogueVerifiedOn } from "../data/catalogue";
 import { CATEGORIES, fmtDate, money, todayISO } from "../lib/format";
-import { daysLeft } from "../lib/logic";
-import { filterCatalogueOffers, merchantFilterOptions } from "../lib/offerFilters";
-import { BadgeCheck, CalendarDays, ChevronLeft, ChevronRight, Pin, Plus, Search, Sparkles, Ticket } from "lucide-react";
+import { daysLeft, expiringSoonSummary } from "../lib/logic";
+import { catalogueDuplicateKey, filterCatalogueOffers, merchantFilterOptions } from "../lib/offerFilters";
+import { BadgeCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Flag, Pin, Plus, Search, Sparkles, Ticket } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { cardIsActive, liveCatalogueOffers, matchedCatalogueOffers, plural, issuerFilterOptions, issuerMatchesFilter, networkFilterOptions, offerValue, OfferCard, CatalogueCard, type AppCtx, type D, type Rec } from "../App";
+import { cardIsActive, copyText, liveCatalogueOffers, matchedCatalogueOffers, plural, issuerFilterOptions, issuerMatchesFilter, networkFilterOptions, offerValue, OfferCard, CatalogueCard, type AppCtx, type D, type Rec } from "../App";
 
 export function OffersScreen({ ctx }: { ctx: AppCtx }) {
   const [tab, setTab] = useState<"discover" | "mine">("discover");
@@ -78,8 +78,32 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
     return (a.validTill ?? "9999-12-31").localeCompare(b.validTill ?? "9999-12-31");
   }), [query, fIssuer, fCategory, fMerchant, fNetwork, fSourceType, fChannel, fVerification, fExpiry, fCardType, verifiedOnly, discoverSort, matchesOnly, showExpired, ctx.cards, ctx.allCatalogue, matchedIds]);
 
+  // Single-source expiring count: the same helper Home's strip/list and
+  // notifications use, so this filter's count can never contradict them.
+  const expiringSummary = useMemo(
+    () => expiringSoonSummary(ctx.offers, ctx.wallet, 7),
+    [ctx.offers, ctx.wallet],
+  );
+  const expiringOfferIds = useMemo(
+    () => new Set(expiringSummary.items.filter((i) => i.kind === "offer").map((i) => i.rec.id)),
+    [expiringSummary],
+  );
   const mine = useMemo(() => {
-    const list = ctx.offers.filter((o) => {
+    // Exact duplicate saves (same catalogue offer / merchant+title+
+    // expiry+code+cards) show once — Home counts them once too.
+    const seenSaved = new Set<string>();
+    const dedupedOffers = ctx.offers.filter((o) => {
+      const d = o.data;
+      const key = [
+        d.catalogueId ?? "", String(d.merchant ?? "").toLowerCase(),
+        String(d.title ?? "").toLowerCase(), d.expiry ?? "", d.code ?? "",
+        d.status ?? "", [...(d.cardIds ?? [])].sort().join(","),
+      ].join("|");
+      if (seenSaved.has(key)) return false;
+      seenSaved.add(key);
+      return true;
+    });
+    const list = dedupedOffers.filter((o) => {
       const d = o.data;
       if (query && !`${d.merchant} ${d.title} ${d.code} ${(d.tags ?? []).join(" ")}`.toLowerCase().includes(query.toLowerCase())) return false;
       if (fCard !== "all" && !(d.cardIds ?? []).includes(fCard)) return false;
@@ -89,7 +113,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
         const st = d.status === "used" ? "used" : (d.expiry && daysLeft(d.expiry) < 0) || d.status === "expired" ? "expired" : "active";
         if (st !== fStatus) return false;
       }
-      if (expiringOnly && !(d.expiry && daysLeft(d.expiry) >= 0 && daysLeft(d.expiry) <= 7)) return false;
+      if (expiringOnly && !expiringOfferIds.has(o.id)) return false;
       return true;
     });
     return [...list].sort((a, b) => {
@@ -98,7 +122,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
       if (sort === "newest") return String(b.data.startDate ?? "").localeCompare(String(a.data.startDate ?? ""));
       return daysLeft(a.data.expiry || null) - daysLeft(b.data.expiry || null);
     });
-  }, [ctx.offers, query, fCard, fCategory, fStatus, fSource, expiringOnly, sort]);
+  }, [ctx.offers, query, fCard, fCategory, fStatus, fSource, expiringOnly, expiringOfferIds, sort]);
 
   const chooseTab = (next: "discover" | "mine") => {
     setTab(next);
@@ -117,7 +141,12 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
   };
   const featured = useMemo(() => {
     const seen = new Set<string>();
-    return discover.filter((o) => !seen.has(o.id) && seen.add(o.id)).slice(0, 6);
+    return discover.filter((o) => {
+      const key = catalogueDuplicateKey(o);
+      if (seen.has(o.id) || seen.has(key)) return false;
+      seen.add(o.id); seen.add(key);
+      return true;
+    }).slice(0, 6);
   }, [discover]);
   const featuredIds = new Set(featured.map((o) => o.id));
   const discoverRest = query.trim() ? discover : discover.filter((o) => !featuredIds.has(o.id));
@@ -169,6 +198,26 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
         </p>
       )}
 
+      {ctx.reports.length > 0 && (
+        <section aria-label="Your reports" className={`${cardCls} p-4`}>
+          <h2 className="flex items-center gap-2 font-bold text-[var(--text)]">
+            <Flag size={16} /> Your reports ({ctx.reports.filter((r) => r.data.status === "pending").length} pending in the review queue)
+          </h2>
+          <ul className="mt-2 divide-y divide-[var(--border)]">
+            {[...ctx.reports].sort((a, b) => String(b.data.date ?? "").localeCompare(String(a.data.date ?? ""))).slice(0, 5).map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium text-[var(--text)]">{r.data.merchant} — {r.data.title}</span>
+                  <span className="block text-xs text-[var(--dim)]">{r.data.reason}{r.data.date ? ` · ${fmtDate(r.data.date)}` : ""}{r.data.note ? ` · ${r.data.note}` : ""}</span>
+                </span>
+                <span className={chipCls}>{r.data.status === "pending" ? "Pending review" : r.data.status}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs text-[var(--dim)]">Reports are checked against the official source before anything changes publicly.</p>
+        </section>
+      )}
+
       {tab === "discover" && !query.trim() && featured.length > 0 && (
         <div className="featured-offer-row no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1" aria-label="Featured brand offers">
           {featured.map((o) => (
@@ -180,9 +229,34 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
               minSpendLabel={o.minSpend != null ? money(o.minSpend, ctx.cur) : "Not stated"}
               maxBenefitLabel={o.maxBenefit != null ? money(o.maxBenefit, ctx.cur) : "Not stated"}
               channelLabel={o.channel === "offline" || o.offlineOnly ? "Offline" : o.channel === "online" || o.onlineOnly ? "Online" : "Online / offline"}
-              expiryLabel={o.validTill ? `${daysLeft(o.validTill)}d left · till ${fmtDate(o.validTill)}` : "No end date stated"}
+              expiryLabel={o.validTill ? `${daysLeft(o.validTill) === 0 ? "Expires today" : daysLeft(o.validTill) === 1 ? "1 day left" : `${daysLeft(o.validTill)} days left`} · till ${fmtDate(o.validTill)}` : "No end date stated"}
               verificationLabel={o.verified ? ctx.t("verified") : ctx.t("notVerified")}
-              verified={o.verified} brands={ctx.brands} />
+              verified={o.verified} brands={ctx.brands}
+              actions={(() => {
+                const alreadySaved = ctx.offers.some((x) => x.data.catalogueId === o.id && x.data.status !== "used");
+                const live = !o.validTill || daysLeft(o.validTill) >= 0;
+                return (<>
+                  {o.code && (
+                    <button type="button" className={btnGhost} aria-label={`Copy ${o.merchant} code`}
+                      onClick={() => void copyText(o.code, ctx.toast, "Code copied")}>
+                      <Copy size={16} /> Copy code
+                    </button>
+                  )}
+                  {live && (
+                    <button type="button" className={alreadySaved ? btnGhost : btnPrimary} disabled={alreadySaved}
+                      aria-label={alreadySaved ? `${o.merchant} offer saved` : `Save ${o.merchant} offer to my offers`}
+                      onClick={() => ctx.saveCatalogueOffer(o)}>
+                      {alreadySaved ? <><Check size={16} /> {ctx.t("saved")}</> : <><Plus size={16} /> {ctx.t("saveToMyOffers")}</>}
+                    </button>
+                  )}
+                  <a href={o.sourceUrl} target="_blank" rel="noreferrer" className={btnGhost}
+                    aria-label={`Official page for ${o.merchant} offer`}>
+                    <ExternalLink size={16} /> {ctx.t("officialPage")}
+                  </a>
+                  <button type="button" className={btnGhost} aria-label={`Report ${o.merchant} offer`}
+                    onClick={() => ctx.openReport(o)}><Flag size={16} /> {ctx.t("reportWrong")}</button>
+                </>);
+              })()} />
           ))}
         </div>
       )}
@@ -287,7 +361,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                   : undefined} />
             : <>
                 <p className="text-sm text-[var(--dim)]" aria-live="polite">
-                  Showing {(query.trim() ? 0 : featured.length) + Math.min(visibleCount, discoverRest.length)} of {discover.length} offers
+                  Showing {(query.trim() ? 0 : featured.length) + Math.min(visibleCount, discoverRest.length)} of {plural(discover.length, "offer", "offers")}
                   {!query.trim() && featured.length > 0 ? ` (including ${featured.length} featured above)` : ""}
                 </p>
                 <div className="grid gap-3 lg:grid-cols-2">
@@ -328,7 +402,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
           <div className="flex flex-wrap items-center gap-4">
             <label className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
               <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={expiringOnly} onChange={(e) => setExpiringOnly(e.target.checked)} />
-              Expiring in 7 days only
+              Expiring in 7 days only ({expiringSummary.offers} saved offer{expiringSummary.offers === 1 ? "" : "s"})
             </label>
             <button type="button" className={btnGhost} onClick={() => {
               setQuery(""); setFCard("all"); setFCategory("all"); setFStatus("active");
@@ -385,18 +459,18 @@ function OffersCalendar({ offers, ctx }: { offers: Rec[]; ctx: AppCtx }) {
     ...Array.from({ length: daysInMonth }, (_, i) => `${year}-${String(month + 1).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`),
   ];
   return (
-    <div className={`${cardCls} p-4`}>
-      <div className="mb-3 flex items-center justify-between">
+    <div className={`${cardCls} offers-calendar p-4`}>
+      <div className="mb-3 flex items-center justify-between gap-2">
         <button type="button" aria-label="Previous month" className={btnGhost} onClick={() => setMonthOffset(monthOffset - 1)}><ChevronLeft size={16} /></button>
         <h2 className="font-bold text-[var(--text)]">{base.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</h2>
         <button type="button" aria-label="Next month" className={btnGhost} onClick={() => setMonthOffset(monthOffset + 1)}><ChevronRight size={16} /></button>
       </div>
-      <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-[var(--dim)]">
+      <div className="offers-calendar-grid grid grid-cols-7 gap-1 text-center text-xs font-semibold text-[var(--dim)]">
         {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => <span key={d} className="py-1">{d}</span>)}
         {cells.map((iso, i) => iso === null ? <span key={i} /> : (
-          <button key={iso} type="button" aria-label={`${fmtDate(iso)}${byDay.has(iso) ? `, ${byDay.get(iso)!.length} offer(s) expire` : ""}`}
+          <button key={iso} type="button" aria-label={`${fmtDate(iso)}${byDay.has(iso) ? `, ${plural(byDay.get(iso)!.length, "offer expires", "offers expire")}` : ""}`}
             onClick={() => setDay(iso)}
-            className={`relative rounded-xl py-2.5 font-medium ${iso === todayISO() ? "bg-[var(--accent)] text-[var(--on-accent)]" : day === iso ? "bg-[var(--surface2)] text-[var(--text)]" : "text-[var(--text)]"}`}>
+            className={`offers-calendar-day relative rounded-xl py-2.5 font-medium ${iso === todayISO() ? "bg-[var(--accent)] text-[var(--on-accent)]" : day === iso ? "bg-[var(--surface2)] text-[var(--text)]" : "text-[var(--text)]"}`}>
             {Number(iso.slice(8))}
             {byDay.has(iso) && <span className="absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[var(--bad)]" />}
           </button>

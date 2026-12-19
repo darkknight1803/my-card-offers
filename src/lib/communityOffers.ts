@@ -680,6 +680,20 @@ export function answerAssistantQuestion(
     const amt = q.match(/(?:₹|rs\.?|inr)\s*([\d,]+)/) ?? q.match(/\b(?:spend|order|bill|purchase)(?:ing)?\s+(?:of\s+)?([\d,]{3,})/);
     return maxSavingAnswer(ctx.draft, amt ? Number(amt[1].replace(/,/g, "")) : null);
   }
+  // Direct field questions must answer from the extracted fields, not
+  // fall through to eligibility ("which code do I use?") or generic help.
+  if (/promo\s*code|coupon\s*code|which code|what code|code (?:do|to|should)|\bcode\b/.test(q)) {
+    if (!ctx.draft) return "Extract an offer first and I'll tell you its promo code from the extracted terms.";
+    return ctx.draft.promoCode
+      ? `Use promo code ${ctx.draft.promoCode} at checkout${ctx.draft.merchant ? ` on ${ctx.draft.merchant}` : ""}.${ctx.draft.minSpend !== null ? ` Minimum spend ₹${ctx.draft.minSpend.toLocaleString("en-IN")} applies.` : " No minimum spend was stated in the source."}`
+      : "No promo code was stated in the extracted offer — it may apply automatically with an eligible card, but check the official terms before paying; I won't invent a code.";
+  }
+  if (/min(?:imum)?\s*(?:spend|order|transaction|purchase|bill|cart|amount|value)|how much (?:do i|to) (?:spend|order)|spend at least/.test(q)) {
+    if (!ctx.draft) return "Extract an offer first and I'll tell you its minimum spend from the extracted terms.";
+    return ctx.draft.minSpend !== null
+      ? `The minimum spend is ₹${ctx.draft.minSpend.toLocaleString("en-IN")}${ctx.draft.merchant ? ` at ${ctx.draft.merchant}` : ""} — below that the offer does not apply.${ctx.draft.maxDiscount !== null ? ` The saving is capped at ₹${ctx.draft.maxDiscount.toLocaleString("en-IN")}.` : ""}`
+      : "No minimum spend was stated in the extracted offer — that is not proof there is none, so check the official terms before paying.";
+  }
   if (intent === "submit-community" || /community|submit|publish|public/.test(q))
     return ctx.draft
       ? "Submitting to the Community now — it enters moderation and appears in the shared catalogue only after a moderator approves it. Submissions never publish directly."

@@ -1,6 +1,6 @@
 // Pure dashboard helpers (reference-layout pass). No invented numbers:
 // every value derives from the user's own records / verified catalogue.
-import { daysLeft } from "./logic";
+import { expiringSoonSummary } from "./logic";
 
 export type GreetingPeriod = "morning" | "afternoon" | "evening" | "night";
 
@@ -19,22 +19,34 @@ export function greetingPeriod(hour: number): GreetingPeriod {
 
 export interface ExpiringCounts { offers: number; giftCards: number; coupons: number; total: number }
 
-interface ExpiryItem { expiry?: string | null; status?: string; kind2?: string }
+interface ExpiryItem {
+  expiry?: string | null; status?: string; kind2?: string;
+  balance?: number; startDate?: string | null;
+  merchant?: string; brand?: string; title?: string; code?: string;
+}
 
 /**
  * Real counts of items expiring within `withinDays` (inclusive, not yet
- * expired). Used/expired-status items never count.
+ * expired). Delegates to the single-source expiringSoonSummary in
+ * logic.ts — the same predicate Home, Offers and notifications use, so
+ * counts can never contradict each other. (Flat items without a balance
+ * field are treated as holding value, matching this helper's shape;
+ * real wallet records always carry a balance and zero never counts.)
  */
 export function expiringSoonCounts(
   offers: ExpiryItem[], wallet: ExpiryItem[], withinDays = 7,
 ): ExpiringCounts {
-  const soon = (r: ExpiryItem) =>
-    !!r.expiry && r.status !== "used" && r.status !== "expired"
-    && daysLeft(r.expiry) >= 0 && daysLeft(r.expiry) <= withinDays;
-  const o = offers.filter(soon).length;
-  const giftCards = wallet.filter((w) => w.kind2 === "gift" && soon(w)).length;
-  const coupons = wallet.filter((w) => w.kind2 !== "gift" && soon(w)).length;
-  return { offers: o, giftCards, coupons, total: o + giftCards + coupons };
+  const asRec = (kind: string) => (r: ExpiryItem, i: number) => ({
+    id: `${kind}-${i}`, kind,
+    data: { ...r, balance: r.balance ?? 1 },
+  });
+  const s = expiringSoonSummary(
+    (offers ?? []).map(asRec("offer")), (wallet ?? []).map(asRec("wallet")), withinDays,
+  );
+  return {
+    offers: s.offers, giftCards: s.giftCards,
+    coupons: s.coupons + s.vouchers, total: s.total,
+  };
 }
 
 export interface SavingsSeries {

@@ -2,7 +2,7 @@
 import { Suspense, lazy } from "react";
 const AdminPanel = lazy(() => import("./Admin").then((m) => ({ default: m.AdminPanel })));
 import { Codes } from "./Codes";
-import { Avatar, Empty, Field, Row, Sheet, Toggle, btnDanger, btnGhost, btnPrimary, cardCls, chipCls, inputCls, labelCls } from "./ui";
+import { Avatar, Empty, Field, Row, Sheet, Toggle, avatarInitials, btnDanger, btnGhost, btnPrimary, cardCls, chipCls, inputCls, labelCls } from "./ui";
 import { isCatalogueLive, latestCatalogueVerifiedOn } from "../data/catalogue";
 import { keyActionFeedback } from "../lib/feedback";
 import { CATEGORIES, fmtDate, hashColor, uid } from "../lib/format";
@@ -70,6 +70,7 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
   const s = ctx.settings;
   const [panel, setPanel] = useState<string | null>(null);
   const [newProfile, setNewProfile] = useState("");
+  const [profileError, setProfileError] = useState("");
   const [showDesignPreview, setShowDesignPreview] = useState(
     () => typeof window !== "undefined" && window.location.hash === "#card-design-preview");
   useEffect(() => {
@@ -112,7 +113,7 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
   return (
     <div className="space-y-5">
       <header className="page-header profile-page-header flex-wrap">
-        <Avatar name={s.user?.name || "U"} size={60} />
+        <Avatar name={s.user?.name || ""} size={60} />
         <div className="min-w-0 flex-1">
           <h1 className="page-title">{s.user?.name || "Your wallet"}</h1>
           <p className="text-sm text-[var(--dim)]">{ctx.cloud ? "Synced to your private Supabase account · no bank login" : "Stored only on this device · no bank login"}</p>
@@ -178,7 +179,7 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
             <button key={p.id} type="button" aria-pressed={s.activeProfileId === p.id}
               onClick={() => { ctx.patchSettings({ activeProfileId: p.id }); ctx.toast(`Switched to ${p.data.name}`); }}
               className={`flex items-center gap-2 rounded-full border px-3 py-2 font-semibold ${s.activeProfileId === p.id ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
-              <span className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: p.data.color }}>{String(p.data.name)[0]}</span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: p.data.color }}>{avatarInitials(String(p.data.name ?? ""))}</span>
               {p.data.name}
             </button>
           ))}
@@ -186,13 +187,25 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
         </div>
         <form className="mt-3 flex gap-2" onSubmit={(e) => {
           e.preventDefault();
-          if (!newProfile.trim()) return;
-          ctx.save("profile", uid("profile"), { name: newProfile.trim(), color: hashColor(newProfile) });
+          const name = newProfile.trim().replace(/\s+/g, " ");
+          if (!name) { setProfileError("Enter a name for the family member."); return; }
+          // Duplicate family profiles (case/spacing variants) would split
+          // one person's cards across two identical-looking profiles.
+          if (ctx.profiles.some((p) => String(p.data.name ?? "").trim().replace(/\s+/g, " ").toLowerCase() === name.toLowerCase())) {
+            setProfileError(ctx.t("familyDuplicate"));
+            return;
+          }
+          setProfileError("");
+          ctx.save("profile", uid("profile"), { name, color: hashColor(name) });
           setNewProfile(""); ctx.toast("Profile added");
         }}>
-          <input aria-label="New profile name" className={inputCls} placeholder="Add family member…" value={newProfile} onChange={(e) => setNewProfile(e.target.value)} />
+          <input aria-label="New profile name" aria-invalid={!!profileError}
+            aria-describedby={profileError ? "family-profile-error" : undefined}
+            className={inputCls} placeholder="Add family member…" value={newProfile}
+            onChange={(e) => { setNewProfile(e.target.value); setProfileError(""); }} />
           <button type="submit" className={btnGhost}>Add</button>
         </form>
+        {profileError && <p id="family-profile-error" role="alert" className="mt-2 text-sm font-medium text-[var(--bad)]">{profileError}</p>}
         <Row title="Shared wallet" sub="Profiles see items marked shared"
           right={<Toggle label="Shared wallet" checked={!!s.sharedWallet} onChange={(v) => ctx.patchSettings({ sharedWallet: v })} />} />
       </section>
@@ -292,8 +305,8 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
       <section className={`${cardCls} panel-pad`} aria-label="Privacy">
         <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><ShieldCheck size={18} className="text-[var(--accent)]" /> Privacy</h2>
         <div className="divide-y divide-[var(--border)]">
-          <Row title="Hide balances" sub="Show •••• instead of amounts"
-            right={<Toggle label="Hide balances" checked={!!s.hideBalances} onChange={(v) => ctx.patchSettings({ hideBalances: v })} />} />
+          <Row title={ctx.t("hideBalances")} sub={ctx.t("hideBalancesSub")}
+            right={<Toggle label={ctx.t("hideBalances")} checked={!!s.hideBalances} onChange={(v) => ctx.patchSettings({ hideBalances: v })} />} />
           <Row title="Hide codes by default" sub="Tap the eye to reveal a gift card code"
             right={<Toggle label="Hide codes" checked={!!s.hideCodes} onChange={(v) => ctx.patchSettings({ hideCodes: v })} />} />
           <Row title={ctx.t("hideCardDetails")} sub="Mask even the last 4 digits on card designs"

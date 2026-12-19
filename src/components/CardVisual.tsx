@@ -352,6 +352,7 @@ export function FlippableCardVisual({ flipped, onFlip, flipLabel, back, ...props
         <div
           onClick={onFlip}
           aria-hidden={flipped}
+          inert={flipped ? true : undefined}
           className="card-flip-face card-flip-front"
           style={{
             position: "absolute", inset: 0, cursor: "pointer",
@@ -369,6 +370,7 @@ export function FlippableCardVisual({ flipped, onFlip, flipLabel, back, ...props
         <div
           onClick={onFlip}
           aria-hidden={!flipped}
+          inert={!flipped ? true : undefined}
           className="card-flip-face card-flip-back"
           style={{
             position: "absolute", inset: 0,
@@ -384,9 +386,27 @@ export function FlippableCardVisual({ flipped, onFlip, flipLabel, back, ...props
             padding: "6cqw 6.5cqw", display: "flex", flexDirection: "column",
           }}
         >
-          {/* Magnetic stripe — decorative; no CVV is ever shown or asked. */}
-          <div aria-hidden style={{ height: "9cqw", margin: "-6cqw -6.5cqw 4cqw", background: "rgba(0,0,0,.72)" }} />
-          {back}
+          {/* Same art language as the front (pattern + metallic sheen over
+              the reversed gradient) so the dialog flip never looks like a
+              blank panel; stripe is decorative — no CVV is ever shown. */}
+          <PatternOverlay design={props.design} />
+          {props.design.texture === "metallic" && (
+            <div aria-hidden style={{
+              position: "absolute", inset: 0, pointerEvents: "none",
+              background: "linear-gradient(115deg, transparent 30%, rgba(255,255,255,.14) 45%, transparent 60%), linear-gradient(0deg, rgba(0,0,0,.28), transparent 45%)",
+            }} />
+          )}
+          <div aria-hidden style={{ position: "relative", height: "9cqw", flex: "none", margin: "-6cqw -6.5cqw 4cqw", background: "rgba(0,0,0,.72)" }} />
+          <div className="card-flip-back-body">{back}</div>
+          <div aria-hidden style={{
+            position: "relative", flex: "none", display: "flex",
+            justifyContent: "space-between", alignItems: "flex-end", gap: "3cqw", marginTop: "3cqw",
+          }}>
+            <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: "3.6cqw", letterSpacing: ".16em", opacity: 0.85 }}>
+              {maskedDigits(props.last4 ?? "", props.hideDetails)}
+            </span>
+            <NetworkMark network={props.network} color={props.design.textColor} scale={0.8} />
+          </div>
         </div>
       </div>
       <button

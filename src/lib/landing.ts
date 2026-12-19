@@ -5,7 +5,7 @@
 // never hard-coded marketing counts.
 
 import {
-  catalogueMatchesCard, isCatalogueLive, localTodayISO,
+  catalogueMatchesCard, isCatalogueLive, localTodayISO, offerMinSpendExclusive,
   type CatalogueOffer,
 } from "../data/catalogue";
 import { daysLeft, offerBenefit } from "./logic";
@@ -36,14 +36,28 @@ export interface LandingGateInput {
  *  on that section's gate/app, never the marketing hero. Hash is kept, so
  *  after guest/auth onboarding the requested section opens. */
 export const APP_ROUTE_HASHES = new Set([
-  "home", "dashboard", "cards", "offers", "saved-offers", "wallet",
-  "gift-cards", "coupons", "vouchers", "wallet-history", "tools",
-  "finder", "emi", "points", "rewards", "analytics", "transactions",
-  "profile", "settings", "help", "admin", "offer-assistant", "assistant",
+  "home", "dashboard", "cards", "offers", "bank-offers", "shopping-offers",
+  "merchant-offers", "saved-offers", "wallet", "gift-cards", "coupons",
+  "vouchers", "wallet-history", "tools", "finder", "emi", "points",
+  "rewards", "insights", "compare", "milestones", "subscriptions",
+  "lounge", "insurance", "spend-controls", "analytics", "transactions",
+  "profile", "settings", "family", "help", "admin", "offer-assistant",
+  "assistant", "card-design-preview",
+  // Sign-in deep links open onboarding/auth, never the marketing hero.
+  "login", "signin", "sign-in", "register", "signup", "sign-up",
+  "create-account", "guest",
 ]);
+/** Sign-in hash -> onboarding auth mode (null for non-auth hashes). */
+export function authModeForHash(hash: string): "guest" | "login" | "register" | null {
+  const name = hash.replace(/^#\/?/, "").replace(/\/+$/, "").split(/[?#]/)[0]!.toLowerCase();
+  if (["login", "signin", "sign-in"].includes(name)) return "login";
+  if (["register", "signup", "sign-up", "create-account"].includes(name)) return "register";
+  if (name === "guest") return "guest";
+  return null;
+}
 export function shouldShowLanding(g: LandingGateInput): boolean {
   if (g.dismissed) return false;
-  if (APP_ROUTE_HASHES.has(g.hash.replace(/^#/, "").toLowerCase())) return false;
+  if (APP_ROUTE_HASHES.has(g.hash.replace(/^#\/?/, "").replace(/\/+$/, "").split(/[?#]/)[0]!.toLowerCase())) return false;
   if (g.hash === "#landing") return true;
   if (g.cloud) return false;
   return !(g.onboarded && g.loggedIn);
@@ -62,7 +76,10 @@ const CANON_ISSUER: Record<string, string> = {
   "yes bank": "YES Bank", yes: "YES Bank",
   "american express india": "American Express",
   "standard chartered india": "Standard Chartered",
-  "dbs bank india": "DBS Bank",
+  "dbs bank india": "DBS Bank", bobcard: "Bank of Baroda", bob: "Bank of Baroda",
+  amex: "American Express", hdfc: "HDFC Bank", icici: "ICICI Bank",
+  axis: "Axis Bank", kotak: "Kotak Mahindra Bank",
+  idfc: "IDFC FIRST Bank", pnb: "Punjab National Bank",
 };
 /** Canonical issuer names exactly as the Offers bank filter lists them:
  *  multi-bank "A / B" issuers split, variants merged, "All banks" dropped.
@@ -143,6 +160,40 @@ export interface DemoRow {
   shortfall: number;
   estimated: boolean;
   offer: CatalogueOffer;
+  /** Stated minimum spend (null = not stated on source). */
+  minSpend: number | null;
+  /** True when minSpend is strict ("above ₹X"): exactly X is ineligible. */
+  minSpendExclusive: boolean;
+  /** Stated benefit cap (null = not stated); saving never exceeds it. */
+  maxBenefit: number | null;
+}
+
+const inrLabel = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+/**
+ * Honest headline value for landing tickets/showcase: a flat benefit is
+ * shown at its cap when the cap is lower ("₹5,000 off" capped at ₹500
+ * reads "Up to ₹500 off"), and a percent benefit names its cap.
+ */
+export function landingOfferValue(o: CatalogueOffer): string {
+  if (o.discountType === "bogo") return "BOGO";
+  const cap = o.maxBenefit != null && o.maxBenefit > 0 ? o.maxBenefit : null;
+  if (o.discountType === "flat" || o.discountType === "cashbackFlat") {
+    const shown = cap != null ? Math.min(o.discountValue, cap) : o.discountValue;
+    const noun = o.discountType === "cashbackFlat" ? "cashback" : "off";
+    return `${o.upTo || (cap != null && cap < o.discountValue) ? "Up to " : ""}${inrLabel(shown)} ${noun}`;
+  }
+  const noun = o.discountType === "cashbackPercent" ? "cashback"
+    : o.discountType === "waiverPercent" ? "waiver" : "off";
+  return `${o.upTo ? "Up to " : ""}${o.discountValue}% ${noun}${cap != null ? ` up to ${inrLabel(cap)}` : ""}`;
+}
+/** Min-spend/cap terms line that must sit beside the headline value. */
+export function landingOfferTermsLabel(o: CatalogueOffer): string {
+  const min = o.minSpend != null && o.minSpend > 0
+    ? `${offerMinSpendExclusive(o) ? "Above" : "Min"} ${inrLabel(o.minSpend)}`
+    : "Min spend not stated";
+  const cap = o.maxBenefit != null && o.maxBenefit > 0
+    ? `Cap ${inrLabel(o.maxBenefit)}` : "Cap not stated";
+  return `${min} · ${cap}`;
 }
 
 /**
@@ -160,12 +211,33 @@ export function bestCardDemo(
   userCards: DemoCard[] = [],
   today = localTodayISO(),
 ): { example: boolean; rows: DemoRow[] } {
-  const live = offers.filter(
-    (o) => isCatalogueLive(o, today) && (category === "Any" || o.category === category),
-  );
-  const rank = (rows: DemoRow[]) => rows
-    .sort((a, b) => Number(b.eligible) - Number(a.eligible) || b.saving - a.saving || a.shortfall - b.shortfall)
-    .slice(0, 3);
+  const seen = new Set<string>();
+  const live = offers.filter((o) => {
+    if (!isCatalogueLive(o, today) || (category !== "Any" && o.category !== category)) return false;
+    const key = o.id || [o.merchant, o.issuer, o.title, o.validTill ?? ""].join("|").toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  // Guaranteed-first, like the Finder: an estimated/up-to/flat-no-min
+  // saving never outranks a guaranteed eligible saving, however large.
+  const rankKey = (r: DemoRow) => r.eligible && !r.estimated ? 2 : r.eligible ? 1 : 0;
+  const compareRows = (a: DemoRow, b: DemoRow) =>
+    rankKey(b) - rankKey(a) || b.saving - a.saving || a.shortfall - b.shortfall;
+  const rank = (rows: DemoRow[]) => rows.sort(compareRows).slice(0, 3);
+  const toRow = (label: string, offer: CatalogueOffer): DemoRow => {
+    // Strict "above ₹X" minimums and caps use the same maths as Finder.
+    const b = offerBenefit(
+      { ...offer, minSpendExclusive: offerMinSpendExclusive(offer) }, amount,
+    );
+    return {
+      label, merchant: offer.merchant, saving: b.value, eligible: b.eligible,
+      shortfall: b.shortfall, estimated: demoEstimated(offer, b.estimated), offer,
+      minSpend: offer.minSpend ?? null,
+      minSpendExclusive: offerMinSpendExclusive(offer),
+      maxBenefit: offer.maxBenefit ?? null,
+    };
+  };
 
   if (userCards.length > 0) {
     const rows: DemoRow[] = [];
@@ -173,27 +245,18 @@ export function bestCardDemo(
       let best: DemoRow | null = null;
       for (const offer of live) {
         if (!catalogueMatchesCard(offer, card)) continue;
-        const b = offerBenefit(offer, amount);
-        const row: DemoRow = {
-          label: `${card.bank} ${card.name}${card.last4 ? ` ••${card.last4}` : ""}`,
-          merchant: offer.merchant, saving: b.value, eligible: b.eligible,
-          shortfall: b.shortfall, estimated: demoEstimated(offer, b.estimated), offer,
-        };
-        if (!best || row.saving > best.saving) best = row;
+        const row = toRow(
+          `${card.bank} ${card.name}${card.last4 ? ` ••${card.last4}` : ""}`, offer,
+        );
+        if (!best || compareRows(row, best) < 0) best = row;
       }
       if (best) rows.push(best);
     }
     if (rows.length > 0) return { example: false, rows: rank(rows) };
   }
 
-  const rows = live.map((offer) => {
-    const b = offerBenefit(offer, amount);
-    return {
-      label: offer.issuer, merchant: offer.merchant, saving: b.value,
-      eligible: b.eligible, shortfall: b.shortfall,
-      estimated: demoEstimated(offer, b.estimated), offer,
-    } satisfies DemoRow;
-  }).filter((r) => (r.saving > 0 || r.shortfall > 0)
+  const rows = live.map((offer) => toRow(offer.issuer, offer))
+    .filter((r) => (r.saving > 0 || r.shortfall > 0)
     // Example honesty: a product-specific flat offer worth the whole
     // basket ("Save ₹4,999" on ₹4,999) is not a realistic example saving.
     && r.saving < amount);

@@ -18,8 +18,10 @@ export function WalletScreen({ ctx }: { ctx: AppCtx }) {
     : w.data.status === "expired" || (!!w.data.expiry && daysLeft(w.data.expiry) < 0) ? "expired" : "active";
   const list = ctx.wallet.filter((w) => {
     if (tab === "history") return isDone(w);
-    if (tab === "coupon" || tab === "voucher") return w.data.kind2 === tab && (couponStatus === "all" || couponState(w) === couponStatus);
-    return w.data.kind2 === tab && !isDone(w);
+    // Gift tab uses the same All/Active/Used/Expired filter as coupons, so
+    // an expired gift card is visible (and labelled) in its own tab too,
+    // not only buried in Used / Expired.
+    return w.data.kind2 === tab && (couponStatus === "all" || couponState(w) === couponStatus);
   });
   const gm = giftMetrics(ctx.wallet);
   const totalBalance = walletBalanceTotal(ctx.wallet);
@@ -63,7 +65,7 @@ export function WalletScreen({ ctx }: { ctx: AppCtx }) {
               ...ctx.wallet.filter((w) => w.data.kind2 === "gift").map((w) => String(w.data.brand ?? "")),
               "Amazon Pay", "GyFTR", "Woohoo", "Amazon", "Flipkart", "Myntra", "Swiggy", "BookMyShow",
             ].filter(Boolean))].map((brand) => (
-              <button key={brand} type="button" onClick={() => ctx.openForm("wallet")}
+              <button key={brand} type="button" onClick={() => ctx.openForm("wallet", undefined, "gift", brand)}
                 aria-label={`Add a ${brand} gift card`}
                 className="shrink-0 rounded-2xl border border-[var(--border)] px-3 py-2.5 transition hover:border-[var(--border-strong)]/60">
                 <BrandSticker name={brand} kind="merchant" brands={ctx.brands} size="md" />
@@ -82,7 +84,7 @@ export function WalletScreen({ ctx }: { ctx: AppCtx }) {
               `${giftUsedItems.length} fully used`],
             ["Expired unused", money(giftExpiredBalance, ctx.cur, ctx.hideBal), "no longer spendable"],
             ["Discount received", money(gm.discountReceived, ctx.cur, ctx.hideBal), ""],
-            ["Expiring in 30 days", String(giftExpiring30), `${gm.totalCount} gift cards total`],
+            ["Expiring in 30 days", String(giftExpiring30), `${gm.totalCount} gift card${gm.totalCount === 1 ? "" : "s"} total`],
           ] as [string, string, string][]).map(([label, value, sub]) => (
             <div key={label} className={`${cardCls} min-w-0 p-3.5`}>
               <p className="eyebrow break-words text-[var(--dim)]">{label}</p>
@@ -92,8 +94,8 @@ export function WalletScreen({ ctx }: { ctx: AppCtx }) {
           ))}
         </section>
       )}
-      {(tab === "coupon" || tab === "voucher") && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label={`Filter ${tab}s by status`}>
+      {(tab === "gift" || tab === "coupon" || tab === "voucher") && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label={`Filter ${tab === "gift" ? "gift cards" : `${tab}s`} by status`}>
           {([["all", "All"], ["active", "Active"], ["used", "Used"], ["expired", "Expired"]] as const).map(([v, label]) => (
             <button key={v} type="button" aria-pressed={couponStatus === v} onClick={() => setCouponStatus(v)}
               className={`${chipCls} min-h-11 border px-4 ${couponStatus === v ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
@@ -105,6 +107,7 @@ export function WalletScreen({ ctx }: { ctx: AppCtx }) {
       {list.length === 0
         ? <Empty icon={tab === "coupon" || tab === "voucher" ? <Ticket size={24} /> : <Gift size={24} />}
             title={tab === "history" ? "Nothing used or expired yet"
+              : couponStatus !== "all" ? `No ${couponStatus} ${tab === "gift" ? "gift cards" : `${tab}s`}`
               : tab === "coupon" ? "No coupons yet" : tab === "voucher" ? "No vouchers yet" : "No gift cards yet"}
             sub={tab === "history" ? "Finished gift cards, coupons and vouchers will land here, with their history."
               : tab === "coupon" ? "Add a coupon code and we'll remind you before it expires."

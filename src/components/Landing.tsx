@@ -16,7 +16,7 @@ import { BankLogo, BrandBadge, BrandSticker, NetworkLogo } from "./Brand";
 import { landingT } from "./landingStrings";
 import {
   bestCardDemo, landingBankChips, landingStats, offersForIssuer,
-  tickerOffers, type DemoCard,
+  tickerOffers, landingOfferValue, landingOfferTermsLabel, type DemoCard,
 } from "../lib/landing";
 import { daysLeft } from "../lib/logic";
 
@@ -37,11 +37,7 @@ const fmtDate = (iso: string | null) => iso
   : "—";
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
-function offerValue(o: CatalogueOffer): string {
-  if (o.discountType === "bogo") return "BOGO";
-  if (o.discountType === "flat" || o.discountType === "cashbackFlat") return `${inr(o.discountValue)} off`;
-  return `${o.upTo ? "Up to " : ""}${o.discountValue}% off`;
-}
+const offerValue = landingOfferValue;
 
 function Reveal({ children, className = "" }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -266,7 +262,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                 <span className="mt-2 flex items-center gap-1.5 text-[15px] font-bold text-[var(--text)]">
                   {o.merchant} <BadgeCheck size={16} className="shrink-0 text-[var(--accent)]" aria-label={t("verified")} />
                 </span>
-                <span className="mt-1 block text-[13px] leading-snug text-[var(--dim)]">{o.title}</span>
+                <span className="mt-1 block text-[13px] leading-snug text-[var(--dim)]">{o.title}</span><span className="mt-1 block text-[11px] font-medium text-[var(--dim)]">{landingOfferTermsLabel(o)}</span>
                 <span className="mt-3 flex flex-wrap items-center gap-1.5">
                   <BankLogo name={o.issuer} size="sm" />
                   <span className="rounded-full bg-[var(--surface2)] px-2.5 py-1 text-[11px] font-semibold tabular-nums text-[var(--text)]">{expiryLabel(o)}</span>

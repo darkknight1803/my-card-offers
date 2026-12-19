@@ -3421,3 +3421,335 @@ main .page-header, main header:has(> .page-title), main .page-title {
   .ticket-countdown { order: 10; flex: 1 1 100%; margin-left: 0; text-align: left; }
   .ticket-pin { order: 9; }
 }
+
+/* ==========================================================================
+   BrowserFixUI layer (2026-12-19) — browser-audit groups 1, 2, 11, 14.
+   Black/white premium only. Final layer: wins the cascade.
+   1  Headings white-on-white, diagonal hero header, partial theme toggle
+   2  FAB / bottom nav covering controls, dialogs, toasts, calendar;
+      dialogs rendering as an offscreen thin strip
+   11 Clipping: carousels, insights table, date inputs, Offline banner,
+      design thumbnails, onboarding, search
+   14 Stacked-wallet state, card-dialog flip art
+   ========================================================================== */
+
+/* ---- 1. Theme completeness ---------------------------------------------
+   data-theme is now always concrete (dark|light, system resolved in App)
+   and mirrored onto <html>, so body, portalled sheets, native popups and
+   overscroll follow the same theme as .app-shell. */
+html[data-theme="dark"] { color-scheme: dark; background: #080909; }
+html[data-theme="light"] { color-scheme: light; background: #EFEFEC; }
+html[data-theme="dark"] body { background: #080909; color: #FAFAF8; }
+html[data-theme="light"] body { background: #EFEFEC; color: #080909; }
+
+/* Headings always take the theme text colour — never inherited white on a
+   white surface (or black on black) after a theme switch. Black hero /
+   nav / sidebar bands re-assert white below. */
+main h1, main h2, main h3, .page-title, .section-title, .sheet-title {
+  color: var(--text);
+}
+[data-theme="dark"] main h1, [data-theme="dark"] main h2, [data-theme="dark"] main h3 {
+  color: #FAFAF8;
+}
+[data-theme="light"] main h1, [data-theme="light"] main h2, [data-theme="light"] main h3 {
+  color: #080909;
+}
+/* Black bands stay black with white type in BOTH themes. */
+.hero-panel, .bento-hero, .dashboard-hero, .ref-hero, .sidebar, .glass-nav, .lp-nav {
+  color: #FAFAF8;
+}
+.hero-panel h1, .hero-panel h2, .hero-panel h3,
+.bento-hero h1, .bento-hero h2,
+.dashboard-hero h1, .dashboard-hero h2, .dashboard-hero-heading,
+.ref-hero h1, .ref-hero h2,
+[data-theme="light"] .dashboard-hero h1, [data-theme="dark"] .dashboard-hero h1,
+[data-theme="light"] .hero-panel h1, [data-theme="dark"] .hero-panel h1 {
+  color: #FAFAF8 !important;
+}
+.dashboard-hero p, .hero-panel p, .bento-hero p { color: rgba(250,250,248,.84) !important; }
+.dashboard-hero .eyebrow, .hero-panel .eyebrow, .bento-hero .eyebrow { color: #C9C6BC !important; }
+/* Date / accent line inside the black hero was --accent (black in light
+   theme) on black; pin it to the band's grey-white. */
+.dashboard-hero .text-\[var\(--accent\)\], .hero-panel .text-\[var\(--accent\)\] {
+  color: rgba(250,250,248,.78) !important;
+}
+
+/* Diagonal hero header: the shine sweep / glow / waves are decoration
+   BEHIND the copy. An earlier rule forced every hero child to
+   position:relative, pulling the absolute sweep into flow as a pale
+   diagonal band across the heading. Restore absolute + z-order. */
+.dashboard-hero, .ref-hero, .hero-panel { position: relative; overflow: hidden; isolation: isolate; }
+.dashboard-hero::after, .ref-hero::after, .hero-panel::after { z-index: 0; pointer-events: none; }
+.dashboard-hero > .hero-glow, .dashboard-hero > .hero-sweep,
+.ref-hero > .hero-glow, .ref-hero > .hero-sweep,
+.hero-panel > .hero-glint, .hero-panel > .hero-sweep {
+  position: absolute; z-index: 0; pointer-events: none;
+}
+.dashboard-hero > .ref-waves, .ref-hero > .ref-waves {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: .38;
+}
+.dashboard-hero > *:not(.ref-waves):not(.hero-glow):not(.hero-sweep),
+.ref-hero > *:not(.ref-waves):not(.hero-glow):not(.hero-sweep),
+.hero-panel > *:not(.hero-glint):not(.hero-sweep) {
+  position: relative; z-index: 1;
+}
+.dashboard-hero-heading { max-width: 100%; overflow-wrap: break-word; text-wrap: balance; }
+
+/* ---- 2. Fixed-layer stacking scale --------------------------------------
+   Unlayered .app-shell > * { z-index:1 } beat Tailwind's layered z-*
+   utilities, so FAB, bottom nav, dialogs and toasts all stacked by DOM
+   order and covered each other. One explicit scale, unlayered: */
+:root {
+  --z-nav: 40; --z-fab: 41; --z-sheet: 80; --z-checkout: 85;
+  --z-palette: 90; --z-toast: 100; --z-intro: 110;
+}
+.app-shell > .bottom-nav, nav.bottom-nav { position: fixed; z-index: var(--z-nav); }
+.app-shell > .quick-add-fab, .quick-add-fab { position: fixed; z-index: var(--z-fab); }
+.sheet-backdrop { position: fixed; inset: 0; z-index: var(--z-sheet); }
+.checkout-screen { position: fixed; inset: 0; z-index: var(--z-checkout); }
+.palette-backdrop { position: fixed; inset: 0; z-index: var(--z-palette); }
+.toast { position: fixed; z-index: var(--z-toast); }
+.intro-overlay { z-index: var(--z-intro); }
+.scroll-progress { z-index: calc(var(--z-nav) + 1); }
+
+/* Dialogs: full-viewport backdrop, panel bounded by the dynamic viewport
+   (never a thin strip), centred on desktop, bottom sheet on mobile with
+   safe-area clearance so the home indicator / bottom nav never cover its
+   actions. Portalled to <body> in ui.tsx. */
+.sheet-backdrop {
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 0; overscroll-behavior: contain;
+}
+.sheet-backdrop .sheet-panel {
+  width: 100%; max-width: 100vw; min-width: 0;
+  max-height: calc(100dvh - env(safe-area-inset-top));
+  overflow-y: auto; overflow-x: clip;
+  padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom) + .75rem));
+  scroll-padding-bottom: calc(env(safe-area-inset-bottom) + 5rem);
+}
+@media (min-width: 640px) {
+  .sheet-backdrop { align-items: center; padding: 1rem; }
+  .sheet-backdrop .sheet-panel { max-height: calc(100dvh - 2rem); }
+  .sheet-backdrop .sheet-panel:not(.sm\:max-w-2xl) { max-width: 32rem; }
+}
+.palette-backdrop { padding-inline: .75rem; }
+.palette-panel { width: 100%; max-width: min(36rem, calc(100vw - 1.5rem)); min-width: 0; }
+
+/* Toast: sits ABOVE bottom nav + FAB on mobile (was overlapping the FAB),
+   wraps long messages, never wider than the viewport. */
+.toast {
+  left: 50%; transform: translateX(-50%);
+  bottom: calc(10.75rem + env(safe-area-inset-bottom));
+  width: calc(100vw - 2rem); max-width: 28rem; min-width: 0;
+  overflow-wrap: break-word;
+}
+.toast > span { min-width: 0; overflow-wrap: break-word; }
+@media (min-width: 1024px) {
+  .toast { bottom: 1.5rem; }
+}
+
+/* FAB / bottom nav never cover the last controls: page content keeps
+   clearance, and in-page anchors / focused controls scroll clear of both. */
+main { scroll-padding-bottom: calc(13.5rem + env(safe-area-inset-bottom)); }
+main :is(button, a, input, select, textarea, [tabindex]) {
+  scroll-margin-bottom: calc(11rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 1024px) {
+  main { scroll-padding-bottom: 2.5rem; }
+  main :is(button, a, input, select, textarea, [tabindex]) { scroll-margin-bottom: 2.5rem; }
+}
+.bottom-nav { pointer-events: none; }
+.bottom-nav > * { pointer-events: auto; }
+.glass-nav button { min-width: 0; }
+.quick-add-fab {
+  bottom: calc(6.25rem + env(safe-area-inset-bottom));
+  right: max(1rem, env(safe-area-inset-right));
+}
+
+/* Calendar (Offers): 7 columns must fit 320px — the global 44px button
+   min-width forced 332px+ and clipped Saturday; cells shrink, day
+   targets stay tall, and the grid scrolls clear of FAB/nav. */
+.offers-calendar { scroll-margin-bottom: calc(11rem + env(safe-area-inset-bottom)); min-width: 0; }
+.offers-calendar-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.offers-calendar-day {
+  min-width: 0; min-height: 44px; width: 100%;
+  padding-inline: 0; overflow: hidden;
+}
+.offers-calendar .btn { flex: none; }
+
+/* ---- 11. Clipping -------------------------------------------------------- */
+/* Carousels / rails: last item fully reachable (end padding + snap
+   padding), vertical shadows/flip buttons not sheared by overflow-x,
+   items may shrink instead of forcing page overflow. */
+.cards-carousel, .featured-offer-row, .intelligence-rail,
+.swipe-rail, .snap-row, .tools-tab-strip {
+  max-width: 100%; min-width: 0;
+  scroll-padding-inline: 1rem;
+  overscroll-behavior-x: contain;
+  padding-bottom: .75rem;
+}
+.cards-carousel { scroll-padding-inline: 1rem 5.5rem; padding-right: 5.5rem; }
+@media (min-width: 640px) { .cards-carousel { padding-right: 1rem; scroll-padding-inline: 1rem; } }
+@media (min-width: 1024px) {
+  .cards-carousel { padding-right: 0; overflow: visible; }
+}
+.cards-carousel > *, .featured-offer-row > *, .intelligence-rail > *,
+.swipe-rail > * { min-width: 0; }
+.p3-carousel > * { transform-origin: center; }
+@media (max-width: 1023px) {
+  /* Neighbour tilt/scale clipped card edges inside the rail; keep the
+     depth cue to opacity + a smaller scale that stays in bounds. */
+  .p3-carousel > *:not(.is-selected) { transform: scale(.97); opacity: .88; }
+}
+.featured-offer-card { flex: none; }
+
+/* Insights / comparison tables: wrapper scrolls, first column stays
+   visible, cells wrap instead of clipping, numeric columns right-align. */
+.insights-table-wrap {
+  max-width: 100%; min-width: 0; overflow-x: auto;
+  -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
+  scroll-padding-inline: 1rem; padding-bottom: .25rem;
+}
+.insights-table-wrap .table-pro { min-width: min(560px, 100%); width: 100%; }
+.insights-table-wrap .table-pro th,
+.insights-table-wrap .table-pro td {
+  overflow-wrap: break-word; vertical-align: middle;
+}
+.insights-table-wrap .table-pro th:first-child,
+.insights-table-wrap .table-pro td:first-child {
+  position: sticky; left: 0; z-index: 1;
+  background: var(--surface); box-shadow: 1px 0 0 var(--border);
+  max-width: 11rem;
+}
+[data-theme="light"] .insights-table-wrap .table-pro th:first-child,
+[data-theme="light"] .insights-table-wrap .table-pro td:first-child { background: #FFFFFF; }
+.insights-table-wrap .table-pro .num { white-space: nowrap; }
+
+/* Date inputs: iOS Safari gives date fields an intrinsic min-width that
+   overflows grid columns and clips the calendar button; force shrinkable
+   full-width, left-aligned value, visible picker in both themes. */
+input[type="date"].field, input[type="date"] {
+  min-width: 0; max-width: 100%; width: 100%;
+  color-scheme: inherit;
+}
+input[type="date"]::-webkit-date-and-time-value { text-align: left; min-height: 1.4em; }
+input[type="date"]::-webkit-calendar-picker-indicator {
+  flex: none; opacity: .75; cursor: pointer; padding: .25rem;
+}
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(.9); }
+.field { min-width: 0; max-width: 100%; }
+label:has(> input[type="date"]), .field-label + input[type="date"] { min-width: 0; }
+
+/* Offline banner: wraps to two lines on narrow screens instead of
+   clipping, readable black-on-amber / white-on-dark-amber pair, and it
+   sticks below the safe area without covering the appbar title. */
+.offline-banner {
+  position: sticky; top: 0; z-index: calc(var(--z-nav) - 1);
+  display: flex; align-items: center; justify-content: center; gap: .5rem;
+  flex-wrap: wrap; text-align: center;
+  padding: calc(.5rem + env(safe-area-inset-top)) 1rem .5rem;
+  font-size: .875rem; font-weight: 650; line-height: 1.4;
+  background: #FBBF24; color: #080909;
+  overflow-wrap: break-word;
+}
+[data-theme="light"] .offline-banner { background: #080909; color: #FAFAF8; }
+.offline-banner > span { min-width: 0; max-width: 42rem; }
+
+/* Design thumbnails (card-design preview + add-card pick list): grid
+   tracks may shrink, vertical card art is height-bounded, captions wrap. */
+.design-thumb { min-width: 0; max-width: 100%; }
+.design-thumb .card-visual { max-width: 100%; margin-inline: auto; }
+.design-thumb figcaption { overflow-wrap: break-word; min-width: 0; }
+.card-visual { max-width: 100%; min-width: 0; }
+.card-visual-face { max-width: 100%; }
+
+/* Onboarding: short viewports scroll instead of clipping the hero/CTA;
+   headline wraps, marquee and float card stay inside the panel. */
+.onboarding-shell {
+  width: 100%; min-width: 0;
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+}
+.onboarding-shell .hero-panel { max-width: 100%; overflow: hidden; }
+.onboarding-shell h1 { overflow-wrap: break-word; text-wrap: balance; }
+.onboarding-shell .float-card { max-width: 100%; }
+.onboarding-shell .marquee { max-width: 100%; }
+@media (max-height: 640px) {
+  .onboarding-shell { min-height: 0; justify-content: flex-start; padding-top: 1rem; }
+  .onboarding-shell .hero-panel { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+  .onboarding-shell h1 { font-size: clamp(1.75rem, 8vw, 2.375rem); }
+}
+.onboarding-auth .seg-tabs { width: 100%; }
+
+/* Search: palette + inline search fields — icon never overlaps text,
+   results wrap, panel bounded by viewport height on small screens. */
+.palette-panel input { min-width: 0; }
+.palette-item { min-width: 0; }
+.palette-item > span { min-width: 0; }
+.palette-panel [role="listbox"] {
+  max-height: min(52dvh, calc(100dvh - 14rem));
+  overflow-y: auto; overscroll-behavior: contain;
+}
+@media (max-height: 560px) {
+  .palette-backdrop { padding-top: .75rem; }
+  .palette-panel [role="listbox"] { max-height: calc(100dvh - 11rem); }
+}
+.field.pl-10 { padding-left: 2.75rem; }
+.field.pr-11 { padding-right: 2.75rem; }
+input[type="search"].field { min-width: 0; }
+
+/* Segmented tabs (Stacked wallet / Carousel etc.): equal halves, labels
+   wrap inside the pill, indicator tracks the real button box. */
+.seg-tabs { max-width: 100%; overflow-x: clip; }
+.seg-tabs .seg-tab {
+  min-width: 0; white-space: normal; overflow-wrap: break-word;
+  line-height: 1.3; padding-inline: .5rem;
+}
+
+/* ---- 14. Stacked wallet + card-dialog flip art --------------------------- */
+.stacked-wallet { min-width: 0; }
+.stacked-wallet-stage { display: grid; width: 100%; }
+.stacked-wallet-card {
+  grid-area: 1 / 1; justify-self: center; align-self: start;
+  width: min(100%, 420px); max-width: 100%; min-width: 0;
+  transition: margin-top .45s var(--ease-out, ease-out);
+}
+.stacked-wallet-card:not(.is-front) .stacked-wallet-peek {
+  display: block; width: 100%; min-height: 44px; padding: 0;
+  border-radius: 1.25rem; cursor: pointer;
+  filter: brightness(.82) saturate(.85);
+  transition: filter .3s ease, transform .3s ease;
+}
+.stacked-wallet-card:not(.is-front) .stacked-wallet-peek:hover,
+.stacked-wallet-card:not(.is-front) .stacked-wallet-peek:focus-visible {
+  filter: brightness(1); transform: translateY(-3px);
+}
+.stacked-wallet-card.is-front { filter: drop-shadow(0 24px 36px rgba(0,0,0,.45)); }
+@media (prefers-reduced-motion: reduce) {
+  .stacked-wallet-card, .stacked-wallet-peek { transition: none !important; }
+  .stacked-wallet-card:not(.is-front) .stacked-wallet-peek:hover { transform: none; }
+}
+
+/* Flip back (card dialog + carousel): content scrolls inside the card
+   instead of clipping benefits/actions; type scales with card width;
+   action pills are dark-on-art in both themes (white card designs no
+   longer get a white primary button on white art). */
+.card-flip-back { isolation: isolate; }
+.card-flip-back-body {
+  position: relative; z-index: 1; flex: 1 1 auto; min-height: 0;
+  display: flex; flex-direction: column; overflow-y: auto;
+  overscroll-behavior: contain; scrollbar-width: none;
+}
+.card-flip-back-body::-webkit-scrollbar { display: none; }
+.card-flip-back-body p, .card-flip-back-body li {
+  overflow-wrap: break-word; line-height: 1.4;
+}
+.card-flip-back .btn, .card-flip-back button.btn-primary, .card-flip-back button.btn-secondary {
+  background: rgba(8,9,9,.62) !important; color: #FAFAF8 !important;
+  border: 1px solid rgba(250,250,248,.55) !important;
+  box-shadow: none; min-height: 44px;
+  white-space: normal; overflow-wrap: break-word; line-height: 1.3;
+}
+.card-flip-back .btn:hover { background: rgba(8,9,9,.8) !important; }
+.card-flip-back .eyebrow { overflow-wrap: break-word; }
+.card-flip-button { max-width: 100%; white-space: normal; overflow-wrap: break-word; }
+.sheet-panel .card-flip-inner, .sheet-panel .card-visual { max-width: 100%; }
