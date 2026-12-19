@@ -1047,6 +1047,61 @@ feature("RouteReachability");
   check(`no dead buttons (found: ${dead.join(", ") || "none"})`, dead.length === 0, dead.join(","));
 }
 
+
+/* ===== Zero-to-One Stitch redesign: fresh ivory/emerald/coral identity ===== */
+feature("ZeroToOne");
+{
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const marker = "ZERO-TO-ONE identity";
+  const layer = css.slice(css.indexOf(marker));
+  check("zero-to-one layer is the final identity layer", css.indexOf(marker) > css.indexOf("Stitch redesign layer"));
+  for (const tok of ["#FFF8EC", "#FFFDF8", "#F1E3C8", "#E8D8B9", "#063F35", "#0B6B5A",
+    "#DDEEE3", "#FF6B4A", "#FFEDE9", "#AE3115", "#14201C", "#625E55", "#E3D4B8",
+    "#9A5B00", "#FEF0D6", "#BA1A1A", "#FFDAD6",
+    "Fraunces", "Manrope", "JetBrains Mono"]) {
+    check(`zero-to-one token present: ${tok}`, layer.includes(tok));
+  }
+  check("no black-gold primary in final layer (no obsidian/champagne/foil/old fonts)",
+    !layer.includes("#080909") && !layer.includes("#D6B878")
+    && !/#d4af37/i.test(layer) && !layer.includes("Radio Canada")
+    && !layer.includes("Alata") && !layer.includes("gold-foil"));
+  check("light ivory is primary default; dark is emerald-ink variant",
+    app.includes('theme: "light"') && layer.includes("--bg: #FFF8EC")
+    && layer.includes("--bg: #0A1F1A") && !layer.includes("--bg: #000"));
+  check("coral CTA + emerald nav + editorial type wired",
+    layer.includes(".btn-primary, .btn-glow") && layer.includes("background: var(--z-coral) !important")
+    && layer.includes(".sidebar {") && layer.includes("var(--z-emerald)")
+    && layer.includes(".glass-nav {") && layer.includes('font-family: var(--font-display)'));
+  check("radius 8-28/full + motion 120/220 + reduced-motion in final layer",
+    layer.includes("--radius-xs: 8px") && layer.includes("--radius-xl: 28px")
+    && layer.includes("--radius-full: 999px") && layer.includes("--dur-fast: 120ms")
+    && layer.includes("--dur-med: 220ms") && layer.includes("prefers-reduced-motion: reduce"));
+  const lum = (hex) => {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const pairs = [
+    ["ink on ivory", "#14201C", "#FFF8EC"], ["outline dim on ivory", "#625E55", "#FFF8EC"],
+    ["emerald on ivory", "#063F35", "#FFF8EC"], ["paper on emerald", "#FFFDF8", "#063F35"],
+    ["teal on ivory", "#0B6B5A", "#FFF8EC"], ["coral text on coral-soft", "#AE3115", "#FFEDE9"],
+    ["ink on coral CTA", "#14201C", "#FF6B4A"], ["warn on warn-bg", "#9A5B00", "#FEF0D6"],
+    ["error on error-bg", "#BA1A1A", "#FFDAD6"], ["emerald on mint", "#063F35", "#DDEEE3"],
+    ["ivory on emerald-ink dark", "#FFF8EC", "#0A1F1A"], ["dark dim on emerald-ink", "#C9D8CE", "#0A1F1A"],
+  ];
+  for (const [name, fg, bg] of pairs) {
+    check(`AA contrast: ${name} (${ratio(fg, bg).toFixed(2)}:1)`, ratio(fg, bg) >= 4.5);
+  }
+  check("white text never used on coral (would fail AA)",
+    ratio("#FFFDF8", "#FF6B4A") < 4.5 && layer.includes("color: var(--z-ink) !important"));
+  const doc = readFileSync(join(root, "docs/ZERO_TO_ONE.md"), "utf8");
+  check("ZERO_TO_ONE doc: project + screen map + honesty notes",
+    doc.includes("6156233848634305357") && doc.includes("45 screens")
+    && doc.includes("no logic") && doc.includes("Coming soon"));
+}
+
 /* ================= Summary ================= */
 let totalPass = 0, totalFail = 0;
 console.log("\nQA suite results by feature:");

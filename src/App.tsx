@@ -1822,8 +1822,8 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
         <svg aria-hidden className="ref-waves" viewBox="0 0 1200 320" preserveAspectRatio="none">
           <defs>
             <linearGradient id="refWave" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#a8a49a" stopOpacity="0" />
-              <stop offset=".55" stopColor="#a8a49a" stopOpacity=".55" />
+              <stop offset="0" stopColor="#DDEEE3" stopOpacity="0" />
+              <stop offset=".55" stopColor="#DDEEE3" stopOpacity=".55" />
               <stop offset="1" stopColor="#fafaf8" stopOpacity=".8" />
             </linearGradient>
           </defs>
@@ -2359,22 +2359,22 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
       canvas.width = 1080; canvas.height = 620;
       const g = canvas.getContext("2d");
       if (!g) throw new Error("no canvas");
-      g.fillStyle = "#000000"; g.fillRect(0, 0, 1080, 620);
-      g.strokeStyle = "#3a3a35"; g.lineWidth = 3; g.strokeRect(28, 28, 1024, 564);
-      g.fillStyle = "#a8a49a"; g.font = "600 34px Georgia, serif";
+      g.fillStyle = "#063F35"; g.fillRect(0, 0, 1080, 620);
+      g.strokeStyle = "#FF6B4A"; g.lineWidth = 3; g.strokeRect(28, 28, 1024, 564);
+      g.fillStyle = "#DDEEE3"; g.font = "600 34px Georgia, serif";
       g.fillText(ctx.t("smartestPayment"), 64, 110);
-      g.fillStyle = "#f7f3e9"; g.font = "700 52px Georgia, serif";
+      g.fillStyle = "#FFF8EC"; g.font = "700 52px Georgia, serif";
       g.fillText(winner.label.slice(0, 34), 64, 190);
-      g.font = "400 36px sans-serif"; g.fillStyle = "#b8b2a4";
+      g.font = "400 36px sans-serif"; g.fillStyle = "#DDEEE3";
       g.fillText(`${merchant.trim() || category} · ${money(amount, ctx.cur)}`, 64, 255);
-      g.fillStyle = "#8fbf9f"; g.font = "700 72px sans-serif";
+      g.fillStyle = "#FF6B4A"; g.font = "700 72px sans-serif";
       g.fillText(`Save ${money(winner.netSavings, ctx.cur)}`, 64, 370);
-      g.fillStyle = "#f7f3e9"; g.font = "400 36px sans-serif";
+      g.fillStyle = "#FFF8EC"; g.font = "400 36px sans-serif";
       g.fillText(`${ctx.t("guaranteed")} ${money(winner.guaranteedSavings, ctx.cur)}`
         + (winner.conditionalSavings > 0 ? ` · ${ctx.t("conditional")} ${money(winner.conditionalSavings, ctx.cur)}` : "")
         + (winner.estimatedSavings > 0 ? ` · ${ctx.t("estimated")} ${money(winner.estimatedSavings, ctx.cur)}` : ""), 64, 445);
       g.fillText(`${ctx.t("finalEffectiveCost")}: ${money(winner.finalPayable, ctx.cur)}`, 64, 510);
-      g.fillStyle = "#a8a49a"; g.font = "600 28px sans-serif";
+      g.fillStyle = "#DDEEE3"; g.font = "600 28px sans-serif";
       g.fillText("My Card Offers · No card details shared", 64, 565);
       const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/png"));
       if (!blob) throw new Error("no blob");
@@ -5370,7 +5370,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
             <span className="eyebrow block text-[#fafaf8]">My Card Offers</span>
             <span className="mt-3 flex items-center justify-between">
               <span className="float-chip block h-7 w-10 rounded-md" />
-              <span className="font-display text-[15px] font-semibold italic text-[#fafaf8]">Noir</span>
+              <span className="font-display text-[15px] font-semibold italic text-[#fafaf8]">Emerald</span>
             </span>
             <span className="mt-3 block font-mono text-[12px] tracking-[.22em] text-white/85">•••• •••• •••• 2026</span>
           </div>
@@ -5518,7 +5518,7 @@ const OLD_DEMO_FAKE_IDS = new Set([
 const DEFAULT_SETTINGS: D = {
   sampleData: false, onboarded: false,
   user: { name: "", email: "", phone: "" },
-  theme: "dark", language: "en", currency: "INR", // true-black showcase default; stored user choice always wins
+  theme: "light", language: "en", currency: "INR", // Zero-to-One ivory primary; stored user choice always wins
   hideBalances: false, hideCodes: true, hideCardDetails: false, cardView: "carousel", cardOrder: [], introEnabled: true,
   appLock: { enabled: false, pinHash: "", autoLockMins: 5 },
   reminders: {

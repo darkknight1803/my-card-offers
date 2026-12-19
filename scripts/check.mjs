@@ -1997,5 +1997,19 @@ check("bank-wide SBI offer applies to SBI Card credit",
     && comp.includes("no bank feed") && !/credit score of \d/i.test(comp));
 }
 
+
+/* Zero-to-One redesign wiring (full suite: qa-check ZeroToOne) */
+{
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const layer = css.slice(css.indexOf("ZERO-TO-ONE identity"));
+  check("zero-to-one: ivory/emerald/coral tokens + Fraunces/Manrope/JetBrains, final layer",
+    layer.includes("#FFF8EC") && layer.includes("#063F35") && layer.includes("#FF6B4A")
+    && layer.includes("Fraunces") && layer.includes("Manrope") && layer.includes("JetBrains Mono")
+    && css.indexOf("ZERO-TO-ONE identity") > css.indexOf("Stitch redesign layer"));
+  check("zero-to-one: no black-gold primary in final layer; light default",
+    !layer.includes("#080909") && !layer.includes("#D6B878")
+    && readFileSync(join(root, "src/App.tsx"), "utf8").includes('theme: "light"'));
+}
+
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log(`\nAll checks passed (${cat.CATALOGUE.length} catalogue offers, ${issuers.size} issuers).`);

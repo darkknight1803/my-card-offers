@@ -29,17 +29,17 @@ export function MonthlyLine({ data, cur }: { data: { month: string; saved: numbe
       <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
         <defs>
           <linearGradient id="mcoMonoArea" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#fafaf8" stopOpacity={0.38} />
-            <stop offset="100%" stopColor="#fafaf8" stopOpacity={0.02} />
+            <stop offset="0%" stopColor="#0B6B5A" stopOpacity={0.38} />
+            <stop offset="100%" stopColor="#0B6B5A" stopOpacity={0.02} />
           </linearGradient>
         </defs>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
         <XAxis dataKey="month" tick={{ fill: "var(--dim)", fontSize: 12 }} axisLine={false} tickLine={false} />
         <YAxis tick={{ fill: "var(--dim)", fontSize: 12 }} width={44} axisLine={false} tickLine={false} />
-        <Tooltip formatter={fmt(cur)} contentStyle={tooltipStyle} cursor={{ stroke: "#a8a49a", strokeOpacity: 0.4 }} />
+        <Tooltip formatter={fmt(cur)} contentStyle={tooltipStyle} cursor={{ stroke: "#625E55", strokeOpacity: 0.4 }} />
         <Area type="monotone" dataKey="saved" name="Saved" stroke="var(--text)" strokeWidth={2.5}
-          fill="url(#mcoMonoArea)" dot={{ r: 3.5, fill: "#0a0a0a", stroke: "#a8a49a", strokeWidth: 2 }}
-          activeDot={{ r: 5, fill: "#fafaf8", stroke: "#0a0a0a" }}
+          fill="url(#mcoMonoArea)" dot={{ r: 3.5, fill: "#063F35", stroke: "#625E55", strokeWidth: 2 }}
+          activeDot={{ r: 5, fill: "#0B6B5A", stroke: "#063F35" }}
           animationDuration={900} animationEasing="ease-out" />
       </AreaChart>
     </ResponsiveContainer>
