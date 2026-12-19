@@ -6,11 +6,13 @@
 // entered a points expiry date on the card.
 
 import {
-  catalogueMatchesCard, isCatalogueLive, localTodayISO,
+  catalogueMatchesCard, categoryNamesMatch, isCatalogueLive, localTodayISO,
   type CatalogueOffer,
 } from "../data/catalogue";
 import { daysLeft } from "./logic";
-import { rankPaymentOptions, type FinderRec } from "./finder";
+import {
+  guaranteedNetSavingsOf, rankPaymentOptions, topPaymentOptions, type FinderRec,
+} from "./finder";
 
 export type InsightKind =
   | "unused-matched" | "offer-expiring" | "gift-expiring" | "coupon-expiring" | "voucher-expiring"
@@ -135,7 +137,7 @@ export function buildInsights(input: InsightsInput): Insight[] {
   const focus = (input.focusCategory ?? "").trim();
   if (focus) {
     const inFocus = matched
-      .filter((o) => o.category.toLowerCase() === focus.toLowerCase())
+      .filter((o) => categoryNamesMatch(o.category, focus))
       .sort((a, b) => num(b.maxBenefit) - num(a.maxBenefit))[0];
     if (inFocus) {
       out.push({
@@ -154,24 +156,42 @@ export function buildInsights(input: InsightsInput): Insight[] {
   //    spend. Only when two of the user's cards genuinely differ.
   if (cards.length >= 2) {
     const categories = [...new Set(matched.map((o) => o.category))];
-    let best: { category: string; winner: string; runner: string; diff: number; saving: number } | null = null;
+    let best: {
+      category: string; winner: string; runner: string;
+      diff: number; guaranteedDiff: number; saving: number; guaranteed: number;
+    } | null = null;
     for (const category of categories) {
-      const options = rankPaymentOptions(
-        { amount: INSIGHT_REFERENCE_SPEND, category },
-        cards, live, [], { today, stackCoupon: false },
-      ).filter((o) => o.kind === "card" && o.eligible);
+      const options = topPaymentOptions(
+        rankPaymentOptions(
+          { amount: INSIGHT_REFERENCE_SPEND, category },
+          cards, live, [], { today, stackCoupon: false },
+        ).filter((o) => o.kind === "card"),
+        Number.MAX_SAFE_INTEGER,
+      );
       const [first, second] = options;
       if (!first || !second) continue;
       const diff = first.netSavings - second.netSavings;
-      if (diff > 0 && first.netSavings > 0 && (!best || diff > best.diff)) {
-        best = { category, winner: first.label, runner: second.label, diff, saving: first.netSavings };
+      const guaranteedDiff = guaranteedNetSavingsOf(first) - guaranteedNetSavingsOf(second);
+      // Guaranteed-first ranking may put a smaller guaranteed saving
+      // ahead of a larger conditional one; surface it with honest copy
+      // rather than claiming it saves more overall.
+      const score = guaranteedDiff > 0 ? guaranteedDiff : diff;
+      if (first.netSavings > 0 && (diff > 0 || guaranteedDiff > 0)
+        && (!best || score > Math.max(best.diff, best.guaranteedDiff))) {
+        best = {
+          category, winner: first.label, runner: second.label, diff,
+          guaranteedDiff, saving: first.netSavings,
+          guaranteed: guaranteedNetSavingsOf(first),
+        };
       }
     }
     if (best) {
       out.push({
         id: `better-card-${best.category}`, kind: "better-card", priority: 60,
         title: `For ${best.category}, your ${best.winner} wins`,
-        body: `On a ${inr(INSIGHT_REFERENCE_SPEND)} ${best.category} purchase it saves ${inr(best.saving)} — ${inr(best.diff)} more than your ${best.runner}, from generic category offers and your entered reward rates. Merchant-specific offers need a named merchant in the finder.`,
+        body: best.diff > 0
+          ? `On a ${inr(INSIGHT_REFERENCE_SPEND)} ${best.category} purchase it saves ${inr(best.saving)} — ${inr(best.diff)} more than your ${best.runner}, from generic category offers and your entered reward rates. Merchant-specific offers need a named merchant in the finder.`
+          : `On a ${inr(INSIGHT_REFERENCE_SPEND)} ${best.category} purchase it guarantees ${inr(best.guaranteed)} net of fees. Your ${best.runner} shows a higher total only from conditional/estimated value, so the guaranteed card ranks first. Merchant-specific offers need a named merchant in the finder.`,
         actionLabel: "Try the finder", target: "finder",
       });
     }

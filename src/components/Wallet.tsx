@@ -6,7 +6,7 @@ import { uid } from "../lib/format";
 import { daysLeft } from "../lib/logic";
 import { Gift, Heart, Plus, Ticket, Trash2, Wallet } from "lucide-react";
 import { useState } from "react";
-import { money, WalletCard, type AppCtx, type D, type Rec } from "../App";
+import { money, spendableWalletItems, walletBalanceTotal, WalletCard, type AppCtx, type D, type Rec } from "../App";
 
 export function WalletScreen({ ctx }: { ctx: AppCtx }) {
   const tab = ctx.walletView;
@@ -22,7 +22,28 @@ export function WalletScreen({ ctx }: { ctx: AppCtx }) {
     return w.data.kind2 === tab && !isDone(w);
   });
   const gm = giftMetrics(ctx.wallet);
-  const totalBalance = ctx.wallet.filter((w) => !isDone(w)).reduce((s, w) => s + Number(w.data.balance ?? 0), 0);
+  const totalBalance = walletBalanceTotal(ctx.wallet);
+  // Used summary must agree with the lists below: "remaining" excludes
+  // used/expired balances (giftMetrics.remaining counts every balance),
+  // "used" is money actually spent, expired value is shown separately
+  // instead of silently inflating remaining or the used count.
+  const giftItems = ctx.wallet.filter((w) => w.data.kind2 === "gift");
+  const giftRemaining = walletBalanceTotal(ctx.wallet, "gift");
+  const giftUsedItems = giftItems.filter((w) => w.data.status === "used");
+  const giftUsedAmount = giftItems
+    .filter((w) => w.data.status === "used" || w.data.status === "partial")
+    .reduce((sum, w) => {
+      const history = Array.isArray(w.data.usageHistory) ? w.data.usageHistory : [];
+      const fromHistory = history.reduce((a: number, h: D) => a + (Number(h.amount) || 0), 0);
+      const face = Number(w.data.initialBalance ?? w.data.balance ?? 0);
+      return sum + (fromHistory > 0 ? fromHistory : Math.max(0, face - Number(w.data.balance ?? 0)));
+    }, 0);
+  const giftExpiredBalance = giftItems
+    .filter((w) => w.data.status !== "used"
+      && (w.data.status === "expired" || (!!w.data.expiry && daysLeft(w.data.expiry) < 0)))
+    .reduce((sum, w) => sum + Math.max(0, Number(w.data.balance ?? 0)), 0);
+  const giftExpiring30 = spendableWalletItems(ctx.wallet, "gift")
+    .filter((w) => w.data.expiry && daysLeft(w.data.expiry) <= 30).length;
   return (
     <div className="space-y-4">
       <header className="page-header wallet-page-header">
@@ -55,16 +76,18 @@ export function WalletScreen({ ctx }: { ctx: AppCtx }) {
       {tab === "gift" && (
         <section aria-label="Gift card summary" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {([
-            ["Purchased", money(gm.purchased, ctx.cur, ctx.hideBal)],
-            ["Remaining", money(gm.remaining, ctx.cur, ctx.hideBal)],
-            ["Discount received", money(gm.discountReceived, ctx.cur, ctx.hideBal)],
-            ["Used", String(gm.usedCount)],
-            ["Expiring soon", String(gm.expiringCount)],
-            ["Total gift cards", String(gm.totalCount)],
-          ] as [string, string][]).map(([label, value]) => (
-            <div key={label} className={`${cardCls} p-3.5`}>
-              <p className="eyebrow text-[var(--dim)]">{label}</p>
-              <p className="font-display mt-1 text-xl font-semibold leading-none text-[var(--text)]">{value}</p>
+            ["Purchased (face value)", money(gm.purchased, ctx.cur, ctx.hideBal), ""],
+            ["Remaining", money(giftRemaining, ctx.cur, ctx.hideBal), "spendable now"],
+            ["Used", money(giftUsedAmount, ctx.cur, ctx.hideBal),
+              `${giftUsedItems.length} fully used`],
+            ["Expired unused", money(giftExpiredBalance, ctx.cur, ctx.hideBal), "no longer spendable"],
+            ["Discount received", money(gm.discountReceived, ctx.cur, ctx.hideBal), ""],
+            ["Expiring in 30 days", String(giftExpiring30), `${gm.totalCount} gift cards total`],
+          ] as [string, string, string][]).map(([label, value, sub]) => (
+            <div key={label} className={`${cardCls} min-w-0 p-3.5`}>
+              <p className="eyebrow break-words text-[var(--dim)]">{label}</p>
+              <p className="font-display mt-1 break-words text-xl font-semibold leading-tight text-[var(--text)]">{value}</p>
+              {sub && <p className="mt-0.5 break-words text-xs text-[var(--dim)]">{sub}</p>}
             </div>
           ))}
         </section>

@@ -6,7 +6,7 @@ import { BankLogo, BrandBadge, BrandSticker, NetworkLogo } from "./Brand";
 import { CardVisual } from "./CardVisual";
 import { CountUp, Field, SegTabs, Sheet, Toggle, btnGhost, btnPrimary, cardCls, chipCls, inputCls, labelCls, prefersReducedMotion, stagger } from "./ui";
 import { CATEGORIES, expiryBadge, fmtDate, todayISO, uid } from "../lib/format";
-import { SMART_CATEGORIES, bestByCategory, compareWinner, rankPaymentOptions, type FinderOption, type PaymentMethodKind } from "../lib/finder";
+import { SMART_CATEGORIES, bestByCategory, compareWinner, rankPaymentOptions, topThreePaymentOptions, type FinderOption, type PaymentMethodKind } from "../lib/finder";
 import { daysLeft, emiCost, groupByExpiryMonth, pointsNeededFor, pointsValue } from "../lib/logic";
 import { isCatalogueLive } from "../data/catalogue";
 import { finderOffersFromCommunity, loadCommunitySubmissions, loadPersonalOffers } from "../lib/communityOffers";
@@ -68,10 +68,11 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
     } catch { return []; }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [amount, merchant, category, channel, fee, gstPct, methodFilter, stackCoupon, ctx.cards, ctx.wallet, ctx.offers, finderCatalogue, emiMonths, emiRate]);
-  const eligible = options.filter((o) => o.eligible);
+  const eligible = options.filter((o) => o.eligible && o.netSavings > 0);
+  const topEligible = topThreePaymentOptions(options);
   const nearMisses = options.filter((o) => !o.eligible && o.nearMiss);
   const comparison = useMemo(() => compareWinner(options), [options]);
-  const winner = comparison?.winner ?? null;
+  const winner = comparison?.winner && comparison.winner.netSavings > 0 ? comparison.winner : null;
   const winnerCard = winner && (winner.kind === "card" || winner.kind === "upi")
     ? ctx.cards.find((c) => c.id === winner.id.replace(/-upi$/, "")) : undefined;
   const categoryBest = useMemo(() => (amount > 0 ? bestByCategory(
@@ -104,11 +105,19 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
     ["Payment fee", o.fees, "bad"],
     ["GST on fee", o.gstOnFees, "bad"],
   ] as [string, number, string][]).filter(([, v], i) => i === 0 || v !== 0);
-  const benefitChips = (o: FinderOption) => (
+  const benefitChips = (o: FinderOption) => {
+    const guaranteedNet = o.guaranteedSavings - o.fees - o.gstOnFees;
+    return (
     <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
-      <span className={`${chipCls} bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}>
-        {ctx.t("guaranteed")}: {money(o.guaranteedSavings - o.fees - o.gstOnFees, ctx.cur)} net of fees
-      </span>
+      {guaranteedNet >= 0 ? (
+        <span className={`${chipCls} bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}>
+          {ctx.t("guaranteed")}: {money(guaranteedNet, ctx.cur)} net of fees
+        </span>
+      ) : (
+        <span className={`${chipCls} bg-red-500/10 text-[var(--bad)]`}>
+          Fees exceed guaranteed saving by {money(-guaranteedNet, ctx.cur)}
+        </span>
+      )}
       {o.conditionalSavings > 0 && (
         <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>
           {ctx.t("conditional")}: {money(o.conditionalSavings, ctx.cur)}
@@ -129,7 +138,8 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
         <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>Community offer</span>
       )}
     </p>
-  );
+    );
+  };
   const findBestDeal = () => {
     keyActionFeedback("select");
     if (merchant.trim()) {
@@ -294,11 +304,21 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
       </div>
       <div className="mt-3">
         <label className={labelCls} htmlFor="whatif-amount">
-          {ctx.t("whatIfSpend")} {money(amount, ctx.cur)}?
+          {amountError
+            ? `${ctx.t("whatIfSpend")} — enter a valid amount above`
+            : `${ctx.t("whatIfSpend")} ${money(amount, ctx.cur)}?`}
         </label>
         <input id="whatif-amount" aria-label={ctx.t("whatIfSpend")} type="range" min={100} max={50000} step={100}
-          className="lp-range w-full" value={Math.min(50000, Math.max(100, amount || 100))}
+          className="lp-range w-full" disabled={!!amountError || amountRaw.trim() === ""}
+          aria-valuetext={amountError ? "Invalid amount" : money(amount, ctx.cur)}
+          value={Math.min(50000, Math.max(100, amount || 100))}
           onChange={(e) => setAmount(Number(e.target.value))} />
+        {!amountError && amount > 0 && (amount < 100 || amount > 50000) && (
+          <p className="mt-1 text-xs text-[var(--dim)]">
+            Slider range is {money(100, ctx.cur)}–{money(50000, ctx.cur)} and shows the nearest end;
+            your typed {money(amount, ctx.cur)} is what the ranking uses.
+          </p>
+        )}
       </div>
       {(ctx.prefs.favouriteMerchants.length > 0 || top.length > 0) && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -448,7 +468,12 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
 
             {eligible.length > 1 && (
               <div className="mt-5 overflow-x-auto">
-                <h3 className="mb-2 font-bold text-[var(--text)]">Top {Math.min(3, eligible.length)} compared</h3>
+                <h3 className="mb-2 font-bold text-[var(--text)]">
+                  Top {topEligible.length} compared
+                  {eligible.length > topEligible.length
+                    ? <span className="ml-2 text-sm font-medium text-[var(--dim)]">(of {eligible.length} eligible methods — showing top 3)</span>
+                    : null}
+                </h3>
                 <table className="table-pro w-full min-w-[560px]">
                   <thead>
                     <tr className="text-left text-[var(--dim)]">
@@ -459,7 +484,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
                     </tr>
                   </thead>
                   <tbody>
-                    {eligible.slice(0, 3).map((o, i) => (
+                    {topEligible.map((o, i) => (
                       <tr key={o.id} className={`border-t border-[var(--border)] ${i === 0 ? "font-semibold text-[var(--text)]" : "text-[var(--dim)]"}`}>
                         <td className="p-2">
                           <span className="flex items-center gap-2">
@@ -487,8 +512,8 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
               </div>
             )}
 
-            <ol className="mt-4 space-y-3">
-              {eligible.map((o, i) => {
+            <ol className="mt-4 space-y-3" aria-label={`Top ${topEligible.length} payment methods`}>
+              {topEligible.map((o, i) => {
                 const expanded = expandedId === o.id;
                 return (
                   <li key={o.id} style={stagger(i)}

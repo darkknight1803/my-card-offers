@@ -1,13 +1,13 @@
 // Route-level chunk (lazy-loaded from App).
 import { BrandOfferCard } from "./Brand";
 import { Empty, SwipeRow, btnGhost, btnPrimary, cardCls, chipCls, inputCls, labelCls } from "./ui";
-import { catalogueMatchesCard, isCatalogueLive, latestCatalogueVerifiedOn } from "../data/catalogue";
+import { latestCatalogueVerifiedOn } from "../data/catalogue";
 import { CATEGORIES, fmtDate, todayISO } from "../lib/format";
 import { daysLeft } from "../lib/logic";
 import { filterCatalogueOffers, merchantFilterOptions } from "../lib/offerFilters";
 import { BadgeCheck, CalendarDays, ChevronLeft, ChevronRight, Pin, Plus, Search, Sparkles, Ticket } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { cardIsActive, plural, issuerFilterOptions, issuerMatchesFilter, networkFilterOptions, offerValue, OfferCard, CatalogueCard, type AppCtx, type D, type Rec } from "../App";
+import { cardIsActive, liveCatalogueOffers, matchedCatalogueOffers, plural, issuerFilterOptions, issuerMatchesFilter, networkFilterOptions, offerValue, OfferCard, CatalogueCard, type AppCtx, type D, type Rec } from "../App";
 
 export function OffersScreen({ ctx }: { ctx: AppCtx }) {
   const [tab, setTab] = useState<"discover" | "mine">("discover");
@@ -57,6 +57,10 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
   const networks = networkFilterOptions(ctx.allCatalogue.flatMap((o) => o.matchNetworks));
   // Issuer is matched canonically here (HSBC = HSBC India = HSBC Bank;
   // multi-bank "A / B" offers match each bank), so the engine gets "all".
+  const matchedIds = useMemo(
+    () => new Set(matchedCatalogueOffers(ctx.allCatalogue, ctx.cards).map((o) => o.id)),
+    [ctx.allCatalogue, ctx.cards],
+  );
   const discover = useMemo(() => filterCatalogueOffers(ctx.allCatalogue, {
     query, issuer: "all", category: fCategory, merchant: fMerchant,
     network: fNetwork, sourceType: fSourceType, channel: fChannel,
@@ -68,11 +72,11 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
     if (discoverSort === "value") return Number(b.maxBenefit ?? b.discountValue) - Number(a.maxBenefit ?? a.discountValue);
     if (discoverSort === "verified") return b.lastVerified.localeCompare(a.lastVerified);
     if (discoverSort === "expiry") return (a.validTill ?? "9999-12-31").localeCompare(b.validTill ?? "9999-12-31");
-    const am = ctx.cards.some((c) => cardIsActive(c) && catalogueMatchesCard(a, c.data)) ? 0 : 1;
-    const bm = ctx.cards.some((c) => cardIsActive(c) && catalogueMatchesCard(b, c.data)) ? 0 : 1;
+    const am = matchedIds.has(a.id) ? 0 : 1;
+    const bm = matchedIds.has(b.id) ? 0 : 1;
     if (am !== bm) return am - bm;
     return (a.validTill ?? "9999-12-31").localeCompare(b.validTill ?? "9999-12-31");
-  }), [query, fIssuer, fCategory, fMerchant, fNetwork, fSourceType, fChannel, fVerification, fExpiry, fCardType, verifiedOnly, discoverSort, matchesOnly, showExpired, ctx.cards, ctx.allCatalogue]);
+  }), [query, fIssuer, fCategory, fMerchant, fNetwork, fSourceType, fChannel, fVerification, fExpiry, fCardType, verifiedOnly, discoverSort, matchesOnly, showExpired, ctx.cards, ctx.allCatalogue, matchedIds]);
 
   const mine = useMemo(() => {
     const list = ctx.offers.filter((o) => {
@@ -96,6 +100,27 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
     });
   }, [ctx.offers, query, fCard, fCategory, fStatus, fSource, expiringOnly, sort]);
 
+  const chooseTab = (next: "discover" | "mine") => {
+    setTab(next);
+    ctx.setOffersView({ tab: next, sourceType: fSourceType === "all" ? undefined : fSourceType,
+      category: fCategory === "all" ? undefined : fCategory });
+  };
+  const chooseSourceType = (next: string) => {
+    setFSourceType(next);
+    ctx.setOffersView({ tab, sourceType: next === "all" ? undefined : next,
+      category: fCategory === "all" ? undefined : fCategory });
+  };
+  const chooseCategory = (next: string) => {
+    setFCategory(next);
+    ctx.setOffersView({ tab, sourceType: fSourceType === "all" ? undefined : fSourceType,
+      category: next === "all" ? undefined : next });
+  };
+  const featured = useMemo(() => {
+    const seen = new Set<string>();
+    return discover.filter((o) => !seen.has(o.id) && seen.add(o.id)).slice(0, 6);
+  }, [discover]);
+  const featuredIds = new Set(featured.map((o) => o.id));
+  const discoverRest = query.trim() ? discover : discover.filter((o) => !featuredIds.has(o.id));
   const bulk = (action: "favorite" | "used" | "delete") => {
     for (const id of selected) {
       const rec = ctx.offers.find((o) => o.id === id);
@@ -123,8 +148,8 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
       </header>
 
       <div className="flex rounded-full bg-[var(--surface2)] p-1" role="tablist" aria-label="Offer sections">
-        {([["discover", ctx.catalogueLoading ? `${ctx.t("verifiedOffers")} (…)` : `${ctx.t("verifiedOffers")} (${ctx.allCatalogue.filter((o) => isCatalogueLive(o)).length} live)`], ["mine", `${ctx.t("myOffers")} (${ctx.offers.length})`]] as const).map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+        {([["discover", ctx.catalogueLoading ? `${ctx.t("verifiedOffers")} (…)` : `${ctx.t("verifiedOffers")} (${liveCatalogueOffers(ctx.allCatalogue).length} live)`], ["mine", `${ctx.t("myOffers")} (${ctx.offers.length})`]] as const).map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => chooseTab(key)}
             className={`flex-1 rounded-full py-2.5 text-sm font-semibold transition ${tab === key ? "bg-[var(--surface)] text-[var(--text)] shadow" : "text-[var(--dim)]"}`}>
             {label}
           </button>
@@ -144,9 +169,9 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
         </p>
       )}
 
-      {tab === "discover" && !query.trim() && discover.length > 0 && (
+      {tab === "discover" && !query.trim() && featured.length > 0 && (
         <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1" aria-label="Featured brand offers">
-          {discover.slice(0, 6).map((o) => (
+          {featured.map((o) => (
             <BrandOfferCard key={`feat-${o.id}`} className="w-[280px] shrink-0 snap-start"
               merchant={o.merchant} headline={o.title}
               discountLabel={offerValue(o as unknown as D)}
@@ -167,7 +192,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
         <>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
             {["all", ...CATEGORIES.filter((c) => ctx.allCatalogue.some((o) => o.category === c))].map((c) => (
-              <button key={c} type="button" aria-pressed={fCategory === c} onClick={() => setFCategory(c)}
+              <button key={c} type="button" aria-pressed={fCategory === c} onClick={() => chooseCategory(c)}
                 className={`${chipCls} m-chip min-h-11 border px-4 ${fCategory === c ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
                 {c === "all" ? "All categories" : c}
               </button>
@@ -180,12 +205,12 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                 {issuers.map((i) => <option key={i} value={i}>{i}</option>)}
               </select></label>
             <label className="block"><span className={labelCls}>Category</span>
-              <select aria-label="Filter by category" className={inputCls} value={fCategory} onChange={(e) => setFCategory(e.target.value)}>
+              <select aria-label="Filter by category" className={inputCls} value={fCategory} onChange={(e) => chooseCategory(e.target.value)}>
                 <option value="all">All categories</option>
                 {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select></label>
             <label className="block"><span className={labelCls}>Source</span>
-              <select aria-label="Filter by source" className={inputCls} value={fSourceType} onChange={(e) => setFSourceType(e.target.value)}>
+              <select aria-label="Filter by source" className={inputCls} value={fSourceType} onChange={(e) => chooseSourceType(e.target.value)}>
                 <option value="all">All sources</option><option value="bank">Bank</option>
                 <option value="network">Network (RuPay/Visa…)</option><option value="merchant">Merchant</option>
                 <option value="platform">Platform</option><option value="upi">UPI / wallet</option>
@@ -242,7 +267,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
               <input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--accent)]" checked={showExpired} onChange={(e) => setShowExpired(e.target.checked)} />
               {ctx.t("showExpired")}
             </label>
-            <button type="button" className={btnGhost} onClick={() => { setQuery(""); setFIssuer("all"); setFCategory("all"); setFMerchant("all"); setFNetwork("all"); setFSourceType("all"); setFChannel("all"); setFVerification("all"); setFExpiry("all"); setFCardType("all"); setVerifiedOnly(false); setMatchesOnly(false); setShowExpired(false); setDiscoverSort("match"); }}>{ctx.t("clearFilters")}</button>
+            <button type="button" className={btnGhost} onClick={() => { setQuery(""); setFIssuer("all"); setFCategory("all"); setFMerchant("all"); setFNetwork("all"); setFSourceType("all"); setFChannel("all"); setFVerification("all"); setFExpiry("all"); setFCardType("all"); setVerifiedOnly(false); setMatchesOnly(false); setShowExpired(false); setDiscoverSort("match"); ctx.setOffersView({ tab: "discover" }); }}>{ctx.t("clearFilters")}</button>
             <button type="button" className={btnGhost} onClick={ctx.openSuggest}><Plus size={16} /> {ctx.t("suggestOffer")}</button>
           </div>
           {ctx.catalogueLoading
@@ -258,15 +283,16 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                   : undefined} />
             : <>
                 <p className="text-sm text-[var(--dim)]" aria-live="polite">
-                  Showing {Math.min(visibleCount, discover.length)} of {discover.length} offers
+                  Showing {(query.trim() ? 0 : featured.length) + Math.min(visibleCount, discoverRest.length)} of {discover.length} offers
+                  {!query.trim() && featured.length > 0 ? ` (including ${featured.length} featured above)` : ""}
                 </p>
                 <div className="grid gap-3 lg:grid-cols-2">
-                  {discover.slice(0, visibleCount).map((o, i) => <CatalogueCard key={o.id} offer={o} ctx={ctx} index={i} />)}
+                  {discoverRest.slice(0, visibleCount).map((o, i) => <CatalogueCard key={o.id} offer={o} ctx={ctx} index={i} />)}
                 </div>
-                {visibleCount < discover.length && (
+                {visibleCount < discoverRest.length && (
                   <button type="button" className={`${btnGhost} mx-auto flex min-h-11`}
                     onClick={() => setVisibleCount((n) => n + 24)}>
-                    Show more offers ({discover.length - visibleCount} remaining)
+                    Show more offers ({discoverRest.length - visibleCount} remaining)
                   </button>
                 )}
               </>}
@@ -303,6 +329,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
             <button type="button" className={btnGhost} onClick={() => {
               setQuery(""); setFCard("all"); setFCategory("all"); setFStatus("active");
               setFSource("all"); setExpiringOnly(false); setSort("expiry");
+              ctx.setOffersView({ tab: "mine" });
             }}>{ctx.t("clearFilters")}</button>
           </div>
           {selectMode && selected.length > 0 && (
@@ -316,7 +343,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
           {view === "calendar" ? <OffersCalendar offers={mine} ctx={ctx} /> : (
             mine.length === 0
               ? <Empty icon={<Ticket size={24} />} title="No saved offers here" sub="Save a verified offer from the Discover tab, or add one you spotted on your bank's site."
-                  action={<button type="button" className={btnPrimary} onClick={() => setTab("discover")}>Browse verified offers</button>} />
+                  action={<button type="button" className={btnPrimary} onClick={() => chooseTab("discover")}>Browse verified offers</button>} />
               : (
                 <div className="grid gap-3 lg:grid-cols-2">
                   {mine.map((o, i) => (

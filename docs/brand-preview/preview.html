@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Card Offers — Brand System Static Preview (not screenshots)</title>
+<style>
+body{background:#000;color:#f7f3e9;font-family:Inter,system-ui,sans-serif;margin:0;padding:32px 20px 64px}
+h1{font-family:Georgia,serif}.note{color:#b8b2a4;max-width:760px;line-height:1.6}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;max-width:1100px}
+.card{background:linear-gradient(160deg,#14120c,#000);border:1px solid rgba(212,175,55,.35);border-radius:16px;padding:18px}
+.sticker{display:inline-flex;align-items:center;gap:.45em;padding:.55em .8em;border-radius:10px;font-weight:800;color:#fff;border:1px solid rgba(212,175,55,.3)}
+.dot{width:.5em;height:.5em;border-radius:99px;background:rgba(255,255,255,.7)}
+.badge{display:inline-block;border-radius:99px;padding:.4em .8em;font-weight:900;color:#14120c;background:linear-gradient(135deg,#f5e7c1,#d4af37)}
+.chip{display:inline-block;border-radius:99px;padding:.3em .7em;background:#1c1a14;color:#b8b2a4;font-size:12px;font-weight:600}
+.ok{background:rgba(46,160,90,.16);color:#4ade80}.dim{color:#b8b2a4;font-size:13px;line-height:1.55}
+.old-tile{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#3d3a33,#8a7a52);display:flex;align-items:center;justify-content:center;font-weight:700}
+h2{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:#d4af37}
+</style></head><body>
+<h1>Brand Identity — Before / After</h1>
+<p class="note"><strong>Static preview, not screenshots.</strong> No headless browser is available in this
+environment, so this page hand-renders the same hierarchy/colours as the app for review.
+Brand marks are text wordmark stickers in brand colours (no copied logos); a licensed
+logoUrl can replace them per docs/BRAND_SYSTEM.md. Offer data is real verified catalogue
+data (Yatra / Haier, SBI Card, verified 18 Dec 2026).</p>
+<h2>Before — letter placeholder tiles</h2>
+<div class="grid">
+<div class="card"><div style="display:flex;gap:12px"><div class="old-tile">Y</div>
+<div><strong>Yatra</strong><p class="dim">Flat ₹1,000 off domestic flights (EMI) + more</p>
+<span class="chip">₹1,000 off</span> <span class="chip">12d left</span></div></div>
+<p class="dim">Eligibility / Caps / Exclusions grid repeated the same terms text three times.</p></div>
+<div class="card"><div style="display:flex;gap:12px"><div class="old-tile">H</div>
+<div><strong>Haier</strong><p class="dim">Up to 27.5% instant discount (EMI)</p>
+<span class="chip">Up to 27.5% off</span> <span class="chip">12d left</span></div></div>
+<p class="dim">Generic initial tile, no bank identity, duplicated detail rows.</p></div>
+</div>
+<h2 style="margin-top:36px">After — brand sticker hierarchy</h2>
+<div class="grid">
+<div class="card">
+<span class="sticker" style="background:linear-gradient(135deg,#EA2330,#111)"><span class="dot"></span>Yatra</span>
+<span class="chip">Travel</span>
+<p style="font-weight:700">Flat ₹1,000 off domestic flights (EMI) + more</p>
+<span class="badge">₹1,000 off</span> <span class="chip">12d left</span> <span class="chip">EMI only</span>
+<p class="dim"><span class="sticker" style="background:linear-gradient(135deg,#22409A,#00B9F1);font-size:12px;padding:.4em .7em">SBI Card</span>
+Eligible: SBI Credit Cards (EMI only) · <span class="chip">Min spend ₹5,000</span> <span class="chip">Max discount ₹1,000</span></p>
+<p class="dim">SBI Credit Card EMI offers: domestic flights flat ₹1,000 off… <em style="color:#d4af37">Show more</em></p>
+<hr style="border-color:#2b2820"><span class="chip ok">✓ Verified 18 Dec 2026</span>
+<span class="dim">Official source · Save · Share</span></div>
+<div class="card">
+<span class="sticker" style="background:linear-gradient(135deg,#005BAC,#fff);color:#003a6e"><span class="dot"></span>Haier</span>
+<span class="chip">Electronics</span>
+<p style="font-weight:700">Up to 27.5% instant discount (EMI)</p>
+<span class="badge">Up to 27.5% off</span> <span class="chip">12d left</span> <span class="chip">EMI only</span>
+<p class="dim"><span class="sticker" style="background:linear-gradient(135deg,#22409A,#00B9F1);font-size:12px;padding:.4em .7em">SBI Card</span>
+Eligible: SBI Credit Cards (EMI, 6 months &amp; above) · <span class="chip">Max discount ₹26,000</span></p>
+<p class="dim">Up to 27.50% instant discount on select Haier products… <em style="color:#d4af37">Show more</em></p>
+<hr style="border-color:#2b2820"><span class="chip ok">✓ Verified 18 Dec 2026</span>
+<span class="dim">Official source · Save · Share</span></div>
+<div class="card"><p class="dim" style="margin-top:0">Finder winner identity row</p>
+<span class="sticker" style="background:linear-gradient(135deg,#E42529,#003DA5)"><span class="dot"></span>Reliance Digital</span>
+<span class="sticker" style="background:linear-gradient(135deg,#004C8F,#ED232A)">HDFC</span>
+<span class="sticker" style="background:#fffdf6;color:#1a1f71;font-style:italic">VISA</span>
+<span class="badge">Save ₹1,250</span>
+<p class="dim">Merchant + bank + network + gold savings badge together, card artwork alongside.</p></div>
+<div class="card"><p class="dim" style="margin-top:0">Unknown merchant fallback</p>
+<span class="sticker" style="background:linear-gradient(135deg,#2b2820,#14120c)">TU</span>
+<strong>Totally Unknown Shop</strong>
+<p class="dim">Premium initials tile, name visible, never a broken image.</p></div>
+</div></body></html>

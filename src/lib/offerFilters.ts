@@ -3,8 +3,9 @@
 // catalogueMatchesCard actually establishes (bank + network + card type +
 // card-name keywords). Pure + unit-checked in scripts/check.mjs.
 import {
-  catalogueMatchesCard, isCatalogueLive, offerCardTypes, offerVerificationStatus,
-  type CatalogueOffer,
+  canonicalMerchantName, catalogueMatchesCard, categoryNamesMatch,
+  isCatalogueLive, merchantNamesMatch, normalizeCardNetwork, offerCardTypes,
+  offerNetworks, offerVerificationStatus, type CatalogueOffer,
 } from "../data/catalogue";
 import { daysLeft } from "./logic";
 
@@ -26,9 +27,14 @@ export interface OfferFilterState {
 
 export interface FilterCard { data: Record<string, any> }
 
-/** Case/punctuation-insensitive merchant key ("Ixigo" === "ixigo"). */
+/**
+ * Canonical merchant key: case/punctuation/apostrophe-insensitive with
+ * aliases ("Ixigo" === "ixigo", "Levi's Kids" === "Levis Kids",
+ * "District Dining" === "Zomato District" === "District"). A sub-brand
+ * stays distinct ("Levi's" !== "Levi's Kids").
+ */
 export function normalizeMerchantName(name: string): string {
-  return String(name ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  return canonicalMerchantName(name).replace(/[^a-z0-9]+/g, "");
 }
 
 /**
@@ -65,13 +71,16 @@ export function filterCatalogueOffers(
   return (offers ?? []).filter((o) => {
     if (!f.showExpired && !isCatalogueLive(o, today)) return false;
     if (f.issuer && f.issuer !== "all" && o.issuer !== f.issuer) return false;
-    if (f.category && f.category !== "all" && o.category !== f.category) return false;
-    if (f.merchant && f.merchant !== "all" && normalizeMerchantName(o.merchant) !== normalizeMerchantName(f.merchant)) return false;
+    if (f.category && f.category !== "all" && !categoryNamesMatch(o.category, f.category)) return false;
+    if (f.merchant && f.merchant !== "all" && !merchantNamesMatch(o.merchant, f.merchant)) return false;
     if (f.sourceType && f.sourceType !== "all" && o.sourceType !== f.sourceType) return false;
     if (f.network && f.network !== "all") {
-      // Empty matchNetworks = network not restricted, so it passes.
-      if (o.matchNetworks.length > 0
-        && !o.matchNetworks.some((n) => n.toLowerCase() === f.network!.toLowerCase())) return false;
+      // Effective networks include tier-wording restrictions (a Visa
+      // Platinum offer with empty matchNetworks must not pass a
+      // Mastercard filter). Truly unrestricted offers pass.
+      const networks = offerNetworks(o);
+      if (networks.length > 0
+        && !networks.some((n) => n === normalizeCardNetwork(f.network))) return false;
     }
     if (f.channel && f.channel !== "all") {
       const oc = String(o.channel ?? "").toLowerCase();
@@ -97,8 +106,9 @@ export function filterCatalogueOffers(
       const active = cards.filter((c) => !c.data.archived && !c.data.inactive);
       if (!active.some((c) => catalogueMatchesCard(o, c.data))) return false;
     }
-    if (q && !`${o.merchant} ${o.title} ${o.code} ${o.issuer} ${o.category} ${o.eligibleCards}`
-      .toLowerCase().includes(q)) return false;
+    if (q && !merchantNamesMatch(o.merchant, q)
+      && !`${o.merchant} ${o.title} ${o.code} ${o.issuer} ${o.category} ${o.eligibleCards}`
+        .toLowerCase().includes(q)) return false;
     return true;
   });
 }

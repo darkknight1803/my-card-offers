@@ -1,21 +1,18 @@
 // Route-level chunk (lazy-loaded from App).
 import { BankLogo, BrandBadge } from "./Brand";
 import { CountUp, Empty, Row, btnPrimary, cardCls, chipCls, labelCls, spotlightMove } from "./ui";
-import { catalogueMatchesCard, isCatalogueLive } from "../data/catalogue";
 import { CAT_COLORS, fmtDate } from "../lib/format";
 import { daysLeft, pointsValue } from "../lib/logic";
 import { savingsJourney } from "../lib/savingsJourney";
 import { Gift, TrendingUp } from "lucide-react";
 import { Suspense, useMemo, useState } from "react";
-import { cardIsActive, cardPoints, money, ChartFallback, MonthlyLine, CategoryPie, MerchantBar, type AppCtx, type D, type Rec } from "../App";
+import { cardPoints, matchedCatalogueOffers, money, ChartFallback, MonthlyLine, CategoryPie, MerchantBar, type AppCtx, type D, type Rec } from "../App";
 
 export function SavingsJourneySection({ ctx }: { ctx: AppCtx }) {
   const [period, setPeriod] = useState<"daily" | "weekly" | "monthly" | "annual">("monthly");
-  const activeCards = ctx.cards.filter(cardIsActive);
   // Potential = largest single matched offer cap (offers don't stack, so
   // summing every cap inflated this figure — human QA 2026-12-19).
-  const potential = ctx.allCatalogue
-    .filter((o) => isCatalogueLive(o) && activeCards.some((c) => catalogueMatchesCard(o, c.data)))
+  const potential = matchedCatalogueOffers(ctx.allCatalogue, ctx.cards)
     .reduce((max, o) => Math.max(max, Number(o.maxBenefit ?? 0)), 0);
   const journey = useMemo(() => savingsJourney(
     ctx.savings.map((x) => ({ ...x.data })),

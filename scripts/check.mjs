@@ -122,9 +122,11 @@ check("bogo estimate half", logic.offerBenefit({ discountType: "bogo", discountV
 
 // --- card matching --------------------------------------------------------
 const axisNoise = cat.CATALOGUE.find((o) => o.id === "axis-noise-dec26");
-check("Axis Visa matches Noise", cat.catalogueMatchesCard(axisNoise, { bank: "Axis Bank", network: "Visa" }) === true);
+check("Axis Visa tier list: unknown tier does not match Noise", cat.catalogueMatchesCard(axisNoise, { bank: "Axis Bank", network: "Visa", type: "Credit" }) === false);
+check("Axis Visa Platinum matches Noise", cat.catalogueMatchesCard(axisNoise, { bank: "Axis Bank", name: "Platinum", network: "Visa", type: "Credit" }) === true);
 check("Axis RuPay does not match Visa-only Noise", cat.catalogueMatchesCard(axisNoise, { bank: "Axis Bank", network: "RuPay" }) === false);
-check("RuPay any bank matches Faasos", cat.catalogueMatchesCard(faasos, { bank: "Kotak", network: "RuPay" }) === true);
+check("RuPay unknown tier does not match Faasos", cat.catalogueMatchesCard(faasos, { bank: "Kotak", network: "RuPay", type: "Credit" }) === false);
+check("RuPay Platinum matches Faasos", cat.catalogueMatchesCard(faasos, { bank: "Kotak", network: "RuPay Platinum", type: "Credit" }) === true);
 check("Visa does not match RuPay Faasos", cat.catalogueMatchesCard(faasos, { bank: "HDFC Bank", network: "Visa" }) === false);
 
 // --- reminders ------------------------------------------------------------
@@ -164,8 +166,10 @@ check("alias 'icici amazon' finds Amazon Pay", cards.searchCatalog("icici amazon
 const yatra = cat.CATALOGUE.find((o) => o.id === "sbi-yatra-dec26");
 check("AUDIT: credit-only SBI offer does NOT apply to SBI debit card",
   cat.catalogueMatchesCard(yatra, { bank: "SBI", name: "Classic Debit", network: "RuPay", type: "Debit" }) === false);
-check("bank-wide SBI offer applies to SBI Card credit",
-  cat.catalogueMatchesCard(yatra, { bank: "SBI Card", name: "Cashback", network: "Visa" }) === true);
+check("Cashback SBI explicitly excluded from bank-wide SBI offer",
+  cat.catalogueMatchesCard(yatra, { bank: "SBI Card", name: "Cashback", network: "Visa", type: "Credit" }) === false);
+check("bank-wide SBI offer applies to non-excluded SBI Card credit",
+  cat.catalogueMatchesCard(yatra, { bank: "SBI Card", name: "SimplyCLICK", network: "Visa", type: "Credit" }) === true);
 
 // --- i18n parity (en/hi keys in App.tsx) -----------------------------------
 {
@@ -1194,7 +1198,7 @@ check("bank-wide SBI offer applies to SBI Card credit",
     appSrc.includes("brand: o.merchant") && appSrc.includes("daysLeft(item.expiry) <= 7"));
   check("polish: gift branded marketplace strip",
     appSrc.includes("Gift card brands") && appSrc.includes('"Amazon Pay", "GyFTR", "Woohoo"'));
-  const preview = readFileSync(join(root, "../brand-preview/preview.html"), "utf8");
+  const preview = readFileSync(join(root, "docs/brand-preview/preview.html"), "utf8");
   check("polish: labelled static preview (not fake screenshots)",
     preview.includes("Static preview, not screenshots") && preview.includes("Yatra") && preview.includes("Haier"));
 }
@@ -1577,7 +1581,7 @@ check("bank-wide SBI offer applies to SBI Card credit",
       { merchant: "IXIGO" }, [], "2026-12-18").length === 2);
   check("offers: unlimited catalogue renders incrementally, no hard cap",
     appSrc.includes("const [visibleCount, setVisibleCount] = useState(24)")
-    && appSrc.includes("discover.slice(0, visibleCount)")
+    && appSrc.includes("discoverRest.slice(0, visibleCount)")
     && appSrc.includes("Show more offers"));
   check("greeting: night label wired en+hi, local time used",
     appSrc.includes('night: "goodNight"') && appSrc.includes('goodNight: "Good Night"')
@@ -1836,7 +1840,7 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("bw-fix: avatar monochrome (no hash-colour gradient)",
     uiFix.includes('background: "var(--text)"') && !uiFix.includes("hashColor("));
   check("bw-fix: sidebar All Offers badge shows LIVE count, not catalogue total",
-    app.includes("const liveOfferCount = ctx.catalogueLoading ? null : ctx.allCatalogue.filter((o) => isCatalogueLive(o)).length")
+    app.includes("const liveOfferCount = ctx.catalogueLoading ? null : liveCatalogueOffers(ctx.allCatalogue).length")
     && app.includes("badge: liveOfferCount")
     && cat.CATALOGUE.filter((o) => cat.isCatalogueLive(o, "2026-12-19")).length === 262
     && cat.CATALOGUE.length === 263);
@@ -1881,8 +1885,8 @@ check("bank-wide SBI offer applies to SBI Card credit",
     && app.includes("Edit existing card") && app.includes("return last4 === other4"));
   check("qa-ui: hash routing for tabs/tools/wallet, landing+preview preserved",
     app.includes('finder: { tab: "tools", toolsView: "finder" }')
-    && app.includes('offers: { tab: "offers" }') && app.includes('admin: { tab: "admin" }')
-    && app.includes('h === "#landing"') && app.includes('h === "#card-design-preview"')
+    && app.includes('offers: { tab: "offers", offersTab: "discover" }') && app.includes('admin: { tab: "admin" }')
+    && (app.includes('h === "#landing"') || app.includes('h !== "#landing"')) && app.includes('h === "#card-design-preview"')
     && app.includes("parseHashRoute(window.location.hash)"));
   check("qa-ui: mobile dashboard hero + wallet stack cannot overlap/clip",
     app.includes("dashboard-hero-heading") && css.includes(".wallet-stack { height:")

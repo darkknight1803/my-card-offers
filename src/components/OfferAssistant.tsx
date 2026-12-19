@@ -19,7 +19,8 @@ import {
 import {
   LS_MODLOGS, LS_PERSONAL, LS_SUBMISSIONS, UNCLEAR_SCREENSHOT_GUIDANCE,
   answerAssistantQuestion, contributionStats, finderOffersFromCommunity,
-  isOfferExpired, loadCommunitySubmissions, loadModerationLogs,
+  findPersonalSaveDuplicates, isOfferExpired, isSelfModeration,
+  loadCommunitySubmissions, loadModerationLogs,
   loadPersonalOffers, moderateSubmission, moderationStats, parseAssistantIntent,
   personalOffersFor, personalStats, recheckPersonalOffer, recheckSubmission,
   setManuallyChecked, submissionToRow, submissionTrends, submissionsFor,
@@ -129,6 +130,15 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
   const [question, setQuestion] = useState("");
   const [personalQ, setPersonalQ] = useState("");
   const [pendingDestination, setPendingDestination] = useState(false);
+  // Preview destinations are independent: saving personally must not
+  // destroy the preview before a community submit (and vice versa).
+  // A destination is "done" only for the exact draft snapshot saved;
+  // editing the preview re-enables it (duplicate checks still guard).
+  const [savedSnapshots, setSavedSnapshots] = useState<{ personal?: string; community?: string }>({});
+  const [duplicateConfirmFor, setDuplicateConfirmFor] = useState<string | null>(null);
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+  const [editingPersonalId, setEditingPersonalId] = useState<string | null>(null);
+  const moderatorId = isAdmin ? `admin:${userKey}` : userKey; // demo = own identity, never a fake second person
   const [infoDraft, setInfoDraft] = useState<Record<string, string>>({});
   const [reasonDraft, setReasonDraft] = useState<Record<string, string>>({});
   const canModerate = isAdmin || cloudRole === null; // local demo queue when signed out
@@ -147,25 +157,43 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
     setSessions((prev) => [sess, ...prev]);
     return sess;
   };
+  /** Move the current import session to its outcome status instead of
+   *  recording a second session for the same preview (stats stay 1:1). */
+  const updateSession = (id: string | null, status: string, note?: string) => {
+    if (!id) return;
+    setSessions((prev) => prev.map((x) => x.id === id
+      ? { ...x, status, ...(note ? { note } : {}) } : x));
+  };
+  const resetPreviewState = () => {
+    setSavedSnapshots({}); setDuplicateConfirmFor(null); setPendingDestination(false);
+  };
+  const closePreview = () => {
+    setDraft(null); setResult(null); setDupes([]); resetPreviewState();
+    setCurrentSessionId(null); setEditingPersonalId(null);
+  };
+  const draftSnapshot = draft ? JSON.stringify(draft) : "";
+  const personalSaved = !!draft && savedSnapshots.personal === draftSnapshot;
+  const communitySaved = !!draft && savedSnapshots.community === draftSnapshot;
   const present = (res: ExtractionResult, inputType: ImportSession["inputType"]) => {
-    setResult(res); setDraft({ ...res.offer });
-    const d = findDuplicates(res.offer, catalogue);
+    setResult(res); setDraft({ ...res.offer }); resetPreviewState(); setEditingPersonalId(null);
+    const d = findPersonalSaveDuplicates(res.offer, catalogue, personal, userKey);
     setDupes(d);
-    record({
+    const sess = record({
       inputType, status: d.length ? "duplicate" : res.status,
       title: res.offer.title ?? "Untitled offer", sourceUrl: res.offer.sourceUrl,
       offer: res.offer, confidence: res.confidence,
       duplicateOf: d[0]?.id ?? null, approvedBy: null,
       note: res.warnings.join(" "),
     });
+    setCurrentSessionId(sess.id);
     say("assistant",
       `I extracted ${res.offer.title ?? "an offer"}${res.offer.bank ? ` (${res.offer.bank})` : ""}. `
       + `Status: ${res.status}. Source: ${res.sourceTier}. `
       + (res.missing.length ? `Still not specified: ${res.missing.join(", ")}. ` : "")
-      + (d.length ? `⚠️ Possible duplicate of "${d[0].title}" (${Math.round(d[0].score * 100)}% match${d[0].diffs.length ? `; differs: ${d[0].diffs.join("; ")}` : ""}). Update the existing entry or save separately — I won't overwrite anything without your approval. ` : "")
+      + (d.length ? `⚠️ Possible duplicate of "${d[0].title}" (${d[0].source === "personal" ? "your personal offers" : "catalogue"}, ${Math.round(d[0].score * 100)}% match${d[0].diffs.length ? `; differs: ${d[0].diffs.join("; ")}` : ""}). Saving a personal copy will ask you to confirm first — I won't overwrite anything without your approval. ` : "")
       + ((inputType === "image" || inputType === "pdf") && res.confidence < 0.55
         ? `${UNCLEAR_SCREENSHOT_GUIDANCE} ` : "")
-      + "Review the editable preview below, then save privately, submit to the community, save as draft, or reject. Nothing is published as verified automatically.");
+      + "Review the editable preview below, then save privately and/or submit to the community (both are possible from the same preview), save as draft, or reject. Nothing is published as verified automatically.");
   };
 
   const fromText = (raw: string, sourceUrl?: string | null) => {
@@ -238,40 +266,62 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
   const verificationOf = () => result?.status === "expired" ? "expired" as const
     : result?.sourceTier.startsWith("official") ? "partially-verified" as const
     : "pending-verification" as const;
-  const savePersonal = () => {
+  const savePersonal = (force = false) => {
     if (!draft) return;
     if (!draft.title || !draft.merchant) { toast("Add at least a title and merchant before saving"); return; }
+    if (personalSaved) { toast("Already saved to My Personal Offers from this preview"); return; }
+    // Fresh duplicate check at save time (the preview may have been
+    // edited): catalogue AND own personal offers. A match blocks the
+    // first save and needs explicit confirmation — never a silent copy.
+    const d = findPersonalSaveDuplicates(draft, catalogue, personal, userKey,
+      { excludePersonalId: editingPersonalId });
+    setDupes(d);
+    if (d.length && !force && duplicateConfirmFor !== draftSnapshot) {
+      setDuplicateConfirmFor(draftSnapshot);
+      say("assistant",
+        `⚠️ Not saved yet — this looks like a duplicate of "${d[0].title}" (${d[0].source === "personal" ? "already in your personal offers" : "already in the catalogue"}, ${Math.round(d[0].score * 100)}% match${d[0].diffs.length ? `; differs: ${d[0].diffs.join("; ")}` : ""}). `
+        + "Tap “Save personal copy anyway” in the preview to confirm, edit the details, or close the preview. Nothing was overwritten.");
+      document.getElementById("oa-manual-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     const now = new Date().toISOString();
     setPersonal((prev) => [{
       id: `po-${Date.now()}`, ownerKey: userKey, offer: draft,
       verificationStatus: verificationOf(), manuallyChecked: false,
-      sourceSessionId: sessions[0]?.id ?? null, createdAt: now, updatedAt: now,
+      sourceSessionId: currentSessionId ?? sessions[0]?.id ?? null, createdAt: now, updatedAt: now,
     }, ...prev]);
-    setPendingDestination(false);
-    say("assistant", "Saved to My Personal Offers — private to your account, with its verification label. It will not appear in anyone else's account or the public catalogue. Unverified personal offers join Best Card Finder only if you opt in there, and never as guaranteed savings.");
-    setDraft(null); setResult(null); setDupes([]);
+    setSavedSnapshots((prev) => ({ ...prev, personal: draftSnapshot }));
+    setDuplicateConfirmFor(null); setPendingDestination(false);
+    updateSession(currentSessionId, "saved-personal", "Saved to My Personal Offers (private)");
+    say("assistant", "Saved to My Personal Offers — private to your account, with its verification label. It will not appear in anyone else's account or the public catalogue. Unverified personal offers join Best Card Finder only if you opt in there, and never as guaranteed savings."
+      + (communitySaved ? "" : " The preview stays open — you can still submit this same offer to the Community, or close the preview."));
   };
   const submitCommunity = () => {
     if (!draft) return;
     if (!draft.title || !draft.merchant) { toast("Add at least a title and merchant before submitting"); return; }
+    if (communitySaved) { toast("Already submitted to the Community from this preview"); return; }
     const now = new Date().toISOString();
-    const isDupe = dupes.length > 0 && dupes[0].score >= 0.75;
+    const catalogueDupes = findDuplicates(draft, catalogue);
+    const isDupe = catalogueDupes.length > 0 && catalogueDupes[0].score >= 0.75;
     setSubmissions((prev) => [{
       id: `cs-${Date.now()}`, submittedBy: userKey, offer: draft,
       verificationStatus: verificationOf(),
       status: isDupe ? "duplicate" : "submitted",
-      duplicateOf: dupes[0]?.id ?? null, duplicateDiffs: dupes[0]?.diffs ?? [],
+      duplicateOf: catalogueDupes[0]?.id ?? null, duplicateDiffs: catalogueDupes[0]?.diffs ?? [],
       reviewReason: isDupe ? "Matches an existing catalogue offer — submit as an update with changed terms, or save a personal copy." : null,
       reviewedBy: null, infoRequest: null, infoResponse: null,
-      sourceSessionId: sessions[0]?.id ?? null,
+      sourceSessionId: currentSessionId ?? sessions[0]?.id ?? null,
       sourceFiles: files.map((f) => f.name),
       createdAt: now, updatedAt: now,
     }, ...prev]);
+    setSavedSnapshots((prev) => ({ ...prev, community: draftSnapshot }));
     setPendingDestination(false);
-    say("assistant", isDupe
+    updateSession(currentSessionId, isDupe ? "duplicate" : "submitted-community",
+      isDupe ? "Marked duplicate of an existing catalogue offer" : "Submitted to the Community for moderation");
+    say("assistant", (isDupe
       ? "This looks like a duplicate of an existing catalogue offer, so it is marked Duplicate instead of entering moderation. Save a personal copy, or edit the changed terms and submit as a possible update — the existing offer is never overwritten automatically."
-      : "Submitted to the community for review. It will appear in the shared catalogue only after a moderator approves it — submissions never publish directly. Track progress under Community Submissions.");
-    setDraft(null); setResult(null); setDupes([]);
+      : "Submitted to the community for review. It will appear in the shared catalogue only after a moderator approves it — submissions never publish directly. Track progress under Community Submissions.")
+      + (personalSaved ? "" : " The preview stays open — you can still save this same offer to My Personal Offers, or close the preview."));
   };
   const askQuestion = () => {
     if (!question.trim()) return;
@@ -299,7 +349,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
       return;
     }
     setPendingDestination(intent === "save" && !!draft);
-    say("assistant", answerAssistantQuestion(q, { draft, catalogue, userCards }));
+    say("assistant", answerAssistantQuestion(q, { draft, catalogue, personal, ownerKey: userKey, userCards }));
   };
   const recheckPersonal = (x: PersonalOffer) => {
     const { personal: next, result } = recheckPersonalOffer(x);
@@ -313,7 +363,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
   };
   const manualAdd = () => {
     const o = emptyOffer();
-    setDraft(o);
+    setDraft(o); resetPreviewState(); setCurrentSessionId(null); setEditingPersonalId(null);
     setResult({ offer: o, fieldConfidence: {}, confidence: 0, missing: ["title", "bank", "merchant", "cardType", "endDate", "benefit value"],
       warnings: ["Manual entry — unverified until checked against an official source."], status: "needs-review", sourceTier: "unknown", sanitisedText: "" });
     setDupes([]);
@@ -327,11 +377,20 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
     }, 80);
   };
   const applyModeration = (sub: CommunitySubmission, action: ModerationAction) => {
-    const moderatorId = isAdmin ? `admin:${userKey}` : "local-demo-moderator";
+    // Demo/guest moderation uses the user's own identity, so approving
+    // your own submission is blocked exactly as in production.
     const res = moderateSubmission(sub, action, moderatorId, { reason: reasonDraft[sub.id], editedOffer: draft ?? undefined });
     if (!res.ok) { toast(res.error ?? "Moderation action refused"); return; }
     setSubmissions((prev) => prev.map((x) => x.id === sub.id ? res.submission : x));
     if (res.log) setModLogs((prev) => [res.log!, ...prev]);
+    // Keep import stats in step, unless the same preview was also saved
+    // personally (that outcome must not be relabelled failed/rejected).
+    const sess = sessions.find((x) => x.id === res.submission.sourceSessionId);
+    if (sess && sess.status !== "saved-personal") {
+      if (res.submission.status === "approved") updateSession(sess.id, "published", "Approved by moderator — in the shared catalogue");
+      else if (res.submission.status === "rejected") updateSession(sess.id, "rejected", "Rejected in moderation");
+      else if (res.submission.status === "duplicate") updateSession(sess.id, "duplicate", "Flagged duplicate in moderation");
+    }
     if (res.submission.status === "approved") {
       onApprove(res.submission.offer, res.submission.verificationStatus);
       toast("Approved — added to the shared catalogue view with its verification label");
@@ -346,14 +405,16 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
   };
   const saveDraft = () => {
     if (!draft) return;
-    record({ inputType: "text", status: "draft", title: draft.title ?? "Draft offer", sourceUrl: draft.sourceUrl, offer: draft, confidence: result?.confidence ?? 0, duplicateOf: dupes[0]?.id ?? null, approvedBy: null, note: "Saved as draft — not public, not verified" });
+    if (currentSessionId) updateSession(currentSessionId, "draft", "Saved as draft — not public, not verified");
+    else record({ inputType: "text", status: "draft", title: draft.title ?? "Draft offer", sourceUrl: draft.sourceUrl, offer: draft, confidence: result?.confidence ?? 0, duplicateOf: dupes[0]?.id ?? null, approvedBy: null, note: "Saved as draft — not public, not verified" });
     say("assistant", "Saved as a draft. Drafts never appear as verified public offers. Find it under Review Pending Offers.");
-    setDraft(null); setResult(null);
+    closePreview();
   };
   const reject = () => {
-    record({ inputType: "text", status: "rejected", title: draft?.title ?? "Rejected offer", sourceUrl: draft?.sourceUrl ?? null, offer: draft, confidence: result?.confidence ?? 0, duplicateOf: null, approvedBy: null, note: "Rejected by you" });
+    if (currentSessionId) updateSession(currentSessionId, "rejected", "Rejected by you");
+    else record({ inputType: "text", status: "rejected", title: draft?.title ?? "Rejected offer", sourceUrl: draft?.sourceUrl ?? null, offer: draft, confidence: result?.confidence ?? 0, duplicateOf: null, approvedBy: null, note: "Rejected by you" });
     say("assistant", "Rejected. It's kept in import history for audit, and nothing was added to the catalogue.");
-    setDraft(null); setResult(null); setDupes([]);
+    closePreview();
   };
   const verifyAgain = async () => {
     if (!draft?.sourceUrl) { say("assistant", "No source URL attached — paste the official offer page URL and extract again to compare."); return; }
@@ -373,7 +434,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
 
   const stats = useMemo(() => importStats(sessions), [sessions]);
   const hist = sessions.filter((s) =>
-    (histFilter === "all" || s.status === histFilter || (histFilter === "pending" && ["pending-verification", "needs-review", "partially-verified", "draft"].includes(s.status)))
+    (histFilter === "all" || s.status === histFilter || (histFilter === "pending" && ["extracted", "pending-verification", "needs-review", "partially-verified", "draft", "duplicate"].includes(s.status)))
     && (!histQ || `${s.title} ${s.sourceUrl ?? ""}`.toLowerCase().includes(histQ.toLowerCase())));
 
   const numField = (label: string, key: keyof ExtractedOffer) => (
@@ -436,10 +497,10 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
           {busy && <p className="anim-chat-assistant flex items-center gap-2 text-sm text-[var(--dim)]"><Loader2 size={16} className="animate-spin" /> {busy} <span className="typing-dots" aria-hidden><span /><span /><span /></span></p>}
           {pendingDestination && draft && (
             <div className="flex flex-wrap gap-2 pl-9" role="group" aria-label="Save destination">
-              <button type="button" className={btnPrimary} onClick={savePersonal}>
-                <Lock size={14} /> {t.savePersonal}</button>
-              <button type="button" className={btnGhost} onClick={submitCommunity}>
-                <Users size={14} /> {t.submitCommunity}</button>
+              <button type="button" className={btnPrimary} disabled={personalSaved} onClick={() => savePersonal()}>
+                <Lock size={14} /> {personalSaved ? "Saved to My Personal Offers ✓" : t.savePersonal}</button>
+              <button type="button" className={btnGhost} disabled={communitySaved} onClick={submitCommunity}>
+                <Users size={14} /> {communitySaved ? "Submitted to Community ✓" : t.submitCommunity}</button>
             </div>
           )}
         </div>
@@ -508,10 +569,18 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
             <p key={w} className="mt-1.5 flex gap-1.5 text-sm text-[var(--warn)]"><AlertTriangle size={16} className="mt-0.5 shrink-0" /> {w}</p>
           ))}
           {dupes.length > 0 && (
-            <div className="mt-3 rounded-xl border border-[var(--border)] p-3 text-sm">
-              <p className="font-semibold">Possible duplicate{dupes.length > 1 ? "s" : ""} in the catalogue:</p>
-              {dupes.map((d) => <p key={d.id} className="text-[var(--dim)]">• {d.title} — {Math.round(d.score * 100)}% match{d.diffs.length ? `; differs: ${d.diffs.join("; ")}` : ""}</p>)}
-              <p className="mt-1 text-[var(--dim)]">Approving adds a separate entry; the existing offer and its history are preserved.</p>
+            <div className="mt-3 rounded-xl border border-[var(--border)] p-3 text-sm" role="alert">
+              <p className="font-semibold">Possible duplicate{dupes.length > 1 ? "s" : ""}:</p>
+              {dupes.map((d) => <p key={`${d.source}-${d.id}`} className="text-[var(--dim)]">• {d.title} — {d.source === "personal" ? "your personal offers" : "catalogue"}, {Math.round(d.score * 100)}% match{d.diffs.length ? `; differs: ${d.diffs.join("; ")}` : ""}</p>)}
+              <p className="mt-1 text-[var(--dim)]">Saving a personal copy is blocked until you confirm below; the existing offer and its history are preserved either way.</p>
+              {duplicateConfirmFor === draftSnapshot && !personalSaved && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button type="button" className={btnPrimary} onClick={() => savePersonal(true)}>
+                    Save personal copy anyway</button>
+                  <button type="button" className={btnGhost} onClick={() => setDuplicateConfirmFor(null)}>
+                    Cancel — keep editing</button>
+                </div>
+              )}
             </div>
           )}
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -547,8 +616,9 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
             <textarea className={`${inputCls} mt-1 min-h-24 w-full`} value={draft.terms ?? ""}
               onChange={(e) => setDraft({ ...draft, terms: e.target.value || null })} /></label>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" className={btnPrimary} onClick={savePersonal}><Lock size={16} /> {t.savePersonal}</button>
-            <button type="button" className={btnPrimary} onClick={submitCommunity}><Users size={16} /> {t.submitCommunity}</button>
+            <button type="button" className={btnPrimary} disabled={personalSaved} onClick={() => savePersonal()}><Lock size={16} /> {personalSaved ? "Saved to My Personal Offers ✓" : t.savePersonal}</button>
+            <button type="button" className={btnPrimary} disabled={communitySaved} onClick={submitCommunity}><Users size={16} /> {communitySaved ? "Submitted to Community ✓" : t.submitCommunity}</button>
+            <button type="button" className={btnGhost} onClick={closePreview}>Done — close preview</button>
             <button type="button" className={btnGhost} onClick={saveDraft}>{t.draft}</button>
             <button type="button" className={btnGhost} disabled={!!busy} onClick={() => void verifyAgain()}><RefreshCw size={14} /> {t.verifyAgain}</button>
             <button type="button" className={btnGhost} onClick={() => document.querySelector<HTMLInputElement>("[aria-label='Extracted offer preview'] input")?.focus()}>{t.edit}</button>
@@ -588,7 +658,9 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
                     {x.offer.sourceUrl ? <> · <a className="underline" href={x.offer.sourceUrl} target="_blank" rel="noreferrer">source</a></> : ""}</p>
                   <div className="mt-1.5 flex flex-wrap gap-2">
                     <button type="button" className={btnGhost} onClick={() => {
-                      setSection("chat"); setDraft({ ...x.offer });
+                      setSection("chat"); setDraft({ ...x.offer }); resetPreviewState();
+                      setEditingPersonalId(x.id); setCurrentSessionId(null);
+                      setDupes(findPersonalSaveDuplicates(x.offer, catalogue, personal, userKey, { excludePersonalId: x.id }));
                       setResult({ offer: x.offer, fieldConfidence: {}, confidence: 0, missing: [], warnings: ["Editing a personal offer — saving creates an updated copy; delete the old one if you don't want both."], status: x.verificationStatus, sourceTier: "unknown", sanitisedText: x.offer.terms ?? "" });
                     }}>Edit</button>
                     <button type="button" className={btnGhost} onClick={() => recheckPersonal(x)}>
@@ -603,7 +675,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
               ))}
             </ul>
             <h3 className="mt-5 font-semibold">{t.community} ({cs.total})</h3>
-            <p className="text-xs text-[var(--dim)]">Pending {cs.pending} · Approved {cs.approved} · Rejected {cs.rejected} · Needs info {cs.needsInfo} · Duplicate {cs.duplicate}</p>
+            <p className="text-xs text-[var(--dim)]">Pending {cs.pending} · Approved {cs.approved} · Rejected {cs.rejected} · Needs info {cs.needsInfo} · Duplicate {cs.duplicate} · Withdrawn {cs.withdrawn}</p>
             {mySubs.length === 0 && <p className="mt-2 text-sm text-[var(--dim)]">No community submissions yet.</p>}
             <ul className="mt-2 divide-y divide-[var(--border)]">
               {mySubs.map((x) => (
@@ -645,8 +717,8 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
                 : "Local demo queue — on this device only, not real community moderation. Signed-in non-admin users never see this; production moderation is moderator-only via RLS."}
               {" "}You cannot approve your own submission.
             </p>
-            <div className="mt-3 grid grid-cols-3 gap-3 text-center sm:grid-cols-6">
-              {([["Total", ms.total], ["Pending", ms.pending], ["Needs info", ms.needsInfo], ["Approved", ms.approved], ["Rejected", ms.rejected], ["Duplicates", ms.duplicate]] as const)
+            <div className="mt-3 grid grid-cols-3 gap-3 text-center sm:grid-cols-7">
+              {([["Total", ms.total], ["Pending", ms.pending], ["Needs info", ms.needsInfo], ["Approved", ms.approved], ["Rejected", ms.rejected], ["Duplicates", ms.duplicate], ["Withdrawn", ms.withdrawn]] as const)
                 .map(([label, n]) => <div key={label}><p className="text-xl font-bold tabular-nums">{n}</p><p className="text-xs text-[var(--dim)]">{label}</p></div>)}
             </div>
             {(() => {
@@ -695,6 +767,10 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
                       !x.offer.sourceUrl && "source URL",
                     ].filter(Boolean).join(", ") || "none of the key fields"}
                   </p>
+                  {isSelfModeration(x, moderatorId) && (
+                    <p className="mt-1 flex gap-1.5 text-xs text-[var(--warn)]"><AlertTriangle size={14} className="mt-0.5 shrink-0" />
+                      Your own submission — approval is blocked{isAdmin ? "" : " in the demo queue too"}; an independent moderator must review it.</p>
+                  )}
                   {x.offer.terms && <p className="mt-1 line-clamp-3 text-xs text-[var(--dim)]">{x.offer.terms}</p>}
                   {x.infoResponse && <p className="mt-1 text-xs">Submitter response: {x.infoResponse}</p>}
                   <input className={`${inputCls} mt-2 w-full`} placeholder="Reason (required for reject / request info)…"
@@ -702,8 +778,8 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
                     aria-label="Moderation reason" />
                   <div className="mt-2 flex flex-wrap gap-2">
                     <button type="button" className={btnGhost} onClick={() => applyModeration(x, "start-review")}>Start review</button>
-                    <button type="button" className={btnPrimary} onClick={() => applyModeration(x, "approve")}><Check size={14} /> Approve</button>
-                    <button type="button" className={btnGhost} onClick={() => applyModeration(x, "edit-approve")}>Edit &amp; approve (uses preview edits)</button>
+                    <button type="button" className={btnPrimary} disabled={isSelfModeration(x, moderatorId)} onClick={() => applyModeration(x, "approve")}><Check size={14} /> Approve</button>
+                    <button type="button" className={btnGhost} disabled={isSelfModeration(x, moderatorId)} onClick={() => applyModeration(x, "edit-approve")}>Edit &amp; approve (uses preview edits)</button>
                     <button type="button" className={btnGhost} onClick={() => applyModeration(x, "request-info")}>Request info</button>
                     <button type="button" className={btnGhost} onClick={() => applyModeration(x, "mark-for-verification")}>Mark for verification</button>
                     <button type="button" className={btnGhost} onClick={() => recheckSub(x)}><RefreshCw size={14} /> Recheck validity</button>
@@ -750,6 +826,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
               <select className={inputCls} value={histFilter} onChange={(e) => setHistFilter(e.target.value)} aria-label="Filter import history">
                 <option value="all">All statuses</option><option value="pending">Pending / drafts</option>
                 <option value="published">Published</option><option value="duplicate">Duplicates</option>
+                <option value="saved-personal">Saved personal</option><option value="submitted-community">Submitted to community</option>
                 <option value="failed">Failed</option><option value="rejected">Rejected</option><option value="expired">Expired</option>
               </select>
             </div>
@@ -775,9 +852,10 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
                   )}
                   {s.offer && s.status !== "published" && (
                     <button type="button" className={btnGhost} onClick={() => {
-                      setDraft({ ...s.offer! });
+                      setDraft({ ...s.offer! }); resetPreviewState();
+                      setCurrentSessionId(s.id); setEditingPersonalId(null);
                       setResult(extractOfferFromText(s.offer!.terms ?? s.title, { sourceUrl: s.sourceUrl }));
-                      setDupes(findDuplicates(s.offer!, catalogue));
+                      setDupes(findPersonalSaveDuplicates(s.offer!, catalogue, personal, userKey));
                     }}>Review</button>
                   )}
                 </li>

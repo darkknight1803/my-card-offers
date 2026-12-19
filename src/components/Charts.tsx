@@ -9,7 +9,11 @@ const tooltipStyle = {
   color: "var(--text)", fontSize: 13, boxShadow: "var(--shadow-card)",
 };
 const chartMotion = () => typeof window === "undefined" || !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const fmt = (cur: string) => (v: any) => `${cur === "INR" ? "₹" : cur}${Math.round(Number(v)).toLocaleString("en-IN")}`;
+// Stored amounts are INR; never symbol-swap to a non-INR currency.
+const fmt = (_cur: string) => (v: any) => {
+  const n = Math.round(Number(v) || 0);
+  return n < 0 ? `-₹${Math.abs(n).toLocaleString("en-IN")}` : `₹${n.toLocaleString("en-IN")}`;
+};
 
 export function MonthlyBar({ data, cur }: { data: { month: string; saved: number }[]; cur: string }) {
   return (

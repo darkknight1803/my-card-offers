@@ -59,8 +59,9 @@
 // ============================================================================
 
 import {
-  catalogueMatchesCard, isCatalogueLive, localTodayISO, offerTimingAllows,
-  type CatalogueOffer,
+  canonicalCategoryName, catalogueMatchesCard, categoryNamesMatch,
+  isCatalogueLive, localTodayISO, merchantNamesMatch, offerMinSpendExclusive,
+  offerTimingAllows, type CatalogueOffer,
 } from "../data/catalogue";
 import { daysLeft, emiCost, offerBenefit } from "./logic";
 
@@ -102,6 +103,8 @@ export interface FinderOption {
   /** Total benefit vs paying gross in cash (see identity above). */
   netSavings: number;
   guaranteedSavings: number;
+  /** Guaranteed savings net of payment fees + GST (ranking/display). */
+  guaranteedNetSavings: number;
   /** Cashback + unverified-offer value: real only if terms are met. */
   conditionalSavings: number;
   estimatedSavings: number;
@@ -145,25 +148,17 @@ const norm = (s: any) => String(s ?? "").trim().toLowerCase();
 const tokens = (s: string) => s.split(/[^a-z0-9]+/).filter(Boolean);
 
 /**
- * Token-boundary match either way ("Amazon" ~ "amazon.in", "Reliance
- * Digital" ~ "Reliance Digital Store"). Plain substring matching claimed
- * eligibility for "Max" inside "Maximum" / "Gap" inside unrelated words
- * (audit P1) — every token of the shorter side must appear as a whole
- * token on the other side.
+ * Merchant match via canonical aliases (catalogue.ts): District =
+ * District Dining = Zomato District, "Levi's Kids" = "Levis Kids",
+ * "/" alternatives match on either side. Equality after canonicalising
+ * — subset matching claimed AJIO LUXE eligibility for plain AJIO
+ * purchases (research cycle), and "Levi's" alone must not claim a
+ * Levi's Kids offer: a sub-brand is a different merchant.
  */
-const GENERIC_TOKENS = new Set(["store", "stores", "india", "online", "app", "com", "in", "the"]);
-function textMatch(a: string, b: string): boolean {
-  // Alternatives ("Zomato / District") match on either side.
-  return a.split("/").some((alt) => {
-    const x = tokens(norm(alt)).filter((t) => !GENERIC_TOKENS.has(t));
-    const y = tokens(norm(b)).filter((t) => !GENERIC_TOKENS.has(t));
-    if (!x.length || !y.length) return false;
-    // Equality after generic-token stripping. Subset matching claimed
-    // AJIO LUXE eligibility for plain AJIO purchases (research cycle) —
-    // a sub-brand is a different merchant unless terms say otherwise.
-    return x.length === y.length && x.every((tok) => y.includes(tok));
-  });
-}
+const merchantMatch = (a: string, b: string) => merchantNamesMatch(a, b);
+/** Category match via aliases ("Dining" = Food, "Grocery" = Groceries,
+ *  an explicit all/any/other category matches every category). */
+const categoryMatch = (a: string, b: string) => categoryNamesMatch(a, b);
 
 /**
  * Merchant field that means "not tied to one merchant": empty, an
@@ -181,13 +176,16 @@ const GENERIC_MERCHANT_TOKENS = new Set([
   "debit", "bank", "banks", "shopping", "grocery", "groceries", "fuel",
   "food", "dining", "travel", "entertainment", "electronics", "fashion",
   "health", "home", "education", "subscriptions", "subscription",
+  "other", "general", "kids", "petrol", "diesel", "supermarket",
+  "supermarkets", "restaurant", "restaurants", "movies", "cinema",
+  "events", "flights", "hotels", "ott", "streaming", "courses",
 ]);
 function isGenericMerchant(merchant: string, category: string): boolean {
   const m = norm(merchant);
-  if (!m || m === norm(category)) return true;
-  const toks = tokens(m);
+  if (!m || categoryMatch(merchant, category)) return true;
+  const toks = tokens(m.replace(/['’]/g, ""));
   if (!toks.length) return true;
-  const catToks = new Set(tokens(norm(category)));
+  const catToks = new Set(tokens(canonicalCategoryName(category)));
   return toks.every((t) => GENERIC_MERCHANT_TOKENS.has(t) || catToks.has(t));
 }
 
@@ -213,20 +211,28 @@ function offerPassesFilters(offer: CatalogueOffer, input: FinderInput): boolean 
     if ((offer as any).onlineOnly && channel !== "online") return false;
     if ((offer as any).offlineOnly && channel !== "offline") return false;
   }
-  const merchantMatch = input.merchant ? textMatch(offer.merchant, input.merchant) : false;
-  const categoryMatch = input.category ? textMatch(offer.category, input.category) : false;
-  if (!input.merchant && !isGenericMerchant(offer.merchant, offer.category)) return false;
-  if (input.merchant && !merchantMatch) {
-    if (!isGenericMerchant(offer.merchant, offer.category)) return false;
-    if (input.category && offer.category && !categoryMatch) return false;
+  const merchantHit = input.merchant ? merchantMatch(offer.merchant, input.merchant) : false;
+  const generic = isGenericMerchant(offer.merchant, offer.category);
+  // A generic-merchant offer with no stated / all-category applies to a
+  // category purchase; a stated category must alias-match.
+  const categoryHit = !input.category || !offer.category
+    || categoryMatch(offer.category, input.category);
+  if (!input.merchant && !generic) return false;
+  if (input.merchant && !merchantHit) {
+    if (!generic) return false;
+    if (!categoryHit) return false;
   }
-  if (input.category && offer.category && !categoryMatch && !merchantMatch) return false;
+  if (input.category && offer.category && !categoryHit && !merchantHit) return false;
   return true;
 }
 
 function offerReason(offer: CatalogueOffer, value: number): string {
   const cap = offer.maxBenefit ? `, capped ${inr(offer.maxBenefit)}` : "";
-  const min = offer.minSpend ? ` · min spend ${inr(offer.minSpend)} met` : "";
+  const min = offer.minSpend
+    ? offerMinSpendExclusive(offer)
+      ? ` · above ${inr(offer.minSpend)} met`
+      : ` · min spend ${inr(offer.minSpend)} met`
+    : "";
   switch (offer.discountType) {
     case "percent":
       return `${offer.upTo ? "Up to " : ""}${offer.discountValue}% instant discount${cap}${min} — ${offer.merchant}`;
@@ -267,7 +273,10 @@ function rewardValueFor(cardData: Record<string, any>, charged: number): { value
     for (const v of vals) { const n = num(v); if (n > 0) return n; }
     return 0;
   };
-  const pct = firstPositive(cardData.baseRewardPercent, cardData.rewardPercent, cardData.rewardRatePercent);
+  const pct = firstPositive(
+    cardData.baseRewardPercent, cardData.rewardPercent, cardData.rewardRatePercent,
+    cardData.everydayRewardPercent, cardData.everydayCashbackPercent, cardData.cashbackPercent,
+  );
   if (pct > 0) {
     const clamped = Math.min(pct, 50);
     return {
@@ -297,16 +306,29 @@ function rewardValueFor(cardData: Record<string, any>, charged: number): { value
 interface WalletCandidate {
   rec: FinderRec;
   minSpend: number;
+  minSpendExclusive: boolean;
   discount: number; // coupon discount, or gift value usable here
+  potential: number; // discount at the qualifying threshold (near-miss)
+  shortfall: number;
+  usable: boolean;
   eligible: boolean;
   reasons: string[];
 }
 
-/** Wallet item usable today? Returns a reason when it is not. */
+/** Wallet/saved item usable today? Returns a reason when it is not.
+ *  Date aliases (expiry/validTill/endDate, startDate/validFrom) and
+ *  used/expired/future-start statuses are all honoured, so a saved
+ *  personal offer is neither dropped for its field names nor counted
+ *  before it starts / after it ends. */
 function walletUsability(d: Record<string, any>, today: string): { ok: boolean; reason?: string } {
+  const expiry = d.expiry ?? d.validTill ?? d.endDate;
+  const start = d.startDate ?? d.validFrom;
   if (d.status === "used") return { ok: false, reason: "Already used" };
-  if (d.status === "expired" || (d.expiry && daysLeft(d.expiry, today) < 0)) {
-    return { ok: false, reason: `Expired${d.expiry ? ` ${d.expiry}` : ""}` };
+  if (d.status === "expired" || (expiry && daysLeft(expiry, today) < 0)) {
+    return { ok: false, reason: `Expired${expiry ? ` ${expiry}` : ""}` };
+  }
+  if (start && daysLeft(start, today) > 0) {
+    return { ok: false, reason: `Starts ${start}` };
   }
   return { ok: true };
 }
@@ -320,17 +342,18 @@ function walletUsability(d: Record<string, any>, today: string): { ok: boolean; 
 function walletMatches(d: Record<string, any>, input: FinderInput): boolean {
   const ch = norm(d.channel);
   if (input.channel && input.channel !== "any" && (ch === "online" || ch === "offline") && ch !== input.channel) return false;
-  const brandMatch = input.merchant ? textMatch(d.brand ?? d.merchant ?? "", input.merchant) : false;
-  const categoryMatch = input.category ? textMatch(d.category ?? "", input.category) : false;
-  if (!input.merchant
-    && !isGenericMerchant(String(d.brand ?? d.merchant ?? ""), String(d.category ?? ""))) return false;
-  if (input.merchant && !brandMatch) {
+  const brandHit = input.merchant ? merchantMatch(d.brand ?? d.merchant ?? "", input.merchant) : false;
+  const generic = isGenericMerchant(String(d.brand ?? d.merchant ?? ""), String(d.category ?? ""));
+  const categoryHit = !input.category || !d.category
+    || categoryMatch(String(d.category ?? ""), input.category);
+  if (!input.merchant && !generic) return false;
+  if (input.merchant && !brandHit) {
     // A coupon/gift card is merchant-specific money: a category match alone
     // only counts when no merchant was named for it (generic voucher).
-    if (!isGenericMerchant(String(d.brand ?? d.merchant ?? ""), String(d.category ?? ""))) return false;
-    if (input.category && d.category && !categoryMatch) return false;
+    if (!generic) return false;
+    if (!categoryHit) return false;
   }
-  if (input.category && d.category && !categoryMatch && !brandMatch) return false;
+  if (input.category && d.category && !categoryHit && !brandHit) return false;
   return true;
 }
 
@@ -339,26 +362,44 @@ function walletMatches(d: Record<string, any>, input: FinderInput): boolean {
  * (discountType/discountValue/minSpend/maxBenefit) use offerBenefit;
  * plain wallet coupons use their stored value (balance), capped at gross.
  */
-function couponDiscountFor(d: Record<string, any>, gross: number): { value: number; shortfall: number } {
-  if (d.discountType && num(d.discountValue) > 0) {
-    const b = offerBenefit(
-      { discountType: d.discountType, discountValue: num(d.discountValue), minSpend: d.minSpend ?? null, maxBenefit: d.maxBenefit ?? null },
-      gross,
-    );
-    return { value: b.value, shortfall: b.shortfall };
-  }
-  const min = num(d.minSpend);
-  if (min > 0 && gross < min) return { value: 0, shortfall: min - gross };
-  const value = num(d.balance ?? d.value);
-  const cap = num(d.maxBenefit);
-  return { value: Math.round(Math.min(gross, cap > 0 ? Math.min(value, cap) : value)), shortfall: 0 };
+function couponDiscountFor(
+  d: Record<string, any>, gross: number,
+): { value: number; shortfall: number; potential: number; minSpend: number; minSpendExclusive: boolean } {
+  const minSpend = num(d.minSpend) > 0 ? num(d.minSpend) : 0;
+  const exclusive = offerMinSpendExclusive({
+    minSpend: minSpend || null,
+    minSpendExclusive: typeof d.minSpendExclusive === "boolean" ? d.minSpendExclusive : undefined,
+    title: d.title, terms: d.terms, notes: d.notes,
+  });
+  const threshold = exclusive ? minSpend + 1 : minSpend;
+  const valueAt = (amount: number): number => {
+    const discountValue = num(d.discountValue ?? d.value ?? d.amount);
+    if (d.discountType && (discountValue > 0 || d.discountType === "bogo")) {
+      return offerBenefit({
+        discountType: d.discountType, discountValue,
+        minSpend: minSpend || null, minSpendExclusive: exclusive,
+        maxBenefit: num(d.maxBenefit) > 0 ? num(d.maxBenefit) : null,
+      }, amount).value;
+    }
+    if (minSpend > 0 && (exclusive ? amount <= minSpend : amount < minSpend)) return 0;
+    const value = num(d.balance ?? d.value ?? d.amount);
+    const cap = num(d.maxBenefit);
+    return Math.round(Math.min(amount, cap > 0 ? Math.min(value, cap) : value));
+  };
+  const value = valueAt(gross);
+  const shortfall = value > 0 || gross >= threshold ? 0 : threshold - gross;
+  return {
+    value, shortfall,
+    potential: shortfall > 0 ? valueAt(threshold) : value,
+    minSpend, minSpendExclusive: exclusive,
+  };
 }
 
 const blank = (id: string, kind: FinderOption["kind"], label: string, gross: number): FinderOption => ({
   id, kind, label, gross,
   instantDiscount: 0, couponDiscount: 0, cashback: 0, rewardValue: 0,
   giftCardValue: 0, giftCardDiscountRealised: 0, fees: 0, gstOnFees: 0,
-  finalPayable: gross, netSavings: 0, guaranteedSavings: 0,
+  finalPayable: gross, netSavings: 0, guaranteedSavings: 0, guaranteedNetSavings: 0,
   conditionalSavings: 0, estimatedSavings: 0,
   eligible: true, reasons: [],
 });
@@ -388,14 +429,18 @@ export function rankPaymentOptions(
   for (const rec of wallet.filter((r) => r.data.kind2 === "coupon")) {
     if (!walletMatches(rec.data, input)) continue;
     const usable = walletUsability(rec.data, today);
-    const { value, shortfall } = couponDiscountFor(rec.data, gross);
+    const { value, shortfall, potential, minSpend, minSpendExclusive } =
+      couponDiscountFor(rec.data, gross);
     const reasons: string[] = [];
     if (!usable.ok) reasons.push(usable.reason!);
-    else if (shortfall > 0) reasons.push(`Needs ${inr(shortfall)} more to reach its minimum spend`);
+    else if (shortfall > 0) reasons.push(minSpendExclusive
+      ? `Needs ${inr(shortfall)} more — spend must be above ${inr(minSpend)}`
+      : `Needs ${inr(shortfall)} more to reach its minimum spend`);
     else if (value > 0) reasons.push(`${inr(value)} coupon discount from your wallet`);
     else reasons.push("No value left on this coupon");
     couponCandidates.push({
-      rec, minSpend: num(rec.data.minSpend), discount: value,
+      rec, minSpend, minSpendExclusive, discount: value, potential, shortfall,
+      usable: usable.ok,
       eligible: usable.ok && value > 0,
       reasons,
     });
@@ -444,8 +489,22 @@ export function rankPaymentOptions(
     }
 
     // Single best matching offer; track the best near-miss separately.
-    let best: { offer: CatalogueOffer; value: number; estimated: boolean } | null = null;
+    // Guaranteed-first, mirroring option ranking: a conditional EMI /
+    // cashback / unverified offer never displaces a guaranteed instant
+    // discount on the same card, however large it looks.
+    let best: { offer: CatalogueOffer; value: number; estimated: boolean; guaranteed: number } | null = null;
     let nearMiss: FinderOption["nearMiss"];
+    let nearMissGuaranteed = -1;
+    const guaranteedValueFor = (offer: CatalogueOffer, value: number, estimated: boolean): number => {
+      const unverified = offer.verified === false
+        || (offer.status !== undefined && offer.status !== "verified");
+      const flatNoMin = offer.discountType === "flat" && offer.minSpend == null;
+      const channelUnknown = !!input.channel && input.channel !== "any" && !offer.channel;
+      if (unverified || offer.emiOnly || flatNoMin || channelUnknown || estimated || offer.upTo
+        || offer.discountType === "cashbackPercent" || offer.discountType === "cashbackFlat"
+        || offer.discountType === "waiverPercent") return 0;
+      return Math.min(value, gross);
+    };
     let incompatibleEmi = false;
     for (const offer of liveOffers) {
       const matches = catalogueMatchesCard(offer, d)
@@ -456,12 +515,22 @@ export function rankPaymentOptions(
       if (!offerTimingAllows(offer, today)) continue;
       // Incompatible: EMI-only offers cannot run on UPI or a debit card.
       if (offer.emiOnly && (viaUpi || d.type !== "Credit")) { incompatibleEmi = true; continue; }
-      const b = offerBenefit(offer, gross);
+      const benefitInput = { ...offer, minSpendExclusive: offerMinSpendExclusive(offer) };
+      const b = offerBenefit(benefitInput, gross);
       if (b.eligible && b.value > 0) {
-        if (!best || b.value > best.value) best = { offer, value: b.value, estimated: b.estimated };
+        const guaranteed = guaranteedValueFor(offer, b.value, b.estimated);
+        if (!best || guaranteed > best.guaranteed
+          || (guaranteed === best.guaranteed && b.value > best.value)) {
+          best = { offer, value: b.value, estimated: b.estimated, guaranteed };
+        }
       } else if (b.shortfall > 0 && offer.minSpend) {
-        const potential = offerBenefit(offer, offer.minSpend).value;
-        if (potential > 0 && (!nearMiss || potential > nearMiss.potentialSaving)) {
+        const threshold = benefitInput.minSpendExclusive ? offer.minSpend + 1 : offer.minSpend;
+        const potentialBenefit = offerBenefit(benefitInput, threshold);
+        const potential = potentialBenefit.value;
+        const potentialGuaranteed = guaranteedValueFor(offer, potential, potentialBenefit.estimated);
+        if (potential > 0 && (!nearMiss || potentialGuaranteed > nearMissGuaranteed
+          || (potentialGuaranteed === nearMissGuaranteed && potential > nearMiss.potentialSaving))) {
+          nearMissGuaranteed = potentialGuaranteed;
           nearMiss = {
             shortfall: Math.round(b.shortfall),
             potentialSaving: potential,
@@ -516,7 +585,9 @@ export function rankPaymentOptions(
         emiCostTotal = Math.round(ec.totalCharges);
         opt.reasons.push(`EMI cost netted: ${inr(Math.round(ec.totalCharges))} interest/fees/GST over ${Math.round(input.emi.months)} months (your entered rate)`);
       }
-      if (offer.emiOnly) opt.reasons.push("EMI transaction only — interest/fees not included above; counted as conditional, check tenure/fee (EMI calculator) before choosing");
+      if (offer.emiOnly) opt.reasons.push(input.emi && input.emi.months > 0
+        ? "EMI transaction only — counted as conditional even with entered EMI cost netted"
+        : "EMI transaction only — interest/fees not included above; counted as conditional, check tenure/fee (EMI calculator) before choosing");
       if (offer.discountType === "waiverPercent") opt.reasons.push("Surcharge waiver — only saves if a surcharge is actually charged; counted as conditional");
       if (offer.timing) opt.reasons.push(`Timing restriction: ${offer.timing}`);
       if (offer.code) opt.reasons.push(`Use code ${offer.code}`);
@@ -533,7 +604,10 @@ export function rankPaymentOptions(
         : "No matching verified offer for this purchase");
     }
 
-    if (stackCoupon && bestCoupon && gross - opt.instantDiscount >= bestCoupon.minSpend) {
+    if (stackCoupon && bestCoupon
+      && (bestCoupon.minSpendExclusive
+        ? gross - opt.instantDiscount > bestCoupon.minSpend
+        : gross - opt.instantDiscount >= bestCoupon.minSpend)) {
       opt.couponDiscount = Math.min(bestCoupon.discount, gross - opt.instantDiscount);
       if (opt.couponDiscount > 0) {
         opt.reasons.push(
@@ -569,6 +643,12 @@ export function rankPaymentOptions(
     opt.conditionalSavings = opt.cashback + instantConditional;
     opt.estimatedSavings = instantEstimated + opt.rewardValue;
     opt.netSavings = gross - opt.finalPayable + opt.cashback + opt.rewardValue - emiCostTotal;
+    opt.guaranteedNetSavings = opt.guaranteedSavings - opt.fees - opt.gstOnFees;
+    if (opt.guaranteedNetSavings < 0) {
+      opt.reasons.push(
+        `Fees exceed the guaranteed saving by ${inr(-opt.guaranteedNetSavings)} — the guaranteed outcome is negative, so this never outranks a positive guaranteed saving`,
+      );
+    }
     options.push(opt);
     }
   }
@@ -583,7 +663,8 @@ export function rankPaymentOptions(
     const opt = blank(rec.id, "giftcard", `${d.brand ?? "Gift card"} ${d.kind2 === "voucher" ? "voucher" : "gift card"}`, gross);
     const balance = Math.max(0, num(d.balance));
     const usable = walletUsability(d, today);
-    opt.sublabel = `${inr(balance)} balance${d.expiry ? ` · till ${d.expiry}` : ""}`;
+    const giftExpiry = d.expiry ?? d.validTill ?? d.endDate;
+    opt.sublabel = `${inr(balance)} balance${giftExpiry ? ` · till ${giftExpiry}` : ""}`;
     if (!usable.ok || balance <= 0) {
       opt.eligible = false;
       opt.reasons.push(usable.ok ? "No balance left" : usable.reason!);
@@ -620,72 +701,140 @@ export function rankPaymentOptions(
     opt.couponDiscount = cand.eligible ? Math.min(cand.discount, gross) : 0;
     opt.eligible = cand.eligible;
     opt.reasons.push(...cand.reasons);
+    if (!cand.eligible && cand.usable && cand.shortfall > 0 && cand.potential > 0) {
+      opt.nearMiss = {
+        shortfall: Math.round(cand.shortfall),
+        potentialSaving: cand.potential,
+        offerLabel: `${d.brand ?? d.merchant ?? "Coupon"} coupon`,
+      };
+    }
     opt.finalPayable = Math.max(0, gross - opt.couponDiscount);
     opt.guaranteedSavings = opt.couponDiscount;
     opt.netSavings = opt.couponDiscount;
     options.push(opt);
   }
 
-  // ---- saved platform / manual promos (own options, never stacked) -------
+  // ---- saved platform / manual / personal promos (own options, never
+  //      stacked). Saved personal offers are included on the same terms
+  //      as catalogue offers: merchant/category aliases, generic-merchant
+  //      category spend, strict "above ₹X" minimums, start/expiry dates,
+  //      and bank/card restrictions when the record states them. --------
   if (methodOn("offer")) {
     const catalogueIds = new Set((catalogueOffers ?? []).map((o) => o.id));
-    const activeCardIds = new Set((cards ?? []).filter((c) => c && !c.deletedAt && !c.data.archived && !c.data.inactive).map((c) => c.id));
+    const activeCards = (cards ?? []).filter(
+      (c) => c && !c.deletedAt && c.data && !c.data.archived && !c.data.inactive,
+    );
+    const activeCardIds = new Set(activeCards.map((c) => c.id));
     for (const rec of opts.savedOffers ?? []) {
       if (!rec || rec.deletedAt || !rec.data) continue;
       const d = rec.data;
       // Saved copy of a catalogue offer: already represented via its card.
       if (d.catalogueId && catalogueIds.has(d.catalogueId)) continue;
-      if (!walletMatches({ brand: d.merchant, category: d.category, channel: d.channel }, input)) continue;
-      const opt = blank(rec.id, "offer", `${d.merchant ?? "Saved"} promo`, gross);
-      const source = String(d.source ?? "Manual");
+      const merchant = String(d.merchant ?? d.brand ?? "Saved");
+      if (!walletMatches({ brand: merchant, category: d.category, channel: d.channel }, input)) continue;
+      const opt = blank(rec.id, "offer", `${merchant} promo`, gross);
+      const source = String(d.source ?? (d.origin === "personal" ? "Personal" : "Manual"));
       opt.sublabel = `${source} · ${d.title ?? ""}`.trim();
-      const verifiedPromo = d.verified === true || source === "Verified catalogue";
+      opt.sourceKind = d.origin === "personal" || d.origin === "community" || d.origin === "catalogue"
+        ? d.origin
+        : source === "Verified catalogue" ? "catalogue" : "personal";
+      const verifiedPromo = d.verified === true || source === "Verified catalogue"
+        || d.verificationStatus === "verified" || d.verificationStatus === "partially-verified";
       if (!verifiedPromo) opt.unverified = true;
-      const usable = walletUsability(
-        { status: d.status, expiry: d.expiry }, today,
+      if (opt.sourceKind === "personal") opt.reasons.push("Personal offer (private to you)");
+      const usable = walletUsability(d, today);
+      const linked: string[] = Array.isArray(d.cardIds) ? d.cardIds
+        : Array.isArray(d.linkedCardIds) ? d.linkedCardIds
+        : d.cardId ? [String(d.cardId)] : [];
+      // Bank/network/type/eligible wording on the saved record restricts
+      // it to a matching active card (exclusions/tier parsing included);
+      // an unrestricted manual promo stays a standalone option.
+      const bankName = String(d.bank ?? d.issuer ?? "").trim();
+      const hasRestriction = !linked.length && !!(
+        bankName || d.network || d.cardType || d.eligibleCards || d.terms || d.exclusions || d.emiOnly
       );
-      const linked: string[] = Array.isArray(d.cardIds) ? d.cardIds : [];
-      const b = offerBenefit(
-        { discountType: d.discountType, discountValue: num(d.discountValue), minSpend: d.minSpend ?? null, maxBenefit: d.maxBenefit ?? null },
-        gross,
-      );
+      const restrictionOk = !hasRestriction || activeCards.some((c) =>
+        catalogueMatchesCard({
+          id: rec.id, merchant, category: String(d.category ?? ""),
+          title: String(d.title ?? ""), terms: String(d.terms ?? d.notes ?? ""),
+          issuer: bankName,
+          matchBanks: bankName ? [bankName.toLowerCase().replace(/\s+bank$/, "").trim()] : [],
+          matchNetworks: d.network ? [String(d.network)] : [],
+          eligibleCards: String(d.eligibleCards ?? (
+            d.cardType === "credit" || d.emiOnly ? "Credit Cards only"
+            : d.cardType === "debit" ? "Debit Cards only" : "")),
+          discountType: "percent", discountValue: 0, upTo: false,
+          minSpend: null, maxBenefit: null, code: "", validFrom: null,
+          validTill: null, emiOnly: !!d.emiOnly, scope: "bank",
+          matchCardKeywords: d.matchCardKeywords,
+          matchTierKeywords: d.matchTierKeywords,
+          excludeCardKeywords: d.excludeCardKeywords,
+          sourceType: "merchant", timing: "", verified: verifiedPromo,
+          sourceUrl: "", lastVerified: today, exclusions: d.exclusions,
+          origin: "personal",
+        } as CatalogueOffer, c.data));
+      const discountType = String(d.discountType
+        ?? (num(d.discountValue ?? d.value ?? d.amount ?? d.balance) > 0 ? "flat" : "percent"));
+      const discountValue = num(d.discountValue ?? d.value ?? d.amount ?? d.balance);
+      const minSpend = num(d.minSpend) > 0 ? num(d.minSpend) : null;
+      const maxBenefit = num(d.maxBenefit) > 0 ? num(d.maxBenefit) : null;
+      const minSpendExclusive = offerMinSpendExclusive({
+        minSpend,
+        minSpendExclusive: typeof d.minSpendExclusive === "boolean" ? d.minSpendExclusive : undefined,
+        title: d.title, terms: d.terms, notes: d.notes,
+      });
+      const benefitInput = {
+        discountType, discountValue, minSpend, minSpendExclusive, maxBenefit,
+      };
+      const b = offerBenefit(benefitInput, gross);
       if (!usable.ok) {
         opt.eligible = false;
         opt.reasons.push(usable.reason!);
       } else if (linked.length > 0 && !linked.some((id) => activeCardIds.has(id))) {
         opt.eligible = false;
         opt.reasons.push("Linked card is archived or missing — promo excluded");
+      } else if (!restrictionOk) {
+        opt.eligible = false;
+        opt.reasons.push("No active card matches this saved offer's bank/card terms — promo excluded");
       } else if (b.shortfall > 0) {
         opt.eligible = false;
+        const threshold = minSpend ? (minSpendExclusive ? minSpend + 1 : minSpend) : gross;
         opt.nearMiss = {
           shortfall: Math.round(b.shortfall),
-          potentialSaving: offerBenefit(
-            { discountType: d.discountType, discountValue: num(d.discountValue), minSpend: d.minSpend ?? null, maxBenefit: d.maxBenefit ?? null },
-            num(d.minSpend),
-          ).value,
-          offerLabel: `${d.merchant}: ${d.title ?? "promo"}`,
+          potentialSaving: offerBenefit(benefitInput, threshold).value,
+          offerLabel: `${merchant}: ${d.title ?? "promo"}`,
         };
-        opt.reasons.push(`Spend ${inr(b.shortfall)} more to unlock this promo`);
+        opt.reasons.push(minSpendExclusive && minSpend
+          ? `Spend ${inr(b.shortfall)} more — spend must be above ${inr(minSpend)} to unlock this promo`
+          : `Spend ${inr(b.shortfall)} more to unlock this promo`);
       } else if (b.value <= 0) {
         opt.eligible = false;
         opt.reasons.push("No value at this amount");
       } else {
-        const isCashback = d.discountType === "cashbackPercent" || d.discountType === "cashbackFlat"
-          || d.discountType === "cashback";
+        const isCashback = discountType === "cashbackPercent" || discountType === "cashbackFlat"
+          || discountType === "cashback";
         if (isCashback) {
           opt.cashback = Math.min(b.value, gross);
           opt.conditionalSavings = opt.cashback;
           opt.reasons.push(`${inr(opt.cashback)} cashback (conditional — paid later, never instant)`);
         } else {
           opt.instantDiscount = Math.min(b.value, gross);
-          // Same evidence rule as catalogue offers: flat with no stated
-          // minimum spend is conditional, never guaranteed.
-          const flatNoMin = d.discountType === "flat" && d.minSpend == null;
-          if (verifiedPromo && !b.estimated && !d.upTo && !flatNoMin) opt.guaranteedSavings = opt.instantDiscount;
-          else if (verifiedPromo && !flatNoMin) opt.estimatedSavings = opt.instantDiscount;
-          else opt.conditionalSavings = opt.instantDiscount;
+          // Same evidence rules as catalogue offers: flat with no stated
+          // minimum spend (form encodes none as 0), EMI-only, unverified
+          // and channel-unstated promos are conditional, never guaranteed.
+          const flatNoMin = discountType === "flat" && minSpend == null;
+          const channelUnknown = !!input.channel && input.channel !== "any" && !d.channel;
+          if (verifiedPromo && !b.estimated && !d.upTo && !flatNoMin && !d.emiOnly && !channelUnknown) {
+            opt.guaranteedSavings = opt.instantDiscount;
+          } else if (verifiedPromo && !flatNoMin && !d.emiOnly && !channelUnknown) {
+            opt.estimatedSavings = opt.instantDiscount;
+          } else {
+            opt.conditionalSavings = opt.instantDiscount;
+          }
           opt.reasons.push(`${inr(opt.instantDiscount)} promo discount${verifiedPromo ? "" : " (unverified — conditional, never guaranteed)"}`);
           if (flatNoMin) opt.reasons.push("Minimum spend not stated — counted as conditional, not guaranteed");
+          if (d.emiOnly) opt.reasons.push("EMI transaction only — counted as conditional, check tenure/fee before choosing");
+          if (channelUnknown) opt.reasons.push(`Channel not stated on saved offer — counted as conditional for ${input.channel} purchase, check terms`);
         }
         if (d.code) opt.reasons.push(`Use code ${d.code}`);
         opt.finalPayable = Math.max(0, gross - opt.instantDiscount);
@@ -695,13 +844,15 @@ export function rankPaymentOptions(
     }
   }
 
-  // Eligible first, best net savings first; stable within ties.
+  // Guaranteed-first ranking (see header): eligible, guaranteed net of
+  // fees/GST, then total net; stable within ties. Fee-negative options
+  // sink below every zero/positive guaranteed option.
+  for (const o of options) {
+    o.guaranteedNetSavings = o.guaranteedSavings - o.fees - o.gstOnFees;
+  }
   return options
     .map((o, i) => ({ o, i }))
-    .sort((a, b) =>
-      Number(b.o.eligible) - Number(a.o.eligible)
-      || b.o.netSavings - a.o.netSavings
-      || a.i - b.i)
+    .sort((a, b) => compareFinderOptions(a.o, b.o) || a.i - b.i)
     .map(({ o }) => o);
 }
 
@@ -755,8 +906,9 @@ export function giftMetrics(
     if (purchasePrice > 0 && face > purchasePrice) discountReceived += face - purchasePrice;
     else if (num(d.discountAmount) > 0) discountReceived += num(d.discountAmount);
     if (d.status === "used" || (balance === 0 && face > 0)) usedCount++;
-    if (balance > 0 && d.status !== "used" && d.expiry) {
-      const left = daysLeft(d.expiry, today);
+    const giftExpiry = d.expiry ?? d.validTill ?? d.endDate;
+    if (balance > 0 && d.status !== "used" && giftExpiry) {
+      const left = daysLeft(giftExpiry, today);
       if (left >= 0 && left <= within) expiringCount++;
     }
   }
@@ -777,25 +929,75 @@ export const SMART_CATEGORIES = [
   "Fuel", "Bills", "Education", "Subscriptions",
 ] as const;
 
+/** Guaranteed savings net of fees/GST, tolerating older option objects. */
+export function guaranteedNetSavingsOf(option: FinderOption): number {
+  return Number.isFinite(option.guaranteedNetSavings)
+    ? option.guaranteedNetSavings
+    : (option.guaranteedSavings ?? 0) - (option.fees ?? 0) - (option.gstOnFees ?? 0);
+}
+
+/**
+ * Honest ranking comparator: eligible first, then guaranteed savings
+ * NET of fees/GST, then total net savings, then conditional+estimated.
+ * A conditional EMI/cashback/unverified benefit never outranks a
+ * positive guaranteed saving; a fee-negative option sinks below zero.
+ */
+export function compareFinderOptions(a: FinderOption, b: FinderOption): number {
+  return Number(b.eligible) - Number(a.eligible)
+    || guaranteedNetSavingsOf(b) - guaranteedNetSavingsOf(a)
+    || b.netSavings - a.netSavings
+    || (b.conditionalSavings + b.estimatedSavings)
+      - (a.conditionalSavings + a.estimatedSavings);
+}
+
+/**
+ * Top-N display helper (default Top 3): eligible options with a real
+ * positive net saving only, in ranking order. Zero/fee-negative options
+ * are never presented as a "top saving", however the caller sliced
+ * before. Limit is clamped to a non-negative integer.
+ */
+export function topPaymentOptions(
+  options: readonly FinderOption[], limit = 3,
+): FinderOption[] {
+  const n = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 3;
+  if (n === 0) return [];
+  return (options ?? [])
+    .filter((o) => o && o.eligible && o.netSavings > 0)
+    .map((o, i) => ({ o, i }))
+    .sort((a, b) => compareFinderOptions(a.o, b.o) || a.i - b.i)
+    .slice(0, n)
+    .map(({ o }) => o);
+}
+
+/** Top 3 compared options (see topPaymentOptions). */
+export function topThreePaymentOptions(options: readonly FinderOption[]): FinderOption[] {
+  return topPaymentOptions(options, 3);
+}
+
 export interface WinnerComparison {
   winner: FinderOption;
   runnerUp: FinderOption | null;
-  /** winner.netSavings - runnerUp.netSavings (₹, >= 0). */
+  /**
+   * winner.netSavings - runnerUp.netSavings (₹, signed): negative when
+   * the guaranteed-first winner's total is below a conditional runner-up.
+   */
   difference: number;
   /** Plain-language reasons the winner beats the alternatives. */
   reasons: string[];
 }
 
 /**
- * Why the top eligible option wins: ₹ difference vs the runner-up plus
- * the concrete components (instant/cashback/rewards/fees) behind it.
- * Returns null when nothing is eligible — never invents a winner.
+ * Why the top option wins under guaranteed-first ranking. Returns null
+ * when no eligible option actually saves money (net <= 0) — a fee-only
+ * or zero-saving card is never presented as a winner, and no winner is
+ * invented. When a conditional runner-up has a higher total, the copy
+ * says so instead of claiming the winner saves more overall.
  */
 export function compareWinner(options: FinderOption[]): WinnerComparison | null {
-  const eligible = (options ?? []).filter((o) => o.eligible);
-  const winner = eligible[0];
+  const ranked = topPaymentOptions(options ?? [], Number.MAX_SAFE_INTEGER);
+  const winner = ranked[0];
   if (!winner) return null;
-  const runnerUp = eligible[1] ?? null;
+  const runnerUp = ranked[1] ?? null;
   const reasons: string[] = [];
   if (winner.instantDiscount > 0) {
     reasons.push(`${inr(winner.instantDiscount)} instant discount${winner.unverified ? " (unverified — conditional)" : ""}`);
@@ -809,17 +1011,30 @@ export function compareWinner(options: FinderOption[]): WinnerComparison | null 
   if (winner.fees + winner.gstOnFees > 0) {
     reasons.push(`after ${inr(winner.fees + winner.gstOnFees)} in fees${winner.gstOnFees > 0 ? " incl. GST" : ""}`);
   }
+  const winnerGuaranteedNet = guaranteedNetSavingsOf(winner);
+  if (winnerGuaranteedNet > 0) {
+    reasons.push(`${inr(winnerGuaranteedNet)} guaranteed net of fees`);
+  }
   if (runnerUp) {
     const diff = winner.netSavings - runnerUp.netSavings;
-    reasons.push(diff > 0
-      ? `${inr(diff)} more total benefit than ${runnerUp.label} (${inr(runnerUp.netSavings)})`
-      : `Ties ${runnerUp.label} on total benefit — listed first on guaranteed value/order`);
+    const guaranteedDiff = winnerGuaranteedNet - guaranteedNetSavingsOf(runnerUp);
+    if (diff > 0) {
+      reasons.push(`${inr(diff)} more total benefit than ${runnerUp.label} (${inr(runnerUp.netSavings)})`);
+    } else if (diff < 0 && guaranteedDiff > 0) {
+      reasons.push(
+        `Ranked first on guaranteed value: ${runnerUp.label} shows ${inr(runnerUp.netSavings)} total, but ${inr(-diff)} of that lead is conditional/estimated, not guaranteed`,
+      );
+    } else if (guaranteedDiff > 0) {
+      reasons.push(`Ties ${runnerUp.label} on total benefit — listed first on ${inr(guaranteedDiff)} more guaranteed value`);
+    } else {
+      reasons.push(`Ties ${runnerUp.label} on total benefit — listed first on guaranteed value/order`);
+    }
   } else {
-    reasons.push("The only eligible payment method for this purchase");
+    reasons.push("The only eligible payment method with a positive saving for this purchase");
   }
   return {
     winner, runnerUp,
-    difference: runnerUp ? Math.max(0, winner.netSavings - runnerUp.netSavings) : 0,
+    difference: runnerUp ? winner.netSavings - runnerUp.netSavings : 0,
     reasons,
   };
 }
@@ -833,10 +1048,11 @@ export interface CategoryBest {
 /**
  * Best payment method per category at a stated reference amount, ranked
  * by the same engine with a category and NO merchant — so only generic-
- * merchant offers and entered reward rates count; merchant-specific
- * offers are never claimed as guaranteed for generic category spend.
- * Categories with no eligible saving return null — the UI says so
- * instead of inventing a recommendation.
+ * merchant offers (including generic saved/personal promos and generic
+ * wallet coupons), category-alias matches and entered reward rates
+ * count; merchant-specific offers are never claimed as guaranteed for
+ * generic category spend. Categories with no eligible positive saving
+ * return null — the UI says so instead of inventing a recommendation.
  */
 export function bestByCategory(
   categories: readonly string[],
@@ -849,7 +1065,7 @@ export function bestByCategory(
   return categories.map((category) => {
     const options = rankPaymentOptions(
       { amount, category }, cards, catalogueOffers, walletItems, opts,
-    ).filter((o) => o.eligible && o.netSavings > 0);
-    return { category, best: options[0] ?? null };
+    );
+    return { category, best: topPaymentOptions(options, 1)[0] ?? null };
   });
 }

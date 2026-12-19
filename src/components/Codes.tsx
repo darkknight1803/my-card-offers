@@ -31,7 +31,7 @@ export function Codes({ code }: { code: string }) {
         raw.forEach((row, y) => row.forEach((cell, x) => {
           if (cell) rects.push(<rect key={`${x}-${y}`} x={x} y={y} width={1.02} height={1.02} fill="#111" />);
         }));
-        setQr(<svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} className="h-52 w-52" role="img" aria-label={`QR code for ${code}`}><rect x={-2} y={-2} width={n + 4} height={n + 4} fill="#fff" />{rects}</svg>);
+        setQr(<svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} className="h-52 w-52" role="img" aria-label="QR code for checkout"><rect x={-2} y={-2} width={n + 4} height={n + 4} fill="#fff" />{rects}</svg>);
       } catch { setQr(null); }
     }).catch(() => { if (!cancelled) setQr(null); });
     return () => { cancelled = true; };
@@ -41,7 +41,7 @@ export function Codes({ code }: { code: string }) {
       {qr === undefined
         ? <div className="skeleton h-52 w-52 rounded-2xl" aria-label="Loading QR code" />
         : qr}
-      <svg ref={svgRef} className="max-w-full" role="img" aria-label={`Barcode for ${code}`} />
+      <svg ref={svgRef} className="max-w-full" role="img" aria-label="Barcode for checkout" />
       <p className="break-all text-center font-mono text-xl font-bold tracking-widest text-neutral-900">{code}</p>
     </div>
   );

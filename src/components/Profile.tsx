@@ -209,11 +209,13 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
             <select aria-label="Language" className={inputCls} value={s.language ?? "en"} onChange={(e) => ctx.patchSettings({ language: e.target.value })}>
               <option value="en">English</option><option value="hi">हिन्दी (Hindi)</option>
             </select>
+            <span className="field-help block">{ctx.t("hindiPartialNote")}</span>
           </Field>
           <Field label="Currency">
-            <select aria-label="Currency" className={inputCls} value={s.currency ?? "INR"} onChange={(e) => ctx.patchSettings({ currency: e.target.value })}>
-              <option value="INR">₹ INR</option><option value="USD">$ USD</option><option value="EUR">€ EUR</option><option value="GBP">£ GBP</option>
+            <select aria-label="Currency" className={inputCls} value="INR" onChange={() => ctx.patchSettings({ currency: "INR" })}>
+              <option value="INR">₹ INR (Indian rupees)</option>
             </select>
+            <span className="field-help block">{ctx.t("currencyInrNote")}</span>
           </Field>
         </div>
         <form className="mt-4 flex items-end gap-2" onSubmit={(e) => {

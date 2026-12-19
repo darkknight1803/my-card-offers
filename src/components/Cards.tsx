@@ -3,14 +3,14 @@ import { BrandBadge } from "./Brand";
 import { CardVisual } from "./CardVisual";
 import { Empty, Progress, SegTabs, Sheet, Toggle, btnGhost, btnPrimary, cardCls, chipCls, inputCls, labelCls, prefersReducedMotion, spotlightMove, stagger } from "./ui";
 import { designForUserCard } from "../data/cardDesigns";
-import { catalogueMatchesCard, isCatalogueLive, latestCatalogueVerifiedOn } from "../data/catalogue";
+import { latestCatalogueVerifiedOn } from "../data/catalogue";
 import { deleteCardPhoto, loadCardPhoto, saveCardPhoto } from "../lib/cardPhoto";
 import { fmtDate } from "../lib/format";
 import { pointsValue } from "../lib/logic";
 import { toggleFavourite } from "../lib/prefs";
 import { ArrowLeftRight, ArrowRight, BadgeCheck, CreditCard, Download, GripVertical, ImagePlus, Layers, Pencil, Plus, Search, Share2, Star, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { cardPoints, money, canonicalBankName, canonicalNetworkName, issuerFilterOptions, networkFilterOptions, StarterCardsButton, orderedCards, photoAccountKey, CardTile, OfferCard, CatalogueCard, type AppCtx, type D, type Rec } from "../App";
+import { cardPoints, money, canonicalBankName, canonicalNetworkName, issuerFilterOptions, networkFilterOptions, matchedOffersForCard, StarterCardsButton, orderedCards, photoAccountKey, CardTile, OfferCard, CatalogueCard, type AppCtx, type D, type Rec } from "../App";
 
 export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailId?: string | null; onDetailConsumed?: () => void }) {
   const [detail, setDetail] = useState<Rec | null>(null);
@@ -211,7 +211,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
       {cards.length > 0 && (() => {
         const sel = cards.find((c) => c.id === (selectedId ?? cards[0]?.id)) ?? cards[0]!;
         const d = sel.data;
-        const matched = ctx.allCatalogue.filter((o) => isCatalogueLive(o) && catalogueMatchesCard(o, d));
+        const matched = matchedOffersForCard(ctx.allCatalogue, d);
         const linkedSaved = ctx.offers.filter((o) => (o.data.cardIds ?? []).includes(sel.id) && o.data.status === "active");
         const history = ctx.savings.filter((x) => x.data.cardId === sel.id)
           .sort((a, b) => String(b.data.date).localeCompare(String(a.data.date))).slice(0, 5);
@@ -272,7 +272,10 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                 </ul>
               </div>
               <div>
-                <p className={labelCls}>{ctx.t("offersForThisCard")} ({matched.length + linkedSaved.length})</p>
+                <p className={labelCls}>
+                  {ctx.t("offersForThisCard")} ({matched.length} {ctx.t("verified").toLowerCase()}
+                  {linkedSaved.length > 0 ? ` · ${linkedSaved.length} saved` : ""})
+                </p>
                 {matched.length + linkedSaved.length === 0
                   ? <p className="text-sm text-[var(--dim)]">No live offers match this card right now.</p>
                   : (
@@ -337,7 +340,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                   ["Everyday rewards", (d: D) => d.baseRewardPercent ? `${d.baseRewardPercent}%` : "—"],
                   ["Reward points", (d: D) => cardPoints(d).toLocaleString("en-IN")],
                   ["Credit limit", (d: D) => d.creditLimit ? money(d.creditLimit, ctx.cur) : "—"],
-                  ["Verified offers matching", (d: D) => String(ctx.allCatalogue.filter((o) => isCatalogueLive(o) && catalogueMatchesCard(o, d)).length)],
+                  ["Verified offers matching", (d: D) => String(matchedOffersForCard(ctx.allCatalogue, d).length)],
                   ["Saved offers linked", (_d: D, id: string) => String(ctx.offers.filter((o) => (o.data.cardIds ?? []).includes(id) && o.data.status === "active").length)],
                   ["Saved so far", (_d: D, id: string) => money(ctx.savings.filter((s) => s.data.cardId === id).reduce((a, s) => a + Number(s.data.amount ?? 0), 0), ctx.cur)],
                 ] as [string, (d: D, id: string) => string][]).map(([label, fn]) => (
@@ -358,8 +361,8 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
 
 function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () => void }) {
   const d = rec.data;
-  const linked = ctx.offers.filter((o) => (o.data.cardIds ?? []).includes(rec.id));
-  const matched = ctx.allCatalogue.filter((o) => isCatalogueLive(o) && catalogueMatchesCard(o, d));
+  const linked = ctx.offers.filter((o) => (o.data.cardIds ?? []).includes(rec.id) && o.data.status === "active");
+  const matched = matchedOffersForCard(ctx.allCatalogue, d);
   const [photo, setPhoto] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const accountKey = photoAccountKey(ctx);
@@ -489,7 +492,7 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
       </div>
       <div className="flex items-center justify-between gap-3">
         <p className="font-bold text-[var(--text)]">
-          {ctx.t("verified")} offers for this card
+          {ctx.t("verified")} offers for this card ({matched.length})
           <span className={`${chipCls} ml-2 bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}><BadgeCheck size={14} /> {ctx.t("verified")}</span>
         </p>
         <span className="flex items-center gap-2 text-sm text-[var(--dim)]">

@@ -1417,7 +1417,7 @@ feature("IconTabAudit");
     && oa.includes('document.getElementById("oa-manual-form")')
     && oa.includes("scrollIntoView"));
   check("code button label state: idle label vs Copied, visible text",
-    app.includes('aria-label={done ? "Copied" : label}')
+    app.includes('aria-label={done ? `${label} — copied` : label}')
     && app.includes('data-copy-state={done ? "copied" : "idle"}')
     && app.includes("> Copied</span>"));
   check("audit CSS layer is final",
@@ -1556,6 +1556,149 @@ feature("MyCardsMobile");
     && readFileSync(join(root, "src/components/Profile.tsx"), "utf8").includes("profile-page-header")
     && app.includes("tools-page-header"));
 }
+
+/* ===== Real-person test priority fixes ===== */
+feature("RealPersonFixes");
+{
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"),
+    ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx"))
+      .map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  // 1 Eligibility exclusions / tiers / network
+  const sbiExcl = { ...baseOffer, issuer: "SBI", matchBanks: ["sbi"],
+    eligibleCards: "All SBI Credit Cards excluding Corporate Cards, Eternal SBI Credit Card, Cashback SBI Credit Card & SBI PayTm Credit Cards; UPI transactions through SBI RuPay Credit Cards excluded" };
+  check("Cashback SBI excluded, SimplyCLICK eligible",
+    !catH.catalogueMatchesCard(sbiExcl, { bank: "SBI", name: "Cashback", network: "Visa", type: "Credit" })
+    && catH.catalogueMatchesCard(sbiExcl, { bank: "SBI", name: "SimplyCLICK", network: "Visa", type: "Credit" }));
+  const amzExcl = { ...baseOffer, issuer: "ICICI Bank", matchBanks: ["icici"],
+    eligibleCards: "ICICI Bank Credit Cards (full swipe; corporate/Amazon Pay/debit/business excluded)" };
+  check("Amazon Pay ICICI excluded, other ICICI eligible",
+    !catH.catalogueMatchesCard(amzExcl, { bank: "ICICI Bank", name: "Amazon Pay", network: "Visa", type: "Credit" })
+    && catH.catalogueMatchesCard(amzExcl, { bank: "ICICI Bank", name: "Sapphiro", network: "Visa", type: "Credit" }));
+  const rupayTier = CATALOGUE.find((o) => o.id === "rupay-faasos-2027");
+  check("tier: unknown custom RuPay no match, RuPay Platinum matches, wrong network fails",
+    !!rupayTier
+    && !catH.catalogueMatchesCard(rupayTier, { bank: "SBI", name: "Custom Card", network: "RuPay", type: "Credit" })
+    && catH.catalogueMatchesCard(rupayTier, { bank: "SBI", name: "Custom", network: "RuPay Platinum", type: "Credit" })
+    && !catH.catalogueMatchesCard(rupayTier, { bank: "SBI", name: "Select", network: "Visa", type: "Credit" }));
+  const mcWorld = { ...baseOffer, matchBanks: [], matchNetworks: ["Mastercard"],
+    eligibleCards: "Mastercard World and World Elite cards only" };
+  check("tier: Mastercard unknown/Elite-only no match, World matches",
+    !catH.catalogueMatchesCard(mcWorld, { bank: "HDFC Bank", name: "Custom", network: "Mastercard", type: "Credit" })
+    && !catH.catalogueMatchesCard(mcWorld, { bank: "HDFC Bank", name: "Elite", network: "Mastercard", type: "Credit" })
+    && catH.catalogueMatchesCard(mcWorld, { bank: "HDFC Bank", name: "World", network: "Mastercard", type: "Credit" }));
+  // 2 Finder ranking / boundary / aliases / category / top3
+  const axisCard = { id: "ax1", kind: "card", data: { bank: "Axis Bank", name: "Magnus", network: "Visa", type: "Credit" } };
+  const guaranteed = { ...baseOffer, id: "g100", minSpend: null, maxBenefit: 100 };
+  const emiBig = { ...baseOffer, id: "emi500", issuer: "Axis Bank", matchBanks: ["axis"],
+    eligibleCards: "Axis Bank Credit Cards (EMI only)", discountValue: 50, minSpend: null, maxBenefit: 500, emiOnly: true };
+  const ranked = finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon", channel: "online" },
+    [axisCard, credit], [emiBig, guaranteed], [], { today: TODAY });
+  check("guaranteed outranks EMI conditional, signed compare difference",
+    ranked[0].id === credit.id && ranked[0].guaranteedNetSavings === 100
+    && ranked[1].conditionalSavings === 500 && finder.compareWinner(ranked).difference === -400);
+  check("strict above boundary: exactly threshold ineligible shortfall 1",
+    (() => { const b = logic.offerBenefit({ discountType: "percent", discountValue: 10, minSpend: 1000, minSpendExclusive: true }, 1000);
+      return !b.eligible && b.shortfall === 1; })());
+  const district = { ...baseOffer, id: "district", merchant: "District", category: "Food" };
+  check("District aliases match, Zomato-only does not become District",
+    ["District Dining", "Zomato District"].every((merchant) =>
+      finder.rankPaymentOptions({ amount: 1000, merchant, channel: "online" }, [credit], [district], [], { today: TODAY })[0].instantDiscount === 100));
+  const levisKids = { ...baseOffer, id: "levis-kids", merchant: "Levi's Kids", category: "Fashion", channel: "offline" };
+  check("Levi's Kids alias, Levi's alone no claim",
+    finder.rankPaymentOptions({ amount: 1000, merchant: "Levis Kids", channel: "offline" }, [credit], [levisKids], [], { today: TODAY })[0].instantDiscount === 100
+    && finder.rankPaymentOptions({ amount: 1000, merchant: "Levi's", channel: "offline" }, [credit], [levisKids], [], { today: TODAY })[0].instantDiscount === 0);
+  const genericDining = { ...baseOffer, id: "generic-dining", merchant: "All merchants", category: "Dining" };
+  check("bestByCategory generic Dining->Food not empty",
+    finder.bestByCategory(["Food"], 1000, [credit], [genericDining], [], { today: TODAY })[0].best?.instantDiscount === 100);
+  const savedGeneric = { id: "saved-generic", kind: "offer", data: { merchant: "All merchants", category: "Grocery",
+    title: "10% off groceries", discountType: "percent", discountValue: 10, minSpend: 0, maxBenefit: 100, status: "active", source: "Manual" } };
+  check("bestByCategory saved personal generic included",
+    finder.bestByCategory(["Groceries"], 1000, [credit], [], [], { today: TODAY, savedOffers: [savedGeneric] })[0].best?.sourceKind === "personal");
+  check("top3 excludes zero/negative/ineligible + Tools uses helper",
+    finder.topThreePaymentOptions(ranked).every((o) => o.eligible && o.netSavings > 0)
+    && app.includes("topThreePaymentOptions(options)"));
+  const feeNeg = finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon", fee: 1000, gstPercentOnFees: 18 },
+    [credit], [baseOffer], [], { today: TODAY });
+  check("fee non-winner: no winner, guaranteed net negative labelled",
+    finder.compareWinner(feeNeg) === null && feeNeg[0].guaranteedNetSavings < 0
+    && feeNeg[0].reasons.some((r) => /negative/i.test(r)));
+  // 3 AI / community / extraction
+  const draft = oi.extractOfferFromText("HDFC Bank credit cards: 10% off up to Rs 500 on Amazon, min spend Rs 2000, valid till 31 Dec 2027, code HDFC10").offer;
+  const mine = [{ id: "p1", ownerKey: "a", offer: draft, verificationStatus: "pending-verification", manuallyChecked: false, sourceSessionId: null, createdAt: TODAY, updatedAt: TODAY }];
+  check("personal duplicate: own copy matched, other owner excluded, self-edit excluded",
+    co.findPersonalSaveDuplicates(draft, [], mine, "a").some((d) => d.source === "personal")
+    && co.findPersonalSaveDuplicates(draft, [], mine, "b").length === 0
+    && co.findPersonalSaveDuplicates(draft, [], mine, "a", { excludePersonalId: "p1" }).length === 0);
+  const sub = (by) => ({ id: "s1", submittedBy: by, offer: draft, verificationStatus: "pending-verification",
+    status: "submitted", duplicateOf: null, duplicateDiffs: [], reviewReason: null, reviewedBy: null,
+    infoRequest: null, infoResponse: null, createdAt: TODAY, updatedAt: TODAY });
+  check("self-approval blocked demo + role-prefix, independent ok",
+    co.moderateSubmission(sub("guest-local"), "approve", "local-demo-moderator").ok === false
+    && co.moderateSubmission(sub("user-a"), "edit-approve", "admin:user-a").ok === false
+    && co.moderateSubmission(sub("user-a"), "approve", "user-b").ok === true);
+  check("preview both destinations + duplicate confirm UI",
+    app.includes("Save personal copy anyway") && app.includes("close preview")
+    && !app.includes("setDraft(null); // savePersonal"));
+  const ist = oi.importStats([
+    { status: "saved-personal", createdAt: TODAY }, { status: "submitted-community", createdAt: TODAY },
+    { status: "duplicate", createdAt: TODAY }, { status: "failed", createdAt: TODAY }], new Date(TODAY));
+  check("import stats identities", ist.total === ist.extracted + ist.failed && ist.pending === 1 && ist.duplicates === 1);
+  const pst = co.personalStats([{ ...mine[0], verificationStatus: "verified", offer: { ...draft, endDate: "2020-01-01" } }], "a", TODAY);
+  check("personal stats partition (expired not double-counted)",
+    pst.total === pst.verified + pst.unverified + pst.expired && pst.expired === 1);
+  const mst = co.moderationStats([sub("a")]);
+  check("moderation stats partition + withdrawn + pending matches contribution",
+    mst.total === mst.pending + mst.needsInfo + mst.approved + mst.rejected + mst.duplicate + mst.withdrawn
+    && mst.pending === co.contributionStats([sub("a")], "a").pending);
+  const cbOnly = oi.extractOfferFromText("Get Rs 500 cashback on Amazon with HDFC Bank credit cards, valid till 31 Dec 2027").offer;
+  const cbCap = oi.extractOfferFromText("10% cashback up to Rs 500, flat Rs 500 cashback on Amazon with HDFC Bank credit cards, valid till 31 Dec 2027").offer;
+  check("flat vs cashback no double count",
+    cbOnly.discountFlat === null && cbOnly.cashbackAmount === 500
+    && cbCap.cashbackPercent === 10 && cbCap.cashbackAmount === null && cbCap.discountFlat === null);
+  check("stores-only channel offline beats app mention",
+    oi.extractOfferFromText("10% off at participating stores only. Download the app. HDFC Bank credit cards, valid till 31 Dec 2027").offer.channel === "offline"
+    && oi.extractOfferFromText("10% off online only, not valid at stores. HDFC Bank credit cards, valid till 31 Dec 2027").offer.channel === "online");
+  const dd = oi.extractOfferFromText("District Dining: 20% off up to Rs 1000 on minimum bill Rs 1500, apply code district20. Not valid on alcohol. Debit cards excluded. HDFC Bank credit cards, valid once per card, valid till 31 Dec 2027").offer;
+  check("District Dining merchant/min/code/alcohol + once-per-card",
+    dd.merchant === "District Dining" && dd.minSpend === 1500 && dd.promoCode === "DISTRICT20"
+    && /alcohol/i.test(dd.exclusions ?? "") && /once per card/i.test(dd.restrictions ?? dd.uses ?? ""));
+  check("Q&A max saving cap/min aware + intent",
+    /500/.test(co.maxSavingAnswer(draft, 10000)) && /cap/i.test(co.maxSavingAnswer(draft, 10000))
+    && co.parseAssistantIntent("How much can I save?") === "max-saving");
+  // 4-7 counts/currency/route/add-card/UI static wiring
+  check("counts single source helpers used",
+    app.includes("matchedOffersForCard") && app.includes("liveCatalogueOffers")
+    && app.includes("expiringSoonSummary") && app.includes("walletBalanceTotal"));
+  check("currency INR only honest note, no USD/EUR/GBP options",
+    app.includes("Amounts are stored in Indian rupees")
+    && !app.includes('value: "USD"') && !app.includes('value: "EUR"'));
+  check("route/hash/tab sync + invalid hash normalize + featured dedupe",
+    app.includes("setOffersView") && app.includes("parseHashRoute")
+    && (app.includes("discoverRest") && app.includes("featured")));
+  check("code button aria is Copy merchant code",
+    app.includes("label={`Copy ${offer.merchant} code`}")
+    && !app.includes('label="Code copied"'));
+  check("add-card preview/error clear + Hindi partial note + nav single aria-current",
+    (app.includes("Preview only") || app.includes("preview-only") || app.includes("Selected"))
+    && /partial/i.test(app) && app.includes('item.target !== "notifications"'));
+  check("CI brand preview inside repo",
+    readFileSync(join(root, "scripts/check.mjs"), "utf8").includes("docs/brand-preview/preview.html")
+    && readFileSync(join(root, "docs/brand-preview/preview.html"), "utf8").includes("Static preview"));
+  check("black-white polish: focus-visible + wrap/clip guards in CSS",
+    css.includes("focus-visible") && (css.includes("overflow-wrap") || css.includes("word-break")));
+  const polish = css.slice(css.indexOf("BW POLISH layer"));
+  check("bw polish final layer, palette unchanged (no new hues/gold)",
+    css.indexOf("BW POLISH layer") > css.indexOf("BUGFIX layer")
+    && !/#D6B878|#FFF8EC|#063F35|#0B6B5A|#FF6B4A/i.test(polish));
+  check("bw polish contrast/nav/dialog/focus/mobile",
+    polish.includes("--bw-dim-strong: color-mix(in srgb, var(--dim) 80%, var(--text))")
+    && polish.includes('.glass-nav button[aria-current="page"]')
+    && polish.includes("position: sticky") && polish.includes("overscroll-behavior: contain")
+    && polish.includes("min-height: 44px") && polish.includes(":focus-visible")
+    && polish.includes("@media (prefers-reduced-motion: reduce)"));
+}
+
 
 /* ================= Summary ================= */
 let totalPass = 0, totalFail = 0;

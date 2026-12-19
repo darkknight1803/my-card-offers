@@ -124,8 +124,8 @@ export function Row({ title, sub, right, onClick, leading }: { title: string; su
     <>
       {leading}
       <span className="min-w-0 flex-1 text-left">
-        <span className="block truncate font-medium text-[var(--text)]">{title}</span>
-        {sub && <span className="block truncate text-sm text-[var(--dim)]">{sub}</span>}
+        <span className="block break-words font-medium text-[var(--text)]">{title}</span>
+        {sub && <span className="block break-words text-sm text-[var(--dim)]">{sub}</span>}
       </span>
       {right}
     </>
@@ -150,10 +150,10 @@ export function Sheet({ title, onClose, children, wide }: { title: string; onClo
   return (
     <div className="anim-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center" role="dialog" aria-modal="true" aria-label={title}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`anim-sheet max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border-t border-[var(--border)] bg-[var(--bg)] p-5 pb-safe shadow-2xl sm:rounded-2xl sm:border ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"}`}>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-display text-xl font-semibold text-[var(--text)]">{title}</h2>
-          <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="rounded-full bg-[var(--surface2)] p-2 text-[var(--text)]"><X size={18} /></button>
+      <div className={`anim-sheet sheet-panel max-h-[92dvh] w-full min-w-0 overflow-x-clip overflow-y-auto rounded-t-2xl border-t border-[var(--border)] bg-[var(--bg)] p-5 pb-safe shadow-2xl sm:rounded-2xl sm:border ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"}`}>
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <h2 className="sheet-title font-display min-w-0 flex-1 text-xl font-semibold text-[var(--text)]">{title}</h2>
+          <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-[var(--surface2)] p-2 text-[var(--text)]"><X size={18} /></button>
         </div>
         {children}
       </div>

@@ -89,7 +89,7 @@ const MERCHANTS = [
   "Amazon", "Flipkart", "Myntra", "AJIO", "Reliance Digital", "Croma", "Vijay Sales",
   "Tata CLiQ", "Nykaa", "Meesho", "FirstCry", "Swiggy", "Zomato", "Blinkit", "Zepto",
   "BigBasket", "MakeMyTrip", "Yatra", "Cleartrip", "ixigo", "BookMyShow", "PVR INOX",
-  "District", "Domino's", "McDonald's", "KFC", "Starbucks", "IRCTC", "IndiGo", "Air India",
+  "District Dining", "District", "Domino's", "McDonald's", "KFC", "Starbucks", "IRCTC", "IndiGo", "Air India",
   "Netflix", "Spotify", "Samsung", "Apple", "OnePlus", "EazyDiner", "Agoda", "GyFTR",
   "Woohoo", "Max Fashion", "Pantaloons", "Lifestyle", "Shoppers Stop", "Westside",
   "H&M", "Zara", "Adidas", "Nike", "JioMart", "Snapdeal", "DMart", "Apollo Pharmacy",
@@ -244,9 +244,21 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
   else if (credit) set("cardType", "credit", 0.85);
   else if (debit) set("cardType", "debit", 0.85);
 
-  const online = /\bonline\b|\bwebsite\b|\bapp\b/i.test(text);
-  const offline = /\boffline\b|\bin[- ]store\b|\bpos\b|\boutlet/i.test(text);
-  if (online && offline) set("channel", "both", 0.8);
+  // Channel: an explicit "only" restriction wins over incidental mentions
+  // ("valid at stores only — download the app for details" is offline, not
+  // both). "App Store"/"Play Store" are not physical stores.
+  const channelText = text.replace(/\b(?:app|play) store\b/gi, " ");
+  const offlineOnly = /\b(?:offline|in[- ]store|at (?:participating |retail )?stores?|stores?|outlets?|physical stores?)\s+only\b/i.test(channelText)
+    || /\bonly\s+(?:at|in)\s+(?:participating\s+|retail\s+)?(?:stores?|outlets?)\b/i.test(channelText)
+    || /\bnot\s+(?:valid|applicable|available)\s+(?:on\s+)?(?:online|the app|website)\b/i.test(channelText);
+  const onlineOnly = /\b(?:online|website|app)\s+only\b/i.test(channelText)
+    || /\bonly\s+(?:on|via|through)\s+(?:the\s+)?(?:website|app|online)\b/i.test(channelText)
+    || /\bnot\s+(?:valid|applicable|available)\s+(?:at|in)\s+(?:participating\s+)?(?:stores?|outlets?|offline)\b/i.test(channelText);
+  const online = /\bonline\b|\bwebsite\b|\bapp\b/i.test(channelText);
+  const offline = /\boffline\b|\bin[- ]store\b|\bpos\b|\boutlets?\b|\b(?:participating\s+|retail\s+)?stores?\b/i.test(channelText);
+  if (offlineOnly && !onlineOnly) set("channel", "offline", 0.95);
+  else if (onlineOnly && !offlineOnly) set("channel", "online", 0.95);
+  else if (online && offline) set("channel", "both", 0.8);
   else if (online) set("channel", "online", 0.75);
   else if (offline) set("channel", "offline", 0.75);
 
@@ -264,13 +276,41 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
       else { set("discountPercent", val, 0.9); set("benefitKind", "instant-discount", 0.85); }
     }
   }
+  // Cap first: "up to ₹500 cashback/off" states a maximum, not a flat
+  // amount on top of it — the same ₹500 must never be counted twice
+  // (flat + cashback, or amount + cap).
+  set("maxDiscount", firstMoney(text.match(/(?:up ?to|max(?:imum)?(?:\s+discount|\s+cashback|\s+benefit)?|capped(?:\s+at)?)\s*(?:of\s*)?(?:₹|rs\.?|inr)\s*([\d,]+)/i)), 0.85);
+  const cappedAmount = (m: RegExpMatchArray | null): boolean =>
+    !!m && m.index !== undefined
+    && /\b(?:up ?to|max(?:imum)?|capped(?:\s+at)?)\s*(?:of\s*)?$/i.test(text.slice(Math.max(0, m.index - 24), m.index));
+  const cbFlat = text.match(/(?:₹|rs\.?|inr)\s*([\d,]+)\s*cashback/i) ?? text.match(/cashback\s*(?:of\s*)?(?:₹|rs\.?|inr)\s*([\d,]+)/i);
+  // "% cashback up to ₹500, flat ₹500 cashback" restates the cap as an
+  // amount — keep percent + cap only, never percent + amount + cap.
+  const cbRestatesCap = !!cbFlat && o.cashbackPercent !== null
+    && firstMoney(cbFlat) !== null && firstMoney(cbFlat) === o.maxDiscount;
+  if (cbFlat && !cappedAmount(cbFlat) && !cbRestatesCap) {
+    set("cashbackAmount", firstMoney(cbFlat), 0.85);
+    if (!o.benefitKind) set("benefitKind", "cashback", 0.8);
+  } else if (cbFlat && cappedAmount(cbFlat) && !o.benefitKind) set("benefitKind", "cashback", 0.8);
   const flat = text.match(/(?:flat|instant|get|save)\s*(?:discount\s*(?:of\s*)?)?(?:₹|rs\.?|inr)\s*([\d,]+)/i)
     ?? text.match(/(?:₹|rs\.?|inr)\s*([\d,]+)\s*(?:instant\s*)?(?:discount|off)\b/i);
-  if (flat && o.discountPercent === null) { set("discountFlat", firstMoney(flat), 0.85); set("benefitKind", "instant-discount", 0.8); }
-  const cbFlat = text.match(/(?:₹|rs\.?|inr)\s*([\d,]+)\s*cashback/i) ?? text.match(/cashback\s*(?:of\s*)?(?:₹|rs\.?|inr)\s*([\d,]+)/i);
-  if (cbFlat) { set("cashbackAmount", firstMoney(cbFlat), 0.85); if (!o.benefitKind) set("benefitKind", "cashback", 0.8); }
-  set("maxDiscount", firstMoney(text.match(/(?:up ?to|max(?:imum)?(?:\s+discount|\s+cashback|\s+benefit)?|capped(?:\s+at)?)\s*(?:of\s*)?(?:₹|rs\.?|inr)\s*([\d,]+)/i)), 0.85);
-  set("minSpend", firstMoney(text.match(/(?:min(?:imum)?\s*(?:transaction|order|spend|purchase|cart)?\s*(?:value|amount)?\s*(?:of\s*)?|on\s+(?:a\s+)?(?:minimum\s+)?(?:transaction|order|spend|purchase|cart)\s*(?:value\s*)?(?:of\s*)?|spend\s*(?:of\s*)?|(?:orders?|transactions?|spends?|purchases?|cart(?:\s+value)?)\s+(?:of\s+)?(?:above|over|more than|at least)\s*|(?:above|over|more than|at least)\s*)(?:₹|rs\.?|inr)\s*([\d,]+)/i))
+  if (flat && o.discountPercent === null) {
+    const flatVal = firstMoney(flat);
+    // Same money restated: "Get ₹500 cashback", "10% cashback up to ₹500,
+    // flat ₹500 cashback" — one benefit, counted once as cashback.
+    const sameAsCashback = flatVal !== null
+      && (flatVal === o.cashbackAmount
+        || (o.cashbackPercent !== null && flatVal === o.maxDiscount)
+        || /cashback/i.test(text.slice(flat.index ?? 0, (flat.index ?? 0) + flat[0].length + 16)));
+    if (!sameAsCashback && !cappedAmount(flat)) {
+      set("discountFlat", flatVal, 0.85);
+      if (!o.benefitKind) set("benefitKind", "instant-discount", 0.8);
+    } else if (!o.benefitKind && o.cashbackAmount === null && o.cashbackPercent === null) {
+      // "Up to ₹500 off" with no percent: cap-only instant discount.
+      set("benefitKind", "instant-discount", 0.75);
+    }
+  }
+  set("minSpend", firstMoney(text.match(/(?:min(?:imum)?\s*(?:transaction|order|spend|purchase|cart|bill|billing|invoice)?\s*(?:value|amount)?\s*(?:of\s*)?|on\s+(?:a\s+)?(?:minimum\s+)?(?:transaction|order|spend|purchase|cart|bill|billing|invoice)\s*(?:value|amount\s*)?(?:of\s*)?|spend\s*(?:of\s*)?|(?:orders?|transactions?|spends?|purchases?|cart(?:\s+value)?)\s+(?:of\s+)?(?:above|over|more than|at least)\s*|(?:above|over|more than|at least)\s*)(?:₹|rs\.?|inr)\s*([\d,]+)/i))
     ?? firstMoney(text.match(/(?:₹|rs\.?|inr)\s*([\d,]+)\s*(?:and above|or above|\+|and more)\b/i)), 0.85);
   set("maxSpend", firstMoney(text.match(/max(?:imum)?\s*(?:transaction|order|spend)\s*(?:value|amount)?\s*(?:of\s*)?(?:₹|rs\.?|inr)\s*([\d,]+)/i)), 0.7);
   const pts = text.match(/([\d,]+)\s*(?:reward\s*)?points/i);
@@ -278,8 +318,12 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
   const voucher = text.match(/(?:voucher|gift card)[^.]{0,40}?(?:₹|rs\.?|inr)\s*([\d,]+)/i);
   if (voucher) { set("voucherValue", firstMoney(voucher), 0.75); if (!o.benefitKind) set("benefitKind", "voucher", 0.7); }
 
-  set("promoCode", grab(text, /(?:promo\s*code|coupon\s*code|use\s*code|code)\s*[:\-]?\s*([A-Z0-9][A-Z0-9_-]{2,24})\b/), 0.85);
-  if (o.promoCode && /^(the|and|for|with|only|card|cards|offer)$/i.test(o.promoCode)) { o.promoCode = null; delete conf.promoCode; }
+  const codeMatch = text.match(/(?:promo\s*code|coupon\s*code|use\s*code|apply\s*code|coupon|code)\s*[:\-]?\s*([A-Za-z0-9][A-Za-z0-9_-]{2,24})\b/);
+  // Accept SHOUTED codes and lower/mixed codes containing a digit
+  // ("district20"); a plain lowercase word after "code" is prose, not a code.
+  if (codeMatch && (/\d/.test(codeMatch[1]) || codeMatch[1] === codeMatch[1].toUpperCase())
+    && !/^(the|and|for|with|only|card|cards|offer)$/i.test(codeMatch[1]))
+    set("promoCode", codeMatch[1].toUpperCase(), 0.85);
 
   const dates = extractDates(text);
   const tillMatch = text.match(/(?:valid\s*(?:till|until|through|up ?to)|expires?(?:\s+on)?|offer ends?|last date)[^.]{0,60}/i);
@@ -292,17 +336,30 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
   else if (dates.length > 1 && dates[0] !== o.endDate) set("startDate", dates[0], 0.55);
 
   set("applicableDays", grab(text, /\b((?:every|on)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekends?|weekdays?)[^.]{0,40})/i), 0.7);
-  set("uses", grab(text, /\b((?:once|one time|\d+\s*times?)\s*(?:per\s*(?:user|card|customer|month))?[^.]{0,30})/i), 0.65);
-  set("perUserLimit", grab(text, /\b(per\s*(?:user|card|customer)[^.]{0,50})/i), 0.65);
+  const oncePer = grab(text, /\b((?:valid\s+|can be (?:availed|used|redeemed)\s+|limited to\s+|maximum\s+|max\s+)?(?:once|one[- ]time|one transaction|single use|\d+\s*times?)\s*(?:use\s*)?(?:per\s*(?:user|card|customer|month|day|transaction))\b[^.,;]{0,40})/i);
+  set("uses", oncePer ?? grab(text, /\b((?:once|one time|\d+\s*times?)\s*(?:per\s*(?:user|card|customer|month))?[^.,;]{0,30})/i), 0.8);
+  set("perUserLimit", oncePer ?? grab(text, /\b(per\s*(?:user|card|customer)[^.,;]{0,50})/i), 0.8);
   set("transactionLimit", grab(text, /\b(max(?:imum)?\s*\d+\s*transactions?[^.]{0,40})/i), 0.65);
   set("additionalCharges", grab(text, /\b((?:processing fee|convenience fee|charges?)[^.]{0,60})/i), 0.6);
   // Exclusions: keep the whole clause incl. its subject ("Debit cards
   // excluded", not just "excluded").
-  const exclClause = text.split(/(?<=[.;])\s+|,\s+(?=[A-Z])/)
+  // Every exclusion clause, not just the first ("Debit cards excluded"
+  // must not hide "alcohol excluded"). Segments split on commas too, so a
+  // clause inside one long sentence is kept short and exact.
+  const exclRe = /\b(excluded|excludes|excluding|not applicable|does not apply|not eligible|not valid|not included|not covered)\b/i;
+  const exclClauses = [...new Set(text.split(/(?<=[.;])\s+|,\s+/)
     .map((s) => s.trim().replace(/[.;]+$/, ""))
-    .find((s) => /\b(excluded|not applicable|does not apply|not eligible)\b/i.test(s) && s.length <= 160);
-  set("exclusions", exclClause ?? grab(text, /\b((?:not applicable|exclusions?)[^.]{0,120})/i), 0.75);
-  set("restrictions", grab(text, /\b((?:new users? only|existing users? only|first\s*(?:order|transaction)\s*only)[^.]{0,60})/i), 0.7);
+    .filter((s) => exclRe.test(s) && s.length >= 4 && s.length <= 160))].slice(0, 3);
+  set("exclusions", exclClauses.length ? exclClauses.join("; ")
+    : grab(text, /\b((?:not applicable|exclusions?)[^.]{0,120})/i), 0.8);
+  const restrictionBits = [
+    grab(text, /\b((?:new users? only|existing users? only|first\s*(?:order|transaction)\s*only)[^.,;]{0,60})/i),
+    oncePer,
+    // Alcohol restriction stated as an exclusion is surfaced as a
+    // restriction too, so Q&A/preview never imply it applies to alcohol.
+    exclClauses.find((c) => /\balcohol\b/i.test(c)) ?? null,
+  ].filter((v, i, a): v is string => !!v && a.indexOf(v) === i);
+  set("restrictions", restrictionBits.length ? restrictionBits.join("; ") : null, 0.8);
   set("eligibleCards", grab(text, /\b((?:eligible|applicable)\s*(?:on|for|to)?\s*[^.]{0,100}?(?:cards?|cardholders?)[^.]{0,40})/i), 0.65);
   if (!o.eligibleCards && o.bank && (o.cardType === "credit" || o.cardType === "debit" || o.cardType === "both")) {
     // Generic wording like "HDFC Bank credit cards:" — eligibility is the
@@ -349,9 +406,11 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
 
   const firstLine = text.split(/\n|(?<=\.)\s+/).map((s) => s.trim()).filter((s) => s.length >= 12)[0] ?? null;
   if (o.merchant || o.bank) {
-    const benefit = o.discountPercent ? `${o.upTo ? "Up to " : ""}${o.discountPercent}% ${o.benefitKind === "cashback" ? "cashback" : "off"}`
+    const benefit = o.cashbackPercent ? `${o.upTo ? "Up to " : ""}${o.cashbackPercent}% cashback`
+      : o.discountPercent ? `${o.upTo ? "Up to " : ""}${o.discountPercent}% off`
+      : o.cashbackAmount ? `₹${o.cashbackAmount.toLocaleString("en-IN")} cashback`
       : o.discountFlat ? `₹${o.discountFlat.toLocaleString("en-IN")} off`
-      : o.cashbackAmount ? `₹${o.cashbackAmount.toLocaleString("en-IN")} cashback` : "Offer";
+      : o.maxDiscount ? `Up to ₹${o.maxDiscount.toLocaleString("en-IN")} ${o.benefitKind === "cashback" ? "cashback" : "off"}` : "Offer";
     set("title", `${benefit}${o.merchant ? ` at ${o.merchant}` : ""}${o.bank ? ` with ${o.bank}` : ""}`, 0.7);
   } else if (firstLine) set("title", firstLine.slice(0, 120), 0.45);
   if (firstLine) set("description", firstLine.slice(0, 300), 0.5);
@@ -360,7 +419,8 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
 
   const required: (keyof ExtractedOffer)[] = ["title", "bank", "merchant", "cardType", "endDate"];
   const hasBenefit = o.discountPercent !== null || o.discountFlat !== null || o.cashbackAmount !== null
-    || o.cashbackPercent !== null || o.rewardPoints !== null || o.voucherValue !== null;
+    || o.cashbackPercent !== null || o.rewardPoints !== null || o.voucherValue !== null
+    || (o.maxDiscount !== null && o.benefitKind !== null); // "up to ₹500 off" cap-only
   const missing = required.filter((k) => !o[k]).map(String);
   if (!hasBenefit) missing.push("benefit value");
   if (o.minSpend === null) missing.push("minimum spend");
@@ -387,14 +447,20 @@ export interface CatalogueLike {
   id: string; merchant: string; title: string; issuer: string; code?: string;
   validTill?: string | null; sourceUrl?: string; discountValue?: number;
 }
-export interface DuplicateMatch { id: string; title: string; score: number; diffs: string[] }
+export interface DuplicateMatch { id: string; title: string; score: number; diffs: string[]; source?: "catalogue" | "personal" }
 const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+/** Same merchant, allowing a qualified name ("District Dining" vs the
+ *  catalogue's "District", "Amazon.in" vs "Amazon"). */
+const merchantMatchOf = (a: string, b: string): boolean => {
+  const x = norm(a), y = norm(b);
+  return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 4 && (x.startsWith(y) || y.startsWith(x))));
+};
 export function findDuplicates(o: ExtractedOffer, catalogue: CatalogueLike[]): DuplicateMatch[] {
   const out: DuplicateMatch[] = [];
   for (const c of catalogue) {
     let score = 0; const diffs: string[] = [];
     if (o.sourceUrl && c.sourceUrl && o.sourceUrl === c.sourceUrl) score += 0.45;
-    if (o.merchant && norm(o.merchant) === norm(c.merchant)) score += 0.2; else if (o.merchant) diffs.push(`merchant ${o.merchant} vs ${c.merchant}`);
+    if (o.merchant && merchantMatchOf(o.merchant, c.merchant)) score += 0.2; else if (o.merchant) diffs.push(`merchant ${o.merchant} vs ${c.merchant}`);
     if (o.bank && norm(c.issuer).includes(norm(o.bank).slice(0, 6))) score += 0.15;
     if (o.promoCode && c.code && o.promoCode.toUpperCase() === c.code.toUpperCase()) score += 0.3;
     if (o.endDate && c.validTill) { if (o.endDate === c.validTill) score += 0.1; else diffs.push(`validity ${o.endDate} vs existing ${c.validTill}`); }
@@ -408,7 +474,7 @@ export function findDuplicates(o: ExtractedOffer, catalogue: CatalogueLike[]): D
         if (a.size && shared / a.size >= 0.5) score += 0.15;
       }
     }
-    const val = o.discountPercent ?? o.discountFlat ?? o.cashbackAmount;
+    const val = o.cashbackPercent ?? o.discountPercent ?? o.cashbackAmount ?? o.discountFlat;
     if (val !== null && c.discountValue !== undefined) {
       if (val === c.discountValue) score += 0.1;
       else diffs.push(`benefit ${val} vs existing ${c.discountValue}`);
@@ -416,12 +482,12 @@ export function findDuplicates(o: ExtractedOffer, catalogue: CatalogueLike[]): D
     // Anchor rule: a duplicate warning needs a merchant, promo-code or
     // source-URL match. Bank/title/benefit/date similarity alone must never
     // warn across different merchants.
-    const merchantMatch = !!o.merchant && norm(o.merchant) === norm(c.merchant);
+    const merchantMatch = !!o.merchant && merchantMatchOf(o.merchant, c.merchant);
     const codeMatch = !!o.promoCode && !!c.code && o.promoCode.toUpperCase() === c.code.toUpperCase();
     const sourceMatch = !!o.sourceUrl && !!c.sourceUrl && o.sourceUrl === c.sourceUrl;
     const crossMerchant = !!o.merchant && !!c.merchant && !merchantMatch && !codeMatch && !sourceMatch;
     if (!crossMerchant && (merchantMatch || codeMatch || sourceMatch) && score >= 0.45)
-      out.push({ id: c.id, title: c.title, score: Math.round(score * 100) / 100, diffs });
+      out.push({ id: c.id, title: c.title, score: Math.round(score * 100) / 100, diffs, source: "catalogue" });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, 5);
 }
@@ -439,17 +505,21 @@ export function compareExtractions(a: ExtractedOffer, b: ExtractedOffer): { fiel
   return out;
 }
 
+/** Import-session counts. Identities that always hold:
+ *  total = extracted + failed; pending ⊆ extracted; duplicates ⊆ pending;
+ *  verified ⊆ extracted; publishedThisMonth ⊆ verified. A session the user
+ *  has already saved/submitted ("saved-personal" / "submitted-community")
+ *  is extracted but no longer pending — it must not inflate both. */
 export function importStats(sessions: { status: string; createdAt: string }[], now = new Date()) {
   const month = now.toISOString().slice(0, 7);
+  const failed = sessions.filter((s) => s.status === "failed" || s.status === "rejected").length;
   return {
     total: sessions.length,
-    // A session flagged "duplicate" was still extracted and is still a
-    // pending preview awaiting the user's decision — count it in both.
-    extracted: sessions.filter((s) => ["extracted", "pending-verification", "partially-verified", "needs-review", "verified", "published", "draft", "duplicate", "expired"].includes(s.status)).length,
+    extracted: sessions.length - failed,
     verified: sessions.filter((s) => s.status === "verified" || s.status === "published").length,
-    pending: sessions.filter((s) => ["pending-verification", "needs-review", "partially-verified", "draft", "duplicate"].includes(s.status)).length,
+    pending: sessions.filter((s) => ["extracted", "pending-verification", "needs-review", "partially-verified", "draft", "duplicate"].includes(s.status)).length,
     duplicates: sessions.filter((s) => s.status === "duplicate").length,
-    failed: sessions.filter((s) => s.status === "failed" || s.status === "rejected").length,
+    failed,
     publishedThisMonth: sessions.filter((s) => s.status === "published" && s.createdAt.startsWith(month)).length,
   };
 }

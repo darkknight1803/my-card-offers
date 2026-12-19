@@ -9,10 +9,18 @@ export function fmtDate(iso?: string | null): string {
   if (!iso) return "not stated";
   return new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
-export const CUR: Record<string, string> = { INR: "₹", USD: "$", EUR: "€", GBP: "£" };
+// Amounts are stored in INR and no exchange rate is available, so a
+// non-INR setting must never just swap the symbol (₹500 is not $500).
+// `cur` is accepted for call-site compatibility and always renders ₹;
+// the settings UI no longer offers symbol-only currencies.
+export const CUR: Record<string, string> = { INR: "₹" };
 export function money(n: number, cur = "INR", hide = false): string {
-  if (hide) return `${CUR[cur] ?? "₹"} ••••`;
-  return `${CUR[cur] ?? "₹"}${Math.round(n).toLocaleString("en-IN")}`;
+  void cur;
+  if (hide) return "₹ ••••";
+  const rounded = Number.isFinite(n) ? Math.round(n) : 0;
+  return rounded < 0
+    ? `-₹${Math.abs(rounded).toLocaleString("en-IN")}`
+    : `₹${rounded.toLocaleString("en-IN")}`;
 }
 export function expiryBadge(iso?: string | null): { label: string; cls: string } {
   if (!iso) return { label: "No end date stated", cls: "bg-[var(--surface2)] text-[var(--dim)]" };

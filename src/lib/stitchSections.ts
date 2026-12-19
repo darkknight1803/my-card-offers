@@ -97,6 +97,10 @@ export function expiringValue(
   for (const r of items) {
     const d = r.data ?? {};
     if (d.status === "used" || d.status === "expired") continue;
+    // Wallet items with no balance left and offers that have not
+    // started yet are not "expiring value" (dashboard strip parity).
+    if (d.balance !== undefined && !(Number(d.balance) > 0)) continue;
+    if (typeof d.startDate === "string" && d.startDate > todayISO) continue;
     const expiry = parseDay(d.expiry);
     if (expiry === null) continue;
     const daysLeft = Math.round((expiry - today) / dayMs);

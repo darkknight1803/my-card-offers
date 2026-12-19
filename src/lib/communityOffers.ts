@@ -17,7 +17,8 @@
 import type { CatalogueOffer } from "../data/catalogue";
 import {
   classifySourceTier, findDuplicates,
-  type ExtractedOffer, type ImportStatus, type SourceTier,
+  type CatalogueLike, type DuplicateMatch, type ExtractedOffer,
+  type ImportStatus, type SourceTier,
 } from "./offerImport";
 
 export type SubmissionStatus =
@@ -98,6 +99,20 @@ export interface ModerationResult {
   log: ModerationLogEntry | null;
 }
 
+/** Canonical actor identity for self-approval checks. Role prefixes do not
+ *  create a second person ("admin:user-a" IS user-a), and every local
+ *  guest/demo placeholder is the same on-device actor — a signed-out user
+ *  moderating the demo queue is still approving their own submission. */
+export function canonicalActorId(id: string): string {
+  const bare = String(id ?? "").trim().toLowerCase()
+    .replace(/^(?:admin|moderator|demo|local-demo)[:\-]/, "");
+  return ["guest", "guest-local", "local", "local-user", "local-demo",
+    "demo", "demo-user", "demo-moderator", "local-moderator", "moderator"]
+    .includes(bare) ? "local-demo-user" : bare;
+}
+export const isSelfModeration = (sub: CommunitySubmission, moderatorId: string): boolean =>
+  !!moderatorId && canonicalActorId(moderatorId) === canonicalActorId(sub.submittedBy);
+
 /** Apply a moderator action. Self-approval is blocked; reject/request-info
  *  require a reason; illegal transitions are refused. Never mutates input. */
 export function moderateSubmission(
@@ -114,7 +129,7 @@ export function moderateSubmission(
   const target: SubmissionStatus = action === "mark-for-verification"
     ? (sub.status === "submitted" || sub.status === "needs-more-info" ? "under-review" : sub.status)
     : ACTION_TARGET[action];
-  if ((action === "approve" || action === "edit-approve") && moderatorId === sub.submittedBy)
+  if ((action === "approve" || action === "edit-approve") && isSelfModeration(sub, moderatorId))
     return fail("You cannot approve your own submission — an independent moderator must review it.");
   if ((action === "reject" || action === "request-info") && !opts.reason?.trim())
     return fail(action === "reject" ? "A rejection reason is required." : "Say what extra information is needed.");
@@ -182,6 +197,32 @@ export const personalOffersFor = (all: PersonalOffer[], ownerKey: string): Perso
   all.filter((p) => p.ownerKey === ownerKey);
 export const submissionsFor = (all: CommunitySubmission[], ownerKey: string): CommunitySubmission[] =>
   all.filter((s) => s.submittedBy === ownerKey);
+
+/** Duplicate check for a personal save: against the shared catalogue AND
+ *  the owner's own personal offers (never another user's). Matches carry
+ *  their source so the UI can warn/block with the right wording. The
+ *  personal offer being edited (`excludePersonalId`) never matches itself. */
+export function findPersonalSaveDuplicates(
+  draft: ExtractedOffer,
+  catalogue: CatalogueLike[],
+  personal: PersonalOffer[],
+  ownerKey: string,
+  opts: { excludePersonalId?: string | null } = {},
+): DuplicateMatch[] {
+  const mine = personalOffersFor(personal, ownerKey)
+    .filter((p) => p.id !== opts.excludePersonalId)
+    .map((p): CatalogueLike => ({
+      id: p.id, merchant: p.offer.merchant ?? "", title: p.offer.title ?? "Untitled offer",
+      issuer: p.offer.bank ?? "", code: p.offer.promoCode ?? "",
+      validTill: p.offer.endDate, sourceUrl: p.offer.sourceUrl ?? undefined,
+      discountValue: p.offer.cashbackPercent ?? p.offer.discountPercent
+        ?? p.offer.cashbackAmount ?? p.offer.discountFlat ?? undefined,
+    }));
+  return [
+    ...findDuplicates(draft, catalogue),
+    ...findDuplicates(draft, mine).map((d) => ({ ...d, source: "personal" as const })),
+  ].sort((a, b) => b.score - a.score).slice(0, 5);
+}
 
 /** Manual check never upgrades official verification. */
 export function setManuallyChecked(p: PersonalOffer, checked: boolean): PersonalOffer {
@@ -273,13 +314,17 @@ export function finderOffersFromCommunity(
 }
 
 /* ---------------------------------------------------------------- stats */
+/** Partition: total = verified + unverified + expired. An expired offer is
+ *  counted once as expired, never also as (un)verified. */
 export function personalStats(personal: PersonalOffer[], ownerKey: string, today = new Date().toISOString().slice(0, 10)) {
   const mine = personalOffersFor(personal, ownerKey);
+  const expired = mine.filter((p) => p.offer.endDate && p.offer.endDate < today);
+  const live = mine.filter((p) => !expired.includes(p));
   return {
     total: mine.length,
-    verified: mine.filter((p) => isVerifiedStatus(p.verificationStatus)).length,
-    unverified: mine.filter((p) => !isVerifiedStatus(p.verificationStatus)).length,
-    expired: mine.filter((p) => p.offer.endDate && p.offer.endDate < today).length,
+    verified: live.filter((p) => isVerifiedStatus(p.verificationStatus)).length,
+    unverified: live.filter((p) => !isVerifiedStatus(p.verificationStatus)).length,
+    expired: expired.length,
   };
 }
 export function contributionStats(submissions: CommunitySubmission[], ownerKey: string) {
@@ -292,6 +337,10 @@ export function contributionStats(submissions: CommunitySubmission[], ownerKey: 
     needsInfo: by("needs-more-info"), duplicate: by("duplicate"), withdrawn: by("withdrawn"),
   };
 }
+/** Same pending definition as contributionStats (submitted + under-review;
+ *  needs-info counted separately). Partition: total = pending + needsInfo
+ *  + approved + rejected + duplicate + withdrawn; verified + unverified
+ *  = total. */
 export function moderationStats(submissions: CommunitySubmission[]) {
   const by = (s: SubmissionStatus) => submissions.filter((x) => x.status === s).length;
   return {
@@ -299,6 +348,7 @@ export function moderationStats(submissions: CommunitySubmission[]) {
     pending: by("submitted") + by("under-review"),
     needsInfo: by("needs-more-info"),
     approved: by("approved"), rejected: by("rejected"), duplicate: by("duplicate"),
+    withdrawn: by("withdrawn"),
     verified: submissions.filter((s) => isVerifiedStatus(s.verificationStatus)).length,
     unverified: submissions.filter((s) => !isVerifiedStatus(s.verificationStatus)).length,
   };
@@ -517,10 +567,15 @@ export function explainOffer(o: ExtractedOffer): string {
   bits.push(o.title ?? "Untitled offer");
   if (o.merchant) bits.push(`at ${o.merchant}`);
   if (o.bank) bits.push(`with ${o.bank}`);
-  const benefit = o.discountPercent !== null ? `${o.upTo ? "up to " : ""}${o.discountPercent}% off`
-    : o.discountFlat !== null ? `₹${o.discountFlat} off`
-    : o.cashbackPercent !== null ? `${o.cashbackPercent}% cashback`
-    : o.cashbackAmount !== null ? `₹${o.cashbackAmount} cashback` : "benefit not specified";
+  const benefitBits = [
+    o.cashbackPercent !== null ? `${o.upTo ? "up to " : ""}${o.cashbackPercent}% cashback` : null,
+    o.discountPercent !== null ? `${o.upTo ? "up to " : ""}${o.discountPercent}% off` : null,
+    o.cashbackAmount !== null ? `₹${o.cashbackAmount} cashback` : null,
+    o.discountFlat !== null ? `₹${o.discountFlat} off` : null,
+  ].filter(Boolean);
+  const benefit = benefitBits.length ? benefitBits.join(" + ")
+    : o.maxDiscount !== null ? `up to ₹${o.maxDiscount} ${o.benefitKind === "cashback" ? "cashback" : "off"}`
+    : "benefit not specified";
   const lines = [
     `${bits.join(" ")} — ${benefit}.`,
     `Minimum spend: ${o.minSpend !== null ? `₹${o.minSpend}` : "not specified"}. Maximum benefit: ${o.maxDiscount !== null ? `₹${o.maxDiscount}` : "not specified"}.`,
@@ -540,13 +595,18 @@ export const UNCLEAR_SCREENSHOT_GUIDANCE =
   + "Anything I still can't read stays “Not specified” — I won't guess it.";
 
 export type AssistantIntent =
-  | "save" | "save-personal" | "submit-community" | "unclear-screenshot" | "other";
+  | "save" | "save-personal" | "submit-community" | "unclear-screenshot"
+  | "max-saving" | "other";
 /** Deterministic chat-intent detection so "Save this offer" prompts for a
  *  destination and "Add to community" can act, instead of only describing. */
 export function parseAssistantIntent(question: string): AssistantIntent {
   const q = question.toLowerCase();
   if (/(blurry|unclear|not clear|can'?t read|cannot read|hard to read|low quality|small print)/.test(q))
     return "unclear-screenshot";
+  // "How much can I save?" is a question, not a save command.
+  if (/\b(max(?:imum)?|how much|biggest|highest)\b[^?]{0,40}\b(sav\w*|discount|cashback|benefit|off)\b/.test(q)
+    || /\bhow much\b[^?]{0,30}\b(save|get back|get off)\b/.test(q))
+    return "max-saving";
   if (/(community|publish|public catalogue|share (it|this) (with|to) (everyone|all|community))/.test(q)
     && /(add|submit|post|share|publish|send)/.test(q))
     return "submit-community";
@@ -557,18 +617,67 @@ export function parseAssistantIntent(question: string): AssistantIntent {
   return "other";
 }
 
+/** Maximum saving from the extracted terms — always cap- and min-spend
+ *  aware. A percent with no stated cap has no finite maximum, and the
+ *  answer says so instead of quoting an uncapped percent as a maximum. */
+export function maxSavingAnswer(o: ExtractedOffer, amount?: number | null): string {
+  const pct = o.cashbackPercent ?? o.discountPercent;
+  const flat = o.cashbackAmount ?? o.discountFlat;
+  const kind = o.cashbackPercent !== null || o.cashbackAmount !== null ? "cashback" : "discount";
+  const cap = o.maxDiscount;
+  const min = o.minSpend;
+  const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+  const terms = `${min !== null ? ` Minimum spend ${inr(min)}.` : " No minimum spend stated."}`
+    + `${cap !== null ? ` Cap ${inr(cap)}.` : " No cap stated in the source."}`
+    + (kind === "cashback" ? " Cashback is conditional — it is not an instant discount at checkout." : "");
+  if (pct === null && flat === null) {
+    return cap !== null
+      ? `Maximum saving is ${inr(cap)} (${kind}, capped).${terms}`
+      : `I can't calculate a maximum saving — no discount/cashback value was extracted.${terms}`;
+  }
+  if (amount != null && amount > 0) {
+    if (min !== null && amount < min)
+      return `On ${inr(amount)} you save ₹0 — that's below the ${inr(min)} minimum spend. `
+        + `At ${inr(min)} the saving would be ${inr(Math.min(pct !== null ? (pct / 100) * min : flat!, cap ?? Infinity))}.`
+        + (cap !== null ? ` The maximum saving overall is ${inr(cap)}.` : "") + terms;
+    const raw = pct !== null ? (pct / 100) * amount : flat!;
+    const saving = Math.min(raw, cap ?? Infinity);
+    return `On ${inr(amount)} you save ${inr(saving)}`
+      + (cap !== null && raw > cap ? ` — the ${pct}% would be ${inr(raw)}, but the ${inr(cap)} cap applies, so ${inr(cap)} is also the maximum saving on any larger spend.` : ".")
+      + terms;
+  }
+  if (pct !== null) {
+    if (cap === null)
+      return `There is no stated cap, so there is no fixed maximum saving — it is ${pct}% ${kind} of your spend`
+        + (min !== null ? `, e.g. ${inr((pct / 100) * min)} at the ${inr(min)} minimum spend.` : ".")
+        + terms;
+    const spendForCap = Math.ceil(cap / (pct / 100));
+    return `Maximum saving is ${inr(cap)} — ${pct}% ${kind} capped at ${inr(cap)}, reached at a spend of ${inr(Math.max(spendForCap, min ?? 0))}. Spending more does not increase it.${terms}`;
+  }
+  const flatMax = Math.min(flat!, cap ?? Infinity);
+  return `Maximum saving is ${inr(flatMax)} (${kind}).${terms}`;
+}
+
 /** Chat Q&A router. Answers only from extracted/catalogue data. */
 export function answerAssistantQuestion(
   question: string,
   ctx: {
     draft: ExtractedOffer | null;
-    catalogue: { id: string; merchant: string; title: string; issuer: string; code?: string; validTill?: string | null; sourceUrl?: string; discountValue?: number }[];
+    catalogue: CatalogueLike[];
+    /** Owner's personal offers, for duplicate checks (optional). */
+    personal?: PersonalOffer[];
+    ownerKey?: string;
     userCards: UserCardLike[];
   },
 ): string {
   const q = question.toLowerCase();
   const intent = parseAssistantIntent(question);
   if (intent === "unclear-screenshot") return UNCLEAR_SCREENSHOT_GUIDANCE;
+  if (intent === "max-saving") {
+    if (!ctx.draft) return "Extract an offer first and I'll calculate its maximum saving from the stated percent/flat value, cap and minimum spend.";
+    const amt = q.match(/(?:₹|rs\.?|inr)\s*([\d,]+)/) ?? q.match(/\b(?:spend|order|bill|purchase)(?:ing)?\s+(?:of\s+)?([\d,]{3,})/);
+    return maxSavingAnswer(ctx.draft, amt ? Number(amt[1].replace(/,/g, "")) : null);
+  }
   if (intent === "submit-community" || /community|submit|publish|public/.test(q))
     return ctx.draft
       ? "Submitting to the Community now — it enters moderation and appears in the shared catalogue only after a moderator approves it. Submissions never publish directly."
@@ -583,10 +692,12 @@ export function answerAssistantQuestion(
     return "Would you like to save it privately to My Personal Offers, or submit it to the Community for moderator review? Tap a destination below — personal offers stay private to your account.";
   if (/duplicate|already|exist/.test(q)) {
     if (!ctx.draft) return "Extract an offer first and I'll check it against the catalogue for duplicates.";
-    const dupes = findDuplicates(ctx.draft, ctx.catalogue);
+    const dupes = ctx.personal && ctx.ownerKey
+      ? findPersonalSaveDuplicates(ctx.draft, ctx.catalogue, ctx.personal, ctx.ownerKey)
+      : findDuplicates(ctx.draft, ctx.catalogue);
     return dupes.length
-      ? `I found ${dupes.length} similar catalogue offer(s): ${dupes.map((d) => `"${d.title}" (${Math.round(d.score * 100)}% match${d.diffs.length ? `; differs: ${d.diffs.join("; ")}` : ""})`).join(" · ")}. You can save a personal copy, submit it as a possible update, or cancel — the existing offer is never overwritten automatically.`
-      : "No similar offer found in the catalogue for this extraction.";
+      ? `I found ${dupes.length} similar catalogue/personal offer(s): ${dupes.map((d) => `"${d.title}" (${d.source === "personal" ? "your personal offers" : "catalogue"}, ${Math.round(d.score * 100)}% match${d.diffs.length ? `; differs: ${d.diffs.join("; ")}` : ""})`).join(" · ")}. Saving a personal duplicate needs your explicit confirmation; submitting it as a possible update or cancelling are the other options — the existing offer is never overwritten automatically.`
+      : "No similar offer found in the catalogue or your personal offers for this extraction.";
   }
   if (/applicable|eligible|work|use|valid for|my .*card/.test(q)) {
     if (!ctx.draft) return "Extract an offer first, then ask me about a specific card and I'll check the stated eligibility.";

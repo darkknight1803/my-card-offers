@@ -18,6 +18,12 @@ export interface BenefitInput {
   discountType?: string;
   discountValue?: number;
   minSpend?: number | null;
+  /**
+   * True when spend must be strictly ABOVE minSpend ("above ₹1,000"):
+   * exactly minSpend is ineligible with a ₹1 shortfall (smallest whole
+   * rupee that qualifies). Absent/false = inclusive minimum.
+   */
+  minSpendExclusive?: boolean;
   maxBenefit?: number | null;
 }
 
@@ -38,8 +44,13 @@ export interface BenefitResult {
  */
 export function offerBenefit(offer: BenefitInput, amount: number): BenefitResult {
   const min = Number(offer.minSpend ?? 0) || 0;
-  if (!Number.isFinite(amount) || amount <= 0) return { value: 0, eligible: false, shortfall: min, estimated: false };
-  if (amount < min) return { value: 0, eligible: false, shortfall: min - amount, estimated: false };
+  const exclusive = !!offer.minSpendExclusive && min > 0;
+  // Smallest whole-rupee spend that qualifies.
+  const threshold = exclusive ? min + 1 : min;
+  if (!Number.isFinite(amount) || amount <= 0) return { value: 0, eligible: false, shortfall: threshold, estimated: false };
+  if (exclusive ? amount <= min : amount < min) {
+    return { value: 0, eligible: false, shortfall: threshold - amount, estimated: false };
+  }
 
   const v = Math.max(0, Number(offer.discountValue) || 0);
   if ((offer.discountType === "percent" || offer.discountType === "cashbackPercent" || offer.discountType === "waiverPercent") && v > 100) {

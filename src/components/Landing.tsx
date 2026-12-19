@@ -8,7 +8,7 @@ import {
   AlarmClock, BadgeCheck, Calculator, Coins, Gift, Languages, Lock,
   ShieldCheck, Smartphone, Sparkles, Ticket, Wallet,
 } from "lucide-react";
-import type { CatalogueOffer } from "../data/catalogue";
+import { isCatalogueLive, type CatalogueOffer } from "../data/catalogue";
 import { CARD_CATALOG } from "../data/cardCatalog";
 import { designForCatalogCard } from "../data/cardDesigns";
 import { CardVisual } from "./CardVisual";
@@ -92,9 +92,12 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
 
   const live = useMemo(() => tickerOffers(offers, undefined, 100), [offers]);
   const showcase = (filter === "All" ? live : live.filter((o) => o.category === filter)).slice(0, 4);
-  const expiringCount = live.filter((o) => o.validTill && daysLeft(o.validTill) <= 7).length;
-  const emiCount = live.filter((o) => o.emiOnly).length;
-  const codeCount = live.filter((o) => o.code).length;
+  // Counts use the full live catalogue (same source as stats.liveOffers),
+  // never the capped ticker list above.
+  const allLive = useMemo(() => offers.filter((o) => isCatalogueLive(o)), [offers]);
+  const expiringCount = allLive.filter((o) => o.validTill && daysLeft(o.validTill) >= 0 && daysLeft(o.validTill) <= 7).length;
+  const emiCount = allLive.filter((o) => o.emiOnly).length;
+  const codeCount = allLive.filter((o) => o.code).length;
 
   const expiryLabel = (o: CatalogueOffer) => {
     if (!o.validTill) return t("noEndDate");

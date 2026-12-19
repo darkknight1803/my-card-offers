@@ -55,7 +55,7 @@ import {
   toggleWidgetHidden, topMerchants, type Personalisation, type WidgetId,
 } from "./lib/prefs";
 import { keyActionFeedback, setFeedbackPrefs } from "./lib/feedback";
-import { expiringSoonCounts, greetingPeriod, savingsSeries, shouldShowIntro } from "./lib/dashboard";
+import { greetingPeriod, savingsSeries, shouldShowIntro } from "./lib/dashboard";
 import { CardVisual, FlippableCardVisual } from "./components/CardVisual";
 import { BankLogo, BrandBadge, BrandHero, BrandOfferCard, BrandSticker, NetworkLogo } from "./components/Brand";
 import { BRAND_REGISTRY, applyBrandOverrides, type BrandEntry, type BrandOverride } from "./data/brandRegistry";
@@ -114,7 +114,7 @@ export type ToolsView = "finder" | "emi" | "points" | "insights";
 interface HashRoute { tab: Tab; toolsView?: ToolsView; walletView?: WalletView; offersTab?: "discover" | "mine"; offersSourceType?: string; offersCategory?: string; scrollId?: string }
 const HASH_ROUTES: Record<string, HashRoute> = {
   home: { tab: "home" }, dashboard: { tab: "home" },
-  cards: { tab: "cards" }, offers: { tab: "offers" },
+  cards: { tab: "cards" }, offers: { tab: "offers", offersTab: "discover" },
   "bank-offers": { tab: "offers", offersTab: "discover", offersSourceType: "bank" },
   "shopping-offers": { tab: "offers", offersTab: "discover", offersCategory: "Shopping" },
   "merchant-offers": { tab: "offers", offersTab: "discover", offersSourceType: "merchant" },
@@ -124,7 +124,7 @@ const HASH_ROUTES: Record<string, HashRoute> = {
   coupons: { tab: "wallet", walletView: "coupon" },
   vouchers: { tab: "wallet", walletView: "voucher" },
   "wallet-history": { tab: "wallet", walletView: "history" },
-  tools: { tab: "tools" },
+  tools: { tab: "tools", toolsView: "finder" },
   finder: { tab: "tools", toolsView: "finder" },
   emi: { tab: "tools", toolsView: "emi", scrollId: "tool-emi" },
   points: { tab: "tools", toolsView: "points", scrollId: "tool-points" },
@@ -142,11 +142,18 @@ const HASH_ROUTES: Record<string, HashRoute> = {
   "offer-assistant": { tab: "assistant" }, assistant: { tab: "assistant" },
 };
 const parseHashRoute = (hash: string): HashRoute | null =>
-  HASH_ROUTES[hash.replace(/^#/, "").toLowerCase()] ?? null;
-const hashForRoute = (tab: Tab, toolsView: ToolsView, walletView: WalletView): string =>
+  HASH_ROUTES[hash.replace(/^#+/, "").replace(/\/+$/, "").toLowerCase()] ?? null;
+const hashForRoute = (
+  tab: Tab, toolsView: ToolsView, walletView: WalletView,
+  offersPreset?: { tab: "discover" | "mine"; sourceType?: string; category?: string },
+): string =>
   tab === "tools" ? (toolsView === "finder" ? "#finder" : toolsView === "emi" ? "#emi" : toolsView === "insights" ? "#insights" : "#points")
     : tab === "wallet" ? (walletView === "coupon" ? "#coupons" : walletView === "voucher" ? "#vouchers" : walletView === "history" ? "#wallet-history" : "#wallet")
-      : `#${tab}`;
+      : tab === "offers" ? (offersPreset?.tab === "mine" ? "#saved-offers"
+        : offersPreset?.sourceType === "bank" ? "#bank-offers"
+        : offersPreset?.sourceType === "merchant" ? "#merchant-offers"
+        : offersPreset?.category === "Shopping" ? "#shopping-offers" : "#offers")
+        : tab === "assistant" ? "#offer-assistant" : `#${tab}`;
 
 const STR: Record<string, Record<string, string>> = {
   en: {
@@ -209,7 +216,9 @@ const STR: Record<string, Record<string, string>> = {
     bestDealsForYou: "Best Deals for You", tillDate: "Till {date}", anyCard: "Any Card",
     expiringSoonStrip: "Expiring Soon — {text} will expire in the next 7 days.",
     expiringAllClear: "All clear — nothing expires in the next 7 days.",
-    offersWord: "offers", offerWord: "offer", giftCardsWord: "gift cards", giftCardWord: "gift card", couponsWord: "coupons", couponWord: "coupon", andWord: "and",
+    offersWord: "offers", offerWord: "offer", giftCardsWord: "gift cards", giftCardWord: "gift card", couponsWord: "coupons", couponWord: "coupon", vouchersWord: "vouchers", voucherWord: "voucher", andWord: "and",
+    hindiPartialNote: "Hindi translation is partial — main navigation is in Hindi, some detailed labels and offer terms remain in English.",
+    currencyInrNote: "Amounts are stored in Indian rupees (₹ INR). Other currencies are not offered because changing only the symbol without a live exchange rate would misstate your money.",
     smartSaverFree: "Smart Saver", freePlanSub: "Free plan — all tools included",
     exploreMoneyTools: "Explore money tools",
     searchPill: "Search cards, offers, merchants…",
@@ -347,7 +356,9 @@ const STR: Record<string, Record<string, string>> = {
     bestDealsForYou: "आपके लिए सर्वश्रेष्ठ डील", tillDate: "{date} तक", anyCard: "कोई भी कार्ड",
     expiringSoonStrip: "जल्द समाप्त: {text} अगले 7 दिनों में समाप्त हो जाएंगे।",
     expiringAllClear: "सब ठीक है — अगले 7 दिनों में कुछ समाप्त नहीं होगा।",
-    offersWord: "ऑफ़र", offerWord: "ऑफ़र", giftCardsWord: "गिफ्ट कार्ड", giftCardWord: "गिफ्ट कार्ड", couponsWord: "कूपन", couponWord: "कूपन", andWord: "और",
+    offersWord: "ऑफ़र", offerWord: "ऑफ़र", giftCardsWord: "गिफ्ट कार्ड", giftCardWord: "गिफ्ट कार्ड", couponsWord: "कूपन", couponWord: "कूपन", vouchersWord: "वाउचर", voucherWord: "वाउचर", andWord: "और",
+    hindiPartialNote: "हिन्दी अनुवाद आंशिक है — मुख्य नेविगेशन हिन्दी में है, कुछ विस्तृत लेबल और ऑफ़र शर्तें अंग्रेज़ी में रहती हैं।",
+    currencyInrNote: "राशियाँ भारतीय रुपये (₹ INR) में संग्रहीत हैं। अन्य मुद्राएँ नहीं दी गई हैं, क्योंकि लाइव विनिमय दर के बिना केवल प्रतीक बदलने से आपकी राशि गलत दिखेगी।",
     smartSaverFree: "स्मार्ट सेवर", freePlanSub: "मुफ़्त प्लान — सभी टूल्स शामिल",
     exploreMoneyTools: "मनी टूल्स देखें",
     searchPill: "कार्ड, ऑफ़र, मर्चेंट खोजें…",
@@ -471,6 +482,8 @@ export interface AppCtx {
   setWalletView: (v: WalletView) => void;
   /** Preset applied to OffersScreen when arriving via sidebar (nonce = re-apply). */
   offersPreset: { tab: "discover" | "mine"; sourceType?: string; category?: string; nonce: number };
+  /** Sync Offers sub-tab/filters with hash + sidebar without resetting filters. */
+  setOffersView: (view: { tab: "discover" | "mine"; sourceType?: string; category?: string }) => void;
   toolsView: ToolsView;
   openForm: (kind: string, rec?: Rec, presetKind2?: string) => void;
   openCheckout: (rec: Rec) => void;
@@ -513,17 +526,19 @@ export function Magnetic({ children, className }: { children: ReactNode; classNa
   );
 }
 /** Copy button with animated check confirmation. */
-function CopyButton({ text, toast, label, className, children }: {
-  text: string; toast: (m: string) => void; label: string;
+function CopyButton({ text, toast, label, toastLabel, className, children }: {
+  text: string; toast: (m: string) => void;
+  /** Accessible action name, e.g. "Copy Swiggy code" — never "Code copied". */
+  label: string; toastLabel?: string;
   className?: string; children?: ReactNode;
 }) {
   const [done, setDone] = useState(false);
   return (
-    <button type="button" aria-label={done ? "Copied" : label} aria-live="polite"
+    <button type="button" aria-label={done ? `${label} — copied` : label} aria-live="polite"
       data-copy-state={done ? "copied" : "idle"}
       className={`${className ?? ""} ${done ? "copy-flash" : ""}`}
       onClick={async () => {
-        await copyText(text, toast, label);
+        await copyText(text, toast, toastLabel ?? "Copied");
         setDone(true);
         setTimeout(() => setDone(false), 1600);
       }}>
@@ -550,6 +565,62 @@ const shareOffer = async (
 /* ------------------------------------------------------------- card tile */
 /** A card counts for matching/finder/dashboard only when not archived/inactive. */
 export const cardIsActive = (c: Rec) => !c.data.archived && !c.data.inactive;
+
+/* ---- single-source counts (bug 4): every surface must derive matched
+ * offers, expiring-soon items and wallet balances from these helpers,
+ * never from a local re-implementation with slightly different rules. */
+/** Live verified catalogue offers matching ONE card (detail/list/tile). */
+export const matchedOffersForCard = (catalogue: CatalogueOffer[], cardData: D): CatalogueOffer[] =>
+  catalogue.filter((o) => isCatalogueLive(o) && catalogueMatchesCard(o, cardData));
+/** Live verified offers matching ANY active card, each offer once (dashboard). */
+export const matchedCatalogueOffers = (catalogue: CatalogueOffer[], cards: Rec[]): CatalogueOffer[] =>
+  catalogue.filter((o) => isCatalogueLive(o)
+    && cards.some((c) => cardIsActive(c) && catalogueMatchesCard(o, c.data)));
+export const liveCatalogueOffers = (catalogue: CatalogueOffer[]): CatalogueOffer[] =>
+  catalogue.filter((o) => isCatalogueLive(o));
+
+export interface ExpiringSoonItem { rec: Rec; kind: "offer" | "gift" | "coupon" | "voucher" }
+/**
+ * The one expiring-soon rule: saved offers that are active and have
+ * started, plus wallet items (gift/coupon/voucher) that are active or
+ * partially used with balance left — all expiring within `withinDays`
+ * (inclusive, not yet expired). Strip, list, widget and counts all use
+ * this, so they can never contradict each other.
+ */
+export function expiringSoonItems(offers: Rec[], wallet: Rec[], withinDays = 7): ExpiringSoonItem[] {
+  const soon = (expiry: unknown) => !!expiry
+    && daysLeft(String(expiry)) >= 0 && daysLeft(String(expiry)) <= withinDays;
+  const offerItems = offers
+    .filter((o) => o.data.status === "active" && soon(o.data.expiry)
+      && (!o.data.startDate || daysLeft(o.data.startDate) <= 0))
+    .map((rec): ExpiringSoonItem => ({ rec, kind: "offer" }));
+  const walletItems = wallet
+    .filter((w) => (w.data.status === "active" || w.data.status === "partial")
+      && Number(w.data.balance ?? 0) > 0 && soon(w.data.expiry))
+    .map((rec): ExpiringSoonItem => ({
+      rec, kind: rec.data.kind2 === "gift" ? "gift" : rec.data.kind2 === "voucher" ? "voucher" : "coupon",
+    }));
+  return [...offerItems, ...walletItems]
+    .sort((a, b) => daysLeft(a.rec.data.expiry) - daysLeft(b.rec.data.expiry));
+}
+export const expiringSoonSummary = (offers: Rec[], wallet: Rec[], withinDays = 7) => {
+  const items = expiringSoonItems(offers, wallet, withinDays);
+  const count = (kind: ExpiringSoonItem["kind"]) => items.filter((i) => i.kind === kind).length;
+  return {
+    items, total: items.length,
+    offers: count("offer"), giftCards: count("gift"),
+    coupons: count("coupon"), vouchers: count("voucher"),
+  };
+};
+
+/** Wallet items that still hold spendable value (not used/expired, balance > 0). */
+export const spendableWalletItems = (wallet: Rec[], kind2?: string): Rec[] =>
+  wallet.filter((w) => (!kind2 || w.data.kind2 === kind2)
+    && (w.data.status === "active" || w.data.status === "partial")
+    && Number(w.data.balance ?? 0) > 0
+    && (!w.data.expiry || daysLeft(w.data.expiry) >= 0));
+export const walletBalanceTotal = (wallet: Rec[], kind2?: string): number =>
+  spendableWalletItems(wallet, kind2).reduce((s, w) => s + Number(w.data.balance ?? 0), 0);
 /** Reward points balance (new field rewardPoints, legacy points). */
 export const cardPoints = (d: D) => Number(d.rewardPoints ?? d.points ?? 0) || 0;
 
@@ -750,7 +821,7 @@ export function CardTile({ rec, ctx, onClick, flippable = false, onOffers, size 
   const [flipped, setFlipped] = useState(false);
   const photo = useCardPhoto(ctx, rec.id);
   const design = designForUserCard(d);
-  const matched = ctx.allCatalogue.filter((o) => isCatalogueLive(o) && catalogueMatchesCard(o, d));
+  const matched = matchedOffersForCard(ctx.allCatalogue, d);
   const hide = !!ctx.settings.hideCardDetails;
   const visualProps = {
     design, bank: String(d.bank ?? ""), name: String(d.name ?? ""),
@@ -977,7 +1048,7 @@ export function OfferCard({ rec, ctx, selectable, selected, onSelect, index = 0 
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {d.code && (
-          <CopyButton text={d.code} toast={ctx.toast} label="Code copied"
+          <CopyButton text={d.code} toast={ctx.toast} label={`Copy ${d.merchant} code`} toastLabel="Code copied"
             className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-[var(--accent)] px-3 py-1.5 font-mono text-sm font-bold text-[var(--accent)]">
             {d.code} <Copy size={14} />
           </CopyButton>
@@ -1070,7 +1141,7 @@ export function CatalogueCard({ offer, ctx, index = 0 }: { offer: CatalogueOffer
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {offer.code && (
-          <CopyButton text={offer.code} toast={ctx.toast} label="Code copied"
+          <CopyButton text={offer.code} toast={ctx.toast} label={`Copy ${offer.merchant} code`} toastLabel="Code copied"
             className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-[var(--accent)] px-3 py-1.5 font-mono text-sm font-bold text-[var(--accent)]">
             {offer.code} <Copy size={14} />
           </CopyButton>
@@ -1170,7 +1241,7 @@ export function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; ind
         <button type="button" aria-label={revealed ? `Hide ${d.brand} code` : `Reveal ${d.brand} code`} onClick={() => setRevealed(!revealed)} className="p-1.5 text-[var(--dim)]">
           {revealed ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
-        <CopyButton text={d.code} toast={ctx.toast} label={`Copy ${d.brand} code`} className="p-1.5 text-[var(--dim)]"><Copy size={18} /></CopyButton>
+        <CopyButton text={d.code} toast={ctx.toast} label={`Copy ${d.brand} code`} toastLabel="Code copied" className="flex min-h-11 min-w-11 items-center justify-center p-1.5 text-[var(--dim)]"><Copy size={18} /></CopyButton>
       </div>
       {revealed && <p className="mt-1 text-[11px] text-[var(--dim)]">Code hides again in 15 seconds.</p>}
       <p className="mt-1 flex items-center gap-1 text-[11px] text-[var(--dim)]"><Lock size={14} />
@@ -1253,6 +1324,7 @@ export function GenericForm({ fields, initial, submitLabel, onSubmit, extra, pat
   const [error, setError] = useState("");
   useEffect(() => {
     if (patch && patch.nonce > 0) {
+      setError("");
       setValuesRaw((v: D) => {
         const next = { ...v, ...patch.values };
         onValuesChange?.(next);
@@ -1262,7 +1334,7 @@ export function GenericForm({ fields, initial, submitLabel, onSubmit, extra, pat
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patch?.nonce]);
   return (
-    <form className="space-y-4" noValidate onSubmit={(e) => {
+    <form className="space-y-4" noValidate onChange={() => setError("")} onClick={() => setError("")} onSubmit={(e) => {
       e.preventDefault();
       const cleaned: D = { ...values };
       for (const f of fields) {
@@ -1314,6 +1386,7 @@ export function GenericForm({ fields, initial, submitLabel, onSubmit, extra, pat
 export function RecordForm({ kind, rec, ctx, onClose, presetKind2 }: { kind: string; rec?: Rec; ctx: AppCtx; onClose: () => void; presetKind2?: string }) {
   const d = rec?.data ?? {};
   const [design, setDesign] = useState<CardDesignConfig>(() => designForUserCard(d));
+  const [designTouched, setDesignTouched] = useState(false);
   const [liveValues, setLiveValues] = useState<D>({});
   const [linkedCards, setLinkedCards] = useState<string[]>(d.cardIds ?? (ctx.cards[0] ? [ctx.cards[0].id] : []));
   const [reusable, setReusable] = useState<boolean>(d.reusable ?? false);
@@ -1367,8 +1440,16 @@ export function RecordForm({ kind, rec, ctx, onClose, presetKind2 }: { kind: str
   };
 
   if (kind === "card") {
-    const previewBank = String(liveValues.bank ?? d.bank ?? "Your bank");
-    const previewName = String(liveValues.name ?? d.name ?? "Your card");
+    const previewBank = String(liveValues.bank ?? d.bank ?? "").trim() || "Your bank";
+    const previewName = String(liveValues.name ?? d.name ?? "").trim() || "Your card";
+    const previewType = String(liveValues.type ?? d.type ?? "Credit");
+    // Preview must follow the bank/name/type being typed, not the card
+    // the form opened with — unless the user customised the design.
+    const identityChanged = previewBank !== String(d.bank ?? "")
+      || previewName !== String(d.name ?? "") || previewType !== String(d.type ?? "Credit");
+    const previewDesign = designTouched || !identityChanged
+      ? design
+      : designForUserCard({ bank: previewBank, name: previewName, type: previewType, tier: d.tier });
     return (
       <GenericForm submitLabel={rec ? "Save card" : "Add card"}
         onValuesChange={setLiveValues}
@@ -1397,7 +1478,7 @@ export function RecordForm({ kind, rec, ctx, onClose, presetKind2 }: { kind: str
         extra={
           <div className="space-y-4">
             <div className="flex flex-col items-center gap-2">
-              <CardVisual design={design} bank={previewBank} name={previewName}
+              <CardVisual design={previewDesign} bank={previewBank} name={previewName}
                 network={String(liveValues.network ?? d.network ?? "Visa")}
                 type={String(liveValues.type ?? d.type ?? "Credit")}
                 last4={String(liveValues.last4 ?? d.last4 ?? "")}
@@ -1406,7 +1487,7 @@ export function RecordForm({ kind, rec, ctx, onClose, presetKind2 }: { kind: str
                 hideDetails={!!ctx.settings.hideCardDetails} size="md" />
               <p className="text-center text-xs text-[var(--dim)]">{ctx.t("illustrativeNote")}</p>
             </div>
-            <DesignPicker design={design} onChange={setDesign} />
+            <DesignPicker design={previewDesign} onChange={(next) => { setDesignTouched(true); setDesign(next); }} />
             <p className="flex items-center gap-2 text-xs text-[var(--dim)]"><ShieldCheck size={14} /> We never ask for your full card number, CVV or PIN. Matching verified offers appear automatically once the bank/network match.</p>
           </div>
         }
@@ -1428,7 +1509,7 @@ export function RecordForm({ kind, rec, ctx, onClose, presetKind2 }: { kind: str
             dueDayEntered: v.dueDay !== "",
             points: v.rewardPoints, upiLinked: v.upiLinked === "Yes",
             pointsExpiry: v.pointsExpiry || undefined,
-            design, gradient: [design.primaryColor, design.secondaryColor],
+            design: previewDesign, gradient: [previewDesign.primaryColor, previewDesign.secondaryColor],
             archived: d.archived ?? false, benefits: d.benefits ?? [],
             profileId: d.profileId ?? ctx.settings.activeProfileId, shared: d.shared ?? false,
           });
@@ -1627,19 +1708,13 @@ function CommandCentre({ ctx }: { ctx: AppCtx }) {
   const totalPoints = ctx.cards.reduce((sum, c) => sum + cardPoints(c.data), 0);
   const pointsValueKnown = ctx.cards.filter((c) => Number(c.data.rewardRate) > 0)
     .reduce((sum, c) => sum + pointsValue(cardPoints(c.data), Number(c.data.rewardRate)), 0);
-  const giftBalance = ctx.wallet
-    .filter((w) => w.data.kind2 === "gift" && w.data.status !== "used" && (!w.data.expiry || daysLeft(w.data.expiry) >= 0))
-    .reduce((sum, w) => sum + Number(w.data.balance ?? 0), 0);
+  const giftBalance = walletBalanceTotal(ctx.wallet, "gift");
   const journey = useMemo(
     () => savingsJourney(ctx.savings.map((x) => ({ ...x.data }))),
     [ctx.savings],
   );
-  const expiringItems = [...ctx.offers.filter((o) => o.data.status === "active"),
-    ...ctx.wallet.filter((w) => w.data.status === "active" || w.data.status === "partial")]
-    .filter((r) => r.data.expiry && daysLeft(r.data.expiry) >= 0 && daysLeft(r.data.expiry) <= 30)
-    .sort((a, b) => daysLeft(a.data.expiry) - daysLeft(b.data.expiry));
-  const matchedCount = ctx.allCatalogue.filter((o) => isCatalogueLive(o)
-    && activeCards.some((c) => catalogueMatchesCard(o, c.data))).length;
+  const expiringItems = expiringSoonItems(ctx.offers, ctx.wallet, 30).map((i) => i.rec);
+  const matchedCount = matchedCatalogueOffers(ctx.allCatalogue, ctx.cards).length;
   const savedActive = ctx.offers.filter((o) => o.data.status === "active"
     && (!o.data.expiry || daysLeft(o.data.expiry) >= 0)).length;
 
@@ -1667,7 +1742,7 @@ function CommandCentre({ ctx }: { ctx: AppCtx }) {
       icon: <Coins size={20} />, go: () => ctx.goView("analytics") },
     expiries: { label: ctx.t("widgetExpiries"), value: String(expiringItems.length),
       sub: expiringItems.length
-        ? `Next: ${expiringItems[0]!.data.merchant ?? expiringItems[0]!.data.brand} · ${fmtDate(expiringItems[0]!.data.expiry)}`
+        ? `In 30 days · next: ${expiringItems[0]!.data.merchant ?? expiringItems[0]!.data.brand} · ${fmtDate(expiringItems[0]!.data.expiry)}`
         : "Nothing in the next 30 days",
       icon: <AlarmClock size={20} />, go: () => ctx.go("wallet") },
     discounts: { label: ctx.t("widgetDiscounts"), value: String(matchedCount + savedActive),
@@ -1735,14 +1810,13 @@ function CommandCentre({ ctx }: { ctx: AppCtx }) {
 function Dashboard({ ctx }: { ctx: AppCtx }) {
   const activeOffers = ctx.offers.filter((o) => o.data.status === "active" && (!o.data.expiry || daysLeft(o.data.expiry) >= 0)
     && (!o.data.startDate || daysLeft(o.data.startDate) <= 0));
-  const liveCatalogue = ctx.allCatalogue.filter((o) => isCatalogueLive(o));
-  const matchedCatalogue = liveCatalogue.filter((o) => ctx.cards.some((c) => cardIsActive(c) && catalogueMatchesCard(o, c.data)));
-  const giftBalance = ctx.wallet
-    .filter((w) => w.data.kind2 === "gift" && w.data.status !== "used" && (!w.data.expiry || daysLeft(w.data.expiry) >= 0))
-    .reduce((s, w) => s + Number(w.data.balance ?? 0), 0);
-  const expiring = [...ctx.offers.filter((o) => o.data.status === "active"), ...ctx.wallet.filter((w) => w.data.status === "active" || w.data.status === "partial")]
-    .filter((r) => r.data.expiry && daysLeft(r.data.expiry) >= 0 && daysLeft(r.data.expiry) <= 7)
-    .sort((a, b) => daysLeft(a.data.expiry) - daysLeft(b.data.expiry));
+  const liveCatalogue = liveCatalogueOffers(ctx.allCatalogue);
+  const matchedCatalogue = matchedCatalogueOffers(ctx.allCatalogue, ctx.cards);
+  // Available Benefits = every spendable wallet balance (gift cards,
+  // coupons AND vouchers) + known reward-point value. Gift-only here
+  // understated the tile whenever a coupon/voucher held value.
+  const walletBenefits = walletBalanceTotal(ctx.wallet);
+  const expiring = expiringSoonItems(ctx.offers, ctx.wallet, 7).map((i) => i.rec);
   const totalSaved = ctx.savings.reduce((s, x) => s + Number(x.data.amount ?? 0), 0);
   const readIds: string[] = ctx.settings.readReminderIds ?? [];
   const unread = ctx.reminders.filter((r) => !readIds.includes(r.id)).length;
@@ -1770,8 +1844,9 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
   const rewardValueKnown = ctx.cards.filter((c) => Number(c.data.rewardRate) > 0)
     .reduce((sum, c) => sum + pointsValue(cardPoints(c.data), Number(c.data.rewardRate)), 0);
   const totalPoints = ctx.cards.reduce((sum, c) => sum + cardPoints(c.data), 0);
-  const giftCardsActive = ctx.wallet.filter((w) => w.data.kind2 === "gift" && w.data.status !== "used"
-    && (!w.data.expiry || daysLeft(w.data.expiry) >= 0));
+  const giftCardsActive = spendableWalletItems(ctx.wallet, "gift");
+  const couponsActive = spendableWalletItems(ctx.wallet, "coupon");
+  const vouchersActive = spendableWalletItems(ctx.wallet, "voucher");
   const savingsThisYear = ctx.savings
     .filter((x) => String(x.data.date ?? "").startsWith(String(new Date().getFullYear())))
     .reduce((sum, x) => sum + Number(x.data.amount ?? 0), 0);
@@ -1788,10 +1863,15 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
     { label: ctx.t("savingsTracked"), num: totalSaved, fmt: (n) => money(n, ctx.cur, ctx.hideBal),
       sub: totalSaved > 0 ? "Confirmed savings only" : ctx.t("logSavingSub"),
       icon: <BarChart3 size={20} />, go: () => ctx.goView("analytics") },
-    { label: ctx.t("availableBenefits"), num: giftBalance + rewardValueKnown,
+    { label: ctx.t("availableBenefits"), num: walletBenefits + rewardValueKnown,
       fmt: (n) => money(n, ctx.cur, ctx.hideBal),
-      sub: giftCardsActive.length > 0 || totalPoints > 0
-        ? `${plural(giftCardsActive.length, "gift card", "gift cards")} · ${totalPoints.toLocaleString("en-IN")} points`
+      sub: giftCardsActive.length + couponsActive.length + vouchersActive.length > 0 || totalPoints > 0
+        ? [
+            giftCardsActive.length ? plural(giftCardsActive.length, "gift card", "gift cards") : "",
+            couponsActive.length ? plural(couponsActive.length, "coupon", "coupons") : "",
+            vouchersActive.length ? plural(vouchersActive.length, "voucher", "vouchers") : "",
+            totalPoints > 0 ? `${totalPoints.toLocaleString("en-IN")} points` : "",
+          ].filter(Boolean).join(" · ")
         : ctx.t("addGiftSub"),
       icon: <Gift size={20} />, go: () => ctx.goView("gift") },
   ];
@@ -1803,14 +1883,13 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
   const byBenefit = [...liveCatalogue].sort((a, b) => Number(b.maxBenefit ?? 0) - Number(a.maxBenefit ?? 0));
   const recommended = [...matchedCatalogue].sort((a, b) => Number(b.maxBenefit ?? 0) - Number(a.maxBenefit ?? 0))[0]; // eligible only — never recommend an offer the user cannot use
   const bestDeals = byBenefit.filter((o) => o.id !== recommended?.id).slice(0, 6);
-  const expCounts = expiringSoonCounts(
-    activeOffers.map((o) => ({ expiry: o.data.expiry, status: o.data.status })),
-    ctx.wallet.map((w) => ({ expiry: w.data.expiry, status: w.data.status, kind2: w.data.kind2 })),
-  );
+  // Same helper as the expiring list below — strip and list always agree.
+  const expCounts = expiringSoonSummary(ctx.offers, ctx.wallet, 7);
   const expParts = [
     expCounts.offers > 0 ? `${expCounts.offers} ${ctx.t(expCounts.offers === 1 ? "offerWord" : "offersWord")}` : "",
     expCounts.giftCards > 0 ? `${expCounts.giftCards} ${ctx.t(expCounts.giftCards === 1 ? "giftCardWord" : "giftCardsWord")}` : "",
     expCounts.coupons > 0 ? `${expCounts.coupons} ${ctx.t(expCounts.coupons === 1 ? "couponWord" : "couponsWord")}` : "",
+    expCounts.vouchers > 0 ? `${expCounts.vouchers} ${ctx.t(expCounts.vouchers === 1 ? "voucherWord" : "vouchersWord")}` : "",
   ].filter(Boolean);
   const expText = expParts.length > 1
     ? `${expParts.slice(0, -1).join(", ")} ${ctx.t("andWord")} ${expParts[expParts.length - 1]}`
@@ -2932,16 +3011,36 @@ export function App() {
   const [landingDismissed, setLandingDismissed] = useState(false);
   const [hash, setHash] = useState(() => (typeof window !== "undefined" ? window.location.hash : ""));
   const [pendingLandingAction, setPendingLandingAction] = useState<LandingAction | null>(null);
+  // Latest route/gating snapshot for the hashchange handler (registered once).
+  const routeStateRef = useRef({ tab, toolsView, walletView, offersPreset, showLanding: false });
   const [onboardingStart, setOnboardingStart] = useState<{ step: number; mode: "guest" | "login" | "register"; nonce: number }>(
     { step: 0, mode: "guest", nonce: 0 });
   useEffect(() => {
     const onHash = () => {
       const h = window.location.hash;
-      setHash(h);
-      if (h === "#landing") return; // landing gating reads hash state
-      if (h === "#card-design-preview") { setTab("profile"); return; }
+      if (h === "#landing") { setHash(h); return; } // landing gating reads hash state
+      if (h === "#card-design-preview") { setHash(h); setTab("profile"); setLastNav("profile"); return; }
       const route = parseHashRoute(h);
-      if (!route) return;
+      if (!route) {
+        // Invalid/empty hash: normalise (replace, no history pollution)
+        // to the screen actually showing, instead of leaving a hash that
+        // disagrees with the tab/sidebar. Guests stay on the landing.
+        const r = routeStateRef.current;
+        const target = r.showLanding ? "#landing"
+          : hashForRoute(r.tab, r.toolsView, r.walletView, r.offersPreset);
+        if (h !== target) {
+          window.history.replaceState(null, "", window.location.pathname + window.location.search + target);
+        }
+        setHash(target);
+        return;
+      }
+      // Canonicalise case/trailing-slash variants (#OFFERS/, #Offers).
+      const name = h.replace(/^#+/, "").replace(/\/+$/, "").toLowerCase();
+      if (h !== `#${name}`) {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search + `#${name}`);
+      }
+      setHash(`#${name}`);
+      setLastNav(name === "transactions" ? "transactions" : name === "family" ? "family" : null);
       setTab(route.tab);
       if (route.toolsView) setToolsView(route.toolsView);
       if (route.walletView) setWalletView(route.walletView);
@@ -3063,7 +3162,14 @@ export function App() {
     else window.location.hash = h.slice(1);
     setHash(h);
   };
-  const goTab = (t: Tab) => { setTab(t); writeHash(hashForRoute(t, toolsView, walletView)); };
+  const goTab = (t: Tab) => {
+    setTab(t);
+    setLastNav(t === "home" ? "dashboard" : t === "cards" ? "cards"
+      : t === "profile" ? "profile" : t === "analytics" ? "analytics"
+      : t === "help" ? "help" : t === "admin" ? "admin"
+      : t === "assistant" ? "offerAssistant" : null);
+    writeHash(hashForRoute(t, toolsView, walletView, offersPreset));
+  };
   const prefs = normalisePersonalisation(settings);
   const patchPrefs = (patch: Partial<Personalisation>) => {
     const nextSettings = { ...settings, ...personalisationPatch({ ...prefs, ...patch }) };
@@ -3107,7 +3213,7 @@ export function App() {
       window.scrollTo({ top: 0 });
     },
     openSuggest: () => setSuggestOpen(true),
-    cur: settings.currency ?? "INR",
+    cur: "INR", // stored amounts are INR; legacy symbol-only currency settings are ignored
     hideBal: !!settings.hideBalances,
     t: (k) => STR[settings.language ?? "en"]?.[k] ?? STR.en?.[k] ?? k,
     save: (kind, id, data) => mutate(async () => {
@@ -3154,6 +3260,16 @@ export function App() {
       if (tab === "wallet") writeHash(hashForRoute("wallet", toolsView, v));
     },
     offersPreset, toolsView,
+    setOffersView: (view) => {
+      // Same nonce: OffersScreen's preset effect must not reset filters
+      // for a change the user just made inside Offers itself.
+      setOffersPreset((prev) => ({ ...view, nonce: prev.nonce }));
+      setLastNav(view.tab === "mine" ? "savedOffers"
+        : view.sourceType === "bank" ? "bankOffers"
+        : view.sourceType === "merchant" ? "merchantOffers"
+        : view.category === "Shopping" ? "shoppingOffers" : "allOffers");
+      if (tab === "offers") writeHash(hashForRoute("offers", toolsView, walletView, view));
+    },
     goView: (target: NavTarget) => {
       setLastNav(target);
       switch (target) {
@@ -3396,6 +3512,7 @@ export function App() {
     onboarded: !!settings.onboarded, loggedIn: !!session.loggedIn,
     cloud: !!cloudUser, hash, dismissed: landingDismissed,
   }) && !locked;
+  routeStateRef.current = { tab, toolsView, walletView, offersPreset, showLanding };
   // Warm the lazy Landing chunk while the catalogue chunk loads, so the
   // two never waterfall; the skeleton below covers both.
   useEffect(() => {
@@ -3404,10 +3521,15 @@ export function App() {
   // In the app with no/unknown hash: stamp the current route (replace,
   // so Back isn't polluted). #landing/#card-design-preview untouched.
   useEffect(() => {
+    if (!state.data) return; // wait until onboarded/session state is real
     const inApp = !!cloudUser || (!!settings.onboarded && !!session.loggedIn);
     const h = window.location.hash;
-    if (inApp && !locked && !parseHashRoute(h) && h !== "#landing" && h !== "#card-design-preview") {
-      writeHash(hashForRoute(tab, toolsView, walletView), true);
+    if (!locked && h && !parseHashRoute(h) && h !== "#landing" && h !== "#card-design-preview") {
+      // Initial invalid hash: in-app users land on their current route,
+      // guests on the landing — never a hash/tab mismatch.
+      writeHash(inApp ? hashForRoute(tab, toolsView, walletView, offersPreset) : "#landing", true);
+    } else if (inApp && !locked && !h) {
+      writeHash(hashForRoute(tab, toolsView, walletView, offersPreset), true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cloudUser, settings.onboarded, session.loggedIn, locked]);
@@ -3466,7 +3588,7 @@ export function App() {
     && (!w.data.expiry || daysLeft(w.data.expiry) >= 0));
   const isAdmin = cloudRole === "admin" || !!settings.adminHash;
   const unreadCount = ctx.reminders.filter((r) => !(settings.readReminderIds ?? []).includes(r.id)).length;
-  const liveOfferCount = ctx.catalogueLoading ? null : ctx.allCatalogue.filter((o) => isCatalogueLive(o)).length;
+  const liveOfferCount = ctx.catalogueLoading ? null : liveCatalogueOffers(ctx.allCatalogue).length;
   const sidebarGroups: { label: string; items: { target: NavTarget; label: string; icon: ReactNode; active: boolean; badge?: number | null }[] }[] = [
     { label: "", items: [
       { target: "dashboard", label: ctx.t("dashboard"), icon: <Home size={18} />, active: tab === "home" },
@@ -3480,9 +3602,9 @@ export function App() {
     ] },
     { label: ctx.t("discover"), items: [
       { target: "allOffers", label: ctx.t("allOffers"), icon: <LayoutGrid size={18} />, badge: liveOfferCount, active: tab === "offers" && offersPreset.tab === "discover" && !offersPreset.sourceType && !offersPreset.category },
-      { target: "bankOffers", label: ctx.t("bankOffers"), icon: <Landmark size={18} />, active: tab === "offers" && offersPreset.sourceType === "bank" },
-      { target: "shoppingOffers", label: ctx.t("shoppingOffers"), icon: <ShoppingBag size={18} />, active: tab === "offers" && offersPreset.category === "Shopping" },
-      { target: "merchantOffers", label: ctx.t("merchantOffers"), icon: <ShoppingBag size={18} />, active: tab === "offers" && offersPreset.sourceType === "merchant" },
+      { target: "bankOffers", label: ctx.t("bankOffers"), icon: <Landmark size={18} />, active: tab === "offers" && offersPreset.tab === "discover" && offersPreset.sourceType === "bank" },
+      { target: "shoppingOffers", label: ctx.t("shoppingOffers"), icon: <ShoppingBag size={18} />, active: tab === "offers" && offersPreset.tab === "discover" && !offersPreset.sourceType && offersPreset.category === "Shopping" },
+      { target: "merchantOffers", label: ctx.t("merchantOffers"), icon: <ShoppingBag size={18} />, active: tab === "offers" && offersPreset.tab === "discover" && offersPreset.sourceType === "merchant" },
     ] },
     { label: ctx.t("tools"), items: [
       { target: "finder", label: ctx.t("bestCardFinder"), icon: <Sparkles size={18} />, active: tab === "tools" && toolsView === "finder" },
@@ -3494,7 +3616,7 @@ export function App() {
     ] },
     { label: ctx.t("account"), items: [
       { target: "transactions", label: ctx.t("transactions"), icon: <Receipt size={18} />, active: tab === "analytics" && lastNav === "transactions" },
-      { target: "notifications", label: ctx.t("notifications"), icon: <Bell size={18} />, active: notifOpen },
+      { target: "notifications", label: ctx.t("notifications"), icon: <Bell size={18} />, active: notifOpen }, // overlay highlight; aria-current suppressed below
       { target: "family", label: ctx.t("familyProfiles"), icon: <Users size={18} />, active: tab === "profile" && lastNav === "family" },
       { target: "profile", label: ctx.t("settings"), icon: <Settings size={18} />, active: tab === "profile" && lastNav !== "family" },
       { target: "help", label: ctx.t("helpSupport"), icon: <HelpCircle size={18} />, active: tab === "help" },
@@ -3671,7 +3793,7 @@ export function App() {
                   <div className="flex flex-col gap-0.5">
                     {group.items.map((item) => (
                       <button key={item.target} type="button"
-                        aria-current={item.active ? "page" : undefined}
+                        aria-current={item.active && item.target !== "notifications" ? "page" : undefined}
                         aria-label={item.badge != null ? `${item.label}, ${item.badge} live offers` : item.label} title={sidebarCollapsed ? item.label : undefined}
                         onClick={() => ctx.goView(item.target)}
                         className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-300 ${sidebarCollapsed ? "justify-center" : ""} ${item.active ? "ref-nav-active" : "text-[var(--dim)] hover:bg-[var(--surface2)] hover:text-[var(--text)]"}`}>
@@ -3870,7 +3992,7 @@ export function App() {
                       catalogue={ctx.allCatalogue}
                       matchedCounts={Object.fromEntries(ctx.cards.filter(cardIsActive).map((c) => [
                         c.id,
-                        ctx.allCatalogue.filter((o) => isCatalogueLive(o) && catalogueMatchesCard(o, c.data)).length,
+                        matchedOffersForCard(ctx.allCatalogue, c.data).length,
                       ]))}
                       spendControls={settings.spendControls}
                       onSaveSpendControls={(next) => { ctx.patchSettings({ spendControls: next }); toast("Spend controls saved"); }}
@@ -3968,8 +4090,10 @@ export function App() {
           </button>
           <nav aria-label="Main" className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 lg:hidden">
             <div className="relative mx-auto grid max-w-lg grid-cols-5 glass-nav rounded-2xl border p-1.5 pb-safe">
-              <span aria-hidden className="nav-indicator absolute left-1.5 top-1.5 h-[2px] rounded-full bg-[var(--text)]"
-                style={{ width: "calc((100% - 0.75rem) / 5)", transform: `translateX(${Math.max(0, nav.findIndex((n) => n.key === tab)) * 100}%)` }} />
+              {nav.some((n) => n.key === tab) && (
+                <span aria-hidden className="nav-indicator absolute left-1.5 top-1.5 h-[2px] rounded-full bg-[var(--text)]"
+                  style={{ width: "calc((100% - 0.75rem) / 5)", transform: `translateX(${nav.findIndex((n) => n.key === tab) * 100}%)` }} />
+              )}
               {nav.map((n) => (
                 <button key={n.key} type="button" aria-current={tab === n.key ? "page" : undefined} onClick={() => goTab(n.key)}
                   className={`relative z-10 flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition-colors duration-300 ${tab === n.key ? "text-[var(--accent)]" : "text-[var(--dim)]"}`}>
@@ -4108,6 +4232,7 @@ function AddCardForm({ ctx, onClose, onAdded }: {
   const suggestions = searchCatalog(query, bank, customCards).slice(0, 8);
 
   const pick = (card: CatalogCard) => {
+    setError(""); setDupId(null);
     setPicked(card); setCustom(false);
     setBank(brandOf(card.bank)); setType(card.type); setNetwork(card.networks[0] ?? "Visa");
     setQuery(card.name);
@@ -4153,7 +4278,11 @@ function AddCardForm({ ctx, onClose, onAdded }: {
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Select bank">
           <select aria-label="Select bank" className={inputCls} value={bank}
-            onChange={(e) => { setBank(e.target.value); setPicked(null); setQuery(""); }}>
+            onChange={(e) => {
+              setBank(e.target.value); setPicked(null); setQuery("");
+              setCustom(false); setCustomName(""); setCustomBank("");
+              setType("Credit"); setNetwork("Visa");
+            }}>
             {CATALOG_BRANDS.map((b) => (
               <option key={b} value={b}>{b === "SBI" ? "SBI (incl. SBI Card)" : b}</option>
             ))}
@@ -4163,7 +4292,11 @@ function AddCardForm({ ctx, onClose, onAdded }: {
         <Field label="Search your card">
           <input aria-label="Search card name" className={inputCls} value={query}
             placeholder="e.g. Regalia, Cashback, Amazon Pay"
-            onChange={(e) => { setQuery(e.target.value); setPicked(null); setCustom(false); }} />
+            onChange={(e) => {
+              setQuery(e.target.value);
+              if (picked) { setType("Credit"); setNetwork("Visa"); }
+              setPicked(null); setCustom(false);
+            }} />
         </Field>
       </div>
 
@@ -4177,6 +4310,11 @@ function AddCardForm({ ctx, onClose, onAdded }: {
         <CardVisual design={previewDesign} bank={previewBank} name={previewName}
           network={network} type={type} last4={last4} expiry={expiry} nickname={nickname}
           hideDetails={!!ctx.settings.hideCardDetails} size="md" />
+        <p className="text-center text-xs font-semibold text-[var(--text)]" role="status">
+          {picked ? `Selected: ${picked.bank} ${picked.name} · ${picked.type} · ${network}`
+            : custom ? "Custom card preview — check the name, type and network below"
+            : "Preview only — pick your card from the list below, or add a custom card"}
+        </p>
         <p className="text-center text-xs text-[var(--dim)]">{ctx.t("illustrativeNote")}</p>
       </div>
 
@@ -4206,7 +4344,11 @@ function AddCardForm({ ctx, onClose, onAdded }: {
             Debit Classic / Platinum / Signature-Premium entries are generic tier placeholders.
             Not your exact card? Add a custom card with its exact name.
           </p>
-          <button type="button" className={btnGhost} onClick={() => { setCustom(true); setPicked(null); }}>
+          <button type="button" className={btnGhost} onClick={() => {
+            setError(""); setDupId(null);
+            setCustom(true); setPicked(null);
+            if (!customName.trim() && query.trim()) setCustomName(query.trim());
+          }}>
             <Plus size={16} /> Add custom card
           </button>
         </div>

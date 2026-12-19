@@ -2916,3 +2916,322 @@ main p, main h1, main h2, main h3 { overflow-wrap: break-word; word-break: norma
     box-shadow: 0 12px 32px -10px rgba(0,0,0,.65), inset 0 0 0 1px rgba(250,250,248,.25);
   }
 }
+
+/* ==========================================================================
+   BUGFIX layer (2026-12-19): clipping labels/badges/dialog + Hindi spacing.
+   Final layer wins the cascade.
+   ========================================================================== */
+/* Chips/badges wrap instead of clipping long text (e.g. "Matches your
+   HDFC Bank Regalia Gold, Axis …", Hindi labels) at narrow widths. */
+.chip, .badge, .brand-discount-badge {
+  white-space: normal; overflow-wrap: break-word; max-width: 100%;
+  height: auto; text-align: left;
+}
+.brand-sticker { max-width: 100%; }
+.brand-sticker__word, .brand-badge__name {
+  white-space: normal; overflow: visible; text-overflow: clip;
+  overflow-wrap: break-word;
+}
+/* Field labels and buttons wrap; line-height 1 clipped descenders. */
+.field-label { line-height: 1.4; overflow-wrap: break-word; }
+.btn { line-height: 1.3; white-space: normal; overflow-wrap: break-word; text-align: center; }
+.eyebrow { line-height: 1.45; overflow-wrap: break-word; }
+/* Segmented tabs: Hindi/long labels wrap inside the pill, never clip. */
+.seg-tabs .seg-tab {
+  white-space: normal; overflow-wrap: break-word; line-height: 1.3;
+  min-height: 44px;
+}
+.tools-tab { white-space: normal; overflow-wrap: break-word; line-height: 1.3; }
+/* Dialog/sheet: title wraps, panel never overflows horizontally. */
+.sheet-panel { box-sizing: border-box; overflow-x: clip; }
+.sheet-title { overflow-wrap: break-word; line-height: 1.3; }
+.sheet-panel img, .sheet-panel svg, .sheet-panel table { max-width: 100%; }
+/* Summary tiles / wallet summary labels wrap fully. */
+.summary-tile span, .summary-tile p { overflow-wrap: break-word; }
+/* Hindi (Devanagari): letter-spacing breaks conjuncts/matras and tight
+   line-height clips vowel signs — normalise spacing in Hindi mode. */
+html[lang="hi"] body { line-height: 1.6; }
+html[lang="hi"] .eyebrow,
+html[lang="hi"] .chip, html[lang="hi"] .badge,
+html[lang="hi"] .field-label, html[lang="hi"] .btn,
+html[lang="hi"] .seg-tab, html[lang="hi"] .tools-tab,
+html[lang="hi"] h1, html[lang="hi"] h2, html[lang="hi"] h3 {
+  letter-spacing: normal; word-spacing: normal; line-height: 1.55;
+}
+html[lang="hi"] .kinetic .kw { padding-bottom: .16em; margin-bottom: -.16em; }
+
+/* ==========================================================================
+   BW POLISH layer (2026-12-19) — final UI/UX polish, NO palette change.
+   Black/white premium in both themes; every colour below is an existing
+   token or a color-mix() of existing tokens (gold stays discount-badge
+   only, green stays Verified only). Scope: spacing hierarchy, dim/badge
+   contrast, wrap-instead-of-clip, single-highlight active nav, card
+   dialog layout/scroll/close, sidebar labels, offer-card hierarchy,
+   empty states, focus-visible rings, hover/active states, 44px mobile
+   tap targets + overflow guards. Reduced motion honoured at the end.
+   ========================================================================== */
+:root, [data-theme="dark"], [data-theme="light"] {
+  /* Dim text strengthened toward --text: darker on light, lighter on
+     dark, so 11–13px captions/labels clear AA on surface + surface2. */
+  --bw-dim-strong: color-mix(in srgb, var(--dim) 80%, var(--text));
+  --bw-ring-soft: color-mix(in srgb, var(--text) 20%, transparent);
+}
+
+/* --- Spacing / type hierarchy ------------------------------------------- */
+.page-header { margin-bottom: 1.25rem; row-gap: .625rem; }
+.page-title { text-wrap: balance; }
+.section-title { line-height: 1.28; text-wrap: balance; }
+main p { text-wrap: pretty; }
+.panel-pad { padding: 1.125rem; }
+@media (min-width: 640px) { .panel-pad { padding: 1.375rem; } }
+.eyebrow { color: var(--bw-dim-strong); }
+.caption, .field-help { color: var(--bw-dim-strong); line-height: 1.55; }
+.field-label { margin-bottom: .4375rem; }
+.field::placeholder { color: var(--bw-dim-strong); opacity: 1; }
+/* Tailwind dim/70 utilities dropped small text below AA in both themes. */
+[class~="text-[var(--dim)]/70"] { color: var(--bw-dim-strong); }
+[class~="placeholder:text-[var(--dim)]/70"]::placeholder { color: var(--bw-dim-strong); opacity: 1; }
+
+/* --- Badges / chips: wrap, never clip; readable in both themes -------- */
+.chip, .badge, .brand-verify, .brand-discount-badge {
+  align-items: center; line-height: 1.35; min-height: 1.625rem;
+  padding-block: .3125rem; overflow-wrap: break-word; hyphens: none;
+}
+.chip > svg, .badge > svg, .brand-verify > svg { flex: none; }
+.badge-good, .badge-warn, .badge-bad, .ref-verified, .brand-verify--ok {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent);
+}
+.badge-neutral, .brand-verify {
+  background: var(--surface2); color: var(--bw-dim-strong);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.brand-discount-badge {
+  align-self: flex-start; flex: none; text-align: center;
+  box-shadow: inset 0 0 0 1px rgba(8,9,9,.22);
+  font-variant-numeric: tabular-nums;
+}
+/* Interactive chips are real 44px targets with a visible surface;
+   status chips (span, Tailwind-coloured) keep their own colours. */
+button.chip, .tab, .tools-tab { min-height: 44px; }
+button.chip { padding-inline: .875rem; }
+button.chip:not([class*="bg-"]):not(.oa-section-tab) {
+  background: var(--surface2); color: var(--bw-dim-strong);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+@media (hover: hover) and (pointer: fine) {
+  button.chip:not([class*="bg-"]):not(.oa-section-tab):hover {
+    color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+  .tab:not([aria-selected="true"]):not(.is-active):hover { color: var(--text); background: var(--surface2); }
+}
+
+/* --- Active nav: ONE highlight ------------------------------------------ */
+/* Sidebar: the white pill alone (inset bar removed), bold label. */
+.sidebar .ref-nav-active, [data-theme="light"] .sidebar .ref-nav-active,
+[data-theme="dark"] .sidebar .ref-nav-active {
+  box-shadow: none; font-weight: 700;
+}
+.sidebar button { color: rgba(250,250,248,.8); overflow: visible; }
+.sidebar p { color: rgba(250,250,248,.68) !important; letter-spacing: .1em; }
+.sidebar-brand-tagline { color: rgba(250,250,248,.78); line-height: 1.45; }
+.sidebar-nav-label, .sidebar-saver-title, .sidebar-saver-sub { line-height: 1.35; }
+.sidebar nav button { min-height: 44px; padding-block: .625rem; }
+.sidebar nav button > span[class~="rounded-full"] { flex: none; }
+@media (hover: hover) and (pointer: fine) {
+  /* No sideways slide: labels/badges never shift or clip on hover. */
+  .sidebar button:hover { transform: none; background: rgba(250,250,248,.09); color: #FAFAF8; }
+  .sidebar button.ref-nav-active:hover { background: #FAFAF8 !important; color: #080909 !important; }
+  .sidebar button.ref-gold-card:hover { background: #FFFFFF !important; color: #080909 !important; }
+}
+/* Bottom nav: the sliding indicator alone (pill fill removed), bold
+   white label; inactive labels lifted from .68 to .76 white on black. */
+.glass-nav button { color: rgba(250,250,248,.76); min-height: 52px; line-height: 1.15; }
+.glass-nav button[aria-current="page"] {
+  background: transparent; color: #FAFAF8; font-weight: 700;
+}
+.glass-nav .nav-indicator {
+  background: #FAFAF8; height: 3px; border-radius: 999px; box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .glass-nav button:hover { transform: none; color: #FAFAF8; }
+}
+@media (max-width: 380px) {
+  .glass-nav button { font-size: 10.5px; }
+}
+
+/* --- Card dialog / sheet: layout, scroll, close ------------------------- */
+.anim-backdrop { background: rgba(8,9,9,.62); overscroll-behavior: contain; }
+.sheet-panel {
+  --sheet-pad: 1.25rem; --sheet-bg: var(--bg);
+  background: var(--sheet-bg); border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  padding: var(--sheet-pad);
+  padding-bottom: max(var(--sheet-pad), env(safe-area-inset-bottom));
+  max-height: min(92dvh, 100dvh);
+  overscroll-behavior: contain; scrollbar-gutter: stable;
+  scroll-padding-top: 4.5rem;
+}
+[data-theme="light"] .sheet-panel { --sheet-bg: #FFFFFF; }
+@media (min-width: 640px) { .sheet-panel { --sheet-pad: 1.75rem; } }
+/* Mobile grabber; desktop dialog needs none. */
+.sheet-panel::before {
+  content: ""; display: block; width: 2.5rem; height: .25rem;
+  margin: -.375rem auto .875rem; border-radius: 999px;
+  background: var(--border-strong);
+}
+@media (min-width: 640px) { .sheet-panel::before { display: none; } }
+/* Sticky header: title + close stay reachable while content scrolls. */
+.sheet-panel > div:first-of-type {
+  position: sticky; top: 0; z-index: 5;
+  background: var(--sheet-bg);
+  padding-block: .375rem; margin-bottom: 1rem;
+  box-shadow: 0 1px 0 var(--border), 0 calc(var(--sheet-pad) * -1) 0 var(--sheet-bg);
+}
+.sheet-title {
+  font-size: clamp(1.125rem, 2.5vw, 1.375rem); line-height: 1.28;
+  padding-top: .4375rem; text-wrap: balance;
+}
+.sheet-panel > div:first-of-type > button[aria-label="Close"] {
+  flex: none; min-width: 44px; min-height: 44px; border-radius: 999px;
+  background: var(--surface2); color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+@media (hover: hover) and (pointer: fine) {
+  .sheet-panel > div:first-of-type > button[aria-label="Close"]:hover {
+    background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+}
+.sheet-panel img, .sheet-panel video { height: auto; }
+.sheet-panel .btn { min-height: 44px; }
+/* Command palette dialog: bounded height, list scrolls, footer pinned. */
+.palette-panel {
+  display: flex; flex-direction: column;
+  max-height: calc(100dvh - 12dvh - 1rem);
+  box-shadow: var(--shadow-lg); overscroll-behavior: contain;
+}
+.palette-panel [role="listbox"] { flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; }
+.palette-item { min-height: 48px; }
+.palette-item[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--text); }
+.palette-panel .empty-pool { border: none; background: transparent; padding: 1.75rem 1rem; }
+
+/* --- Offer cards: hierarchy + aligned meta footer ----------------------- */
+.brand-offer-card {
+  display: flex; flex-direction: column; height: 100%;
+  padding: 1.125rem; min-width: 0;
+}
+.brand-offer-card h3 {
+  margin-top: .875rem; font-size: 1.0625rem; line-height: 1.3;
+  font-weight: 700; letter-spacing: -.01em; overflow-wrap: break-word;
+}
+.brand-offer-card > p {
+  margin-top: .25rem; font-size: .875rem; line-height: 1.55;
+  color: var(--bw-dim-strong); overflow-wrap: break-word;
+}
+/* Meta row (bank / network / verified / expiry) pins to the card foot
+   so grid rows align; expiry never squeezes the badges. */
+.brand-offer-card > div:nth-of-type(2) {
+  margin-top: auto; padding-top: .875rem; row-gap: .5rem; min-width: 0;
+}
+.brand-offer-card > div:nth-of-type(2) > * { min-width: 0; }
+.brand-hero p {
+  white-space: normal; overflow: visible; text-overflow: clip;
+  overflow-wrap: break-word; line-height: 1.38;
+}
+@media (hover: hover) and (pointer: fine) {
+  .brand-offer-card:hover, .hover-lift:hover, .ref-tile:hover {
+    border-color: var(--border-strong);
+  }
+}
+.brand-offer-card:focus-within, .hover-lift:focus-within {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-card), 0 0 0 3px var(--bw-ring-soft);
+}
+
+/* --- Empty states -------------------------------------------------------- */
+.empty-pool {
+  border: 1px dashed var(--border-strong); border-radius: var(--radius-lg, 16px);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  padding: 2.75rem 1.5rem; gap: .5rem;
+}
+.empty-pool .empty-rings { color: var(--bw-dim-strong); }
+.empty-pool > p:first-of-type { font-size: 1.1875rem; line-height: 1.35; text-wrap: balance; }
+.empty-pool > p:last-of-type {
+  max-width: 38ch; line-height: 1.6; color: var(--bw-dim-strong);
+  overflow-wrap: break-word;
+}
+.empty-pool .btn { margin-top: .75rem; min-height: 44px; min-width: min(10rem, 100%); }
+@media (max-width: 639px) { .empty-pool { padding: 2.25rem 1.25rem; } }
+
+/* --- Focus-visible: one clear ring, visible on black panels too ------- */
+:focus-visible {
+  outline: 2px solid var(--text); outline-offset: 3px; border-radius: 6px;
+}
+.field:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.sidebar :focus-visible, .glass-nav :focus-visible, .lp-nav :focus-visible,
+.hero-panel :focus-visible, .dashboard-hero :focus-visible,
+.bento-hero :focus-visible, .ref-hero :focus-visible,
+[data-theme="light"] .ai-entry-home :focus-visible {
+  outline-color: #FAFAF8;
+}
+.sidebar button:focus-visible, .glass-nav button:focus-visible {
+  outline-offset: -2px;
+}
+.sidebar button.ref-nav-active:focus-visible { outline-color: #080909; }
+/* Primary CTA stays white-on-black inside black hero/AI bands (light
+   theme previously rendered a black pill on the black band). */
+.hero-panel .btn-primary, .dashboard-hero .btn-primary,
+.bento-hero .btn-primary, .ref-hero .btn-primary,
+[data-theme="light"] .ai-entry-home .btn-primary {
+  background: #FAFAF8 !important; color: #080909 !important;
+}
+
+/* --- Hover / active / disabled states ------------------------------------ */
+@media (hover: hover) and (pointer: fine) {
+  .btn-secondary:hover { border-color: var(--text); }
+  .btn-ghost:hover { color: var(--text); background: var(--surface2); }
+  a:hover { text-underline-offset: 3px; }
+}
+.btn:active, button.chip:active, .tab:active { transform: scale(.98); }
+button:disabled, .btn:disabled, [aria-disabled="true"] {
+  opacity: .55; cursor: not-allowed;
+}
+.field:disabled { opacity: .65; }
+
+/* --- Mobile tap targets + overflow guards -------------------------------- */
+[class~="min-h-9"] { min-height: 44px; }
+.card-flip-button {
+  white-space: normal; overflow: visible; text-overflow: clip;
+  overflow-wrap: break-word; line-height: 1.35; padding-block: .5rem;
+  color: var(--bw-dim-strong);
+}
+/* Small icon buttons keep their look; the hit area grows to ~44px. */
+button[aria-label][class~="p-0.5"]::after,
+button[aria-label][class~="p-1"]::after,
+button[aria-label][class~="p-1.5"]::after {
+  content: ""; position: absolute; inset: -.625rem;
+}
+button[aria-label][class~="p-0.5"]:not([class~="absolute"]),
+button[aria-label][class~="p-1"]:not([class~="absolute"]),
+button[aria-label][class~="p-1.5"]:not([class~="absolute"]) {
+  position: relative;
+}
+/* Toggle switch: 24px track, 44px hit height. */
+.toggle-track::after { content: ""; position: absolute; inset: -.625rem -.25rem; }
+.tools-tab-strip, .intelligence-rail, .swipe-rail, .snap-row, .cards-carousel {
+  overscroll-behavior-x: contain; scroll-padding-inline: 1rem;
+}
+img, video { max-width: 100%; }
+@media (max-width: 639px) {
+  .table-pro { font-size: .84375rem; }
+  .table-pro th, .table-pro td { padding: .625rem .75rem; }
+  .sheet-panel { border-bottom: none; border-radius: 1.25rem 1.25rem 0 0; }
+  .palette-panel { border-radius: 1rem; }
+  main .panel, main .ref-panel, main .brand-offer-card { min-width: 0; }
+}
+
+/* --- Reduced motion: polish layer adds no motion of its own ------------- */
+@media (prefers-reduced-motion: reduce) {
+  .btn:active, button.chip:active, .tab:active,
+  .sidebar button:hover, .glass-nav button:hover { transform: none !important; }
+  .sheet-panel > div:first-of-type { position: static; box-shadow: 0 1px 0 var(--border); }
+}

@@ -180,17 +180,35 @@ export function buildSearchIndex(input: SearchIndexInput): SearchEntry[] {
     });
   }
 
-  for (const bank of input.banks ?? []) {
-    push({
-      id: `bank-${bank.toLowerCase()}`, kind: "bank", target: "bankOffers",
-      title: bank, sub: "Bank · offers & cards",
-      keywords: `${bank} bank offers cards`,
-    });
+  const CANON_BANK: Record<string, string> = {
+    hsbc: "HSBC", "hsbc india": "HSBC", "hsbc bank": "HSBC",
+    yes: "YES Bank", "yes bank": "YES Bank",
+    "american express india": "American Express",
+    "standard chartered india": "Standard Chartered",
+    "dbs bank india": "DBS Bank",
+  };
+  const seenBanks = new Set<string>();
+  for (const rawBank of input.banks ?? []) {
+    for (const part of String(rawBank).split("/")) {
+      const name = CANON_BANK[clean(part).toLowerCase()] ?? clean(part);
+      const key = name.toLowerCase();
+      if (!name || key === "all banks" || seenBanks.has(key)) continue;
+      seenBanks.add(key);
+      push({
+        id: `bank-${key}`, kind: "bank", target: "bankOffers",
+        title: name, sub: "Bank · offers & cards",
+        keywords: `${name} ${rawBank} bank offers cards`,
+      });
+    }
   }
 
+  const seenCategories = new Set<string>();
   for (const category of input.categories ?? []) {
+    const key = clean(category).toLowerCase();
+    if (!key || seenCategories.has(key)) continue;
+    seenCategories.add(key);
     push({
-      id: `category-${category.toLowerCase()}`, kind: "category", target: "allOffers",
+      id: `category-${key}`, kind: "category", target: "allOffers",
       title: category, sub: "Category · offers",
       keywords: `${category} category offers deals`,
     });
