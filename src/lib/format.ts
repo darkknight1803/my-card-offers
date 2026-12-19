@@ -23,7 +23,7 @@ export function expiryBadge(iso?: string | null): { label: string; cls: string }
   if (d <= 7) return { label: `${d}d left`, cls: "bg-amber-500/15 text-[var(--warn)]" };
   return { label: `${d}d left`, cls: "bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30" };
 }
-export const CATEGORIES = ["Food", "Shopping", "Fashion", "Travel", "Groceries", "Entertainment", "Electronics", "Home", "Fuel", "Health", "Bills", "Other"];
+export const CATEGORIES = ["Food", "Shopping", "Fashion", "Travel", "Groceries", "Entertainment", "Electronics", "Home", "Fuel", "Health", "Bills", "Subscriptions", "Education", "Other"];
 export const CAT_COLORS = ["#d4af37", "#8a7a52", "#3d3a33", "#b08d2e", "#6e675a", "#e9d8a6", "#57534a", "#9a7b24"];
 export function hashColor(s: string): string {
   let h = 0;

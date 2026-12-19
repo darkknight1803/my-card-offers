@@ -1413,3 +1413,33 @@ input[type="checkbox"], input[type="radio"], .lp-range { accent-color: var(--tex
   .lp-nav .btn-glow { padding-left: .625rem; padding-right: .625rem; }
   .lp-card-wrap { width: min(300px, 88vw); }
 }
+
+/* ==========================================================================
+   QA 2026-12-19 (App/UI): search-icon padding, switch size, dashboard hero
+   + wallet-stack overlap on short/narrow viewports.
+   ========================================================================== */
+/* .field is unlayered, so its padding shorthand beat Tailwind's layered
+   pl-10/pr-11 and search text slid under the icon. Restore explicitly. */
+.field.pl-10 { padding-left: 2.75rem; }
+.field.pr-11 { padding-right: 2.75rem; }
+/* Switches: the global 44px button min-height stretched the track. */
+.toggle-track { min-height: 1.5rem !important; height: 1.5rem; min-width: 2.75rem; }
+/* Reveal: gentler offset so sections never visually overlap neighbours. */
+.reveal-init { transform: translateY(10px); }
+/* Wallet stack: reserve height for the fanned cards at every width. */
+.wallet-stack { height: clamp(152px, 44vw, 206px); }
+@media (max-width: 767px) {
+  /* Dashboard hero (~540px wide/tall): heading always fully visible,
+     no clipping from the fan/waves, sections keep their own space. */
+  .dashboard-hero { overflow: hidden; }
+  .dashboard-hero-heading {
+    font-size: clamp(1.75rem, 8.5vw, 2.25rem);
+    line-height: 1.12; max-width: 100%; overflow-wrap: break-word;
+    opacity: 1; transform: none;
+  }
+  .dashboard-hero .ref-waves { opacity: .28; }
+}
+@media (max-height: 560px) {
+  .dashboard-hero { padding-top: 1.25rem; padding-bottom: 1.25rem; }
+  .dashboard-hero-heading { font-size: clamp(1.625rem, 7vw, 2rem); }
+}

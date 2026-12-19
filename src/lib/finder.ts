@@ -18,8 +18,17 @@
 //    spent (proportional to face value vs purchase price, when known).
 //  * Reward value uses only user-entered rates on the card record
 //    (baseRewardPercent, points-per-rupee × ₹/point, or rewardPoints ×
-//    rewardRate). Nothing is assumed about a bank's reward programme.
+//    rewardRate). Nothing is assumed about a bank's reward programme;
+//    rewardRate (₹/point) alone is not an earn rate and yields 0.
 //  * Caps and minimum spends come from offerBenefit (src/lib/logic.ts).
+//  * No merchant named => merchant-specific offers/coupons/promos never
+//    apply, even on a category match. Only explicit any/all/generic-
+//    merchant offers plus the card's entered reward rate count, so
+//    category tiles and category insights stay honest.
+//  * A flat ₹ benefit with minSpend null is conditional, never
+//    guaranteed (fixed amount needs min-spend/product evidence);
+//    percent scales with the basket and is capped, so a verified,
+//    merchant-matched, non-"up to" percent stays guaranteed.
 //
 // DEFINITIONS (per option):
 //  gross          purchase amount before anything
@@ -151,14 +160,37 @@ function textMatch(a: string, b: string): boolean {
   });
 }
 
-/** Merchant field that means "not tied to one merchant". */
+/**
+ * Merchant field that means "not tied to one merchant": empty, an
+ * explicit any/all/various/select/multiple wording, the category name
+ * itself, or a phrase made only of generic/category words ("Fuel
+ * stations", "Grocery merchants", "Utility bill payments"). A real
+ * brand token ("Samsung", "Amazon Fresh & Grocery", "District Dining")
+ * makes it merchant-specific.
+ */
+const GENERIC_MERCHANT_TOKENS = new Set([
+  "all", "any", "various", "select", "selected", "multiple", "merchant",
+  "merchants", "store", "stores", "station", "stations", "payment",
+  "payments", "bill", "bills", "utility", "utilities", "recharge",
+  "recharges", "online", "offline", "india", "card", "cards", "credit",
+  "debit", "bank", "banks", "shopping", "grocery", "groceries", "fuel",
+  "food", "dining", "travel", "entertainment", "electronics", "fashion",
+  "health", "home", "education", "subscriptions", "subscription",
+]);
 function isGenericMerchant(merchant: string, category: string): boolean {
   const m = norm(merchant);
-  return !m || /^(all|any|various|select|multiple)\b/.test(m) || m === norm(category);
+  if (!m || m === norm(category)) return true;
+  const toks = tokens(m);
+  if (!toks.length) return true;
+  const catToks = new Set(tokens(norm(category)));
+  return toks.every((t) => GENERIC_MERCHANT_TOKENS.has(t) || catToks.has(t));
 }
 
 /**
  * Does a catalogue offer pass the merchant/category/channel filters?
+ *  - No merchant given: merchant-specific offers NEVER pass, even when
+ *    the category matches — a generic/category purchase cannot claim a
+ *    Samsung/Amazon-specific benefit. Only generic-merchant offers pass.
  *  - Merchant given: merchant-specific offers require a merchant match;
  *    generic category offers are allowed when the category matches (or no
  *    category was given).
@@ -178,6 +210,7 @@ function offerPassesFilters(offer: CatalogueOffer, input: FinderInput): boolean 
   }
   const merchantMatch = input.merchant ? textMatch(offer.merchant, input.merchant) : false;
   const categoryMatch = input.category ? textMatch(offer.category, input.category) : false;
+  if (!input.merchant && !isGenericMerchant(offer.merchant, offer.category)) return false;
   if (input.merchant && !merchantMatch) {
     if (!isGenericMerchant(offer.merchant, offer.category)) return false;
     if (input.category && offer.category && !categoryMatch) return false;
@@ -213,14 +246,23 @@ function offerReason(offer: CatalogueOffer, value: number): string {
  *  1. baseRewardPercent / rewardPercent / rewardRatePercent: % of the
  *     amount actually charged to the card (after instant/coupon discount).
  *  2. pointsPerRupee (or pointsPer100) × rupeesPerPoint (or rewardRate).
- *  3. rewardPoints × rewardRate (₹ per point) — points the user says this
- *     purchase earns / they can redeem against it.
+ *  3. rewardPoints × rewardRate (₹ per point) — the user's existing
+ *     points balance, valued only as redeemable against this purchase
+ *     (estimated, capped at the amount charged). A balance is not an
+ *     earn rate: rewardRate alone, with no earn rate and no balance,
+ *     yields 0 rather than a fabricated rate.
+ * A stored 0 in one field never masks a real rate in another field
+ * (first-positive wins, not `??` — 0 ?? x is 0).
  * Capped at the amount charged to the card, so rewards alone can never
  * claim more than the purchase costs.
  */
 function rewardValueFor(cardData: Record<string, any>, charged: number): { value: number; reason?: string } {
   if (charged <= 0) return { value: 0 };
-  const pct = num(cardData.baseRewardPercent ?? cardData.rewardPercent ?? cardData.rewardRatePercent);
+  const firstPositive = (...vals: any[]) => {
+    for (const v of vals) { const n = num(v); if (n > 0) return n; }
+    return 0;
+  };
+  const pct = firstPositive(cardData.baseRewardPercent, cardData.rewardPercent, cardData.rewardRatePercent);
   if (pct > 0) {
     const clamped = Math.min(pct, 50);
     return {
@@ -228,8 +270,8 @@ function rewardValueFor(cardData: Record<string, any>, charged: number): { value
       reason: `${clamped}% everyday rewards on ${inr(charged)} (your entered rate, estimated)`,
     };
   }
-  const perRupee = num(cardData.pointsPerRupee) || num(cardData.pointsPer100) / 100;
-  const rupeesPerPoint = num(cardData.rupeesPerPoint ?? cardData.rewardRate);
+  const perRupee = firstPositive(cardData.pointsPerRupee, num(cardData.pointsPer100) / 100);
+  const rupeesPerPoint = firstPositive(cardData.rupeesPerPoint, cardData.rewardRate);
   if (perRupee > 0 && rupeesPerPoint > 0) {
     const points = charged * perRupee;
     return {
@@ -237,11 +279,11 @@ function rewardValueFor(cardData: Record<string, any>, charged: number): { value
       reason: `~${Math.round(points).toLocaleString("en-IN")} points × ${inr(rupeesPerPoint)}/point (your entered rate, estimated)`,
     };
   }
-  const points = num(cardData.rewardPoints);
+  const points = firstPositive(cardData.rewardPoints, cardData.points);
   if (points > 0 && rupeesPerPoint > 0) {
     return {
       value: Math.min(charged, Math.round(points * rupeesPerPoint)),
-      reason: `${points.toLocaleString("en-IN")} reward points × ${inr(rupeesPerPoint)}/point (your entered rate, estimated)`,
+      reason: `${points.toLocaleString("en-IN")} existing reward points × ${inr(rupeesPerPoint)}/point if redeemed against this purchase (your entered rate, estimated)`,
     };
   }
   return { value: 0 };
@@ -263,10 +305,17 @@ function walletUsability(d: Record<string, any>, today: string): { ok: boolean; 
   return { ok: true };
 }
 
-/** Coupon/gift brand vs the purchase: merchant match, or category match. */
+/**
+ * Coupon/gift/saved-promo brand vs the purchase. No merchant named =>
+ * only a generic-brand item passes (merchant-specific money must not
+ * fund a generic/category purchase). Merchant named => brand match, or
+ * a generic item whose category matches.
+ */
 function walletMatches(d: Record<string, any>, input: FinderInput): boolean {
   const brandMatch = input.merchant ? textMatch(d.brand ?? d.merchant ?? "", input.merchant) : false;
   const categoryMatch = input.category ? textMatch(d.category ?? "", input.category) : false;
+  if (!input.merchant
+    && !isGenericMerchant(String(d.brand ?? d.merchant ?? ""), String(d.category ?? ""))) return false;
   if (input.merchant && !brandMatch) {
     // A coupon/gift card is merchant-specific money: a category match alone
     // only counts when no merchant was named for it (generic voucher).
@@ -422,17 +471,26 @@ export function rankPaymentOptions(
       const unverified = offer.verified === false
         || (offer.status !== undefined && offer.status !== "verified");
       if (unverified) opt.unverified = true;
+      // Flat ₹ with no stated minimum spend: a fixed amount independent
+      // of basket size (e.g. ₹5,000 off a specific tablet) has no
+      // min-spend/product evidence at this basket, so it is conditional,
+      // never guaranteed. Percent scales with the basket and is capped,
+      // so verified merchant-matched percent stays guaranteed.
+      const flatNoMin = offer.discountType === "flat" && offer.minSpend == null;
       if (offer.discountType === "cashbackPercent" || offer.discountType === "cashbackFlat") {
-        opt.cashback = value; // conditional — paid later, terms apply, never instant
+        opt.cashback = Math.min(value, gross); // conditional — paid later, terms apply, never instant
       } else {
         opt.instantDiscount = Math.min(value, gross);
         // EMI-only: interest/fees are not in this figure, so it is never
         // "guaranteed" net saving. Waiver: only offsets an actual
         // surcharge, so conditional. BOGO/"up to": estimated.
-        if (unverified || offer.emiOnly || offer.discountType === "waiverPercent") instantConditional = opt.instantDiscount;
+        if (unverified || offer.emiOnly || offer.discountType === "waiverPercent" || flatNoMin) instantConditional = opt.instantDiscount;
         else if (best.estimated || offer.upTo) instantEstimated = opt.instantDiscount;
       }
       opt.reasons.push(offerReason(offer, value));
+      if (flatNoMin || (offer.discountType === "cashbackFlat" && offer.minSpend == null)) {
+        opt.reasons.push(`Minimum spend not stated on source — counted as conditional, not guaranteed; check the product/minimum terms at ${offer.merchant} before relying on it`);
+      }
       if (unverified) opt.reasons.push("Unverified offer — counted as conditional, never guaranteed");
       if (offer.emiOnly) opt.reasons.push("EMI transaction only — interest/fees not included above; counted as conditional, check tenure/fee (EMI calculator) before choosing");
       if (offer.discountType === "waiverPercent") opt.reasons.push("Surcharge waiver — only saves if a surcharge is actually charged; counted as conditional");
@@ -464,6 +522,19 @@ export function rankPaymentOptions(
     const reward = rewardValueFor(d, charged);
     opt.rewardValue = reward.value;
     if (reward.reason && reward.value > 0) opt.reasons.push(reward.reason);
+    // Totals consistency: instant+coupon+cashback+reward can never claim
+    // more than the purchase plus its fees/GST (e.g. 100% cashback plus
+    // 50% rewards on the same basket). Trim estimated reward first,
+    // then conditional cashback; guaranteed instant/coupon (already
+    // capped at gross) is never trimmed.
+    let excess = opt.instantDiscount + opt.couponDiscount + opt.cashback + opt.rewardValue
+      - (gross + opt.fees + opt.gstOnFees);
+    if (excess > 0) {
+      const trimReward = Math.min(opt.rewardValue, excess);
+      opt.rewardValue -= trimReward; excess -= trimReward;
+      if (excess > 0) opt.cashback = Math.max(0, opt.cashback - excess);
+      opt.reasons.push("Total benefit capped at the purchase amount plus fees — savings cannot exceed what you spend");
+    }
     if (opt.fees > 0) {
       opt.reasons.push(`${inr(opt.fees)} payment/convenience fee included${opt.gstOnFees > 0 ? ` + ${inr(opt.gstOnFees)} GST (${gstPct}%)` : ""}`);
     }
@@ -578,15 +649,19 @@ export function rankPaymentOptions(
         const isCashback = d.discountType === "cashbackPercent" || d.discountType === "cashbackFlat"
           || d.discountType === "cashback";
         if (isCashback) {
-          opt.cashback = b.value;
-          opt.conditionalSavings = b.value;
-          opt.reasons.push(`${inr(b.value)} cashback (conditional — paid later, never instant)`);
+          opt.cashback = Math.min(b.value, gross);
+          opt.conditionalSavings = opt.cashback;
+          opt.reasons.push(`${inr(opt.cashback)} cashback (conditional — paid later, never instant)`);
         } else {
           opt.instantDiscount = Math.min(b.value, gross);
-          if (verifiedPromo && !b.estimated && !d.upTo) opt.guaranteedSavings = opt.instantDiscount;
-          else if (verifiedPromo) opt.estimatedSavings = opt.instantDiscount;
+          // Same evidence rule as catalogue offers: flat with no stated
+          // minimum spend is conditional, never guaranteed.
+          const flatNoMin = d.discountType === "flat" && d.minSpend == null;
+          if (verifiedPromo && !b.estimated && !d.upTo && !flatNoMin) opt.guaranteedSavings = opt.instantDiscount;
+          else if (verifiedPromo && !flatNoMin) opt.estimatedSavings = opt.instantDiscount;
           else opt.conditionalSavings = opt.instantDiscount;
           opt.reasons.push(`${inr(opt.instantDiscount)} promo discount${verifiedPromo ? "" : " (unverified — conditional, never guaranteed)"}`);
+          if (flatNoMin) opt.reasons.push("Minimum spend not stated — counted as conditional, not guaranteed");
         }
         if (d.code) opt.reasons.push(`Use code ${d.code}`);
         opt.finalPayable = Math.max(0, gross - opt.instantDiscount);
@@ -733,8 +808,11 @@ export interface CategoryBest {
 
 /**
  * Best payment method per category at a stated reference amount, ranked
- * by the same engine. Categories with no eligible saving return null —
- * the UI says so instead of inventing a recommendation.
+ * by the same engine with a category and NO merchant — so only generic-
+ * merchant offers and entered reward rates count; merchant-specific
+ * offers are never claimed as guaranteed for generic category spend.
+ * Categories with no eligible saving return null — the UI says so
+ * instead of inventing a recommendation.
  */
 export function bestByCategory(
   categories: readonly string[],

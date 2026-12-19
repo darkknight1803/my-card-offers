@@ -19,10 +19,12 @@ export const stagger = (i: number): CSSProperties => ({ "--i": i } as CSSPropert
 export const prefersReducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 export function CountUp({ value, format }: { value: number; format: (n: number) => string }) {
-  const [display, setDisplay] = useState(0);
+  // Start at the real value (never a misleading ₹0/blank), then a short
+  // settle-in from just below it once visible.
+  const [display, setDisplay] = useState(value);
   const [inView, setInView] = useState(false);
   const hostRef = useRef<HTMLSpanElement>(null);
-  const prev = useRef(0);
+  const prev = useRef<number | null>(null);
   useEffect(() => {
     const el = hostRef.current;
     if (!el || !("IntersectionObserver" in window) || prefersReducedMotion()) { setInView(true); return; }
@@ -34,13 +36,13 @@ export function CountUp({ value, format }: { value: number; format: (n: number) 
   }, []);
   useEffect(() => {
     if (!inView) return;
-    const from = prev.current;
+    const from = prev.current ?? value * 0.92;
     prev.current = value;
     if (from === value || prefersReducedMotion()) { setDisplay(value); return; }
     let raf = 0;
     const t0 = performance.now();
     const tick = (t: number) => {
-      const p = Math.min(1, (t - t0) / 750);
+      const p = Math.min(1, (t - t0) / 380);
       const eased = 1 - Math.pow(2, -10 * p);
       setDisplay(p >= 1 ? value : from + (value - from) * eased);
       if (p < 1) raf = requestAnimationFrame(tick);
@@ -61,14 +63,17 @@ export function Reveal({ children, className }: { children: ReactNode; className
     const el = ref.current;
     if (!el) return;
     if (!("IntersectionObserver" in window) || prefersReducedMotion()) { setState("in"); return; }
-    if (el.getBoundingClientRect().top < window.innerHeight * 0.92) { setState("in"); return; }
+    if (el.getBoundingClientRect().top < window.innerHeight * 1.05) { setState("in"); return; }
     setState("armed");
     const ob = new IntersectionObserver(
       (es) => { if (es.some((e) => e.isIntersecting)) { setState("in"); ob.disconnect(); } },
-      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" },
+      { threshold: 0.01, rootMargin: "0px 0px 12% 0px" },
     );
     ob.observe(el);
-    return () => ob.disconnect();
+    // Failsafe: content must never stay invisible if the observer
+    // misses (fast scroll, resize, short viewports ~540px tall).
+    const failsafe = setTimeout(() => { setState("in"); ob.disconnect(); }, 1600);
+    return () => { clearTimeout(failsafe); ob.disconnect(); };
   }, []);
   return (
     <div ref={ref} className={`${state === "armed" ? "reveal-init" : state === "in" ? "reveal-init reveal-in" : ""} ${className ?? ""}`}>
@@ -108,8 +113,8 @@ export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
 export function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
-      className={`toggle-track relative h-7 w-12 shrink-0 rounded-full ${checked ? "bg-[var(--text)]" : "bg-[var(--border)]"}`}>
-      <span className={`toggle-knob absolute top-0.5 h-6 w-6 rounded-full shadow ${checked ? "left-[22px] bg-[var(--bg)]" : "left-0.5 bg-[var(--surface)]"}`} />
+      className={`toggle-track relative h-6 w-11 shrink-0 rounded-full ${checked ? "bg-[var(--text)]" : "bg-[var(--border)]"}`}>
+      <span className={`toggle-knob absolute top-0.5 h-5 w-5 rounded-full shadow ${checked ? "left-[22px] bg-[var(--bg)]" : "left-0.5 bg-[var(--surface)]"}`} />
     </button>
   );
 }

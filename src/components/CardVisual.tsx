@@ -336,7 +336,7 @@ export interface FlippableCardProps extends CardVisualProps {
 export function FlippableCardVisual({ flipped, onFlip, flipLabel, back, ...props }: FlippableCardProps) {
   const vertical = props.design.layout === "vertical";
   return (
-    <div className="anim-card-in" style={{ width: `min(${SIZE_WIDTH[props.size ?? "md"]}, 100%)`, containerType: "inline-size" }}>
+    <div className="anim-card-in" style={{ width: `min(${SIZE_WIDTH[props.size ?? "md"]}, 100%)`, containerType: "inline-size", perspective: "1200px" }}>
       <div
         className="card-flip-inner"
         style={{
@@ -344,20 +344,26 @@ export function FlippableCardVisual({ flipped, onFlip, flipLabel, back, ...props
           aspectRatio: vertical ? "54 / 85.6" : "85.6 / 54",
           transformStyle: "preserve-3d",
           transition: "transform .65s cubic-bezier(.22,1,.36,1)",
-          transform: flipped ? "rotateY(180deg)" : "none",
+          transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)",
+          willChange: "transform",
         }}
       >
         <div
           onClick={onFlip}
-          style={{ position: "absolute", inset: 0, backfaceVisibility: "hidden", cursor: "pointer" }}
+          style={{
+            position: "absolute", inset: 0, cursor: "pointer",
+            backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden",
+            transform: "rotateY(0deg) translateZ(1px)",
+          }}
         >
           <CardVisual {...props} style={{ width: "100%" }} />
         </div>
         <div
           onClick={onFlip}
           style={{
-            position: "absolute", inset: 0, backfaceVisibility: "hidden",
-            transform: "rotateY(180deg)", cursor: "pointer",
+            position: "absolute", inset: 0,
+            backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden",
+            transform: "rotateY(180deg) translateZ(1px)", cursor: "pointer",
             borderRadius: "5.5cqw", overflow: "hidden",
             background: `linear-gradient(${props.design.gradientDirection}deg, ${props.design.secondaryColor}, ${props.design.primaryColor})`,
             color: props.design.textColor,

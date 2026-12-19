@@ -154,7 +154,9 @@ export interface CardLike {
  */
 export function offerCardTypes(offer: Pick<CatalogueOffer, "eligibleCards">): ("Credit" | "Debit")[] {
   const s = String(offer.eligibleCards ?? "").toLowerCase();
-  const mentioned = { Credit: /credit/.test(s), Debit: /debit/.test(s) };
+  // Charge cards (e.g. Amex Platinum/Gold Charge) are credit-side: they
+  // are never debit cards, so "Charge Cards" wording is Credit-only.
+  const mentioned = { Credit: /credit|charge cards?\b/.test(s), Debit: /debit/.test(s) };
   // A type named only inside an exclusion is excluded, whichever side of
   // the list the exclusion word sits: "not corporate/debit",
   // "corporate/debit/business excluded", "Debit Cards not eligible",
@@ -173,7 +175,7 @@ export function offerCardTypes(offer: Pick<CatalogueOffer, "eligibleCards">): ("
   const head = s.split(/[;()]/)[0] ?? "";
   const headExclusion = head.search(/\b(?:not|no|excluding|excl\.?|ineligible|excluded)\b/);
   const headMain = headExclusion >= 0 ? head.slice(0, headExclusion) : head;
-  const main = { Credit: /\bcredit\b/.test(headMain), Debit: /\bdebit\b/.test(headMain) };
+  const main = { Credit: /\bcredit\b|charge cards?\b/.test(headMain), Debit: /\bdebit\b/.test(headMain) };
   const eligible = (["Credit", "Debit"] as const).filter((t) =>
     mentioned[t] ? (!ex[t] || main[t]) : false);
   if (eligible.length > 0) return [...eligible];

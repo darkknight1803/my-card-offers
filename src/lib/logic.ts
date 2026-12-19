@@ -144,13 +144,26 @@ export function buildReminders(
           });
         }
       }
-      // Bill due: next occurrence of dueDay within the reminder window.
-      if (d.type === "Credit" && Number(d.dueDay) > 0 && opts.types.billDue !== false) {
-        const now = new Date(`${today}T00:00:00`);
-        let due = new Date(now.getFullYear(), now.getMonth(), Math.min(Number(d.dueDay), 28));
-        if (due.getTime() < now.getTime()) due = new Date(now.getFullYear(), now.getMonth() + 1, Math.min(Number(d.dueDay), 28));
-        const iso = localTodayISO(due);
-        if (within(iso)) {
+      // Bill due: NEVER invented from a default dueDay (the card form
+      // defaults dueDay to 21). Only an explicitly entered due day
+      // (dueDayEntered / billDueEntered flag set by the form when the
+      // user actually typed it) or an explicit billDueDate counts.
+      if (d.type === "Credit" && opts.types.billDue !== false) {
+        const explicit = typeof d.billDueDate === "string"
+          && /^\d{4}-\d{2}-\d{2}$/.test(d.billDueDate) ? d.billDueDate : null;
+        let iso: string | null = null;
+        if (explicit) {
+          // Exact entered date only; a past date is not rolled forward.
+          if (within(explicit)) iso = explicit;
+        } else if ((d.dueDayEntered === true || d.billDueEntered === true)
+          && Number(d.dueDay) > 0) {
+          const now = new Date(`${today}T00:00:00`);
+          let due = new Date(now.getFullYear(), now.getMonth(), Math.min(Number(d.dueDay), 28));
+          if (due.getTime() < now.getTime()) due = new Date(now.getFullYear(), now.getMonth() + 1, Math.min(Number(d.dueDay), 28));
+          const candidate = localTodayISO(due);
+          if (within(candidate)) iso = candidate;
+        }
+        if (iso) {
           out.push({
             id: `rem-bill-${r.id}-${iso}`, kind: "bill-due", tab: "cards", date: iso,
             title: `${d.bank} ${d.name} bill due ${when(iso)}`,

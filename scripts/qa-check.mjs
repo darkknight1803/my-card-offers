@@ -26,6 +26,7 @@ transpile("src/data/sampleData.ts", "sampleData.mjs");
 transpile("src/lib/logic.ts", "logic.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs"));
 transpile("src/lib/finder.ts", "finder.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("./logic", "./logic.mjs"));
 transpile("src/lib/offerFilters.ts", "offerFilters.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("./logic", "./logic.mjs"));
+transpile("src/lib/insights.ts", "insights.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("./logic", "./logic.mjs").replace("./finder", "./finder.mjs"));
 transpile("src/services/api.ts", "api.mjs", (s) => s.replace("../data/sampleData", "./sampleData.mjs").replace("../lib/logic", "./logic.mjs"));
 transpile("src/services/supabaseMapping.ts", "supabaseMapping.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("../data/cardCatalog", "./cardCatalog.mjs"));
 
@@ -35,6 +36,7 @@ const CATALOGUE = catD.CATALOGUE;
 const logic = await import(pathToFileURL(join(tmp, "logic.mjs")).href);
 const finder = await import(pathToFileURL(join(tmp, "finder.mjs")).href);
 const filters = await import(pathToFileURL(join(tmp, "offerFilters.mjs")).href);
+const insights = await import(pathToFileURL(join(tmp, "insights.mjs")).href);
 const cardsCat = await import(pathToFileURL(join(tmp, "cardCatalog.mjs")).href);
 const mapping = await import(pathToFileURL(join(tmp, "supabaseMapping.mjs")).href);
 const { validateBackup } = await import(pathToFileURL(join(tmp, "api.mjs")).href);
@@ -416,6 +418,200 @@ feature("Security");
   check("no disable row level security anywhere", !/disable row level security/i.test(sql));
   check("profile role guard present", sql.includes("guard_profile_role"));
   check("no drop table in migrations (additive)", !/drop table/i.test(sql));
+}
+
+/* ================= Core QA regressions (2026-12-19) =================
+ * Evidence rules decided here and enforced by the engine:
+ *  - No merchant named => merchant-specific offers NEVER apply, even when
+ *    the category matches. Only explicit any/all/generic-merchant offers
+ *    (e.g. "Fuel stations", "Grocery merchants", "Utility bill payments")
+ *    plus the card's own entered reward rate count. Category tiles
+ *    (bestByCategory) and the insights better-card comparison inherit
+ *    this because they rank with a category and no merchant.
+ *  - A flat ₹ benefit with minSpend null is CONDITIONAL, never
+ *    guaranteed: a fixed amount independent of basket size needs
+ *    min-spend/product evidence (Samsung Tab ₹5,000 on a ₹5,000 basket).
+ *    Cashback is always conditional. A percent benefit scales with the
+ *    basket and is capped, so percent + merchant matched + verified +
+ *    not "up to" stays guaranteed even when minSpend is null; "up to"
+ *    percent/flat is estimated (flat min-null: conditional wins).
+ *  - Flat/cashback value never exceeds the amount; total net savings
+ *    never exceeds amount + fees + GST; the savings identity holds. */
+feature("CoreQA");
+{
+  const samsung = CATALOGUE.find((o) => o.id === "hdfc-samsung-galaxy-tab-s12-dec26");
+  check("Samsung Tab offer present (flat 5000, minSpend null)",
+    !!samsung && samsung.discountType === "flat" && samsung.discountValue === 5000 && samsung.minSpend === null);
+  // Generic purchase, no merchant/category: merchant offer must not apply.
+  const [generic] = finder.rankPaymentOptions({ amount: 5000 }, [credit], [samsung], [], { today: TODAY });
+  check("no-merchant ₹5000: Samsung flat does NOT apply",
+    generic.instantDiscount === 0 && generic.guaranteedSavings === 0 && generic.netSavings === 0 && generic.finalPayable === 5000,
+    JSON.stringify(generic));
+  // Category-only: same, even though Samsung is filed under Electronics.
+  const [catOnly] = finder.rankPaymentOptions({ amount: 5000, category: "Electronics" }, [credit], [samsung], [], { today: TODAY });
+  check("category-only Electronics ₹5000: Samsung flat does NOT apply",
+    catOnly.instantDiscount === 0 && catOnly.guaranteedSavings === 0 && catOnly.netSavings === 0);
+  // Merchant named: applies, but flat + minSpend null = conditional.
+  const [named] = finder.rankPaymentOptions({ amount: 5000, merchant: "Samsung" }, [credit], [samsung], [], { today: TODAY });
+  check("merchant Samsung ₹5000: flat 5000 conditional, never guaranteed",
+    named.instantDiscount === 5000 && named.conditionalSavings === 5000 && named.guaranteedSavings === 0
+    && named.finalPayable === 0 && named.netSavings === 5000, JSON.stringify(named));
+  check("merchant Samsung reason names merchant + min-spend not stated",
+    named.reasons.some((r) => r.includes("Samsung")) && named.reasons.some((r) => /minimum spend not stated/i.test(r)),
+    named.reasons.join(" | "));
+  const [small] = finder.rankPaymentOptions({ amount: 3000, merchant: "Samsung" }, [credit], [samsung], [], { today: TODAY });
+  check("flat benefit never exceeds amount (₹3000 basket)",
+    small.instantDiscount === 3000 && small.netSavings === 3000 && small.finalPayable === 0);
+  // Category tiles: generic offers + rewards only, honest null otherwise.
+  const tiles = finder.bestByCategory(["Electronics"], 5000, [credit], [samsung], [], { today: TODAY });
+  check("bestByCategory Electronics tile honest null (no generic offer/reward)",
+    tiles[0].best === null, JSON.stringify(tiles[0].best));
+  const rewardCredit = { ...credit, data: { ...credit.data, baseRewardPercent: 2 } };
+  const tilesR = finder.bestByCategory(["Electronics"], 5000, [rewardCredit], [samsung], [], { today: TODAY });
+  check("bestByCategory tile = entered reward only (2% of 5000=100, no Samsung flat)",
+    tilesR[0].best?.instantDiscount === 0 && tilesR[0].best?.rewardValue === 100 && tilesR[0].best?.netSavings === 100);
+  // Insights better-card must not claim merchant-specific category saving.
+  const axisCard = { id: "c-axis", kind: "card", data: { bank: "Axis Bank", name: "Ace", network: "Visa", type: "Credit", last4: "1111" } };
+  const better = insights.buildInsights({
+    cards: [credit, axisCard], savedOffers: [], wallet: [], catalogue: [samsung], today: TODAY,
+  }).find((i) => i.kind === "better-card");
+  check("insights better-card absent when only merchant-specific offer differs", better === undefined,
+    JSON.stringify(better));
+  // Explicit generic-merchant offers DO apply to category/generic spend.
+  for (const [merchant, category] of [
+    ["All merchants", "Shopping"], ["Any merchant", "Shopping"],
+    ["Fuel stations", "Fuel"], ["Grocery merchants", "Groceries"],
+    ["Utility bill payments", "Bills"],
+  ]) {
+    const gen = { ...baseOffer, id: `qa-gen-${merchant}`, merchant, category, minSpend: null, maxBenefit: 100 };
+    const [o] = finder.rankPaymentOptions({ amount: 1000, category }, [credit], [gen], [], { today: TODAY });
+    check(`generic merchant "${merchant}" applies category-only (10% capped 100)`,
+      o.instantDiscount === 100, `got ${o.instantDiscount}`);
+  }
+  // Wallet coupon / saved promo: merchant-specific money, same rule.
+  const amazonCoupon = { id: "w-amz", kind: "wallet", data: { kind2: "coupon", brand: "Amazon", category: "Shopping", balance: 200, status: "active" } };
+  const catCoupon = finder.rankPaymentOptions({ amount: 1000, category: "Shopping" }, [credit], [], [amazonCoupon], { today: TODAY });
+  check("category-only: Amazon coupon does not apply to generic Shopping spend",
+    !catCoupon.some((o) => o.kind === "coupon" && o.couponDiscount > 0));
+  const savedPromo = { id: "s-amz", kind: "offer", data: { merchant: "Amazon", category: "Shopping", title: "10% off", discountType: "percent", discountValue: 10, minSpend: null, maxBenefit: 100, verified: true, source: "Verified catalogue" } };
+  const catPromo = finder.rankPaymentOptions({ amount: 1000, category: "Shopping" }, [credit], [], [], { today: TODAY, savedOffers: [savedPromo] });
+  check("category-only: saved Amazon promo does not apply to generic Shopping spend",
+    !catPromo.some((o) => o.kind === "offer" && o.instantDiscount > 0));
+  // Flat / cashback / percent evidence rules (merchant matched).
+  const flatNoMin = { ...baseOffer, id: "qa-flat-nomin", discountType: "flat", discountValue: 300, minSpend: null, maxBenefit: 300 };
+  const [fn] = finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon" }, [credit], [flatNoMin], [], { today: TODAY });
+  check("flat min-null merchant-matched = conditional 300, guaranteed 0",
+    fn.instantDiscount === 300 && fn.conditionalSavings === 300 && fn.guaranteedSavings === 0);
+  const flatMin = { ...flatNoMin, id: "qa-flat-min", minSpend: 500 };
+  const [fm] = finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon" }, [credit], [flatMin], [], { today: TODAY });
+  check("flat with min spend met = guaranteed 300", fm.guaranteedSavings === 300 && fm.conditionalSavings === 0);
+  const cbFlatNoMin = { ...baseOffer, id: "qa-cbflat-nomin", discountType: "cashbackFlat", discountValue: 5000, minSpend: null, maxBenefit: null };
+  const [cf] = finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon" }, [credit], [cbFlatNoMin], [], { today: TODAY });
+  check("cashbackFlat min-null conditional + capped at amount (1000)",
+    cf.cashback === 1000 && cf.conditionalSavings === 1000 && cf.guaranteedSavings === 0 && cf.instantDiscount === 0);
+  const pctNoMin = { ...baseOffer, id: "qa-pct-nomin", minSpend: null };
+  const [pn] = finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon" }, [credit], [pctNoMin], [], { today: TODAY });
+  check("percent min-null merchant-matched verified = guaranteed (scales+capped, documented)",
+    pn.instantDiscount === 100 && pn.guaranteedSavings === 100);
+  const pctUpTo = { ...pctNoMin, id: "qa-pct-upto", upTo: true };
+  const [pu] = finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon" }, [credit], [pctUpTo], [], { today: TODAY });
+  check("percent upTo = estimated, never guaranteed", pu.estimatedSavings === 100 && pu.guaranteedSavings === 0);
+  // Totals: cashback = amount + 50% reward + stacked coupon cannot inflate.
+  const greedyCard = { ...credit, data: { ...credit.data, baseRewardPercent: 50 } };
+  const bigCoupon = { id: "w-big", kind: "wallet", data: { kind2: "coupon", brand: "Amazon", balance: 900, status: "active" } };
+  const [tot] = finder.rankPaymentOptions(
+    { amount: 1000, merchant: "Amazon", fee: 100, gstPercentOnFees: 18 },
+    [greedyCard], [cbFlatNoMin], [bigCoupon], { today: TODAY, stackCoupon: true });
+  check("totals: netSavings <= amount+fees+GST",
+    tot.netSavings <= tot.gross + tot.fees + tot.gstOnFees, `net ${tot.netSavings}`);
+  check("totals: identity guaranteed+conditional+estimated-fees-gst=net",
+    tot.guaranteedSavings + tot.conditionalSavings + tot.estimatedSavings - tot.fees - tot.gstOnFees === tot.netSavings,
+    JSON.stringify(tot));
+  check("totals: finalPayable = gross-instant-coupon+fees+GST",
+    tot.finalPayable === Math.max(0, tot.gross - tot.instantDiscount - tot.couponDiscount + tot.fees + tot.gstOnFees));
+  // Invariant sweep over the whole live catalogue, merchant explicit.
+  let sweepBad = [];
+  for (const o of CATALOGUE.filter((x) => catH.isCatalogueLive(x, TODAY))) {
+    const probe = { id: "probe", kind: "card", data: {
+      bank: o.matchBanks[0] ?? "Any Bank", network: o.matchNetworks[0] ?? "Visa",
+      name: o.matchCardKeywords?.[0] ?? "Card", type: "Credit", last4: "0000",
+      baseRewardPercent: 5,
+    } };
+    for (const amount of [500, 2000, 5000]) {
+      const [opt] = finder.rankPaymentOptions(
+        { amount, merchant: o.merchant, fee: 50, gstPercentOnFees: 18 }, [probe], [o], [], { today: TODAY });
+      const ok = opt.instantDiscount <= amount && opt.cashback <= amount
+        && opt.netSavings <= amount + opt.fees + opt.gstOnFees
+        && opt.guaranteedSavings + opt.conditionalSavings + opt.estimatedSavings - opt.fees - opt.gstOnFees === opt.netSavings
+        && opt.finalPayable === Math.max(0, amount - opt.instantDiscount - opt.couponDiscount + opt.fees + opt.gstOnFees)
+        && opt.guaranteedSavings >= 0 && opt.conditionalSavings >= 0 && opt.estimatedSavings >= 0;
+      if (!ok) sweepBad.push(`${o.id}@${amount}`);
+    }
+  }
+  check("catalogue sweep: caps + totals identity + final consistent", sweepBad.length === 0, sweepBad.slice(0, 8).join(", "));
+  // Reward-rate fallbacks: a 0-valued field must not mask a real rate.
+  const rewardOf = (data, amount = 1000) =>
+    finder.rankPaymentOptions({ amount }, [{ ...credit, data: { ...credit.data, ...data } }], [], [], { today: TODAY })[0].rewardValue;
+  check("reward: baseRewardPercent 0 does not mask rewardPercent 2 (₹20)",
+    rewardOf({ baseRewardPercent: 0, rewardPercent: 2 }) === 20);
+  check("reward: baseRewardPercent 0 + rewardPercent 0 does not mask rewardRatePercent 3 (₹30)",
+    rewardOf({ baseRewardPercent: 0, rewardPercent: 0, rewardRatePercent: 3 }) === 30);
+  check("reward: rupeesPerPoint 0 does not mask rewardRate (4pts/₹100 x ₹0.25 on ₹1000 = ₹10)",
+    rewardOf({ pointsPer100: 4, rupeesPerPoint: 0, rewardRate: 0.25 }) === 10);
+  check("reward: rewardPoints 0 does not mask points balance (4000 x ₹0.25 = ₹1000 on ₹5000)",
+    rewardOf({ rewardPoints: 0, points: 4000, rewardRate: 0.25 }, 5000) === 1000);
+  check("reward: rewardRate (₹/point) alone fabricates no earn rate (0)",
+    rewardOf({ rewardRate: 0.25 }) === 0);
+  check("reward: points balance value capped at charged amount",
+    rewardOf({ rewardPoints: 4000, rewardRate: 0.25 }, 500) === 500);
+  // Debit-filter exact cases + audit.
+  for (const id of ["canara-tata-steel-aashiyana-mar27", "icici-native-fullswipe-jan27",
+    "icici-native-emi-mar27", "amex-blinkit-dec26"]) {
+    const o = CATALOGUE.find((x) => x.id === id);
+    check(`debit leak: ${id} is Credit-only`, !!o && eq(catH.offerCardTypes(o), ["Credit"]),
+      o ? `${JSON.stringify(catH.offerCardTypes(o))} eligible=${o.eligibleCards}` : "missing");
+    check(`debit filter excludes ${id}, Credit filter includes it`,
+      !!o && !filters.filterCatalogueOffers([o], { cardType: "Debit" }, [], TODAY).length
+      && filters.filterCatalogueOffers([o], { cardType: "Credit" }, [], TODAY).length === 1);
+  }
+  check("parser: Charge Cards are Credit-side, never Debit",
+    eq(types("American Express Platinum Charge Cards"), ["Credit"]));
+  const debitExcludedInTerms = (o) => {
+    const t = `${o.terms} ${o.exclusions ?? ""}`.toLowerCase();
+    return /\bdebit\b[^.;]{0,40}\b(not eligible|ineligible)\b/.test(t)
+      || /\bdebit\b[^.;]{0,25}\bexcluded\b/.test(t)
+      || /\b(excluded|excluding|not eligible|ineligible)\b[^.;]{0,80}\bdebit\b/.test(t)
+      || /\bnot valid on\b[^.;]{0,80}\bdebit\b/.test(t)
+      || /\bdebit\b[^.;]{0,30}\bnot valid\b/.test(t);
+  };
+  const auditBad = CATALOGUE.filter((o) => debitExcludedInTerms(o) && catH.offerCardTypes(o).includes("Debit"));
+  check("audit: no offer whose terms exclude debit is Debit-eligible",
+    auditBad.length === 0, auditBad.map((o) => o.id).join(", "));
+  // Reminders: never invent a bill due date from a default dueDay.
+  const billRecs = (data) => logic.buildReminders(
+    [{ id: "c-bill", kind: "card", data: { bank: "HDFC Bank", name: "Regalia", last4: "1234", type: "Credit", ...data } }],
+    { daysBefore: 30, types: {}, today: TODAY }).filter((r) => r.kind === "bill-due");
+  check("reminder: dueDay 21 without entered-flag -> no bill-due (default not invented)",
+    billRecs({ dueDay: 21 }).length === 0);
+  check("reminder: dueDayEntered=true -> bill-due on day 21",
+    billRecs({ dueDay: 21, dueDayEntered: true }).length === 1
+    && billRecs({ dueDay: 21, dueDayEntered: true })[0].date.endsWith("-21"));
+  check("reminder: billDueEntered=true -> bill-due",
+    billRecs({ dueDay: 25, billDueEntered: true }).length === 1);
+  check("reminder: explicit billDueDate within window -> that exact date",
+    billRecs({ billDueDate: "2026-12-25" }).length === 1
+    && billRecs({ billDueDate: "2026-12-25" })[0].date === "2026-12-25");
+  check("reminder: explicit billDueDate in past -> none (not rolled forward)",
+    billRecs({ billDueDate: "2026-12-01" }).length === 0);
+  check("reminder: entered-flag but no dueDay -> none",
+    billRecs({ dueDay: 0, dueDayEntered: true }).length === 0);
+  // Miscategorised offers.
+  const catOf = (id) => CATALOGUE.find((o) => o.id === id)?.category;
+  check("category: Income Tax Portal is Bills, not Shopping", catOf("kotak-income-tax-dec26") === "Bills", catOf("kotak-income-tax-dec26"));
+  check("category: Paytm recharges & bills is Bills", catOf("indusind-paytm-dec26") === "Bills", catOf("indusind-paytm-dec26"));
+  check("category: Vijay Sales is Electronics", catOf("dbs-spark-vijay-sales-emi-dec26") === "Electronics", catOf("dbs-spark-vijay-sales-emi-dec26"));
+  check("category: AJIO is Fashion", catOf("hdfc-ajio-emi-dec26") === "Fashion", catOf("hdfc-ajio-emi-dec26"));
+  check("category: Dropbox Plus is Subscriptions", catOf("visa-dropbox-plus-2027") === "Subscriptions", catOf("visa-dropbox-plus-2027"));
 }
 
 /* ================= Summary ================= */

@@ -80,7 +80,7 @@ import {
   type ReminderItem,
 } from "./lib/logic";
 import {
-  CATEGORIES, CAT_COLORS, expiryBadge, fmtDate, hashColor, money, todayISO, uid,
+  CATEGORIES, CAT_COLORS, expiryBadge, fmtDate, hashColor, money as moneyRaw, todayISO, uid,
 } from "./lib/format";
 import {
   Avatar, btnDanger, btnGhost, btnPrimary, cardCls, chipCls, CountUp, Empty, Field,
@@ -101,6 +101,34 @@ type NavTarget =
   | "transactions" | "notifications" | "family" | "profile" | "help" | "admin";
 type WalletView = "gift" | "coupon" | "history";
 type ToolsView = "finder" | "emi" | "points";
+/** Hash routing: #offers #cards #finder #home #wallet #tools #analytics
+ *  #profile #help #admin (+ sub-views). #landing and
+ *  #card-design-preview are special screens, handled separately. */
+interface HashRoute { tab: Tab; toolsView?: ToolsView; walletView?: WalletView; offersTab?: "discover" | "mine" }
+const HASH_ROUTES: Record<string, HashRoute> = {
+  home: { tab: "home" }, dashboard: { tab: "home" },
+  cards: { tab: "cards" }, offers: { tab: "offers" },
+  "saved-offers": { tab: "offers", offersTab: "mine" },
+  wallet: { tab: "wallet", walletView: "gift" },
+  "gift-cards": { tab: "wallet", walletView: "gift" },
+  coupons: { tab: "wallet", walletView: "coupon" },
+  vouchers: { tab: "wallet", walletView: "coupon" },
+  "wallet-history": { tab: "wallet", walletView: "history" },
+  tools: { tab: "tools" },
+  finder: { tab: "tools", toolsView: "finder" },
+  emi: { tab: "tools", toolsView: "emi" },
+  points: { tab: "tools", toolsView: "points" },
+  rewards: { tab: "tools", toolsView: "points" },
+  analytics: { tab: "analytics" }, transactions: { tab: "analytics" },
+  profile: { tab: "profile" }, settings: { tab: "profile" },
+  help: { tab: "help" }, admin: { tab: "admin" },
+};
+const parseHashRoute = (hash: string): HashRoute | null =>
+  HASH_ROUTES[hash.replace(/^#/, "").toLowerCase()] ?? null;
+const hashForRoute = (tab: Tab, toolsView: ToolsView, walletView: WalletView): string =>
+  tab === "tools" ? (toolsView === "finder" ? "#finder" : toolsView === "emi" ? "#emi" : "#points")
+    : tab === "wallet" ? (walletView === "coupon" ? "#coupons" : walletView === "history" ? "#wallet-history" : "#wallet")
+      : `#${tab}`;
 
 const STR: Record<string, Record<string, string>> = {
   en: {
@@ -131,7 +159,7 @@ const STR: Record<string, Record<string, string>> = {
     tagline: "Your cards, offers and savings — all in one place",
     findBestCard: "Find Best Card", recommendedOffers: "Recommended Offers",
     bestDeals: "Best Deals", recentActivity: "Recent Activity", quickTools: "Quick Tools",
-    availableRewards: "Available Rewards", starterCards: "Add my starter cards",
+    availableRewards: "Available Rewards", starterCards: "Add sample / popular cards",
     collapseSidebar: "Collapse sidebar", expandSidebar: "Expand sidebar",
     bestValue: "BEST VALUE", guaranteed: "Guaranteed", estimated: "Estimated",
     notVerified: "Not Verified", verified: "Verified", active: "Active", inactive: "Inactive",
@@ -153,7 +181,7 @@ const STR: Record<string, Record<string, string>> = {
     bestDealsForYou: "Best Deals for You", tillDate: "Till {date}", anyCard: "Any Card",
     expiringSoonStrip: "Expiring Soon — {text} will expire in the next 7 days.",
     expiringAllClear: "All clear — nothing expires in the next 7 days.",
-    offersWord: "offers", giftCardsWord: "gift cards", couponsWord: "coupons", andWord: "and",
+    offersWord: "offers", offerWord: "offer", giftCardsWord: "gift cards", giftCardWord: "gift card", couponsWord: "coupons", couponWord: "coupon", andWord: "and",
     smartSaverFree: "Smart Saver", freePlanSub: "Free plan — all tools included",
     exploreMoneyTools: "Explore money tools",
     searchPill: "Search cards, offers, merchants… (e.g. SBI, Amazon)",
@@ -263,7 +291,7 @@ const STR: Record<string, Record<string, string>> = {
     tagline: "आपके कार्ड, ऑफ़र और बचत — सब एक जगह",
     findBestCard: "सर्वश्रेष्ठ कार्ड खोजें", recommendedOffers: "अनुशंसित ऑफ़र",
     bestDeals: "सर्वश्रेष्ठ डील", recentActivity: "हाल की गतिविधि", quickTools: "त्वरित टूल्स",
-    availableRewards: "उपलब्ध रिवॉर्ड", starterCards: "मेरे स्टार्टर कार्ड जोड़ें",
+    availableRewards: "उपलब्ध रिवॉर्ड", starterCards: "नमूना / लोकप्रिय कार्ड जोड़ें",
     collapseSidebar: "साइडबार छोटा करें", expandSidebar: "साइडबार बड़ा करें",
     bestValue: "सर्वश्रेष्ठ मूल्य", guaranteed: "निश्चित", estimated: "अनुमानित",
     notVerified: "असत्यापित", verified: "सत्यापित", active: "सक्रिय", inactive: "निष्क्रिय",
@@ -285,7 +313,7 @@ const STR: Record<string, Record<string, string>> = {
     bestDealsForYou: "आपके लिए सर्वश्रेष्ठ डील", tillDate: "{date} तक", anyCard: "कोई भी कार्ड",
     expiringSoonStrip: "जल्द समाप्त: {text} अगले 7 दिनों में समाप्त हो जाएंगे।",
     expiringAllClear: "सब ठीक है — अगले 7 दिनों में कुछ समाप्त नहीं होगा।",
-    offersWord: "ऑफ़र", giftCardsWord: "गिफ्ट कार्ड", couponsWord: "कूपन", andWord: "और",
+    offersWord: "ऑफ़र", offerWord: "ऑफ़र", giftCardsWord: "गिफ्ट कार्ड", giftCardWord: "गिफ्ट कार्ड", couponsWord: "कूपन", couponWord: "कूपन", andWord: "और",
     smartSaverFree: "स्मार्ट सेवर", freePlanSub: "मुफ़्त प्लान — सभी टूल्स शामिल",
     exploreMoneyTools: "मनी टूल्स देखें",
     searchPill: "कार्ड, ऑफ़र, मर्चेंट खोजें… (जैसे SBI, Amazon)",
@@ -484,6 +512,91 @@ const cardIsActive = (c: Rec) => !c.data.archived && !c.data.inactive;
 /** Reward points balance (new field rewardPoints, legacy points). */
 const cardPoints = (d: D) => Number(d.rewardPoints ?? d.points ?? 0) || 0;
 
+/** money(-0) / money(-0.4) must read ₹0, never ₹-0. */
+const money = (n: number, cur = "INR", hide = false): string =>
+  moneyRaw(!Number.isFinite(n) || Math.round(n) === 0 ? 0 : n, cur, hide);
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const normKey = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const CANON_BANK: Record<string, string> = {
+  hsbc: "HSBC", "hsbc india": "HSBC", "hsbc bank": "HSBC",
+  "yes bank": "YES Bank", yes: "YES Bank",
+  "american express india": "American Express",
+  "standard chartered india": "Standard Chartered",
+  "dbs bank india": "DBS Bank", "au small finance bank": "AU Small Finance Bank",
+};
+const canonicalBankName = (v: unknown): string => {
+  const raw = String(v ?? "").trim();
+  return CANON_BANK[normKey(raw)] ?? raw;
+};
+const canonicalNetworkName = (v: unknown): string => {
+  const k = normKey(v);
+  if (k === "mastercard" || k === "master card") return "Mastercard";
+  if (k === "visa") return "Visa";
+  if (k === "rupay") return "RuPay";
+  if (k === "amex" || k === "american express") return "Amex";
+  if (k === "diners" || k === "diners club") return "Diners";
+  return String(v ?? "").trim();
+};
+/** Canonical issuer filter options: split multi-bank "A / B" issuers,
+ *  drop the catch-all "All banks", merge HSBC/HSBC India/HSBC Bank etc. */
+const issuerFilterOptions = (issuers: string[]): string[] => [...new Set(
+  issuers.flatMap((i) => String(i).split("/").map((x) => canonicalBankName(x)))
+    .filter((x) => x && normKey(x) !== "all banks"),
+)].sort((a, b) => a.localeCompare(b));
+const issuerMatchesFilter = (issuer: string, filter: string): boolean =>
+  filter === "all" || String(issuer).split("/").some((x) => canonicalBankName(x) === filter);
+const networkFilterOptions = (networks: string[]): string[] =>
+  [...new Set(networks.map(canonicalNetworkName).filter(Boolean))].sort();
+/** Exact-duplicate card: same bank+name (canonical), same type when the
+ *  card came from the catalogue, and same last4 when both are present
+ *  (both blank also counts; one blank + one present does not). */
+function findDuplicateCard(
+  cards: Rec[],
+  cand: { bank?: unknown; name?: unknown; type?: unknown; last4?: unknown; catalogId?: unknown },
+  excludeId?: string,
+): Rec | undefined {
+  const bank = normKey(canonicalBankName(cand.bank));
+  const name = normKey(cand.name);
+  const last4 = String(cand.last4 ?? "").trim();
+  if (!bank || !name) return undefined;
+  return cards.find((c) => {
+    if (excludeId && c.id === excludeId) return false;
+    if (normKey(canonicalBankName(c.data.bank)) !== bank || normKey(c.data.name) !== name) return false;
+    const catalogue = Boolean(cand.catalogId || c.data.catalogId);
+    if (catalogue && cand.type && c.data.type
+      && normKey(cand.type) !== normKey(c.data.type)) return false;
+    const other4 = String(c.data.last4 ?? "").trim();
+    return last4 === other4; // both present+equal, or both blank
+  });
+}
+const duplicateCardError = (dup: Rec) =>
+  `This card is already in your wallet (${dup.data.bank} ${dup.data.name}`
+  + `${dup.data.last4 ? ` ending ${dup.data.last4}` : ""}). `
+  + `Edit the existing card instead of adding it again — if this is a second physical card, add its different last 4 digits.`;
+/** Friendly auth errors: never surface raw provider wording. */
+function friendlyAuthError(raw: string): string {
+  const m = raw.toLowerCase();
+  if (/invalid login credentials|invalid email or password|wrong password|invalid password/.test(m))
+    return "That email and password don't match an account. Check both and try again, or create an account.";
+  if (/already registered|already exists|user already/.test(m))
+    return "An account with this email already exists — log in instead.";
+  if (/email not confirmed|confirm your email/.test(m))
+    return "Please confirm your email first — check your inbox for the confirmation link, then log in.";
+  if (/password.*(at least|too short|weak|6 characters|8 characters)/.test(m))
+    return "Choose a stronger password (at least 8 characters).";
+  if (/invalid email|email.*invalid|unable to validate email/.test(m))
+    return "That email address doesn't look valid — check it and try again.";
+  if (/rate limit|too many requests|over_email_send_rate_limit/.test(m))
+    return "Too many attempts just now — wait a minute and try again.";
+  if (/network|fetch|failed to fetch|timeout/.test(m))
+    return "Couldn't reach the sign-in service — check your connection and try again. Guest mode still works on this device.";
+  if (/provider.*not enabled|unsupported provider|oauth/.test(m))
+    return "Google sign-in isn't enabled yet — use email or guest mode for now.";
+  if (/check your inbox/.test(m)) return raw;
+  return "Couldn't sign in just now. Check your details and try again, or continue as guest.";
+}
+
+
 /** Verification status badge for a catalogue offer (honest labelling). */
 function VerificationBadge({ offer, ctx }: { offer: CatalogueOffer; ctx: AppCtx }) {
   const status: VerificationStatus = offerVerificationStatus(offer);
@@ -521,11 +634,12 @@ function StarterCardsButton({ ctx, className }: { ctx: AppCtx; className?: strin
       {open && (
         <Sheet title={ctx.t("starterCards")} onClose={() => setOpen(false)}>
           {missing.length === 0 ? (
-            <p className="text-sm text-[var(--dim)]">All starter cards are already in your wallet — nothing to add.</p>
+            <p className="text-sm text-[var(--dim)]">All sample / popular cards are already in your wallet — nothing to add.</p>
           ) : (
             <>
               <p className="text-sm text-[var(--dim)]">
-                These cards will be added with no last-4 digits — edit each one to add its last 4
+                This is a sample / popular set — only add it if these are actually your cards.
+                They will be added with no last-4 digits — edit each one to add its last 4
                 and expiry. Their benefits are <strong className="text-[var(--text)]">Not Verified</strong> until
                 matched against the verified catalogue; nothing is assumed.
               </p>
@@ -550,7 +664,7 @@ function StarterCardsButton({ ctx, className }: { ctx: AppCtx; className?: strin
                     });
                   }
                   setOpen(false);
-                  ctx.toast(`${missing.length} starter card(s) added — edit each to add its last 4 digits`);
+                  ctx.toast(`${plural(missing.length, "sample/popular card", "sample/popular cards")} added — edit each to add its last 4 digits`);
                   ctx.go("cards");
                 }}><Plus size={16} /> Add {missing.length} card{missing.length === 1 ? "" : "s"}</button>
                 <button type="button" className={btnGhost} onClick={() => setOpen(false)}>Cancel</button>
@@ -964,8 +1078,8 @@ function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; index?: nu
     });
   };
   const usePartial = () => {
-    const amt = Math.min(Number(d.balance ?? 0), Math.max(0, Number(partialAmt) || 0));
-    if (amt <= 0) { ctx.toast("Enter an amount above 0"); return; }
+    if (!(Number(partialAmt) > 0)) { ctx.toast("Enter an amount above ₹0 — negative amounts aren't accepted."); return; }
+    const amt = Math.min(Number(d.balance ?? 0), Number(partialAmt));
     const nb = Number(d.balance ?? 0) - amt;
     ctx.save("wallet", rec.id, {
       ...d, balance: nb, status: nb === 0 ? "used" : "partial",
@@ -1031,7 +1145,10 @@ function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; index?: nu
       {editingBalance && (
         <form className="mt-3 flex items-end gap-2" onSubmit={(e) => {
           e.preventDefault();
-          const nb = Math.max(0, Number(balance) || 0);
+          if (balance.trim() === "" || !(Number(balance) >= 0)) {
+            ctx.toast("Balance can't be negative — enter ₹0 or more."); return;
+          }
+          const nb = Number(balance);
           const spent = Number(d.balance ?? 0) - nb;
           ctx.save("wallet", rec.id, { ...d, balance: nb, status: nb === 0 ? "used" : nb < Number(d.initialBalance ?? nb) ? "partial" : "active",
             usageHistory: spent > 0 ? [...usageHistory, { date: todayISO(), amount: spent, note: "Balance update" }] : usageHistory });
@@ -1110,9 +1227,18 @@ function GenericForm({ fields, initial, submitLabel, onSubmit, extra, patch, onV
       for (const f of fields) {
         if (f.type === "number") {
           const raw = values[f.key];
-          cleaned[f.key] = raw === "" || raw == null ? (f.optional ? 0 : "") : Number(raw);
+          // Optional day-of-month fields stay blank when not entered —
+          // never invent a default (e.g. due day) the user didn't give.
+          cleaned[f.key] = raw === "" || raw == null
+            ? (f.optional ? ((f.min ?? 0) >= 1 ? "" : 0) : "") : Number(raw);
           if (cleaned[f.key] !== "" && (Number.isNaN(cleaned[f.key]) || cleaned[f.key] < 0)) {
-            setError(`${f.label} must be a number of 0 or more.`); return;
+            setError(`${f.label} must be a number of 0 or more — negative values aren't accepted.`); return;
+          }
+          if (cleaned[f.key] !== "" && f.min != null && cleaned[f.key] < f.min) {
+            setError(`${f.label} must be at least ${f.min}.`); return;
+          }
+          if (cleaned[f.key] !== "" && f.max != null && cleaned[f.key] > f.max) {
+            setError(`${f.label} must be at most ${f.max}.`); return;
           }
         }
         if (!f.optional && (cleaned[f.key] === "" || cleaned[f.key] == null)) { setError(`${f.label} is required.`); return; }
@@ -1125,14 +1251,14 @@ function GenericForm({ fields, initial, submitLabel, onSubmit, extra, patch, onV
           <Field key={f.key} label={f.label}>
             {f.options ? (
               <select aria-label={f.label} className={inputCls} value={String(values[f.key] ?? f.options[0])}
-                onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}>
+                onChange={(e) => { setError(""); setValues({ ...values, [f.key]: e.target.value }); }}>
                 {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
             ) : (
               <input aria-label={f.label} className={inputCls} type={f.type ?? "text"} placeholder={f.placeholder}
                 min={f.min} max={f.max} step={f.step}
                 value={String(values[f.key] ?? "")}
-                onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
+                onChange={(e) => { setError(""); setValues({ ...values, [f.key]: e.target.value }); }} />
             )}
           </Field>
         ))}
@@ -1205,10 +1331,11 @@ function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx:
     return (
       <GenericForm submitLabel={rec ? "Save card" : "Add card"}
         onValuesChange={setLiveValues}
-        initial={{ bank: d.bank ?? "", name: d.name ?? "", network: d.network ?? "Visa", last4: d.last4 ?? "", expiry: d.expiry ?? "", type: d.type ?? "Credit", rewardPoints: d.rewardPoints ?? d.points ?? 0, rewardRate: d.rewardRate ?? 0, annualFee: d.annualFee ?? 0, creditLimit: d.creditLimit ?? 0, creditUsed: d.creditUsed ?? 0, baseRewardPercent: d.baseRewardPercent ?? 0, feeWaiverTarget: d.feeWaiverTarget ?? 0, feeWaiverSpent: d.feeWaiverSpent ?? 0, billingDay: d.billingDay ?? 1, dueDay: d.dueDay ?? 21, pointsExpiry: d.pointsExpiry ?? "", upiLinked: d.upiLinked === true ? "Yes" : "No" }}
+        initial={{ bank: d.bank ?? "", name: d.name ?? "", nickname: d.nickname ?? "", network: d.network ?? "Visa", last4: d.last4 ?? "", expiry: d.expiry ?? "", type: d.type ?? "Credit", rewardPoints: d.rewardPoints ?? d.points ?? 0, rewardRate: d.rewardRate ?? 0, annualFee: d.annualFee ?? 0, creditLimit: d.creditLimit ?? 0, creditUsed: d.creditUsed ?? 0, baseRewardPercent: d.baseRewardPercent ?? 0, feeWaiverTarget: d.feeWaiverTarget ?? 0, feeWaiverSpent: d.feeWaiverSpent ?? 0, billingDay: d.billingDay ? d.billingDay : "", dueDay: d.dueDayEntered && d.dueDay ? d.dueDay : "", pointsExpiry: d.pointsExpiry ?? "", upiLinked: d.upiLinked === true ? "Yes" : "No" }}
         fields={[
           { key: "bank", label: "Bank", placeholder: "HDFC Bank" },
           { key: "name", label: "Card name", placeholder: "Regalia Gold" },
+          { key: "nickname", label: "Nickname (optional)", optional: true, placeholder: "e.g. Travel card" },
           { key: "network", label: "Network", options: ["Visa", "Mastercard", "RuPay", "Amex", "Diners"] },
           { key: "type", label: "Type", options: ["Credit", "Debit"] },
           { key: "last4", label: "Last 4 digits only", placeholder: "4821" },
@@ -1221,8 +1348,8 @@ function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx:
           { key: "creditUsed", label: "Limit used (₹)", type: "number", optional: true },
           { key: "feeWaiverTarget", label: "Fee-waiver spend target (₹)", type: "number", optional: true },
           { key: "feeWaiverSpent", label: "Spent towards waiver (₹)", type: "number", optional: true },
-          { key: "billingDay", label: "Billing day of month", type: "number", optional: true, min: 1, max: 28 },
-          { key: "dueDay", label: "Payment due day", type: "number", optional: true, min: 1, max: 28 },
+          { key: "billingDay", label: "Billing day of month (optional)", type: "number", optional: true, min: 1, max: 28 },
+          { key: "dueDay", label: "Payment due day (optional — leave blank if unsure)", type: "number", optional: true, min: 1, max: 28 },
           { key: "pointsExpiry", label: "Points expiry date (optional, if your bank states one)", type: "date", optional: true },
           { key: "upiLinked", label: "UPI-linked card (RuPay on UPI)?", options: ["No", "Yes"] },
         ]}
@@ -1234,6 +1361,7 @@ function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx:
                 type={String(liveValues.type ?? d.type ?? "Credit")}
                 last4={String(liveValues.last4 ?? d.last4 ?? "")}
                 expiry={String(liveValues.expiry ?? d.expiry ?? "")}
+                nickname={String(liveValues.nickname ?? d.nickname ?? "")}
                 hideDetails={!!ctx.settings.hideCardDetails} size="md" />
               <p className="text-center text-xs text-[var(--dim)]">{ctx.t("illustrativeNote")}</p>
             </div>
@@ -1245,10 +1373,19 @@ function RecordForm({ kind, rec, ctx, onClose }: { kind: string; rec?: Rec; ctx:
           if (!/^\d{4}$/.test(String(v.last4))) return "Enter exactly the last 4 digits.";
           const m = /^(\d{2})\/(\d{2})$/.exec(String(v.expiry));
           if (!m || Number(m[1]) < 1 || Number(m[1]) > 12) return "Expiry must look like MM/YY with a real month.";
-          if (v.billingDay < 1 || v.billingDay > 28 || v.dueDay < 1 || v.dueDay > 28) return "Billing/due days must be between 1 and 28.";
+          if ((v.billingDay !== "" && (v.billingDay < 1 || v.billingDay > 28))
+            || (v.dueDay !== "" && (v.dueDay < 1 || v.dueDay > 28)))
+            return "Billing/due days must be between 1 and 28, or left blank.";
           if (v.baseRewardPercent > 50) return "Everyday rewards % looks too high — check the value.";
+          const dup = findDuplicateCard(ctx.cards,
+            { bank: v.bank, name: v.name, type: v.type, last4: v.last4, catalogId: d.catalogId }, rec?.id);
+          if (dup) return duplicateCardError(dup);
           ctx.save("card", rec?.id ?? uid("card"), {
-            ...d, ...v, points: v.rewardPoints, upiLinked: v.upiLinked === "Yes",
+            ...d, ...v, nickname: String(v.nickname ?? "").trim(),
+            billingDay: v.billingDay === "" ? 0 : v.billingDay,
+            dueDay: v.dueDay === "" ? 0 : v.dueDay,
+            dueDayEntered: v.dueDay !== "",
+            points: v.rewardPoints, upiLinked: v.upiLinked === "Yes",
             pointsExpiry: v.pointsExpiry || undefined,
             design, gradient: [design.primaryColor, design.secondaryColor],
             archived: d.archived ?? false, benefits: d.benefits ?? [],
@@ -1613,7 +1750,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
     { label: ctx.t("availableBenefits"), num: giftBalance + rewardValueKnown,
       fmt: (n) => money(n, ctx.cur, ctx.hideBal),
       sub: giftCardsActive.length > 0 || totalPoints > 0
-        ? `${giftCardsActive.length} gift cards · ${totalPoints.toLocaleString("en-IN")} points`
+        ? `${plural(giftCardsActive.length, "gift card", "gift cards")} · ${totalPoints.toLocaleString("en-IN")} points`
         : ctx.t("addGiftSub"),
       icon: <Gift size={20} />, go: () => ctx.goView("gift") },
   ];
@@ -1630,9 +1767,9 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
     ctx.wallet.map((w) => ({ expiry: w.data.expiry, status: w.data.status, kind2: w.data.kind2 })),
   );
   const expParts = [
-    expCounts.offers > 0 ? `${expCounts.offers} ${ctx.t("offersWord")}` : "",
-    expCounts.giftCards > 0 ? `${expCounts.giftCards} ${ctx.t("giftCardsWord")}` : "",
-    expCounts.coupons > 0 ? `${expCounts.coupons} ${ctx.t("couponsWord")}` : "",
+    expCounts.offers > 0 ? `${expCounts.offers} ${ctx.t(expCounts.offers === 1 ? "offerWord" : "offersWord")}` : "",
+    expCounts.giftCards > 0 ? `${expCounts.giftCards} ${ctx.t(expCounts.giftCards === 1 ? "giftCardWord" : "giftCardsWord")}` : "",
+    expCounts.coupons > 0 ? `${expCounts.coupons} ${ctx.t(expCounts.coupons === 1 ? "couponWord" : "couponsWord")}` : "",
   ].filter(Boolean);
   const expText = expParts.length > 1
     ? `${expParts.slice(0, -1).join(", ")} ${ctx.t("andWord")} ${expParts[expParts.length - 1]}`
@@ -1645,7 +1782,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
   return (
     <div className="space-y-5">
       {/* Reference hero band: greeting, CTAs, fanned cards over gold waves */}
-      <header className="ref-hero ref-panel anim-rise px-5 py-6 sm:px-7">
+      <header className="ref-hero ref-panel dashboard-hero anim-rise px-5 py-6 sm:px-7">
         <span aria-hidden className="hero-glow" />
         <svg aria-hidden className="ref-waves" viewBox="0 0 1200 320" preserveAspectRatio="none">
           <defs>
@@ -1659,10 +1796,10 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
           <path d="M460 320 C 700 110, 920 350, 1200 110" fill="none" stroke="url(#refWave)" strokeWidth="1.2" opacity=".55" />
           <path d="M520 40 C 760 -30, 980 180, 1200 60" fill="none" stroke="url(#refWave)" strokeWidth="1" opacity=".4" />
         </svg>
-        <div className="relative grid items-center gap-6 lg:grid-cols-[1.15fr_1fr]">
-          <div>
+        <div className="relative grid min-w-0 items-center gap-6 lg:grid-cols-[1.15fr_1fr]">
+          <div className="min-w-0">
             <p className="eyebrow text-[var(--dim)]">{ctx.t(greetKey)}{firstName ? `, ${firstName}` : ""}</p>
-            <h1 className="mt-2 max-w-[16ch] text-[34px] font-bold leading-[1.05] tracking-tight text-[var(--text)] sm:text-[44px]">
+            <h1 className="dashboard-hero-heading mt-2 max-w-[16ch] text-[34px] font-bold leading-[1.08] tracking-tight text-[var(--text)] sm:text-[44px]">
               {ctx.t("heroHeading")}
             </h1>
             <p className="mt-2.5 max-w-[46ch] text-[15px] leading-relaxed text-[var(--dim)]">{ctx.t("heroSub")}</p>
@@ -1689,7 +1826,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
               </Magnetic>
             </div>
           </div>
-          {heroUserCards.length > 0 && (<div className="relative hidden min-h-[208px] sm:block" aria-hidden>
+          {heroUserCards.length > 0 && (<div className="relative hidden min-h-[228px] lg:block" aria-hidden>
             <div className="ref-fan absolute inset-x-0 top-0 bottom-14">
               {heroUserCards.map((c) => ({
                     key: c.id, design: designForUserCard(c.data), bank: c.data.bank, name: c.data.name,
@@ -1764,10 +1901,10 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
           ) : (
             <>
               <button type="button" onClick={() => ctx.goView("cards")} aria-label={ctx.t("myWalletPanel")}
-                className="relative block w-full text-left" style={{ minHeight: 168 }}>
+                className="wallet-stack relative block w-full text-left">
                 {walletStack.map((c, i) => (
                   <span key={c.id} className="absolute block" style={{
-                    width: "min(270px, 78%)", left: `${i * 13}%`, top: i * 10, zIndex: 3 - i,
+                    width: "min(250px, 68%)", left: `${i * 13}%`, top: i * 10, zIndex: 3 - i,
                     transform: `rotate(${i === 0 ? -1 : i === 1 ? 2 : 4}deg)`,
                     filter: "drop-shadow(0 18px 26px rgba(0,0,0,.6))",
                   }}>
@@ -1908,9 +2045,6 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
         <section aria-label={ctx.t("quickTools")} className="ref-panel panel-pad">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-lg font-bold text-[var(--text)]">{ctx.t("quickTools")}</h2>
-            <button type="button" className="flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--accent)]" onClick={() => ctx.goView("finder")}>
-              {ctx.t("viewAll")} <ArrowRight size={16} />
-            </button>
           </div>
           <div className="grid grid-cols-4 gap-2 xl:grid-cols-2 2xl:grid-cols-4">
             {([
@@ -2027,11 +2161,23 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
  */
 function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: boolean }) {
   const [merchant, setMerchant] = useState("");
-  const [amount, setAmount] = useState(2000);
+  // Raw strings so a typed "-500" shows a validation error instead of
+  // silently flipping/clamping to a positive amount.
+  const [amountRaw, setAmountRaw] = useState("2000");
+  const amount = Number(amountRaw) > 0 ? Number(amountRaw) : 0;
+  const amountError = amountRaw.trim() !== "" && !(Number(amountRaw) > 0)
+    ? "Enter an amount above ₹0 — negative amounts aren't accepted." : "";
+  const setAmount = (n: number) => setAmountRaw(String(n));
   const [category, setCategory] = useState(ctx.prefs.defaultCategory || "Any");
   const [channel, setChannel] = useState<"online" | "offline">("online");
-  const [fee, setFee] = useState(0);
-  const [gstPct, setGstPct] = useState(18);
+  const [feeRaw, setFeeRaw] = useState("0");
+  const fee = Number(feeRaw) > 0 ? Number(feeRaw) : 0;
+  const feeError = feeRaw.trim() !== "" && !(Number(feeRaw) >= 0)
+    ? "Fee can't be negative." : "";
+  const [gstRaw, setGstRaw] = useState("18");
+  const gstPct = Number(gstRaw) >= 0 && Number(gstRaw) <= 100 ? Number(gstRaw) : 0;
+  const gstError = gstRaw.trim() !== "" && !(Number(gstRaw) >= 0 && Number(gstRaw) <= 100)
+    ? "GST must be between 0% and 100%." : "";
   const [methodFilter, setMethodFilter] = useState<"all" | PaymentMethodKind>("all");
   const [stackCoupon, setStackCoupon] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -2191,12 +2337,16 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
     .sort((a, b) => b.giftCardDiscountRealised - a.giftCardDiscountRealised)[0];
   const bestCouponOpt = [...eligible].sort((a, b) => b.couponDiscount - a.couponDiscount)[0];
   const bestRewards = [...eligible].sort((a, b) => b.rewardValue - a.rewardValue)[0];
+  const hasRewardRate = activeCards.some((c) =>
+    Number(c.data.rewardRate) > 0 || Number(c.data.baseRewardPercent) > 0);
   const summary: [string, string][] = winner ? [
     ["Best bank offer", bestBankOffer ? `${bestBankOffer.label} · ${money(bestBankOffer.instantDiscount + bestBankOffer.cashback, ctx.cur)}` : "None matched"],
     ["Highest cashback", highestCashback && highestCashback.cashback > 0 ? `${money(highestCashback.cashback, ctx.cur)} · ${highestCashback.label}` : "None"],
     ["Best gift-card discount", bestGift && bestGift.giftCardDiscountRealised > 0 ? `${money(bestGift.giftCardDiscountRealised, ctx.cur)} · ${bestGift.label}` : "None"],
     ["Best coupon", bestCouponOpt && bestCouponOpt.couponDiscount > 0 ? `${money(bestCouponOpt.couponDiscount, ctx.cur)} · ${bestCouponOpt.label}` : "None"],
-    ["Reward benefits", bestRewards && bestRewards.rewardValue > 0 ? `≈ ${money(bestRewards.rewardValue, ctx.cur)} · ${bestRewards.label}` : "None entered"],
+    ["Reward benefits", bestRewards && bestRewards.rewardValue > 0
+      ? `≈ ${money(bestRewards.rewardValue, ctx.cur)} · ${bestRewards.label}`
+      : hasRewardRate ? "Rate entered — no reward value on this purchase" : "None entered"],
     ["Fees + GST (winner)", money(winner.fees + winner.gstOnFees, ctx.cur)],
     [`${ctx.t("totalBenefit")} (winner)`, money(winner.netSavings, ctx.cur)],
   ] : [];
@@ -2232,8 +2382,9 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
           </span>
         </Field>
         <Field label="Amount (₹)">
-          <input aria-label="Purchase amount" type="number" min={0} className={inputCls} value={amount}
-            onChange={(e) => setAmount(Math.max(0, Number(e.target.value) || 0))} />
+          <input aria-label="Purchase amount" type="number" min={0} className={inputCls} value={amountRaw}
+            aria-invalid={!!amountError} onChange={(e) => setAmountRaw(e.target.value)} />
+          {amountError && <span className="field-error" role="alert">{amountError}</span>}
         </Field>
         <Field label="Category">
           <select aria-label="Purchase category" className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -2258,12 +2409,14 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Extra fee (₹)">
-            <input aria-label="Extra fee" type="number" min={0} className={inputCls} value={fee}
-              onChange={(e) => setFee(Math.max(0, Number(e.target.value) || 0))} />
+            <input aria-label="Extra fee" type="number" min={0} className={inputCls} value={feeRaw}
+              aria-invalid={!!feeError} onChange={(e) => setFeeRaw(e.target.value)} />
+            {feeError && <span className="field-error" role="alert">{feeError}</span>}
           </Field>
           <Field label="GST on fee (%)">
-            <input aria-label="GST percent on fee" type="number" min={0} max={100} className={inputCls} value={gstPct}
-              onChange={(e) => setGstPct(Math.min(100, Math.max(0, Number(e.target.value) || 0)))} />
+            <input aria-label="GST percent on fee" type="number" min={0} max={100} className={inputCls} value={gstRaw}
+              aria-invalid={!!gstError} onChange={(e) => setGstRaw(e.target.value)} />
+            {gstError && <span className="field-error" role="alert">{gstError}</span>}
           </Field>
         </div>
       </div>
@@ -2396,6 +2549,10 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
                   <dt className="font-semibold text-[var(--text)]">{ctx.t("totalBenefit")}</dt>
                   <dd className="font-extrabold text-[var(--good)]">{money(winner.netSavings, ctx.cur)}</dd>
                 </div>
+                <div className="flex justify-between">
+                  <dt className="font-semibold text-[var(--text)]">{ctx.t("finalEffectiveCost")}</dt>
+                  <dd className="font-extrabold text-[var(--text)]">{money(winner.finalPayable, ctx.cur)}</dd>
+                </div>
               </dl>
             </div>
 
@@ -2501,6 +2658,10 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
                             </div>
                           ))}
                           <div className="flex justify-between border-t border-[var(--border)] pt-1.5">
+                            <dt className="font-semibold text-[var(--text)]">{ctx.t("totalBenefit")}</dt>
+                            <dd className="font-extrabold text-[var(--good)]">{money(o.netSavings, ctx.cur)}</dd>
+                          </div>
+                          <div className="flex justify-between">
                             <dt className="font-semibold text-[var(--text)]">{ctx.t("finalEffectiveCost")}</dt>
                             <dd className="font-extrabold text-[var(--text)]">{money(o.finalPayable, ctx.cur)}</dd>
                           </div>
@@ -2578,7 +2739,10 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
         <Sheet title={ctx.t("iPaidWithThis")} onClose={() => setConfirmOpt(null)}>
           <form className="space-y-4" onSubmit={(e) => {
             e.preventDefault();
-            const amt = Math.max(0, Number(actualSaving) || 0);
+            if (actualSaving.trim() !== "" && !(Number(actualSaving) >= 0)) {
+              ctx.toast("Actual saving can't be negative."); return;
+            }
+            const amt = Number(actualSaving) || 0;
             const cardId = (confirmOpt.kind === "card" || confirmOpt.kind === "upi")
               ? confirmOpt.id.replace(/-upi$/, "") : "";
             ctx.save("saving", uid("saving"), {
@@ -2633,10 +2797,27 @@ function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
     if (!focus || focus === "finder") return;
     document.getElementById(`tool-${focus}`)?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
   }, [focus]);
+  // Raw text per field: typing a negative shows an error and leaves the
+  // calculation untouched instead of flipping/clamping the sign.
+  const [rawNums, setRawNums] = useState<Record<string, string>>({});
+  const [numErrors, setNumErrors] = useState<Record<string, string>>({});
   const num = (label: string, value: number, set: (n: number) => void, step = "1") => (
     <Field label={label}>
-      <input aria-label={label} type="number" min={0} step={step} className={inputCls} value={value}
-        onChange={(e) => set(Math.max(0, Number(e.target.value) || 0))} />
+      <input aria-label={label} type="number" min={0} step={step} className={inputCls}
+        value={rawNums[label] ?? String(value)} aria-invalid={!!numErrors[label]}
+        onChange={(e) => {
+          const raw = e.target.value;
+          setRawNums((r) => ({ ...r, [label]: raw }));
+          if (raw.trim() === "") { setNumErrors((r) => ({ ...r, [label]: "" })); set(0); return; }
+          const n = Number(raw);
+          if (!Number.isFinite(n) || n < 0) {
+            setNumErrors((r) => ({ ...r, [label]: `${label} can't be negative.` }));
+            return;
+          }
+          setNumErrors((r) => ({ ...r, [label]: "" }));
+          set(n);
+        }} />
+      {numErrors[label] && <span className="field-error" role="alert">{numErrors[label]}</span>}
     </Field>
   );
   const timelineItems = [
@@ -2692,7 +2873,7 @@ function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
               <p className="mt-0.5 text-2xl font-extrabold leading-none tabular-nums text-[var(--text)]">
                 <CountUp value={result.monthly} format={(n) => money(n, ctx.cur)} />
               </p>
-              <p className="mt-1 text-xs text-[var(--dim)]">for {emi.months} months</p>
+              <p className="mt-1 text-xs text-[var(--dim)]">for {plural(emi.months, "month", "months")}</p>
             </div>
             <div className="rounded-2xl border border-[var(--border-strong)]/40 bg-[var(--accent)]/[0.07] px-4 py-3">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--dim)]">True cost</p>
@@ -2828,7 +3009,7 @@ function OnboardingChecklist({ ctx }: { ctx: AppCtx }) {
   if (ctx.settings.checklistDismissed) return null;
   const steps = [
     { done: ctx.cards.length > 0, label: "Add your first card (last 4 only)", action: () => ctx.openForm("card") },
-    { done: ctx.cards.length > 0, label: "Or add your starter cards in one tap", action: () => ctx.go("cards") },
+    { done: ctx.cards.length > 0, label: "Or add sample / popular cards in one tap", action: () => ctx.go("cards") },
     { done: ctx.offers.length > 0, label: "Save a verified offer for your card", action: () => ctx.go("offers") },
     { done: ctx.wallet.length > 0, label: "Add a gift card or coupon", action: () => ctx.go("wallet") },
     { done: ctx.savings.length > 0, label: "Log your first saving", action: () => ctx.go("offers") },
@@ -2907,13 +3088,13 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
   const [fNetwork, setFNetwork] = useState("all");
   const [fType, setFType] = useState("all");
   const allCards = orderedCards(ctx.cards, ctx);
-  const banks = [...new Set(allCards.map((c) => String(c.data.bank)).filter(Boolean))];
-  const networks = [...new Set(allCards.map((c) => String(c.data.network)).filter(Boolean))];
+  const banks = issuerFilterOptions(allCards.map((c) => String(c.data.bank ?? "")));
+  const networks = networkFilterOptions(allCards.map((c) => String(c.data.network ?? "")));
   const cards = allCards.filter((c) => {
-    if (fBank !== "all" && c.data.bank !== fBank) return false;
-    if (fNetwork !== "all" && c.data.network !== fNetwork) return false;
+    if (fBank !== "all" && canonicalBankName(c.data.bank) !== fBank) return false;
+    if (fNetwork !== "all" && canonicalNetworkName(c.data.network) !== fNetwork) return false;
     if (fType !== "all" && c.data.type !== fType) return false;
-    if (cardQuery && !`${c.data.bank} ${c.data.name} ${c.data.network} ${c.data.type} ${c.data.last4}`.toLowerCase().includes(cardQuery.toLowerCase())) return false;
+    if (cardQuery && !`${c.data.bank} ${c.data.name} ${c.data.nickname ?? ""} ${c.data.network} ${c.data.type} ${c.data.last4}`.toLowerCase().includes(cardQuery.toLowerCase())) return false;
     return true;
   });
   const live = detail ? ctx.cards.find((c) => c.id === detail.id) ?? null : null;
@@ -3028,6 +3209,11 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
                 onPointerDown={() => setSelectedId(c.id)}>
                 <CardTile rec={c} ctx={ctx} size="lg" flippable
                   onClick={() => setDetail(c)} onOffers={() => setDetail(c)} />
+                {c.data.nickname && (
+                  <p className="mt-2 truncate text-sm font-semibold text-[var(--text)]">
+                    {c.data.nickname} <span className="font-normal text-[var(--dim)]">· {c.data.bank} {c.data.name}</span>
+                  </p>
+                )}
                 <div className="flex items-center justify-between gap-2">
                   {compareBox(c)}
                   <span className="mt-2 flex items-center gap-2 text-sm text-[var(--dim)]">
@@ -3088,8 +3274,8 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
         return (
           <section aria-label={ctx.t("selectedCard")} className="ref-panel spotlight p-5" onPointerMove={spotlightMove}>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="flex items-center gap-2 font-bold text-[var(--text)]">
-                {d.bank} {d.name}
+              <h2 className="flex flex-wrap items-center gap-2 font-bold text-[var(--text)]">
+                {d.nickname ? <>{d.nickname} <span className="font-medium text-[var(--dim)]">· {d.bank} {d.name}</span></> : <>{d.bank} {d.name}</>}
                 <span className={`${chipCls} bg-[var(--text)] text-[var(--bg)]`}>{ctx.t("selectedCard")}</span>
               </h2>
               <div className="flex items-center gap-2">
@@ -3195,7 +3381,7 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
           <div className="overflow-x-auto">
             <table className="table-pro w-full">
               <thead><tr><th className="p-2 text-left text-[var(--dim)]"> </th>
-                {compare.map((id) => { const c = ctx.cards.find((x) => x.id === id); return <th key={id} className="p-2 text-left text-[var(--text)]">{c?.data.bank} {c?.data.name}</th>; })}
+                {compare.map((id) => { const c = ctx.cards.find((x) => x.id === id); return <th key={id} className="p-2 text-left text-[var(--text)]">{c?.data.nickname ? `${c.data.nickname} · ` : ""}{c?.data.bank} {c?.data.name}</th>; })}
               </tr></thead>
               <tbody>
                 {([
@@ -3241,8 +3427,23 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
     last4: String(d.last4 ?? ""), expiry: String(d.expiry ?? ""),
     nickname: String(d.nickname ?? ""), hideDetails: !!ctx.settings.hideCardDetails,
   };
+  const actions = (
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className={btnGhost} onClick={() => { ctx.openForm("card", rec); onClose(); }}><Pencil size={16} /> Edit</button>
+      <button type="button" className={btnGhost} onClick={() => { ctx.save("card", rec.id, { ...d, archived: !d.archived }); ctx.toast(d.archived ? "Card unarchived" : "Card archived"); onClose(); }}>
+        {d.archived ? "Unarchive" : "Archive"}
+      </button>
+      <button type="button" className={btnGhost} onClick={() => { ctx.remove(rec); onClose(); }}><Trash2 size={16} /> Delete</button>
+    </div>
+  );
   return (
     <div className="space-y-5">
+      {actions}
+      {d.nickname && (
+        <p className="text-center text-base font-bold text-[var(--text)]">
+          {d.nickname} <span className="font-medium text-[var(--dim)]">· {d.bank} {d.name}</span>
+        </p>
+      )}
       <div className="flex flex-col items-center gap-2">
         <CardTile rec={rec} ctx={ctx} size="lg" flippable onOffers={onClose} />
         <p className="text-center text-xs text-[var(--dim)]">{ctx.t("illustrativeNote")}</p>
@@ -3296,8 +3497,8 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
         <div className={`${cardCls} p-4`}><p className="text-[var(--dim)]">Annual fee</p><p className="text-xl font-extrabold text-[var(--text)]">{Number(d.annualFee) > 0 ? money(d.annualFee, ctx.cur) : ctx.t("notVerified")}</p>{!(Number(d.annualFee) > 0) && <p className="text-sm text-[var(--dim)]">Not stated — add it when editing if your bank charges one.</p>}</div>
         {d.type === "Credit" && (
           <>
-            <div className={`${cardCls} p-4`}><p className="text-[var(--dim)]">Billing date</p><p className="font-bold text-[var(--text)]">Day {d.billingDay} of month</p>
-              <p className="mt-1 text-[var(--dim)]">Payment due</p><p className="font-bold text-[var(--text)]">Day {d.dueDay} of month</p></div>
+            <div className={`${cardCls} p-4`}><p className="text-[var(--dim)]">Billing date</p><p className="font-bold text-[var(--text)]">{d.billingDay ? `Day ${d.billingDay} of month` : "Not entered"}</p>
+              <p className="mt-1 text-[var(--dim)]">Payment due</p><p className="font-bold text-[var(--text)]">{d.dueDayEntered && d.dueDay ? `Day ${d.dueDay} of month` : "Not entered"}</p></div>
             <div className={`${cardCls} p-4`}>
               <p className="text-[var(--dim)]">Credit limit used</p>
               <p className="font-bold text-[var(--text)]">{money(d.creditUsed ?? 0, ctx.cur, ctx.hideBal)} / {money(d.creditLimit ?? 0, ctx.cur, ctx.hideBal)}</p>
@@ -3323,7 +3524,7 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
             <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>{ctx.t("notVerified")}</span>
           </p>
           <p className="mb-2 text-sm text-[var(--dim)]">
-            {d.starter ? "Starter card — benefits are not verified yet. " : ""}
+            {d.starter ? "Sample / popular card — benefits are not verified yet. " : ""}
             Anything you entered yourself (everyday rewards %, points, fee) is shown as entered and
             is not checked against your bank. Verified offers for this card are listed below.
           </p>
@@ -3372,13 +3573,7 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
           {linked.map((o, i) => <OfferCard key={o.id} rec={o} ctx={ctx} index={i} />)}
         </div>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={btnGhost} onClick={() => { ctx.openForm("card", rec); onClose(); }}><Pencil size={16} /> Edit</button>
-        <button type="button" className={btnGhost} onClick={() => { ctx.save("card", rec.id, { ...d, archived: !d.archived }); ctx.toast(d.archived ? "Card unarchived" : "Card archived"); onClose(); }}>
-          {d.archived ? "Unarchive" : "Archive"}
-        </button>
-        <button type="button" className={btnGhost} onClick={() => { ctx.remove(rec); onClose(); }}><Trash2 size={16} /> Delete</button>
-      </div>
+      {actions}
     </div>
   );
 }
@@ -3422,15 +3617,19 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctx.offersPreset.nonce]);
 
-  const issuers = [...new Set(ctx.allCatalogue.map((o) => o.issuer))];
+  const issuers = issuerFilterOptions(ctx.allCatalogue.map((o) => o.issuer));
   const merchants = merchantFilterOptions(ctx.allCatalogue);
-  const networks = [...new Set(ctx.allCatalogue.flatMap((o) => o.matchNetworks))].sort();
+  const networks = networkFilterOptions(ctx.allCatalogue.flatMap((o) => o.matchNetworks));
+  // Issuer is matched canonically here (HSBC = HSBC India = HSBC Bank;
+  // multi-bank "A / B" offers match each bank), so the engine gets "all".
   const discover = useMemo(() => filterCatalogueOffers(ctx.allCatalogue, {
-    query, issuer: fIssuer, category: fCategory, merchant: fMerchant,
+    query, issuer: "all", category: fCategory, merchant: fMerchant,
     network: fNetwork, sourceType: fSourceType, channel: fChannel,
     verification: fVerification, expiry: fExpiry, matchesOnly, showExpired,
     cardType: fCardType, verifiedOnly,
-  }, ctx.cards.filter(cardIsActive)).sort((a, b) => {
+  }, ctx.cards.filter(cardIsActive))
+    .filter((o) => issuerMatchesFilter(o.issuer, fIssuer))
+    .sort((a, b) => {
     if (discoverSort === "value") return Number(b.maxBenefit ?? b.discountValue) - Number(a.maxBenefit ?? a.discountValue);
     if (discoverSort === "verified") return b.lastVerified.localeCompare(a.lastVerified);
     if (discoverSort === "expiry") return (a.validTill ?? "9999-12-31").localeCompare(b.validTill ?? "9999-12-31");
@@ -3469,7 +3668,7 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
       if (action === "delete") ctx.remove(rec);
       else ctx.save("offer", id, { ...rec.data, ...(action === "favorite" ? { favorite: true } : { status: "used" }) });
     }
-    ctx.toast(`${selected.length} offer(s) updated`);
+    ctx.toast(`${plural(selected.length, "offer", "offers")} updated`);
     setSelected([]); setSelectMode(false);
   };
 
@@ -3600,7 +3799,7 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
               <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={showExpired} onChange={(e) => setShowExpired(e.target.checked)} />
               {ctx.t("showExpired")}
             </label>
-            <button type="button" className={btnGhost} onClick={() => { setQuery(""); setFIssuer("all"); setFCategory("all"); setFMerchant("all"); setFNetwork("all"); setFSourceType("all"); setFChannel("all"); setFVerification("all"); setFExpiry("all"); setFCardType("all"); setVerifiedOnly(false); setMatchesOnly(false); setShowExpired(false); }}>{ctx.t("clearFilters")}</button>
+            <button type="button" className={btnGhost} onClick={() => { setQuery(""); setFIssuer("all"); setFCategory("all"); setFMerchant("all"); setFNetwork("all"); setFSourceType("all"); setFChannel("all"); setFVerification("all"); setFExpiry("all"); setFCardType("all"); setVerifiedOnly(false); setMatchesOnly(false); setShowExpired(false); setDiscoverSort("match"); }}>{ctx.t("clearFilters")}</button>
             <button type="button" className={btnGhost} onClick={ctx.openSuggest}><Plus size={16} /> {ctx.t("suggestOffer")}</button>
           </div>
           {ctx.catalogueLoading
@@ -3653,10 +3852,16 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
               </label>
             ))}
           </div>
-          <label className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
-            <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={expiringOnly} onChange={(e) => setExpiringOnly(e.target.checked)} />
-            Expiring in 7 days only
-          </label>
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
+              <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={expiringOnly} onChange={(e) => setExpiringOnly(e.target.checked)} />
+              Expiring in 7 days only
+            </label>
+            <button type="button" className={btnGhost} onClick={() => {
+              setQuery(""); setFCard("all"); setFCategory("all"); setFStatus("active");
+              setFSource("all"); setExpiringOnly(false); setSort("expiry");
+            }}>{ctx.t("clearFilters")}</button>
+          </div>
           {selectMode && selected.length > 0 && (
             <div className="anim-pop flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border-strong)]/50 bg-[var(--surface)] px-4 py-3 text-[var(--text)]">
               <span className="font-semibold">{selected.length} selected</span>
@@ -3850,9 +4055,11 @@ function WalletScreen({ ctx }: { ctx: AppCtx }) {
 function SavingsJourneySection({ ctx }: { ctx: AppCtx }) {
   const [period, setPeriod] = useState<"daily" | "weekly" | "monthly" | "annual">("monthly");
   const activeCards = ctx.cards.filter(cardIsActive);
+  // Potential = largest single matched offer cap (offers don't stack, so
+  // summing every cap inflated this figure — human QA 2026-12-19).
   const potential = ctx.allCatalogue
     .filter((o) => isCatalogueLive(o) && activeCards.some((c) => catalogueMatchesCard(o, c.data)))
-    .reduce((sum, o) => sum + Number(o.maxBenefit ?? 0), 0);
+    .reduce((max, o) => Math.max(max, Number(o.maxBenefit ?? 0)), 0);
   const journey = useMemo(() => savingsJourney(
     ctx.savings.map((x) => ({ ...x.data })),
     { potential, cardNameOf: (id) => ctx.cardName(id) },
@@ -3956,7 +4163,7 @@ function SavingsJourneySection({ ctx }: { ctx: AppCtx }) {
       )}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed border-[var(--border-strong)]/45 px-4 py-3">
         <span className="text-sm text-[var(--dim)]">
-          {ctx.t("potentialSavings")} — sum of caps on live verified offers matching your cards.
+          {ctx.t("potentialSavings")} — largest single cap among live verified offers matching your cards (offers don't stack).
           Theoretical only; never added to realised savings.
         </span>
         <span className="font-bold tabular-nums text-[var(--accent)]">{money(journey.potential, ctx.cur, ctx.hideBal)}</span>
@@ -4391,7 +4598,11 @@ function MarkUsed({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () =>
     <Sheet title={`Log ${rec.data.merchant} offer use`} onClose={onClose}>
       <form className="space-y-4" onSubmit={(e) => {
         e.preventDefault();
-        const amt = Math.max(0, Number(amount) || estimated || 0);
+        if ((spend.trim() !== "" && !(Number(spend) >= 0))
+          || (amount.trim() !== "" && !(Number(amount) >= 0))) {
+          ctx.toast("Amounts can't be negative."); return;
+        }
+        const amt = Number(amount) || estimated || 0;
         ctx.save("offer", rec.id, { ...rec.data, status: keepActive ? "active" : "used", reusable: keepActive });
         ctx.save("saving", uid("saving"), {
           amount: amt, merchant: rec.data.merchant, category: rec.data.category,
@@ -4487,7 +4698,7 @@ function HelpScreen({ ctx }: { ctx: AppCtx }) {
     ["What card details do you store?", "Only the last 4 digits, bank, card name, network and expiry you enter. Never a full card number, CVV or card PIN — the app never asks for them."],
     ["How does Best Card Finder rank options?", "It compares your active cards, verified offers, gift cards and coupons, applying stated caps and minimum spends. Guaranteed and estimated savings (\"up to\" discounts, reward-point values) are labelled separately."],
     ["Are gift card PINs synced?", "PIN stays on this device only — never synced. Gift codes sync only as AES-GCM ciphertext when the vault is available, otherwise they stay on this device. Codes are masked by default and auto-hide 15 seconds after you reveal them."],
-    ["What does Not Verified mean?", "Benefits, fees or offers you entered yourself, or starter cards, have not been checked against your bank. They are labelled Not Verified so you never mistake them for confirmed benefits."],
+    ["What does Not Verified mean?", "Benefits, fees or offers you entered yourself, or sample/popular cards, have not been checked against your bank. They are labelled Not Verified so you never mistake them for confirmed benefits."],
     ["An offer looks wrong or expired. What can I do?", "Use \"Report wrong/expired\" on the offer, or suggest a new offer from the Offers tab. Reports land in the admin review queue."],
   ];
   return (
@@ -4539,6 +4750,13 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
   const [newProfile, setNewProfile] = useState("");
   const [showDesignPreview, setShowDesignPreview] = useState(
     () => typeof window !== "undefined" && window.location.hash === "#card-design-preview");
+  useEffect(() => {
+    const onHash = () => {
+      if (window.location.hash === "#card-design-preview") setShowDesignPreview(true);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   const [pin, setPin] = useState("");
   const [feedback, setFeedback] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -4862,7 +5080,7 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
               Signed in as <strong className="text-[var(--text)]">{ctx.account.email}</strong>
               {ctx.cloud
                 ? <> via Supabase{ctx.cloud.role === "admin" ? " (admin)" : ""} — wallet syncs to your private rows
-                    {ctx.cloud.pending ? ` · ${ctx.cloud.pending} change(s) queued` : ""}.</>
+                    {ctx.cloud.pending ? ` · ${plural(ctx.cloud.pending, "change", "changes")} queued` : ""}.</>
                 : <> (local account on this device; wallet isolated per user).</>}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -4977,7 +5195,7 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
         <Sheet title={ctx.t("cardDesignPreview")} wide onClose={() => {
           setShowDesignPreview(false);
           if (window.location.hash === "#card-design-preview") {
-            history.replaceState(null, "", window.location.pathname + window.location.search);
+            history.replaceState(null, "", window.location.pathname + window.location.search + "#profile");
           }
         }}>
           <CardDesignPreview ctx={ctx} />
@@ -5074,19 +5292,19 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
             e.preventDefault(); setBusy(true); setAuthError("");
             const err = await onAuth(authMode, email, password, name.trim(), localOnly);
             setBusy(false);
-            if (err) setAuthError(err);
+            if (err) setAuthError(friendlyAuthError(err));
           }}>
             <h2 className="section-title">{authMode === "login" ? "Welcome back" : "Create your account"}</h2>
             {authMode === "register" && (
               <Field label="Your name">
-                <input aria-label="Your name" className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Krish" />
+                <input aria-label="Your name" className={inputCls} value={name} onChange={(e) => { setName(e.target.value); setAuthError(""); }} placeholder="e.g. Krish" />
               </Field>
             )}
             <Field label="Email">
-              <input aria-label="Email" type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+              <input aria-label="Email" type="email" className={inputCls} value={email} onChange={(e) => { setEmail(e.target.value); setAuthError(""); }} placeholder="you@example.com" />
             </Field>
             <Field label="Password">
-              <input aria-label="Password" type="password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} placeholder={authMode === "register" ? "At least 8 characters" : "Your password"} />
+              <input aria-label="Password" type="password" className={inputCls} value={password} onChange={(e) => { setPassword(e.target.value); setAuthError(""); }} placeholder={authMode === "register" ? "At least 8 characters" : "Your password"} />
             </Field>
             {authError && <p role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm font-medium text-[var(--bad)]">{authError}</p>}
             <button type="submit" disabled={busy} className={`${btnPrimary} w-full`}>
@@ -5094,7 +5312,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
             </button>
             {supabaseConfigured && (
               <label className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
-                <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={localOnly} onChange={(e) => setLocalOnly(e.target.checked)} />
+                <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={localOnly} onChange={(e) => { setLocalOnly(e.target.checked); setAuthError(""); }} />
                 Local-only account on this device instead (no sync)
               </label>
             )}
@@ -5111,7 +5329,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
             setBusy(true); setAuthError("");
             const err = await onGoogle();
             setBusy(false);
-            if (err) setAuthError(err);
+            if (err) setAuthError(friendlyAuthError(err));
           }}>
           Continue with Google{supabaseConfigured ? "" : " — not configured"}
         </button>
@@ -5196,10 +5414,13 @@ export function App() {
   const state = useQuery({ queryKey: ["state"], queryFn: () => api.getState() });
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["state"] });
 
-  const [tab, setTab] = useState<Tab>("home");
-  const [walletView, setWalletView] = useState<WalletView>("gift");
-  const [offersPreset, setOffersPreset] = useState<AppCtx["offersPreset"]>({ tab: "discover", nonce: 0 });
-  const [toolsView, setToolsView] = useState<ToolsView>("finder");
+  const [initialRoute] = useState<HashRoute | null>(() =>
+    typeof window !== "undefined" ? parseHashRoute(window.location.hash) : null);
+  const [tab, setTab] = useState<Tab>(initialRoute?.tab ?? "home");
+  const [walletView, setWalletView] = useState<WalletView>(initialRoute?.walletView ?? "gift");
+  const [offersPreset, setOffersPreset] = useState<AppCtx["offersPreset"]>(
+    { tab: initialRoute?.offersTab ?? "discover", nonce: initialRoute?.offersTab ? 1 : 0 });
+  const [toolsView, setToolsView] = useState<ToolsView>(initialRoute?.toolsView ?? "finder");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const tabOrder: Tab[] = ["home", "cards", "offers", "wallet", "profile"];
   const prevTab = useRef<Tab>("home");
@@ -5240,7 +5461,18 @@ export function App() {
   const [onboardingStart, setOnboardingStart] = useState<{ step: number; mode: "guest" | "login" | "register"; nonce: number }>(
     { step: 0, mode: "guest", nonce: 0 });
   useEffect(() => {
-    const onHash = () => setHash(window.location.hash);
+    const onHash = () => {
+      const h = window.location.hash;
+      setHash(h);
+      if (h === "#landing") return; // landing gating reads hash state
+      if (h === "#card-design-preview") { setTab("profile"); return; }
+      const route = parseHashRoute(h);
+      if (!route) return;
+      setTab(route.tab);
+      if (route.toolsView) setToolsView(route.toolsView);
+      if (route.walletView) setWalletView(route.walletView);
+      if (route.offersTab) setOffersPreset({ tab: route.offersTab, nonce: Date.now() });
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -5336,6 +5568,15 @@ export function App() {
     return { ...nextSettings, _localRecords: fresh.records.filter((r) => ["profile", "wishlist", "bank", "feedback"].includes(r.kind)) };
   };
 
+  /** Write the route hash without loops: the hashchange handler applies
+   *  the same route back into state (idempotent), never writes again. */
+  const writeHash = (h: string, replace = false) => {
+    if (typeof window === "undefined" || window.location.hash === h) return;
+    if (replace) window.history.replaceState(null, "", window.location.pathname + window.location.search + h);
+    else window.location.hash = h.slice(1);
+    setHash(h);
+  };
+  const goTab = (t: Tab) => { setTab(t); writeHash(hashForRoute(t, toolsView, walletView)); };
   const prefs = normalisePersonalisation(settings);
   const patchPrefs = (patch: Partial<Personalisation>) => {
     const nextSettings = { ...settings, ...personalisationPatch({ ...prefs, ...patch }) };
@@ -5419,30 +5660,35 @@ export function App() {
       await cloudPush({ type: "settings", settings: await settingsWithLocalOnly(next) });
     }),
     toast,
-    go: setTab,
-    walletView, setWalletView, offersPreset, toolsView,
+    go: goTab,
+    walletView,
+    setWalletView: (v: WalletView) => {
+      setWalletView(v);
+      if (tab === "wallet") writeHash(hashForRoute("wallet", toolsView, v));
+    },
+    offersPreset, toolsView,
     goView: (target: NavTarget) => {
       switch (target) {
-        case "dashboard": setTab("home"); break;
-        case "cards": setTab("cards"); break;
-        case "gift": setWalletView("gift"); setTab("wallet"); break;
-        case "coupons": setWalletView("coupon"); setTab("wallet"); break;
-        case "vouchers": setWalletView("coupon"); setTab("wallet"); break;
-        case "savedOffers": setOffersPreset({ tab: "mine", nonce: Date.now() }); setTab("offers"); break;
-        case "allOffers": setOffersPreset({ tab: "discover", nonce: Date.now() }); setTab("offers"); break;
-        case "bankOffers": setOffersPreset({ tab: "discover", sourceType: "bank", nonce: Date.now() }); setTab("offers"); break;
-        case "shoppingOffers": setOffersPreset({ tab: "discover", category: "Shopping", nonce: Date.now() }); setTab("offers"); break;
-        case "merchantOffers": setOffersPreset({ tab: "discover", sourceType: "merchant", nonce: Date.now() }); setTab("offers"); break;
-        case "finder": setToolsView("finder"); setTab("tools"); break;
-        case "emi": setToolsView("emi"); setTab("tools"); break;
-        case "points": setToolsView("points"); setTab("tools"); break;
-        case "analytics": setTab("analytics"); break;
-        case "transactions": setTab("analytics"); break;
+        case "dashboard": setTab("home"); writeHash("#home"); break;
+        case "cards": setTab("cards"); writeHash("#cards"); break;
+        case "gift": setWalletView("gift"); setTab("wallet"); writeHash("#wallet"); break;
+        case "coupons": setWalletView("coupon"); setTab("wallet"); writeHash("#coupons"); break;
+        case "vouchers": setWalletView("coupon"); setTab("wallet"); writeHash("#coupons"); break;
+        case "savedOffers": setOffersPreset({ tab: "mine", nonce: Date.now() }); setTab("offers"); writeHash("#saved-offers"); break;
+        case "allOffers": setOffersPreset({ tab: "discover", nonce: Date.now() }); setTab("offers"); writeHash("#offers"); break;
+        case "bankOffers": setOffersPreset({ tab: "discover", sourceType: "bank", nonce: Date.now() }); setTab("offers"); writeHash("#offers"); break;
+        case "shoppingOffers": setOffersPreset({ tab: "discover", category: "Shopping", nonce: Date.now() }); setTab("offers"); writeHash("#offers"); break;
+        case "merchantOffers": setOffersPreset({ tab: "discover", sourceType: "merchant", nonce: Date.now() }); setTab("offers"); writeHash("#offers"); break;
+        case "finder": setToolsView("finder"); setTab("tools"); writeHash("#finder"); break;
+        case "emi": setToolsView("emi"); setTab("tools"); writeHash("#emi"); break;
+        case "points": setToolsView("points"); setTab("tools"); writeHash("#points"); break;
+        case "analytics": setTab("analytics"); writeHash("#analytics"); break;
+        case "transactions": setTab("analytics"); writeHash("#analytics"); break;
         case "notifications": setNotifOpen(true); break;
-        case "family": setTab("profile"); break;
-        case "profile": setTab("profile"); break;
-        case "help": setTab("help"); break;
-        case "admin": setTab("admin"); break;
+        case "family": setTab("profile"); writeHash("#profile"); break;
+        case "profile": setTab("profile"); writeHash("#profile"); break;
+        case "help": setTab("help"); writeHash("#help"); break;
+        case "admin": setTab("admin"); writeHash("#admin"); break;
       }
     },
     openForm: (kind, rec) => setForm({ kind, rec }),
@@ -5664,19 +5910,26 @@ export function App() {
   useEffect(() => {
     if (showLanding) void import("./components/Landing");
   }, [showLanding]);
+  // In the app with no/unknown hash: stamp the current route (replace,
+  // so Back isn't polluted). #landing/#card-design-preview untouched.
+  useEffect(() => {
+    const inApp = !!cloudUser || (!!settings.onboarded && !!session.loggedIn);
+    const h = window.location.hash;
+    if (inApp && !locked && !parseHashRoute(h) && h !== "#landing" && h !== "#card-design-preview") {
+      writeHash(hashForRoute(tab, toolsView, walletView), true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cloudUser, settings.onboarded, session.loggedIn, locked]);
   const dismissLanding = () => {
     setLandingDismissed(true);
-    if (window.location.hash === "#landing") {
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
-      setHash("");
-    }
+    if (window.location.hash === "#landing") writeHash("#home", true);
     window.scrollTo({ top: 0 });
   };
   const runLandingAction = (action: LandingAction) => {
     if (action === "add") setForm({ kind: "card" });
-    else if (action === "offers") setTab("offers");
-    else if (action === "wallet") setTab("wallet");
-    else if (action === "tools") setTab("home"); // money tools live on the dashboard
+    else if (action === "offers") goTab("offers");
+    else if (action === "wallet") goTab("wallet");
+    else if (action === "tools") goTab("home"); // money tools live on the dashboard
   };
   const handleLandingAction = (action: LandingAction) => {
     const inApp = !!cloudUser || (!!settings.onboarded && !!session.loggedIn);
@@ -5999,10 +6252,6 @@ export function App() {
                 <kbd aria-hidden className="shrink-0 rounded-md border border-[var(--border)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--dim)]">⌘K</kbd>
               </button>
               <span className="flex-1" />
-              <button type="button" aria-label={ctx.t("quickAdd")} title={ctx.t("quickAdd")} onClick={() => setQuickAdd(true)}
-                className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] transition hover:bg-[var(--surface2)]">
-                <Plus size={18} />
-              </button>
               <button type="button" aria-label={settings.language === "hi" ? "Switch to English" : "हिंदी में बदलें"}
                 onClick={() => ctx.patchSettings({ language: settings.language === "hi" ? "en" : "hi" })}
                 className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-semibold text-[var(--text)] transition hover:bg-[var(--surface2)]">
@@ -6021,7 +6270,7 @@ export function App() {
                 <Bell size={18} />
                 {unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--bad)] px-1 text-[11px] font-bold text-white">{unreadCount}</span>}
               </button>
-              <button type="button" aria-label={ctx.t("settingsProfile")} title={ctx.t("settingsProfile")} onClick={() => setTab("profile")}
+              <button type="button" aria-label={ctx.t("settingsProfile")} title={ctx.t("settingsProfile")} onClick={() => goTab("profile")}
                 className="flex min-h-11 items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] py-1 pl-1 pr-4 transition hover:bg-[var(--surface2)]">
                 <Avatar name={settings.user?.name || "Me"} size={36} />
                 <span className="max-w-[120px] truncate text-sm font-semibold text-[var(--text)]">
@@ -6060,7 +6309,7 @@ export function App() {
             )}
             {cloudUser && (
               <p className="mb-4 text-xs font-semibold text-[var(--dim)]" role="status">
-                {cloudSyncing ? "Syncing with Supabase…" : `Synced with Supabase as ${cloudUser.email}${cloudRole === "admin" ? " (admin)" : ""}${pendingSyncCount(cloudUser.id) ? ` · ${pendingSyncCount(cloudUser.id)} change(s) queued` : ""}`}
+                {cloudSyncing ? "Syncing with Supabase…" : `Synced with Supabase as ${cloudUser.email}${cloudRole === "admin" ? " (admin)" : ""}${pendingSyncCount(cloudUser.id) ? ` · ${plural(pendingSyncCount(cloudUser.id), "change", "changes")} queued` : ""}`}
               </p>
             )}
             <div key={tab} className="anim-page" style={{ "--page-x": `${pageX}px` } as CSSProperties}>
@@ -6134,7 +6383,7 @@ export function App() {
               <span aria-hidden className="nav-indicator absolute left-1.5 top-1.5 h-[2px] rounded-full bg-[var(--text)]"
                 style={{ width: "calc((100% - 0.75rem) / 5)", transform: `translateX(${Math.max(0, nav.findIndex((n) => n.key === tab)) * 100}%)` }} />
               {nav.map((n) => (
-                <button key={n.key} type="button" aria-current={tab === n.key ? "page" : undefined} onClick={() => setTab(n.key)}
+                <button key={n.key} type="button" aria-current={tab === n.key ? "page" : undefined} onClick={() => goTab(n.key)}
                   className={`relative z-10 flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition-colors duration-300 ${tab === n.key ? "text-[var(--accent)]" : "text-[var(--dim)]"}`}>
                   <span key={String(tab === n.key)} className={tab === n.key ? "anim-pop flex" : "flex"}>{n.icon}</span> {n.label}
                 </button>
@@ -6159,7 +6408,7 @@ export function App() {
               </button>
             ))}
           </div>
-          <button type="button" className={`${btnGhost} mt-4 w-full`} onClick={() => { setQuickAdd(false); setTab("offers"); }}>
+          <button type="button" className={`${btnGhost} mt-4 w-full`} onClick={() => { setQuickAdd(false); goTab("offers"); }}>
             <BadgeCheck size={16} /> Browse verified offers instead
           </button>
         </Sheet>
@@ -6170,13 +6419,13 @@ export function App() {
           onClose={() => setForm(null)} wide>
           {form.kind === "card" && !form.rec
             ? <AddCardForm ctx={ctx} onClose={() => setForm(null)}
-                onAdded={(id) => { setTab("cards"); setDetailCardId(id); }} />
+                onAdded={(id) => { goTab("cards"); setDetailCardId(id); }} />
             : <RecordForm kind={form.kind} rec={form.rec} ctx={ctx} onClose={() => setForm(null)} />}
         </Sheet>
       )}
       {searchOpen && (
         <CommandPalette ctx={ctx} onClose={() => setSearchOpen(false)}
-          onOpenCard={(id) => { setTab("cards"); setDetailCardId(id); }}
+          onOpenCard={(id) => { goTab("cards"); setDetailCardId(id); }}
           onAction={(actionId) => {
             switch (actionId) {
               case "add-card": setForm({ kind: "card" }); break;
@@ -6194,7 +6443,7 @@ export function App() {
               case "language-toggle":
                 ctx.patchSettings({ language: settings.language === "hi" ? "en" : "hi" });
                 break;
-              case "settings": setTab("profile"); break;
+              case "settings": goTab("profile"); break;
             }
           }} />
       )}
@@ -6240,9 +6489,11 @@ function AddCardForm({ ctx, onClose, onAdded }: {
   const [last4, setLast4] = useState("");
   const [expiry, setExpiry] = useState("");
   const [nickname, setNickname] = useState("");
-  const [billingDay, setBillingDay] = useState("1");
-  const [dueDay, setDueDay] = useState("21");
+  const [billingDay, setBillingDay] = useState("");
+  const [dueDay, setDueDay] = useState("");
+  const [customBank, setCustomBank] = useState("");
   const [error, setError] = useState("");
+  const [dupId, setDupId] = useState<string | null>(null);
   const [customCardDesign, setCustomCardDesign] = useState<CardDesignConfig>(() =>
     customDesign({ primaryColor: "#1b4f9c", secondaryColor: "#0d2c5c" }));
   const previewDesign: CardDesignConfig = picked
@@ -6251,7 +6502,7 @@ function AddCardForm({ ctx, onClose, onAdded }: {
       ? customCardDesign
       : designForUserCard({ bank: bank === "Other" ? "" : bank, name: query, type, tier: "Mid" });
   const previewName = custom ? (customName.trim() || "Your card") : (picked?.name ?? (query.trim() || "Your card"));
-  const previewBank = picked?.bank ?? (bank === "Other" ? "Your bank" : bank);
+  const previewBank = picked?.bank ?? (bank === "Other" ? (customBank.trim() || "Your bank") : bank);
 
   const suggestions = searchCatalog(query, bank, customCards).slice(0, 8);
 
@@ -6262,13 +6513,21 @@ function AddCardForm({ ctx, onClose, onAdded }: {
   };
 
   return (
-    <form className="space-y-4" onSubmit={(e) => {
+    <form className="space-y-4" onChange={() => { setError(""); setDupId(null); }} onSubmit={(e) => {
       e.preventDefault();
       const name = custom ? customName.trim() : picked?.name;
-      const finalBank = picked ? picked.bank : bank === "Other" ? "" : bank;
+      const finalBank = picked ? picked.bank : bank === "Other" ? customBank.trim() : bank;
       if (!name) { setError(custom ? "Enter your card name." : "Pick your card from the list, or choose “Add custom card”."); return; }
       if (!finalBank) { setError("Choose your bank."); return; }
       if (!/^\d{4}$/.test(last4)) { setError("Enter exactly the last 4 digits."); return; }
+      for (const [label, val] of [["Bill date", billingDay], ["Due date", dueDay]] as const) {
+        if (val.trim() !== "" && !(Number(val) >= 1 && Number(val) <= 28)) {
+          setError(`${label} must be a day between 1 and 28, or left blank.`); return;
+        }
+      }
+      const dup = findDuplicateCard(ctx.cards,
+        { bank: finalBank, name, type, last4, catalogId: picked?.id ?? "" });
+      if (dup) { setDupId(dup.id); setError(duplicateCardError(dup)); return; }
       const m = /^(\d{2})\/(\d{2})$/.exec(expiry);
       if (!m || Number(m[1]) < 1 || Number(m[1]) > 12) { setError("Expiry must look like MM/YY with a real month."); return; }
       const id = uid("card");
@@ -6280,8 +6539,9 @@ function AddCardForm({ ctx, onClose, onAdded }: {
         gradient: [previewDesign.primaryColor, previewDesign.secondaryColor],
         points: 0, baseRewardPercent: 0,
         creditLimit: 0, creditUsed: 0, feeWaiverTarget: 0, feeWaiverSpent: 0,
-        billingDay: type === "Credit" ? Math.min(28, Math.max(1, Number(billingDay) || 1)) : 0,
-        dueDay: type === "Credit" ? Math.min(28, Math.max(1, Number(dueDay) || 21)) : 0,
+        billingDay: type === "Credit" && billingDay.trim() !== "" ? Number(billingDay) : 0,
+        dueDay: type === "Credit" && dueDay.trim() !== "" ? Number(dueDay) : 0,
+        dueDayEntered: type === "Credit" && dueDay.trim() !== "",
         benefits: [], archived: false,
         profileId: ctx.settings.activeProfileId, shared: false,
       });
@@ -6306,6 +6566,12 @@ function AddCardForm({ ctx, onClose, onAdded }: {
         </Field>
       </div>
 
+      {bank === "Other" && !picked && (
+        <Field label="Your bank name">
+          <input aria-label="Custom bank name" className={inputCls} value={customBank}
+            onChange={(e) => setCustomBank(e.target.value)} placeholder="e.g. Saraswat Bank" />
+        </Field>
+      )}
       <div className="flex flex-col items-center gap-2" aria-label="Card preview">
         <CardVisual design={previewDesign} bank={previewBank} name={previewName}
           network={network} type={type} last4={last4} expiry={expiry} nickname={nickname}
@@ -6395,7 +6661,17 @@ function AddCardForm({ ctx, onClose, onAdded }: {
         <ShieldCheck size={14} /> Last 4 digits only — never enter a full card number, CVV or PIN.
         After adding, you'll immediately see offers for this card, its bank and its network.
       </p>
-      {error && <p role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm font-medium text-[var(--bad)]">{error}</p>}
+      {error && (
+        <div role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm font-medium text-[var(--bad)]">
+          <p>{error}</p>
+          {dupId && ctx.cards.find((c) => c.id === dupId) && (
+            <button type="button" className={`${btnGhost} mt-2`}
+              onClick={() => ctx.openForm("card", ctx.cards.find((c) => c.id === dupId))}>
+              <Pencil size={16} /> Edit existing card
+            </button>
+          )}
+        </div>
+      )}
       <button type="submit" className={`${btnPrimary} w-full`}>Add card & show its offers</button>
     </form>
   );

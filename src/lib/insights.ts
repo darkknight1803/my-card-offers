@@ -43,7 +43,12 @@ export interface InsightsInput {
 const num = (v: any) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const inr = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
 const cardLabel = (d: Record<string, any>) => [d.bank, d.name].filter(Boolean).join(" ") || "Card";
-const cardPoints = (d: Record<string, any>) => num(d.rewardPoints ?? d.points);
+// First-positive: a stored 0 must not mask a real balance/rate.
+const firstPositive = (...vals: any[]) => {
+  for (const v of vals) { const n = num(v); if (n > 0) return n; }
+  return 0;
+};
+const cardPoints = (d: Record<string, any>) => firstPositive(d.rewardPoints, d.points);
 const isActiveCard = (c: FinderRec) => !c.deletedAt && !c.data.archived && !c.data.inactive;
 const when = (d: number) => (d === 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`);
 
@@ -114,7 +119,7 @@ export function buildInsights(input: InsightsInput): Insight[] {
     if (!expiry || points <= 0) continue;
     const left = daysLeft(String(expiry), today);
     if (left < 0 || left > 60) continue;
-    const rate = num(c.data.rewardRate);
+    const rate = firstPositive(c.data.rewardRate, c.data.rupeesPerPoint);
     out.push({
       id: `points-expiring-${c.id}`, kind: "points-expiring", priority: 80 - Math.min(left, 60) / 2,
       title: `${points.toLocaleString("en-IN")} points on ${cardLabel(c.data)} expire ${when(left)}`,
@@ -142,7 +147,10 @@ export function buildInsights(input: InsightsInput): Insight[] {
   }
 
   // 6) Better card for a category, via the finder engine at a stated
-  //    reference spend. Only when two of the user's cards genuinely differ.
+  //    reference spend. Ranked with a category and no merchant, so only
+  //    generic-merchant offers + entered reward rates count — a
+  //    merchant-specific offer is never claimed for generic category
+  //    spend. Only when two of the user's cards genuinely differ.
   if (cards.length >= 2) {
     const categories = [...new Set(matched.map((o) => o.category))];
     let best: { category: string; winner: string; runner: string; diff: number; saving: number } | null = null;
@@ -162,7 +170,7 @@ export function buildInsights(input: InsightsInput): Insight[] {
       out.push({
         id: `better-card-${best.category}`, kind: "better-card", priority: 60,
         title: `For ${best.category}, your ${best.winner} wins`,
-        body: `On a ${inr(INSIGHT_REFERENCE_SPEND)} ${best.category} purchase it saves ${inr(best.saving)} — ${inr(best.diff)} more than your ${best.runner}, using live verified offers and your entered reward rates.`,
+        body: `On a ${inr(INSIGHT_REFERENCE_SPEND)} ${best.category} purchase it saves ${inr(best.saving)} — ${inr(best.diff)} more than your ${best.runner}, from generic category offers and your entered reward rates. Merchant-specific offers need a named merchant in the finder.`,
         actionLabel: "Try the finder", target: "finder",
       });
     }

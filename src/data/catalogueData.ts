@@ -22,7 +22,7 @@ export const CATALOGUE: CatalogueOffer[] = [
   {
     id: "hdfc-ajio-emi-dec26",
     merchant: "AJIO",
-    category: "Shopping",
+    category: "Fashion",
     title: "12% instant discount up to ₹1,000 (EMI)",
     terms: "12% instant discount on eligible HDFC Bank EasyEMI Credit Cards. Maximum discount ₹1,000, minimum order value ₹3,000. EMI transactions only.",
     issuer: "HDFC Bank",
@@ -894,7 +894,7 @@ export const CATALOGUE: CatalogueOffer[] = [
     lastVerified: "2026-12-19", channel: "online", onlineOnly: true,
   },
   {
-    id: "kotak-income-tax-dec26", merchant: "Income Tax Portal", category: "Shopping",
+    id: "kotak-income-tax-dec26", merchant: "Income Tax Portal", category: "Bills",
     title: "Flat ₹500 cashback on income tax payment of ₹20,000+",
     terms: "Flat ₹500 cashback on a single income tax payment transaction of ₹20,000 or more on the Income Tax portal through Kotak Credit Card (Self-Assessment Tax / Advance Tax categories as stated in T&Cs). No promo code needed. Not valid on Corporate, Secured and B2B Credit Cards. Cashback within 60 days post offer end date.",
     issuer: "Kotak Mahindra Bank", matchBanks: ["kotak"], matchNetworks: [],
@@ -933,7 +933,7 @@ export const CATALOGUE: CatalogueOffer[] = [
     lastVerified: "2026-12-19", channel: "online", onlineOnly: true,
   },
   {
-    id: "indusind-paytm-dec26", merchant: "Paytm", category: "Shopping",
+    id: "indusind-paytm-dec26", merchant: "Paytm", category: "Bills",
     title: "Flat ₹50 instant discount on Paytm recharges & bills",
     terms: "Flat ₹50 instant discount on minimum order value ₹499 with code INDCC50, credit card full swipe. Valid only on recharges and utility bill payments (mobile prepaid & postpaid, broadband, DTH, water, gas cylinder, piped gas, electricity) on Paytm website/app. Once per card during campaign period.",
     issuer: "IndusInd Bank", matchBanks: ["indusind"], matchNetworks: [],
@@ -1929,7 +1929,7 @@ export const CATALOGUE: CatalogueOffer[] = [
     issuer: "American Express",
     matchBanks: ["amex", "american express"],
     matchNetworks: ["Amex"],
-    eligibleCards: "American Express Platinum Cards issued in India (not network/corporate cards)",
+    eligibleCards: "American Express Platinum Charge/Credit Cards issued in India (not network/corporate cards; debit cards not eligible)",
     discountType: "flat",
     discountValue: 750,
     upTo: true,
@@ -2785,7 +2785,7 @@ export const CATALOGUE: CatalogueOffer[] = [
   {
     id: "visa-dropbox-plus-2027",
     merchant: "Dropbox",
-    category: "Shopping",
+    category: "Subscriptions",
     title: "40% off Dropbox Plus (Visa, new/Basic users)",
     terms: "40% off Dropbox Plus for Visa cardholders, redeemable by new Dropbox users and existing Dropbox Basic users only, one claim per customer, valid only when paying with a valid Visa card, online, 7 Mar 2025 to 18 Nov 2027. Card tier/type, minimum spend, cap and promo code are not stated in the official Visa terms fetched this cycle (enter promo code if required at checkout).",
     issuer: "Visa",
@@ -3481,7 +3481,7 @@ export const CATALOGUE: CatalogueOffer[] = [
     lastVerified: "2026-12-19", channel: "online", onlineOnly: true,
   },
   {
-    id: "dbs-spark-vijay-sales-emi-dec26", merchant: "Vijay Sales", category: "Shopping",
+    id: "dbs-spark-vijay-sales-emi-dec26", merchant: "Vijay Sales", category: "Electronics",
     title: "10% instant discount up to ₹3,000 in-store (DBS Spark EMI)",
     terms: "10% instant discount up to Rs 3,000, minimum cart value Rs 15,000, DBS Spark Credit Card EMI, in-store, valid till 31 Dec 2026. Code/start date not stated on official listing.",
     issuer: "DBS Bank India", matchBanks: ["dbs"], matchNetworks: [],

@@ -132,7 +132,7 @@ const rems = logic.buildReminders([
   { id: "o1", kind: "offer", data: { merchant: "X", title: "t", status: "active", expiry: "2026-12-20" } },
   { id: "o2", kind: "offer", data: { merchant: "Y", title: "t", status: "active", expiry: "2027-06-01" } },
   { id: "w1", kind: "wallet", data: { brand: "Z", kind2: "gift", status: "active", balance: 100, expiry: "2026-12-19" } },
-  { id: "c1", kind: "card", data: { bank: "HDFC Bank", name: "R", last4: "1234", type: "Credit", expiry: "12/26", dueDay: 20 } },
+  { id: "c1", kind: "card", data: { bank: "HDFC Bank", name: "R", last4: "1234", type: "Credit", expiry: "12/26", dueDay: 20, dueDayEntered: true } },
 ], { daysBefore: 3, types: {}, today: "2026-12-18" });
 check("reminders: expiring offer + gift + card + bill", rems.length === 4);
 check("reminders sorted by date", rems[0].date <= rems[rems.length - 1].date);
@@ -512,7 +512,7 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("finder: merchant mismatch excluded", mismatch[0].instantDiscount === 0 && mismatch[0].netSavings === 0);
 
   // Generic category offer allowed at a named merchant; channel respected.
-  const generic = { ...ajio, id: "generic-shopping", merchant: "All merchants", title: "10% shopping",
+  const generic = { ...ajio, id: "generic-shopping", merchant: "All merchants", category: "Shopping", title: "10% shopping",
     discountValue: 10, minSpend: null, maxBenefit: null, validTill: null, onlineOnly: true };
   const genericOnline = finder.rankPaymentOptions(
     { amount: 1000, merchant: "Amazon", category: "Shopping", channel: "online" }, [hdfc], [generic], [], { today });
@@ -1856,6 +1856,49 @@ check("bank-wide SBI offer applies to SBI Card credit",
   const appQa = readFileSync(join(root, "src/App.tsx"), "utf8");
   check("qa: monochrome savings copy + CSV formula guard",
     !appQa.includes("gold savings line") && appQa.includes("formula injection"));
+}
+
+
+/* QA 2026-12-19 App/UI: duplicates, hash routing, canonical filters, minor */
+{
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const ui = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
+  const cv = readFileSync(join(root, "src/components/CardVisual.tsx"), "utf8");
+  check("qa-ui: duplicate card blocked in AddCard + form save, edit existing offered",
+    app.includes("function findDuplicateCard(") && app.includes("duplicateCardError(dup)")
+    && app.includes("Edit existing card") && app.includes("return last4 === other4"));
+  check("qa-ui: hash routing for tabs/tools/wallet, landing+preview preserved",
+    app.includes('finder: { tab: "tools", toolsView: "finder" }')
+    && app.includes('offers: { tab: "offers" }') && app.includes('admin: { tab: "admin" }')
+    && app.includes('h === "#landing"') && app.includes('h === "#card-design-preview"')
+    && app.includes("parseHashRoute(window.location.hash)"));
+  check("qa-ui: mobile dashboard hero + wallet stack cannot overlap/clip",
+    app.includes("dashboard-hero-heading") && css.includes(".wallet-stack { height:")
+    && css.includes("@media (max-height: 560px)") && ui.includes("Failsafe: content must never stay invisible"));
+  check("qa-ui: canonical bank/network filters, clear resets sort",
+    app.includes("issuerFilterOptions(ctx.allCatalogue.map")
+    && app.includes('"hsbc india": "HSBC"') && app.includes('normKey(x) !== "all banks"')
+    && app.includes('setDiscoverSort("match")') && app.includes('setSort("expiry")'));
+  check("qa-ui: negative inputs error instead of sign-flipping (finder/EMI/forms)",
+    app.includes("negative amounts aren't accepted") && app.includes("can't be negative")
+    && app.includes("negative values aren't accepted"));
+  check("qa-ui: CountUp starts at value, switches smaller, search padding fixed",
+    ui.includes("useState(value)") && ui.includes("h-6 w-11")
+    && css.includes(".field.pl-10 { padding-left: 2.75rem; }")
+    && css.includes(".toggle-track { min-height: 1.5rem !important;"));
+  check("qa-ui: starter cards labelled sample/popular en+hi, dueDay not invented",
+    app.includes('starterCards: "Add sample / popular cards"')
+    && app.includes("नमूना / लोकप्रिय कार्ड जोड़ें")
+    && app.includes("dueDayEntered:") && app.includes('useState("");\n  const [customBank')
+    && !app.includes('useState("21")'));
+  check("qa-ui: nickname editable+shown, detail Edit/Delete at top, flip not mirrored",
+    app.includes('{ key: "nickname", label: "Nickname (optional)"')
+    && app.includes("{actions}") && cv.includes("WebkitBackfaceVisibility")
+    && cv.includes('transform: "rotateY(0deg) translateZ(1px)"'));
+  check("qa-ui: finder rewards None-entered only when no rate; friendly auth; money(-0)",
+    app.includes("hasRewardRate") && app.includes("Rate entered — no reward value")
+    && app.includes("function friendlyAuthError(") && app.includes("Math.round(n) === 0 ? 0 : n"));
 }
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
