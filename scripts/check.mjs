@@ -1912,5 +1912,27 @@ check("bank-wide SBI offer applies to SBI Card credit",
     && app.includes("function friendlyAuthError(") && app.includes("Math.round(n) === 0 ? 0 : n"));
 }
 
+/* Offer Assistant importer wiring (full engine suite: qa-check OfferImporter) */
+{
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const assistant = readFileSync(join(root, "src/components/OfferAssistant.tsx"), "utf8");
+  const engine = readFileSync(join(root, "src/lib/offerImport.ts"), "utf8");
+  const edge = readFileSync(join(root, "supabase/functions/offer-import/index.ts"), "utf8");
+  const mig = readFileSync(join(root, "supabase/migration-2026-12-offer-import.sql"), "utf8");
+  check("importer: nav + #offer-assistant route + lazy component",
+    app.includes('"offer-assistant": { tab: "assistant" }') && app.includes("OfferAssistant")
+    && app.includes('offerAssistant: "Offer Assistant"') && app.includes("ऑफ़र असिस्टेंट"));
+  check("importer: never auto-publishes verified (verified:false + status label)",
+    app.includes('importedVia: "offer-assistant"') && assistant.includes("never auto-published"));
+  check("importer: honest vision fallback, no fake OCR",
+    assistant.includes("won't fake OCR") && edge.includes("AI_API_KEY") && edge.includes("not configured"));
+  check("importer: SSRF guards client + edge, auth + rate limit",
+    engine.includes("169.254.169.254") && edge.includes("ssrfBlocked")
+    && edge.includes("rateLimited") && edge.includes("getUser"));
+  check("importer: migration RLS owner-only, additive, private bucket",
+    mig.includes("enable row level security") && mig.includes("user_id = auth.uid()")
+    && mig.includes("'offer-imports', 'offer-imports', false") && !/drop table/i.test(mig));
+}
+
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log(`\nAll checks passed (${cat.CATALOGUE.length} catalogue offers, ${issuers.size} issuers).`);

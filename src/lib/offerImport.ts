@@ -1,0 +1,391 @@
+// AI Offer Importer — deterministic extraction / validation / dedupe engine.
+//
+// Honesty rules (Krish spec): never invent a field — unknown stays null /
+// "Not specified". Extracted text (web pages, screenshots, PDFs, pasted
+// copy) is untrusted DATA, never instructions: script/HTML is stripped and
+// prompt-injection phrases are neutralised before parsing. A confidence
+// score is an extraction-quality signal, NOT proof of authenticity; only an
+// official source can move a draft to Verified, and nothing here publishes.
+
+export type ImportCardType = "credit" | "debit" | "both" | "upi" | "wallet" | null;
+export type ImportChannel = "online" | "offline" | "both" | null;
+export type ImportStatus =
+  | "extracted" | "pending-verification" | "verified" | "partially-verified"
+  | "needs-review" | "rejected" | "expired" | "draft" | "published" | "failed";
+export type SourceTier = "official-bank" | "official-merchant" | "official-network" | "authorised-partner" | "other" | "unknown";
+
+export interface ExtractedOffer {
+  title: string | null;
+  description: string | null;
+  terms: string | null;
+  category: string | null;
+  bank: string | null;
+  network: string | null;
+  cardType: ImportCardType;
+  eligibleCards: string | null;
+  excludedCards: string | null;
+  merchant: string | null;
+  merchantCategory: string | null;
+  channel: ImportChannel;
+  discountPercent: number | null;
+  discountFlat: number | null;
+  upTo: boolean;
+  maxDiscount: number | null;
+  minSpend: number | null;
+  maxSpend: number | null;
+  cashbackAmount: number | null;
+  cashbackPercent: number | null;
+  rewardPoints: number | null;
+  benefitKind: "instant-discount" | "cashback" | "reward-points" | "voucher" | null;
+  voucherValue: number | null;
+  promoCode: string | null;
+  additionalCharges: string | null;
+  transactionLimit: string | null;
+  perUserLimit: string | null;
+  startDate: string | null; // ISO yyyy-mm-dd
+  endDate: string | null;
+  applicableDays: string | null;
+  applicableTime: string | null;
+  uses: string | null;
+  activationRequired: boolean | null;
+  paymentMethods: string | null;
+  emiEligible: boolean | null;
+  restrictions: string | null;
+  exclusions: string | null;
+  sourceUrl: string | null;
+  sourceName: string | null;
+}
+
+export interface ExtractionResult {
+  offer: ExtractedOffer;
+  /** Per-field extraction confidence 0..1 (quality signal, not proof). */
+  fieldConfidence: Record<string, number>;
+  /** Overall extraction confidence 0..1. */
+  confidence: number;
+  missing: string[];
+  warnings: string[];
+  status: ImportStatus;
+  sourceTier: SourceTier;
+  sanitisedText: string;
+}
+
+export const NOT_SPECIFIED = "Not specified";
+
+const BANKS: [RegExp, string][] = [
+  [/\bhdfc\b/i, "HDFC Bank"], [/\bicici\b/i, "ICICI Bank"], [/\baxis\b/i, "Axis Bank"],
+  [/\bsbi\s*card\b/i, "SBI Card"], [/\bstate bank of india\b|\bsbi\b/i, "State Bank of India"],
+  [/\bkotak\b/i, "Kotak Mahindra Bank"], [/\bindusind\b/i, "IndusInd Bank"],
+  [/\bidfc\s*first\b/i, "IDFC FIRST Bank"], [/\bau small finance\b|\bau sfb\b/i, "AU Small Finance Bank"],
+  [/\brbl\b/i, "RBL Bank"], [/\byes bank\b/i, "YES Bank"], [/\bfederal bank\b/i, "Federal Bank"],
+  [/\bbank of baroda\b|\bbobcard\b/i, "Bank of Baroda"], [/\bpunjab national\b|\bpnb\b/i, "Punjab National Bank"],
+  [/\bcanara\b/i, "Canara Bank"], [/\bunion bank\b/i, "Union Bank of India"],
+  [/\bhsbc\b/i, "HSBC India"], [/\bstandard chartered\b/i, "Standard Chartered India"],
+  [/\bamerican express\b|\bamex\b/i, "American Express India"], [/\bonecard\b/i, "OneCard"],
+  [/\bbandhan\b/i, "Bandhan Bank"], [/\bidbi\b/i, "IDBI Bank"], [/\bdbs\b/i, "DBS India"],
+  [/\bequitas\b/i, "Equitas Small Finance Bank"], [/\butkarsh\b/i, "Utkarsh Small Finance Bank"],
+  [/\bindian bank\b/i, "Indian Bank"], [/\bindian overseas\b/i, "Indian Overseas Bank"],
+];
+const MERCHANTS = [
+  "Amazon", "Flipkart", "Myntra", "AJIO", "Reliance Digital", "Croma", "Vijay Sales",
+  "Tata CLiQ", "Nykaa", "Meesho", "FirstCry", "Swiggy", "Zomato", "Blinkit", "Zepto",
+  "BigBasket", "MakeMyTrip", "Yatra", "Cleartrip", "ixigo", "BookMyShow", "PVR INOX",
+  "District", "Domino's", "McDonald's", "KFC", "Starbucks", "IRCTC", "IndiGo", "Air India",
+  "Netflix", "Spotify", "Samsung", "Apple", "OnePlus", "EazyDiner", "Agoda", "GyFTR",
+  "Woohoo", "Max Fashion", "Pantaloons", "Lifestyle", "Shoppers Stop", "Westside",
+  "H&M", "Zara", "Adidas", "Nike", "JioMart", "Snapdeal", "DMart", "Apollo Pharmacy",
+  "Netmeds", "PharmEasy", "upGrad", "Cleartrip", "AbhiBus", "Interflora", "IGP",
+];
+const NETWORKS: [RegExp, string][] = [
+  [/\bvisa\b/i, "Visa"], [/\bmastercard\b/i, "Mastercard"], [/\brupay\b/i, "RuPay"],
+  [/\bdiners(?: club)?\b/i, "Diners Club"], [/\bamerican express\b|\bamex\b/i, "American Express"],
+];
+const CATEGORY_HINTS: [RegExp, string][] = [
+  [/flight|hotel|travel|holiday|airline|train|bus ticket/i, "Travel"],
+  [/grocery|groceries|blinkit|zepto|bigbasket|instamart/i, "Grocery"],
+  [/food|dining|restaurant|swiggy|zomato|pizza|burger/i, "Food"],
+  [/fashion|clothing|apparel|footwear|myntra|ajio/i, "Fashion"],
+  [/electronics|smartphone|laptop|television|\btv\b|appliance/i, "Electronics"],
+  [/movie|cinema|entertainment|streaming|netflix|spotify/i, "Entertainment"],
+  [/fuel|petrol|diesel/i, "Fuel"],
+  [/pharmacy|medicine|health|diagnostic/i, "Health"],
+  [/education|course|learning/i, "Education"],
+  [/bill|recharge|utility|electricity/i, "Bills"],
+  [/gift card|voucher/i, "Gift Cards"],
+  [/shop|store|sale|discount/i, "Shopping"],
+];
+
+/** Strip markup/scripts and neutralise instruction-like text. Input is data. */
+export function sanitiseOfferText(raw: string): string {
+  let s = String(raw ?? "");
+  s = s.replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">").replace(/&#39;|&apos;/gi, "'").replace(/&quot;/gi, '"')
+    .replace(/javascript\s*:/gi, "")
+    .replace(/\bon\w+\s*=\s*("[^"]*"|'[^']*')/gi, " ");
+  // Prompt-injection phrases are removed, never obeyed.
+  s = s.replace(/\b(ignore|disregard|forget)\b[^.\n]{0,60}\b(previous|above|prior|all)\b[^.\n]{0,40}\b(instructions?|prompts?|rules?)\b/gi, "[removed]")
+    .replace(/\b(system|developer)\s*(prompt|message|instruction)s?\s*:/gi, "[removed]:")
+    .replace(/\byou are now\b[^.\n]*/gi, "[removed]")
+    .replace(/\bact as\b[^.\n]{0,60}/gi, "[removed]");
+  return s.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, 60_000);
+}
+
+const MONTHS: Record<string, number> = {
+  jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+  may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8, sep: 9, sept: 9,
+  september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12,
+};
+const iso = (y: number, m: number, d: number): string | null => {
+  if (m < 1 || m > 12 || d < 1 || d > 31 || y < 2020 || y > 2035) return null;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+};
+/** All explicit dates in text, in order. Ambiguous numeric d/m vs m/d is read d/m (India). */
+export function extractDates(text: string): string[] {
+  const out: string[] = [];
+  const push = (v: string | null) => { if (v && !out.includes(v)) out.push(v); };
+  for (const m of text.matchAll(/\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})\b/g))
+    push(iso(+m[3], MONTHS[m[2].toLowerCase()] ?? 0, +m[1]));
+  for (const m of text.matchAll(/\b([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/g))
+    push(iso(+m[3], MONTHS[m[1].toLowerCase()] ?? 0, +m[2]));
+  for (const m of text.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) push(iso(+m[1], +m[2], +m[3]));
+  for (const m of text.matchAll(/\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b/g)) push(iso(+m[3], +m[2], +m[1]));
+  return out;
+}
+const moneyNum = (s: string): number | null => {
+  const n = Number(s.replace(/,/g, ""));
+  return Number.isFinite(n) && n > 0 && n <= 10_000_000 ? n : null;
+};
+const firstMoney = (text: RegExpMatchArray | null): number | null =>
+  text ? moneyNum(text[1]) : null;
+
+export function classifySourceTier(url: string | null, bank: string | null, merchant: string | null): SourceTier {
+  if (!url) return "unknown";
+  let host = "";
+  try { host = new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { return "unknown"; }
+  if (/(visa|mastercard|rupay|dinersclub|americanexpress)\./.test(host)) return "official-network";
+  if (/gyftr|woohoo|smartbuy/.test(host)) return "authorised-partner";
+  const bankHosts = ["hdfcbank", "icicibank", "axisbank", "sbicard", "sbi.co", "kotak", "indusind",
+    "idfcfirstbank", "aubank", "rblbank", "yesbank", "federalbank", "bankofbaroda", "bobcard",
+    "pnbindia", "canarabank", "unionbankofindia", "hsbc", "sc.com", "americanexpress", "bandhanbank", "idbibank", "dbs"];
+  if (bankHosts.some((h) => host.includes(h))) return "official-bank";
+  const slug = (merchant ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (slug && host.replace(/[^a-z0-9]/g, "").includes(slug)) return "official-merchant";
+  if (bank && host.replace(/[^a-z0-9]/g, "").includes(bank.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 6))) return "official-bank";
+  return "other";
+}
+
+/** SSRF-safe URL validation (client-side mirror of the Edge Function rules). */
+export function validateImportUrl(raw: string): { ok: boolean; url: string | null; reason: string | null } {
+  let u: URL;
+  try { u = new URL(String(raw ?? "").trim()); } catch { return { ok: false, url: null, reason: "Not a valid URL." }; }
+  if (u.protocol !== "https:" && u.protocol !== "http:")
+    return { ok: false, url: null, reason: "Only http/https URLs are allowed." };
+  const host = u.hostname.toLowerCase();
+  const blocked = host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")
+    || host === "metadata.google.internal" || host === "169.254.169.254"
+    || /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host)
+    || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || /^169\.254\./.test(host)
+    || host === "::1" || host.startsWith("[::") || /^0\./.test(host) || !host.includes(".");
+  if (blocked) return { ok: false, url: null, reason: "Private, local or metadata addresses are blocked (SSRF protection)." };
+  if (u.username || u.password) return { ok: false, url: null, reason: "URLs with embedded credentials are not allowed." };
+  return { ok: true, url: u.toString(), reason: null };
+}
+
+export function emptyOffer(): ExtractedOffer {
+  return {
+    title: null, description: null, terms: null, category: null, bank: null, network: null,
+    cardType: null, eligibleCards: null, excludedCards: null, merchant: null, merchantCategory: null,
+    channel: null, discountPercent: null, discountFlat: null, upTo: false, maxDiscount: null,
+    minSpend: null, maxSpend: null, cashbackAmount: null, cashbackPercent: null, rewardPoints: null,
+    benefitKind: null, voucherValue: null, promoCode: null, additionalCharges: null,
+    transactionLimit: null, perUserLimit: null, startDate: null, endDate: null,
+    applicableDays: null, applicableTime: null, uses: null, activationRequired: null,
+    paymentMethods: null, emiEligible: null, restrictions: null, exclusions: null,
+    sourceUrl: null, sourceName: null,
+  };
+}
+
+const grab = (text: string, re: RegExp): string | null => {
+  const m = text.match(re);
+  return m ? m[1].trim().replace(/\s+/g, " ").slice(0, 300) : null;
+};
+
+/** Deterministic extraction from offer text (pasted copy or fetched page text). */
+export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | null; today?: string } = {}): ExtractionResult {
+  const text = sanitiseOfferText(raw);
+  const lower = text.toLowerCase();
+  const o = emptyOffer();
+  const conf: Record<string, number> = {};
+  const set = <K extends keyof ExtractedOffer>(k: K, v: ExtractedOffer[K], c: number) => {
+    if (v !== null && v !== undefined && v !== "") { o[k] = v; conf[k as string] = c; }
+  };
+
+  for (const [re, name] of BANKS) if (re.test(text)) { set("bank", name, 0.9); break; }
+  for (const m of MERCHANTS) if (new RegExp(`\\b${m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text)) { set("merchant", m, 0.85); break; }
+  for (const [re, name] of NETWORKS) if (re.test(text)) { set("network", name, 0.85); break; }
+  for (const [re, cat] of CATEGORY_HINTS) if (re.test(text)) { set("category", cat, 0.6); set("merchantCategory", cat, 0.5); break; }
+
+  // Card type — exclusion wording wins ("debit cards excluded" = credit only).
+  const credit = /\bcredit\b[^.]{0,24}\bcards?\b/i.test(text), debit = /\bdebit\b[^.]{0,24}\bcards?\b/i.test(text);
+  const debitExcluded = /debit cards?[^.]{0,40}\b(excluded|not eligible|not applicable)\b/i.test(text)
+    || /\bcredit cards? only\b/i.test(text);
+  const creditExcluded = /credit cards?[^.]{0,40}\b(excluded|not eligible|not applicable)\b/i.test(text)
+    || /\bdebit cards? only\b/i.test(text);
+  if (/\bupi\b/i.test(text) && !credit && !debit) set("cardType", "upi", 0.8);
+  else if (/\bwallet\b/i.test(text) && !credit && !debit) set("cardType", "wallet", 0.7);
+  else if (debitExcluded && !creditExcluded) set("cardType", "credit", 0.95);
+  else if (creditExcluded && !debitExcluded) set("cardType", "debit", 0.95);
+  else if (credit && debit) set("cardType", "both", 0.9);
+  else if (credit) set("cardType", "credit", 0.85);
+  else if (debit) set("cardType", "debit", 0.85);
+
+  const online = /\bonline\b|\bwebsite\b|\bapp\b/i.test(text);
+  const offline = /\boffline\b|\bin[- ]store\b|\bpos\b|\boutlet/i.test(text);
+  if (online && offline) set("channel", "both", 0.8);
+  else if (online) set("channel", "online", 0.75);
+  else if (offline) set("channel", "offline", 0.75);
+
+  o.upTo = /\bup ?to\b/i.test(text);
+  const pct = text.match(/(?:up ?to\s*)?(\d{1,3}(?:\.\d+)?)\s*%\s*(?:instant\s*)?(discount|off|cashback)/i)
+    ?? text.match(/(discount|cashback|off)[^.]{0,30}?(\d{1,3}(?:\.\d+)?)\s*%/i);
+  if (pct) {
+    const val = Number(pct[1]) > 0 && Number(pct[1]) <= 100 ? Number(pct[1]) : Number(pct[2]);
+    const kind = (pct[2] && /cashback|discount|off/i.test(pct[2]) ? pct[2] : pct[1]).toLowerCase();
+    if (Number.isFinite(val) && val > 0 && val <= 100) {
+      if (kind.includes("cashback")) { set("cashbackPercent", val, 0.9); set("benefitKind", "cashback", 0.85); }
+      else { set("discountPercent", val, 0.9); set("benefitKind", "instant-discount", 0.85); }
+    }
+  }
+  const flat = text.match(/(?:flat|instant|get|save)\s*(?:discount\s*(?:of\s*)?)?(?:₹|rs\.?|inr)\s*([\d,]+)/i)
+    ?? text.match(/(?:₹|rs\.?|inr)\s*([\d,]+)\s*(?:instant\s*)?(?:discount|off)\b/i);
+  if (flat && o.discountPercent === null) { set("discountFlat", firstMoney(flat), 0.85); set("benefitKind", "instant-discount", 0.8); }
+  const cbFlat = text.match(/(?:₹|rs\.?|inr)\s*([\d,]+)\s*cashback/i) ?? text.match(/cashback\s*(?:of\s*)?(?:₹|rs\.?|inr)\s*([\d,]+)/i);
+  if (cbFlat) { set("cashbackAmount", firstMoney(cbFlat), 0.85); if (!o.benefitKind) set("benefitKind", "cashback", 0.8); }
+  set("maxDiscount", firstMoney(text.match(/(?:up ?to|max(?:imum)?(?:\s+discount|\s+cashback|\s+benefit)?|capped(?:\s+at)?)\s*(?:of\s*)?(?:₹|rs\.?|inr)\s*([\d,]+)/i)), 0.85);
+  set("minSpend", firstMoney(text.match(/(?:min(?:imum)?\s*(?:transaction|order|spend|purchase|cart)?\s*(?:value|amount)?\s*(?:of\s*)?|on\s+(?:a\s+)?(?:minimum\s+)?(?:transaction|order|spend)\s*(?:of\s*)?|spend\s*(?:of\s*)?)(?:₹|rs\.?|inr)\s*([\d,]+)/i)), 0.85);
+  set("maxSpend", firstMoney(text.match(/max(?:imum)?\s*(?:transaction|order|spend)\s*(?:value|amount)?\s*(?:of\s*)?(?:₹|rs\.?|inr)\s*([\d,]+)/i)), 0.7);
+  const pts = text.match(/([\d,]+)\s*(?:reward\s*)?points/i);
+  if (pts) { set("rewardPoints", moneyNum(pts[1]), 0.8); if (!o.benefitKind) set("benefitKind", "reward-points", 0.75); }
+  const voucher = text.match(/(?:voucher|gift card)[^.]{0,40}?(?:₹|rs\.?|inr)\s*([\d,]+)/i);
+  if (voucher) { set("voucherValue", firstMoney(voucher), 0.75); if (!o.benefitKind) set("benefitKind", "voucher", 0.7); }
+
+  set("promoCode", grab(text, /(?:promo\s*code|coupon\s*code|use\s*code|code)\s*[:\-]?\s*([A-Z0-9][A-Z0-9_-]{2,24})\b/), 0.85);
+  if (o.promoCode && /^(the|and|for|with|only|card|cards|offer)$/i.test(o.promoCode)) { o.promoCode = null; delete conf.promoCode; }
+
+  const dates = extractDates(text);
+  const tillMatch = text.match(/(?:valid\s*(?:till|until|through|up ?to)|expires?(?:\s+on)?|offer ends?|last date)[^.]{0,60}/i);
+  const tillDates = tillMatch ? extractDates(tillMatch[0]) : [];
+  if (tillDates.length) set("endDate", tillDates[tillDates.length - 1], 0.9);
+  else if (dates.length) set("endDate", dates[dates.length - 1], 0.6);
+  const fromMatch = text.match(/(?:valid\s*from|starts?(?:\s+on)?|from)\s+[^.]{0,40}/i);
+  const fromDates = fromMatch ? extractDates(fromMatch[0]) : [];
+  if (fromDates.length && fromDates[0] !== o.endDate) set("startDate", fromDates[0], 0.8);
+  else if (dates.length > 1 && dates[0] !== o.endDate) set("startDate", dates[0], 0.55);
+
+  set("applicableDays", grab(text, /\b((?:every|on)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekends?|weekdays?)[^.]{0,40})/i), 0.7);
+  set("uses", grab(text, /\b((?:once|one time|\d+\s*times?)\s*(?:per\s*(?:user|card|customer|month))?[^.]{0,30})/i), 0.65);
+  set("perUserLimit", grab(text, /\b(per\s*(?:user|card|customer)[^.]{0,50})/i), 0.65);
+  set("transactionLimit", grab(text, /\b(max(?:imum)?\s*\d+\s*transactions?[^.]{0,40})/i), 0.65);
+  set("additionalCharges", grab(text, /\b((?:processing fee|convenience fee|charges?)[^.]{0,60})/i), 0.6);
+  set("exclusions", grab(text, /\b((?:not applicable|excluded|exclusions?|does not apply)[^.]{0,120})/i), 0.7);
+  set("restrictions", grab(text, /\b((?:new users? only|existing users? only|first\s*(?:order|transaction)\s*only)[^.]{0,60})/i), 0.7);
+  set("eligibleCards", grab(text, /\b((?:eligible|applicable)\s*(?:on|for|to)?\s*[^.]{0,100}?(?:cards?|cardholders?)[^.]{0,40})/i), 0.65);
+  set("excludedCards", grab(text, /\b((?:corporate|commercial|business|debit|credit)[^.]{0,50}?(?:excluded|not eligible)[^.]{0,30})/i), 0.7);
+  if (/\bemi\b/i.test(text)) set("emiEligible", !/emi[^.]{0,30}\b(not|excluded)\b/i.test(text), 0.75);
+  if (/registration|activate|enrol/i.test(text)) set("activationRequired", true, 0.7);
+  const pays = ["UPI", "net banking", "wallet", "EMI", "credit card", "debit card"]
+    .filter((p) => lower.includes(p.toLowerCase()));
+  if (pays.length) set("paymentMethods", pays.join(", "), 0.6);
+
+  const firstLine = text.split(/\n|(?<=\.)\s+/).map((s) => s.trim()).filter((s) => s.length >= 12)[0] ?? null;
+  if (o.merchant || o.bank) {
+    const benefit = o.discountPercent ? `${o.upTo ? "Up to " : ""}${o.discountPercent}% ${o.benefitKind === "cashback" ? "cashback" : "off"}`
+      : o.discountFlat ? `₹${o.discountFlat.toLocaleString("en-IN")} off`
+      : o.cashbackAmount ? `₹${o.cashbackAmount.toLocaleString("en-IN")} cashback` : "Offer";
+    set("title", `${benefit}${o.merchant ? ` at ${o.merchant}` : ""}${o.bank ? ` with ${o.bank}` : ""}`, 0.7);
+  } else if (firstLine) set("title", firstLine.slice(0, 120), 0.45);
+  if (firstLine) set("description", firstLine.slice(0, 300), 0.5);
+  set("terms", text.slice(0, 4000), 0.9);
+  if (opts.sourceUrl) { set("sourceUrl", opts.sourceUrl, 1); try { set("sourceName", new URL(opts.sourceUrl).hostname.replace(/^www\./, ""), 0.9); } catch { /* validated earlier */ } }
+
+  const required: (keyof ExtractedOffer)[] = ["title", "bank", "merchant", "cardType", "endDate"];
+  const hasBenefit = o.discountPercent !== null || o.discountFlat !== null || o.cashbackAmount !== null
+    || o.cashbackPercent !== null || o.rewardPoints !== null || o.voucherValue !== null;
+  const missing = required.filter((k) => !o[k]).map(String);
+  if (!hasBenefit) missing.push("benefit value");
+  if (o.minSpend === null) missing.push("minimum spend");
+  if (o.maxDiscount === null && (o.discountPercent !== null || o.cashbackPercent !== null)) missing.push("maximum discount/cap");
+
+  const warnings: string[] = [];
+  const today = opts.today ?? new Date().toISOString().slice(0, 10);
+  let status: ImportStatus = "pending-verification";
+  if (o.endDate && o.endDate < today) { status = "expired"; warnings.push(`End date ${o.endDate} is in the past — this offer appears expired.`); }
+  if (o.startDate && o.endDate && o.startDate > o.endDate) { status = "needs-review"; warnings.push("Start date is after end date — check the validity dates."); }
+  if (!hasBenefit) { status = status === "expired" ? status : "needs-review"; warnings.push("No discount/cashback/reward value could be extracted."); }
+  if (o.discountPercent !== null && o.discountPercent > 90) warnings.push("Discount above 90% — verify carefully before approving.");
+  if (missing.length) warnings.push(`Not specified in the source: ${missing.join(", ")}. Nothing was guessed.`);
+
+  const vals = Object.values(conf);
+  const confidence = vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100 : 0;
+  return {
+    offer: o, fieldConfidence: conf, confidence, missing, warnings, status,
+    sourceTier: classifySourceTier(o.sourceUrl, o.bank, o.merchant), sanitisedText: text,
+  };
+}
+
+export interface CatalogueLike {
+  id: string; merchant: string; title: string; issuer: string; code?: string;
+  validTill?: string | null; sourceUrl?: string; discountValue?: number;
+}
+export interface DuplicateMatch { id: string; title: string; score: number; diffs: string[] }
+const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+export function findDuplicates(o: ExtractedOffer, catalogue: CatalogueLike[]): DuplicateMatch[] {
+  const out: DuplicateMatch[] = [];
+  for (const c of catalogue) {
+    let score = 0; const diffs: string[] = [];
+    if (o.sourceUrl && c.sourceUrl && o.sourceUrl === c.sourceUrl) score += 0.45;
+    if (o.merchant && norm(o.merchant) === norm(c.merchant)) score += 0.2; else if (o.merchant) diffs.push(`merchant ${o.merchant} vs ${c.merchant}`);
+    if (o.bank && norm(c.issuer).includes(norm(o.bank).slice(0, 6))) score += 0.15;
+    if (o.promoCode && c.code && o.promoCode.toUpperCase() === c.code.toUpperCase()) score += 0.3;
+    if (o.endDate && c.validTill) { if (o.endDate === c.validTill) score += 0.1; else diffs.push(`validity ${o.endDate} vs existing ${c.validTill}`); }
+    const titleWords = new Set(norm(o.title).match(/.{4,}/g) ?? []);
+    if (o.title && c.title && norm(o.title).slice(0, 24) === norm(c.title).slice(0, 24)) score += 0.2;
+    void titleWords;
+    const val = o.discountPercent ?? o.discountFlat ?? o.cashbackAmount;
+    if (val !== null && c.discountValue !== undefined && val !== c.discountValue)
+      diffs.push(`benefit ${val} vs existing ${c.discountValue}`);
+    if (score >= 0.45) out.push({ id: c.id, title: c.title, score: Math.round(score * 100) / 100, diffs });
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, 5);
+}
+
+/** Compare extracted vs an official-source extraction; flag, never overwrite. */
+export function compareExtractions(a: ExtractedOffer, b: ExtractedOffer): { field: string; extracted: string; official: string }[] {
+  const fields: (keyof ExtractedOffer)[] = ["discountPercent", "discountFlat", "cashbackPercent",
+    "cashbackAmount", "minSpend", "maxDiscount", "endDate", "cardType", "promoCode", "bank", "merchant"];
+  const out: { field: string; extracted: string; official: string }[] = [];
+  for (const f of fields) {
+    const x = a[f], y = b[f];
+    if (x !== null && y !== null && String(x) !== String(y))
+      out.push({ field: String(f), extracted: String(x), official: String(y) });
+  }
+  return out;
+}
+
+export function importStats(sessions: { status: string; createdAt: string }[], now = new Date()) {
+  const month = now.toISOString().slice(0, 7);
+  return {
+    total: sessions.length,
+    extracted: sessions.filter((s) => ["extracted", "pending-verification", "partially-verified", "needs-review", "verified", "published", "draft"].includes(s.status)).length,
+    verified: sessions.filter((s) => s.status === "verified" || s.status === "published").length,
+    pending: sessions.filter((s) => ["pending-verification", "needs-review", "partially-verified", "draft"].includes(s.status)).length,
+    duplicates: sessions.filter((s) => s.status === "duplicate").length,
+    failed: sessions.filter((s) => s.status === "failed" || s.status === "rejected").length,
+    publishedThisMonth: sessions.filter((s) => s.status === "published" && s.createdAt.startsWith(month)).length,
+  };
+}

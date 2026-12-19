@@ -39,7 +39,7 @@ export const APP_ROUTE_HASHES = new Set([
   "home", "dashboard", "cards", "offers", "saved-offers", "wallet",
   "gift-cards", "coupons", "vouchers", "wallet-history", "tools",
   "finder", "emi", "points", "rewards", "analytics", "transactions",
-  "profile", "settings", "help", "admin",
+  "profile", "settings", "help", "admin", "offer-assistant", "assistant",
 ]);
 export function shouldShowLanding(g: LandingGateInput): boolean {
   if (g.dismissed) return false;

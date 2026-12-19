@@ -88,17 +88,19 @@ import {
   SegTabs, Sheet, spotlightMove, stagger, SwipeRow, Toggle,
 } from "./components/ui";
 import { Codes } from "./components/Codes";
+const OfferAssistant = lazy(() => import("./components/OfferAssistant"));
+import type { ExtractedOffer } from "./lib/offerImport";
 
 /* ------------------------------------------------------------------ types */
 type D = Record<string, any>;
 interface Rec { id: string; kind: string; data: D; deletedAt: string | null; updatedAt: string }
-type Tab = "home" | "cards" | "offers" | "wallet" | "profile" | "tools" | "analytics" | "admin" | "help";
+type Tab = "home" | "cards" | "offers" | "wallet" | "profile" | "tools" | "analytics" | "admin" | "help" | "assistant";
 /** Every sidebar / quick-tool destination; each maps to a real view. */
 type NavTarget =
   | "dashboard" | "cards" | "gift" | "coupons" | "vouchers" | "savedOffers"
   | "allOffers" | "bankOffers" | "shoppingOffers" | "merchantOffers"
   | "finder" | "emi" | "points" | "analytics"
-  | "transactions" | "notifications" | "family" | "profile" | "help" | "admin";
+  | "transactions" | "notifications" | "family" | "profile" | "help" | "admin" | "offerAssistant";
 type WalletView = "gift" | "coupon" | "history";
 type ToolsView = "finder" | "emi" | "points";
 /** Hash routing: #offers #cards #finder #home #wallet #tools #analytics
@@ -122,6 +124,7 @@ const HASH_ROUTES: Record<string, HashRoute> = {
   analytics: { tab: "analytics" }, transactions: { tab: "analytics" },
   profile: { tab: "profile" }, settings: { tab: "profile" },
   help: { tab: "help" }, admin: { tab: "admin" },
+  "offer-assistant": { tab: "assistant" }, assistant: { tab: "assistant" },
 };
 const parseHashRoute = (hash: string): HashRoute | null =>
   HASH_ROUTES[hash.replace(/^#/, "").toLowerCase()] ?? null;
@@ -156,6 +159,7 @@ const STR: Record<string, Record<string, string>> = {
     bestCardFinder: "Best Card Finder", emiCalculator: "EMI Calculator",
     rewardPoints: "Reward Points", savingsAnalytics: "Savings Analytics",
     notifications: "Notifications", settingsProfile: "Settings / Profile", help: "Help", admin: "Admin",
+    offerAssistant: "Offer Assistant",
     tagline: "Your cards, offers and savings — all in one place",
     findBestCard: "Find Best Card", recommendedOffers: "Recommended Offers",
     bestDeals: "Best Deals", recentActivity: "Recent Activity", quickTools: "Quick Tools",
@@ -288,6 +292,7 @@ const STR: Record<string, Record<string, string>> = {
     bestCardFinder: "सर्वश्रेष्ठ कार्ड खोजक", emiCalculator: "EMI कैलकुलेटर",
     rewardPoints: "रिवॉर्ड पॉइंट्स", savingsAnalytics: "बचत विश्लेषण",
     notifications: "सूचनाएं", settingsProfile: "सेटिंग्स / प्रोफ़ाइल", help: "सहायता", admin: "एडमिन",
+    offerAssistant: "ऑफ़र असिस्टेंट",
     tagline: "आपके कार्ड, ऑफ़र और बचत — सब एक जगह",
     findBestCard: "सर्वश्रेष्ठ कार्ड खोजें", recommendedOffers: "अनुशंसित ऑफ़र",
     bestDeals: "सर्वश्रेष्ठ डील", recentActivity: "हाल की गतिविधि", quickTools: "त्वरित टूल्स",
@@ -5689,6 +5694,7 @@ export function App() {
         case "profile": setTab("profile"); writeHash("#profile"); break;
         case "help": setTab("help"); writeHash("#help"); break;
         case "admin": setTab("admin"); writeHash("#admin"); break;
+        case "offerAssistant": setTab("assistant"); writeHash("#offer-assistant"); break;
       }
     },
     openForm: (kind, rec) => setForm({ kind, rec }),
@@ -5998,6 +6004,7 @@ export function App() {
       { target: "emi", label: ctx.t("emiCalculator"), icon: <Calculator size={18} />, active: tab === "tools" && toolsView === "emi" },
       { target: "points", label: ctx.t("rewardPoints"), icon: <Coins size={18} />, active: tab === "tools" && toolsView === "points" },
       { target: "analytics", label: ctx.t("savingsAnalytics"), icon: <TrendingUp size={18} />, active: tab === "analytics" },
+      { target: "offerAssistant", label: ctx.t("offerAssistant"), icon: <Sparkles size={18} />, active: tab === "assistant" },
     ] },
     { label: ctx.t("account"), items: [
       { target: "transactions", label: ctx.t("transactions"), icon: <Receipt size={18} />, active: false },
@@ -6335,6 +6342,28 @@ export function App() {
                 </header>
                 <Analytics ctx={ctx} />
               </div>
+            )}
+            {tab === "assistant" && (
+              <Suspense fallback={<div className="skeleton h-64 rounded-2xl" aria-label="Loading Offer Assistant" />}>
+                <OfferAssistant catalogue={ctx.allCatalogue} language={settings.language ?? "en"}
+                  cloudRole={cloudUser ? cloudRole : null} toast={toast}
+                  onApprove={(offer: ExtractedOffer, status: string) => {
+                    ctx.save("adminOffer", uid("imported-offer"), {
+                      merchant: offer.merchant ?? "", title: offer.title ?? "", category: offer.category ?? "Other",
+                      issuer: offer.bank ?? "", terms: offer.terms ?? offer.title ?? "",
+                      discountType: offer.discountPercent !== null || offer.cashbackPercent !== null ? "percent" : "flat",
+                      discountValue: offer.discountPercent ?? offer.cashbackPercent ?? offer.discountFlat ?? offer.cashbackAmount ?? 0,
+                      upTo: offer.upTo, minSpend: offer.minSpend ?? 0, maxBenefit: offer.maxDiscount ?? 0,
+                      code: offer.promoCode ?? "", validFrom: offer.startDate ?? "", validTill: offer.endDate ?? "",
+                      sourceUrl: offer.sourceUrl ?? "", sourceType: "merchant", scope: "bank",
+                      timing: offer.applicableDays ?? "", emiOnly: !!offer.emiEligible,
+                      eligibleCards: offer.eligibleCards ?? `${offer.bank ?? ""} ${offer.cardType ?? ""} cards`.trim(),
+                      verified: false, verificationStatus: status, importedVia: "offer-assistant",
+                      lastVerified: todayISO(), status: "active",
+                    });
+                    toast("Offer added to your catalogue view with its verification label");
+                  }} />
+              </Suspense>
             )}
             {tab === "help" && <HelpScreen ctx={ctx} />}
             {tab === "admin" && (

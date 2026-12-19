@@ -367,3 +367,16 @@ export async function giftVaultDecrypt(ciphertext: string, iv: string): Promise<
     return data.code;
   } catch { return null; }
 }
+
+/* ---------------------------------------------------------- offer importer */
+/** Call the offer-import Edge Function (URL fetch / AI vision extraction).
+ *  Returns null when not deployed/reachable — caller falls back honestly to
+ *  paste-text / manual completion. No AI key ever reaches the frontend. */
+export async function offerImportInvoke(body: Record<string, unknown>): Promise<Record<string, any> | null> {
+  const sb = await supabase(); if (!sb) return null;
+  try {
+    const { data, error } = await sb.functions.invoke("offer-import", { body });
+    if (error || !data || typeof data !== "object") return null;
+    return data as Record<string, any>;
+  } catch { return null; }
+}
