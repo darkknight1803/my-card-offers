@@ -318,13 +318,13 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
               <ul className="divide-y divide-[var(--border)]">
                 {showcase.map((o) => (
                   <li key={o.id}>
-                    <button type="button" onClick={() => onAction("offers")} className="flex w-full items-center gap-3 py-3.5 text-left">
+                    <button type="button" onClick={() => onAction("offers")} className="brand-row flex w-full items-start gap-3 py-3.5 text-left">
                       <BrandBadge name={o.merchant} kind="merchant" showName={false} />
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-1.5 font-semibold text-[var(--text)]">
+                        <span className="flex min-w-0 items-center gap-1.5 font-semibold text-[var(--text)]">
                           {o.merchant} <BadgeCheck size={14} className="shrink-0 text-[var(--accent)]" aria-label={t("verified")} />
                         </span>
-                        <span className="mt-1 flex items-center gap-2 text-[13px] text-[var(--dim)]">
+                        <span className="mt-1 flex min-w-0 items-center gap-2 text-[13px] text-[var(--dim)]">
                           <BankLogo name={o.issuer} size="sm" /> {expiryLabel(o)}
                         </span>
                       </span>
@@ -404,9 +404,9 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                   <span className="font-display w-7 shrink-0 text-lg font-semibold tabular-nums text-[var(--accent)]">{i + 1}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold text-[var(--text)]">{row.label}</span>
-                    <span className="mt-1 flex items-center gap-2 text-[13px] text-[var(--dim)]">
+                    <span className="brand-row mt-1 flex min-w-0 items-center gap-2 text-[13px] text-[var(--dim)]">
                       <BrandBadge name={row.merchant} kind="merchant" showName={false} />
-                      <span className="truncate">{row.merchant} · {row.offer.title}</span>
+                      <span className="min-w-0 flex-1 truncate">{row.merchant} · {row.offer.title}</span>
                     </span>
                   </span>
                   <span className="shrink-0 text-right">

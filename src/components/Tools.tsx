@@ -244,7 +244,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
         Compares every saved payment method — cards, UPI-linked cards, bank offers,
         gift cards, coupons and saved promos — for this purchase.
       </p>
-      <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="finder-form mt-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Field label="Merchant (optional)">
           <span className="relative block">
             <input aria-label="Merchant" className={`${inputCls} pr-11`} placeholder="e.g. Amazon"
@@ -275,9 +275,10 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
           </select>
         </Field>
         <Field label="Channel">
-          <SegTabs label="Channel" value={channel} onChange={setChannel}
+          <SegTabs label="Channel" value={channel} onChange={setChannel} className="finder-channel-tabs w-full"
             options={[["online", "Online"], ["offline", "Offline"]] as const} />
         </Field>
+        <div className="col-span-2 min-w-0 lg:col-span-1">
         <Field label="Payment method">
           <select aria-label="Payment method filter" className={inputCls} value={methodFilter}
             onChange={(e) => setMethodFilter(e.target.value as "all" | PaymentMethodKind)}>
@@ -289,7 +290,8 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
             <option value="offer">Saved promos only</option>
           </select>
         </Field>
-        <div className="grid grid-cols-2 gap-3">
+        </div>
+        <div className="finder-fee-grid col-span-2 grid grid-cols-2 gap-3 lg:col-span-1">
           <Field label="Extra fee (₹)">
             <input aria-label="Extra fee" type="number" min={0} className={inputCls} value={feeRaw}
               aria-invalid={!!feeError} onChange={(e) => setFeeRaw(e.target.value)} />
@@ -354,15 +356,15 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
       <Magnetic className="mt-4">
           <Field label="EMI months (optional, for EMI offers)"><input aria-label="EMI months" type="number" min={0} className={inputCls} value={emiMonths} onChange={(e) => setEmiMonths(e.target.value)} /></Field>
           <Field label="EMI rate % p.a. (optional)"><input aria-label="EMI rate percent" type="number" min={0} className={inputCls} value={emiRate} onChange={(e) => setEmiRate(e.target.value)} /></Field>
-        <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-[var(--text)]">
-          <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={stackCoupon}
+        <label className="finder-check flex min-h-11 items-start gap-2.5 py-2 pr-16 text-sm font-medium text-[var(--text)] lg:pr-0">
+          <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]" checked={stackCoupon}
             onChange={(e) => setStackCoupon(e.target.checked)} />
-          My wallet coupon stacks with the card offer (only if terms allow)
+          <span className="min-w-0 flex-1">My wallet coupon stacks with the card offer (only if terms allow)</span>
         </label>
-        <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-[var(--text)]">
-          <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={includeUnverifiedPersonal}
+        <label className="finder-check flex min-h-11 items-start gap-2.5 py-2 pr-16 text-sm font-medium text-[var(--text)] lg:pr-0">
+          <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]" checked={includeUnverifiedPersonal}
             onChange={(e) => setIncludeUnverifiedPersonal(e.target.checked)} />
-          Include my unverified personal offers (conditional, never guaranteed)
+          <span className="min-w-0 flex-1">Include my unverified personal offers (conditional, never guaranteed)</span>
         </label>
         <button type="button" className={`${btnPrimary} min-h-11 px-7`} onClick={findBestDeal}>
           <Sparkles size={16} /> {ctx.t("findBestDeal")}
@@ -488,8 +490,8 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
                     {topEligible.map((o, i) => (
                       <tr key={o.id} className={`border-t border-[var(--border)] ${i === 0 ? "font-semibold text-[var(--text)]" : "text-[var(--dim)]"}`}>
                         <td className="p-2">
-                          <span className="flex items-center gap-2">
-                            <span>{i + 1}.</span>
+                          <span className="brand-row flex min-w-0 items-center gap-2">
+                            <span className="shrink-0">{i + 1}.</span>
                             {(() => {
                               const oc = (o.kind === "card" || o.kind === "upi")
                                 ? ctx.cards.find((c) => c.id === o.id.replace(/-upi$/, "")) : undefined;
@@ -497,7 +499,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
                                 ? <><BankLogo name={oc.data.bank} brands={ctx.brands} size="sm" /><NetworkLogo name={oc.data.network} brands={ctx.brands} size="sm" /></>
                                 : <BrandBadge name={o.label} kind="merchant" brands={ctx.brands} showName={false} />;
                             })()}
-                            <span>{o.label}{o.unverified ? ` (${ctx.t("notVerified")})` : ""}</span>
+                            <span className="brand-row-text min-w-0 flex-1">{o.label}{o.unverified ? ` (${ctx.t("notVerified")})` : ""}</span>
                           </span>
                         </td>
                         <td className="num p-2 tabular-nums">{money(o.instantDiscount + o.couponDiscount + o.giftCardDiscountRealised, ctx.cur)}</td>
@@ -529,7 +531,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
                               ? <><BankLogo name={oc.data.bank} brands={ctx.brands} size="sm" /><NetworkLogo name={oc.data.network} brands={ctx.brands} size="sm" /></>
                               : <BrandBadge name={o.label} kind="merchant" brands={ctx.brands} showName={false} />;
                           })()}
-                          {o.label}
+                          <span className="brand-row-text min-w-0">{o.label}</span>
                           {i === 0 && <span className={`${chipCls} bg-[var(--text)] text-[var(--bg)]`}>{ctx.t("bestValue")}</span>}
                         </p>
                         {o.sublabel && <p className="text-sm text-[var(--dim)]">{o.sublabel}</p>}
@@ -890,7 +892,7 @@ export function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
               {g.items.slice(0, 8).map((item) => {
                 const badge = expiryBadge(item.expiry);
                 return (
-                  <li key={item.id} className="flex items-center gap-2.5 rounded-2xl bg-[var(--surface2)] px-3 py-2.5 text-sm">
+                  <li key={item.id} className="brand-row flex items-center gap-2.5 rounded-2xl bg-[var(--surface2)] px-3 py-2.5 text-sm">
                     <BrandBadge name={item.brand} kind="merchant" brands={ctx.brands} showName={false} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[var(--text)]">{item.label}</span>

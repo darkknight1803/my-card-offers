@@ -3753,3 +3753,77 @@ input[type="search"].field { min-width: 0; }
 .card-flip-back .eyebrow { overflow-wrap: break-word; }
 .card-flip-button { max-width: 100%; white-space: normal; overflow-wrap: break-word; }
 .sheet-panel .card-flip-inner, .sheet-panel .card-visual { max-width: 100%; }
+
+/* ==========================================================================
+   BRAND ROW FIX (2026-12-19): brand pill + offer text rows.
+   Screenshot bug: Pepperfry/AbhiBus/Max pills overlapped the offer text
+   and "₹11,000" broke as "₹1 1,000". Cause: .brand-badge had
+   min-width:0, so as a flex item it shrank below its wordmark; the
+   sticker word (overflow:visible from the clipping layer) then spilled
+   over the following text, and the squeezed text column broke amounts.
+   Rule for every brand+text row: pill fixed shrink-0 (capped, word
+   ellipsises inside the pill), text min-w-0 flex-1 wraps at word
+   boundaries, amounts/codes never split mid-token.
+   ========================================================================== */
+.brand-badge {
+  flex: 0 0 auto; /* shrink-0: pill keeps its natural width */
+  max-width: min(100%, 11rem);
+}
+.brand-badge__tile {
+  flex: none; max-width: 100%; overflow: hidden;
+}
+.brand-badge .brand-sticker__word,
+.brand-badge__name {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  min-width: 0;
+}
+.brand-badge__name { flex: 0 1 auto; }
+/* Any sticker/logo used as a row leading item: never spill its word. */
+.brand-row > .brand-sticker,
+.brand-row > .brand-badge { flex: 0 0 auto; }
+.brand-sticker { overflow: hidden; }
+.brand-sticker__word {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  min-width: 0;
+}
+/* Text side of a brand row: takes the remaining width and wraps
+   normally; break-word only as a last resort for over-long tokens. */
+.brand-row-text {
+  min-width: 0; flex: 1 1 auto;
+  overflow-wrap: break-word; word-break: normal; hyphens: none;
+  line-height: 1.45;
+}
+
+/* ==========================================================================
+   FINDER FORM FIX (2026-12-19): channel toggle / fee+GST / FAB clearance.
+   Screenshot bugs: "Offline" wrapped as "Offlin/e" (seg-tab wrap layer +
+   w-max toggle squeezed in a half-width grid cell), "GST on fee (%)"
+   label wrapped (fee+GST nested two-up inside one grid cell), and the
+   fixed quick-add FAB covered the checkbox label text.
+   ========================================================================== */
+.finder-form > label, .finder-form > div { min-width: 0; }
+/* Channel toggle: fills its cell, two equal halves, labels never wrap. */
+.finder-channel-tabs { width: 100%; }
+.finder-channel-tabs .seg-tab {
+  flex: 1 1 0; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  overflow-wrap: normal; word-break: normal; hyphens: none;
+  padding-inline: .375rem;
+}
+/* Fee + GST: full-width row on mobile (each half), one cell on desktop;
+   labels stay on one line. */
+.finder-fee-grid > label { min-width: 0; }
+.finder-fee-grid .field-label {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.finder-fee-grid .field { min-width: 0; width: 100%; }
+@media (max-width: 380px) {
+  /* Very narrow: stack fee and GST instead of squeezing labels. */
+  .finder-fee-grid { grid-template-columns: 1fr; }
+  .finder-channel-tabs .seg-tab { font-size: 12.5px; padding-inline: .25rem; }
+}
+/* Checkbox rows keep clear of the fixed FAB (52px + right offset) on
+   mobile; text wraps in the remaining width, box never shrinks. */
+.finder-check { scroll-margin-bottom: calc(11rem + env(safe-area-inset-bottom)); }
+.finder-check > input[type="checkbox"] { flex: none; }
+.finder-check > span { min-width: 0; overflow-wrap: break-word; word-break: normal; }

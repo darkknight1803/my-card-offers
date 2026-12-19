@@ -2658,7 +2658,7 @@ function CommandPalette({ ctx, onClose, onAction, onOpenCard }: {
           {items.map((item, i) => (
             <button key={item.id} type="button" id={`palette-${item.id}`} data-idx={i}
               role="option" aria-selected={i === active}
-              className="palette-item flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left"
+              className="palette-item brand-row flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left"
               onMouseEnter={() => setActive(i)}
               onClick={() => run(item)}>
               {item.kind === "result" && ["merchant", "gift", "coupon", "offer", "saved-offer"].includes(item.entryKind)

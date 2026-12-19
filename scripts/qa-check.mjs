@@ -2310,6 +2310,66 @@ feature("BrowserFixFinder");
     JSON.stringify(demoRank.rows.map((r) => [r.offer.id, r.saving, r.estimated])));
 }
 
+
+feature("BrandRow");
+{
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const layer = css.slice(css.indexOf("BRAND ROW FIX"));
+  const cards = readFileSync(join(root, "src/components/Cards.tsx"), "utf8");
+  const ui = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
+  const landing = readFileSync(join(root, "src/components/Landing.tsx"), "utf8");
+  const tools = readFileSync(join(root, "src/components/Tools.tsx"), "utf8");
+  check("brand pill fixed shrink-0, capped, word ellipsises inside pill (no spill over text)",
+    layer.includes(".brand-badge {") && layer.includes("flex: 0 0 auto")
+    && layer.includes("max-width: min(100%, 11rem)")
+    && layer.includes(".brand-badge .brand-sticker__word")
+    && layer.includes("text-overflow: ellipsis")
+    && layer.includes(".brand-sticker { overflow: hidden; }"));
+  check("brand row text min-w-0 flex-1 wraps at word boundaries (amounts not split)",
+    layer.includes(".brand-row-text") && layer.includes("min-width: 0; flex: 1 1 auto")
+    && layer.includes("word-break: normal") && layer.includes("hyphens: none"));
+  check("selected-card offers list rows: items-start, gap, pill + min-w-0 text",
+    (cards.match(/brand-row flex items-start gap-2\.5/g) ?? []).length === 2
+    && (cards.match(/brand-row-text min-w-0 flex-1/g) ?? []).length === 2);
+  check("shared Row: leading shrink-0, text min-w-0, align start",
+    ui.includes('<span className="shrink-0">{leading}</span>')
+    && ui.includes("brand-row-text min-w-0 flex-1")
+    && ui.includes("brand-row flex w-full items-start")
+    && ui.includes("brand-row flex items-start"));
+  check("audit: landing/tools brand rows carry min-w-0 text side",
+    landing.includes("brand-row flex w-full items-start")
+    && landing.includes("min-w-0 flex-1 truncate")
+    && tools.includes("brand-row flex min-w-0 items-center")
+    && tools.includes("brand-row-text min-w-0 flex-1"));
+  const pepperfry = CATALOGUE.find((o) => o.id === "axis-pepperfry-dec26");
+  check("screenshot offer data intact: Pepperfry title keeps \u20B911,000 as one token",
+    !!pepperfry && pepperfry.title.includes("\u20B911,000")
+    && !pepperfry.title.includes("\u20B91 1,000"), pepperfry?.title);
+}
+
+
+feature("FinderForm");
+{
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const layer = css.slice(css.indexOf("FINDER FORM FIX"));
+  const tools = readFileSync(join(root, "src/components/Tools.tsx"), "utf8");
+  check("channel toggle equal halves, nowrap (Offline never Offlin/e)",
+    tools.includes('className="finder-channel-tabs w-full"')
+    && layer.includes(".finder-channel-tabs { width: 100%; }")
+    && layer.includes("flex: 1 1 0") && layer.includes("white-space: nowrap")
+    && layer.includes("word-break: normal"));
+  check("fee/GST full row mobile, stack under 380px, labels one line",
+    tools.includes("finder-fee-grid col-span-2 grid grid-cols-2 gap-3 lg:col-span-1")
+    && layer.includes(".finder-fee-grid .field-label")
+    && layer.includes("@media (max-width: 380px)")
+    && layer.includes(".finder-fee-grid { grid-template-columns: 1fr; }"));
+  check("checkbox rows clear FAB: right padding mobile, box shrink-0, text min-w-0",
+    (tools.match(/finder-check flex min-h-11 items-start/g) ?? []).length === 2
+    && (tools.match(/pr-16/g) ?? []).length >= 2
+    && (tools.match(/shrink-0 accent-\[var\(--accent\)\]/g) ?? []).length === 2
+    && layer.includes(".finder-check > input"));
+}
+
 /* ================= Summary ================= */
 let totalPass = 0, totalFail = 0;
 console.log("\nQA suite results by feature:");

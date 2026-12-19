@@ -302,17 +302,17 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                 {matched.length + linkedSaved.length === 0
                   ? <p className="text-sm text-[var(--dim)]">No live offers match this card right now.</p>
                   : (
-                    <ul className="space-y-1 text-sm text-[var(--dim)]">
+                    <ul className="space-y-1.5 text-sm text-[var(--dim)]">
                       {matched.slice(0, 3).map((o) => (
-                        <li key={o.id} className="flex items-center gap-2 py-0.5">
+                        <li key={o.id} className="brand-row flex items-start gap-2.5 py-0.5">
                           <BrandBadge name={o.merchant} kind="merchant" brands={ctx.brands} showName={false} />
-                          <span>{o.merchant} — {o.title}</span>
+                          <span className="brand-row-text min-w-0 flex-1">{o.merchant} — {o.title}</span>
                         </li>
                       ))}
                       {linkedSaved.slice(0, 2).map((o) => (
-                        <li key={o.id} className="flex items-center gap-2 py-0.5">
+                        <li key={o.id} className="brand-row flex items-start gap-2.5 py-0.5">
                           <BrandBadge name={String(o.data.merchant)} kind="merchant" brands={ctx.brands} showName={false} />
-                          <span>{o.data.merchant} — {o.data.title} (saved)</span>
+                          <span className="brand-row-text min-w-0 flex-1">{o.data.merchant} — {o.data.title} (saved)</span>
                         </li>
                       ))}
                     </ul>

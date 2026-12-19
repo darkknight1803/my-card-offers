@@ -138,8 +138,8 @@ export function Toggle({ label, checked, onChange }: { label: string; checked: b
 export function Row({ title, sub, right, onClick, leading }: { title: string; sub?: string; right?: ReactNode; onClick?: () => void; leading?: ReactNode }) {
   const inner = (
     <>
-      {leading}
-      <span className="min-w-0 flex-1 text-left">
+      {leading && <span className="shrink-0">{leading}</span>}
+      <span className="brand-row-text min-w-0 flex-1 text-left">
         <span className="block break-words font-medium text-[var(--text)]">{title}</span>
         {sub && <span className="block break-words text-sm text-[var(--dim)]">{sub}</span>}
       </span>
@@ -147,8 +147,8 @@ export function Row({ title, sub, right, onClick, leading }: { title: string; su
     </>
   );
   return onClick
-    ? <button type="button" onClick={onClick} className="flex w-full items-center gap-3 py-3 text-left">{inner}</button>
-    : <div className="flex items-center gap-3 py-3">{inner}</div>;
+    ? <button type="button" onClick={onClick} className="brand-row flex w-full items-start gap-3 py-3 text-left">{inner}</button>
+    : <div className="brand-row flex items-start gap-3 py-3">{inner}</div>;
 }
 export function Sheet({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const closeRef = useRef<HTMLButtonElement>(null);

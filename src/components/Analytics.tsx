@@ -245,9 +245,9 @@ export function Analytics({ ctx }: { ctx: AppCtx }) {
             : (<>
                 <div className="mb-3 flex flex-wrap gap-2">
                   {byMerchant.map((m) => (
-                    <span key={m.name} className="inline-flex items-center gap-2">
+                    <span key={m.name} className="brand-row inline-flex max-w-full items-center gap-2">
                       <BrandBadge name={m.name} kind="merchant" brands={ctx.brands} />
-                      <span className="text-sm font-semibold text-[var(--good)]">{money(m.value, ctx.cur, ctx.hideBal)}</span>
+                      <span className="shrink-0 text-sm font-semibold text-[var(--good)]">{money(m.value, ctx.cur, ctx.hideBal)}</span>
                     </span>
                   ))}
                 </div>
