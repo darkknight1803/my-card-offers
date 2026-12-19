@@ -277,10 +277,11 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                     </button>
                   )}
                   {live && (
-                    <button type="button" className={alreadySaved ? btnGhost : btnPrimary} disabled={alreadySaved}
-                      aria-label={alreadySaved ? `${o.merchant} offer saved` : `Save ${o.merchant} offer to my offers`}
+                    <button type="button" className={alreadySaved ? btnGhost : btnPrimary}
+                      aria-pressed={alreadySaved}
+                      aria-label={alreadySaved ? `Remove ${o.merchant} offer from my offers` : `Save ${o.merchant} offer to my offers`}
                       onClick={() => ctx.saveCatalogueOffer(o)}>
-                      {alreadySaved ? <><Check size={16} /> {ctx.t("saved")}</> : <><Plus size={16} /> {ctx.t("saveToMyOffers")}</>}
+                      {alreadySaved ? <><Check size={16} /> {ctx.t("saved")} · Unsave</> : <><Plus size={16} /> {ctx.t("saveToMyOffers")}</>}
                     </button>
                   )}
                   <a href={o.sourceUrl} target="_blank" rel="noreferrer" className={btnGhost}
@@ -311,7 +312,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="offers-filter-grid grid grid-cols-2 gap-2 sm:grid-cols-4">
             <label className="block"><span className={labelCls}>Bank / network</span>
               <select aria-label="Filter by bank" className={inputCls} value={fIssuer} onChange={(e) => setFIssuer(e.target.value)}>
                 <option value="all">All banks</option>
@@ -334,7 +335,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                 <option value="verified">Recently verified</option><option value="expiry">Expiring soonest</option>
               </select></label>
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <div className="offers-filter-grid grid grid-cols-2 gap-2 sm:grid-cols-5">
             <label className="block"><span className={labelCls}>Merchant</span>
               <select aria-label="Filter by merchant" className={inputCls} value={fMerchant} onChange={(e) => setFMerchant(e.target.value)}>
                 <option value="all">All merchants</option>
@@ -361,22 +362,22 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                 <option value="30">Within 30 days</option><option value="none">No end date stated</option>
               </select></label>
           </div>
-          <div className="flex flex-wrap items-end gap-4">
+          <div className="offers-check-row flex flex-wrap items-end gap-4">
             <label className="block min-w-[160px]"><span className={labelCls}>Card type</span>
               <select aria-label="Filter by card type" className={inputCls} value={fCardType} onChange={(e) => setFCardType(e.target.value)}>
                 <option value="all">Credit + debit</option>
                 <option value="Credit">{ctx.t("creditCardsOnly")}</option>
                 <option value="Debit">{ctx.t("debitCardsOnly")}</option>
               </select></label>
-            <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-[var(--text)]">
-              <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={verifiedOnly} onChange={(e) => setVerifiedOnly(e.target.checked)} />
+            <label className="offers-check flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium text-[var(--text)]">
+              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--accent)]" checked={verifiedOnly} onChange={(e) => setVerifiedOnly(e.target.checked)} />
               {ctx.t("verifiedOnly")}
             </label>
-            <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-[var(--text)]">
-              <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={matchesOnly} onChange={(e) => setMatchesOnly(e.target.checked)} />
+            <label className="offers-check flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium text-[var(--text)]">
+              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--accent)]" checked={matchesOnly} onChange={(e) => setMatchesOnly(e.target.checked)} />
               Only offers matching my cards
             </label>
-            <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-[var(--text)]">
+            <label className="offers-check flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium text-[var(--text)]">
               <input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--accent)]" checked={showExpired} onChange={(e) => setShowExpired(e.target.checked)} />
               {ctx.t("showExpired")}
             </label>
@@ -396,9 +397,10 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                   : undefined} />
             : <>
                 <p className="text-sm text-[var(--dim)]" aria-live="polite">
-                  Showing {featured.length + Math.min(visibleCount, discoverRest.length)} of {plural(discover.length, "offer", "offers")}
+                  {"Showing "}{featured.length + Math.min(visibleCount, discoverRest.length)}{" of "}
+                  {plural(discover.length, "offer", "offers")}
                   {featured.length > 0 ? ` (including ${featured.length} featured above)` : ""}
-                  {fExpiryMonth ? ` · expiring ${fExpiryMonth}` : ""}
+                  {fExpiryMonth ? ` · expiring in ${fExpiryMonth}` : ""}
                 </p>
                 <div className="grid gap-3 lg:grid-cols-2">
                   {discoverRest.slice(0, visibleCount).map((o, i) => <CatalogueCard key={o.id} offer={o} ctx={ctx} index={i} />)}
@@ -437,7 +439,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <label className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
-              <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={expiringOnly} onChange={(e) => setExpiringOnly(e.target.checked)} />
+              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--accent)]" checked={expiringOnly} onChange={(e) => setExpiringOnly(e.target.checked)} />
               Expiring in 7 days only ({expiringSummary.offers} saved offer{expiringSummary.offers === 1 ? "" : "s"})
             </label>
             <button type="button" className={btnGhost} onClick={() => {

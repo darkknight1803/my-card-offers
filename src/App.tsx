@@ -11,7 +11,7 @@
 //    link + verification date. Expired offers are hidden by date logic.
 //  * Cards store last-4 digits only. Never a full number, CVV or card PIN.
 
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type FunctionComponent, type CSSProperties, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 // Charts are lazy-loaded so recharts stays out of the initial bundle.
 export const MonthlyLine = lazy(() => import("./components/Charts").then((m) => ({ default: m.MonthlyLine })));
@@ -82,17 +82,38 @@ import {
   LazyBoundary, SegTabs, Sheet, spotlightMove, stagger, SwipeRow, Toggle,
 } from "./components/ui";
 import { Codes } from "./components/Codes";
-const OfferAssistant = lazy(() => import("./components/OfferAssistant"));
-const StitchSections = lazy(() => import("./components/StitchSections"));
-const BestCardFinder = lazy(() => import("./components/Tools").then((m) => ({ default: m.BestCardFinder })));
-const MoneyTools = lazy(() => import("./components/Tools").then((m) => ({ default: m.MoneyTools })));
-const CardsScreen = lazy(() => import("./components/Cards").then((m) => ({ default: m.CardsScreen })));
-const OffersScreen = lazy(() => import("./components/Offers").then((m) => ({ default: m.OffersScreen })));
-const WalletScreen = lazy(() => import("./components/Wallet").then((m) => ({ default: m.WalletScreen })));
-const Analytics = lazy(() => import("./components/Analytics").then((m) => ({ default: m.Analytics })));
-const HelpScreen = lazy(() => import("./components/Profile").then((m) => ({ default: m.HelpScreen })));
-const ProfileScreen = lazy(() => import("./components/Profile").then((m) => ({ default: m.ProfileScreen })));
-const AdminPanel = lazy(() => import("./components/Admin").then((m) => ({ default: m.AdminPanel })));
+// Lazy route chunks with one retry: a stale service-worker chunk after a
+// deploy used to leave Cards on "Loading page" for >5s (mobile FAIL).
+// Retry once after a beat; LazyBoundary still offers Reload if it fails.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- route prop types vary; C preserves each one
+const lazyRetry = <C extends FunctionComponent<any>>(load: () => Promise<{ default: C }>) => lazy<C>(async () => {
+  try { return await load(); }
+  catch {
+    await new Promise((r) => setTimeout(r, 700));
+    return load();
+  }
+});
+const OfferAssistant = lazyRetry(() => import("./components/OfferAssistant"));
+const StitchSections = lazyRetry(() => import("./components/StitchSections"));
+const BestCardFinder = lazyRetry(() => import("./components/Tools").then((m) => ({ default: m.BestCardFinder })));
+const MoneyTools = lazyRetry(() => import("./components/Tools").then((m) => ({ default: m.MoneyTools })));
+const CardsScreen = lazyRetry(() => import("./components/Cards").then((m) => ({ default: m.CardsScreen })));
+const OffersScreen = lazyRetry(() => import("./components/Offers").then((m) => ({ default: m.OffersScreen })));
+const WalletScreen = lazyRetry(() => import("./components/Wallet").then((m) => ({ default: m.WalletScreen })));
+const Analytics = lazyRetry(() => import("./components/Analytics").then((m) => ({ default: m.Analytics })));
+const HelpScreen = lazyRetry(() => import("./components/Profile").then((m) => ({ default: m.HelpScreen })));
+const ProfileScreen = lazyRetry(() => import("./components/Profile").then((m) => ({ default: m.ProfileScreen })));
+const AdminPanel = lazyRetry(() => import("./components/Admin").then((m) => ({ default: m.AdminPanel })));
+/** Warm route chunks on idle so first tap on Cards/Offers/Finder is
+ *  instant instead of a multi-second "Loading page" skeleton. */
+const preloadRouteChunks = () => {
+  void import("./components/Cards");
+  void import("./components/Offers");
+  void import("./components/Tools");
+  void import("./components/Wallet");
+  void import("./components/Profile");
+  void import("./components/Analytics");
+};
 import type { ExtractedOffer } from "./lib/offerImport";
 import {
   assistantNotifications, finderOffersFromCommunity,
@@ -563,7 +584,7 @@ function CopyButton({ text, toast, label, toastLabel, className, children }: {
         setTimeout(() => setDone(false), 1600);
       }}>
       {done
-        ? <span className="inline-flex items-center gap-1.5"><Check size={18} className="copy-done" /> Copied</span>
+        ? <span className="inline-flex items-center gap-1.5"><Check size={18} className="copy-done" /><span className="copy-done-label">Copied</span></span>
         : children ?? <Copy size={18} />}
     </button>
   );
@@ -1278,9 +1299,11 @@ export function CatalogueCard({ offer, ctx, index = 0 }: { offer: CatalogueOffer
             onClick={() => void shareOffer(offer, ctx.toast)}><Share2 size={16} /> Share</button>
           <button type="button" className={btnGhost} onClick={() => ctx.openReport(offer)}>{ctx.t("reportWrong")}</button>
           {live && (
-            <button type="button" className={alreadySaved ? btnGhost : btnPrimary} disabled={alreadySaved}
+            <button type="button" className={alreadySaved ? btnGhost : btnPrimary}
+              aria-pressed={alreadySaved}
+              aria-label={alreadySaved ? `Remove ${offer.merchant} offer from my offers` : `Save ${offer.merchant} offer to my offers`}
               onClick={() => ctx.saveCatalogueOffer(offer)}>
-              {alreadySaved ? <><Check size={16} /> {ctx.t("saved")}</> : <><Plus size={16} /> {ctx.t("saveToMyOffers")}</>}
+              {alreadySaved ? <><Check size={16} /> {ctx.t("saved")} · Unsave</> : <><Plus size={16} /> {ctx.t("saveToMyOffers")}</>}
             </button>
           )}
         </div>
@@ -1372,7 +1395,7 @@ export function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; ind
         </div>
       </div>
       <div className="mt-3 flex items-center gap-2 rounded-xl bg-[var(--surface2)] px-3 py-2">
-        <span className="flex-1 break-all font-mono text-sm font-bold text-[var(--text)]">
+        <span className="min-w-0 flex-1 break-all font-mono text-sm font-bold text-[var(--text)]">
           {revealed ? d.code : maskCode(String(d.code ?? ""))}
           {d.pin ? <span className="ml-2 text-[var(--dim)]">PIN {revealed ? d.pin : maskCode(String(d.pin))}</span> : null}
         </span>
@@ -2163,7 +2186,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
             className="summary-tile ref-panel ref-tile anim-stagger flex min-h-11 min-w-0 items-center gap-3 p-4 text-left">
             <span className="ref-medallion">{tile.icon}</span>
             <span className="min-w-0">
-              <span className="block truncate text-[13px] font-medium text-[var(--dim)]">{tile.label}</span>
+              <span className="summary-tile-label block text-[13px] font-medium leading-tight text-[var(--dim)]">{tile.label}</span>
               <span className="block text-2xl font-bold leading-tight tabular-nums text-[var(--text)]">
                 <CountUp value={tile.num} format={tile.fmt} />
               </span>
@@ -2195,7 +2218,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
                 className="wallet-stack relative block w-full text-left">
                 {walletStack.map((c, i) => (
                   <span key={c.id} className="absolute block" style={{
-                    width: "min(250px, 68%)", left: `${i * 13}%`, top: i * 10, zIndex: 3 - i,
+                    width: "min(250px, 62%)", left: `${i * 12}%`, top: i * 10, zIndex: 3 - i,
                     transform: `rotate(${i === 0 ? -1 : i === 1 ? 2 : 4}deg)`,
                     filter: "drop-shadow(0 18px 26px rgba(0,0,0,.6))",
                   }}>
@@ -2652,7 +2675,7 @@ function CommandPalette({ ctx, onClose, onAction, onOpenCard }: {
     <div className="palette-backdrop anim-backdrop fixed inset-0 z-[65] flex items-start justify-center bg-black/60 px-3 pt-[8dvh] backdrop-blur-[3px]"
       role="dialog" aria-modal="true" aria-label={ctx.t("searchEverything")}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="palette-panel w-full max-w-xl overflow-hidden rounded-2xl bg-[var(--bg)]">
+      <div className="palette-panel w-full max-w-xl overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg)] shadow-2xl">
         <div className="relative border-b border-[var(--border)]">
           <Command size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--accent)]" />
           <input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)}
@@ -3384,8 +3407,14 @@ export function App() {
    *  the same route back into state (idempotent), never writes again. */
   const writeHash = (h: string, replace = false) => {
     if (typeof window === "undefined" || window.location.hash === h) return;
-    if (replace) window.history.replaceState(null, "", window.location.pathname + window.location.search + h);
-    else window.location.hash = h.slice(1);
+    // pushState, NOT location.hash: assigning location.hash fired
+    // hashchange, whose handler rebuilt offersPreset from the bare
+    // #offers route and wiped expiryMonth/query/highlightId set by
+    // goOffersExpiryMonth/goViewOffer ("+130 more" filter never
+    // applied). Back/Forward still fire hashchange and re-apply.
+    const url = window.location.pathname + window.location.search + h;
+    if (replace) window.history.replaceState(null, "", url);
+    else window.history.pushState(null, "", url);
     setHash(h);
   };
   const goTab = (t: Tab) => {
@@ -3484,6 +3513,8 @@ export function App() {
     walletView,
     setWalletView: (v: WalletView) => {
       setWalletView(v);
+      setLastNav(v === "gift" ? "gift" : v === "coupon" ? "coupons"
+        : v === "voucher" ? "vouchers" : "walletHistory");
       if (tab === "wallet") writeHash(hashForRoute("wallet", toolsView, v));
     },
     offersPreset, toolsView,
@@ -3539,6 +3570,14 @@ export function App() {
     openCheckout: (rec) => setCheckoutId(rec.id),
     markOfferUsed: (rec) => setMarkUsedRec(rec),
     saveCatalogueOffer: (offer) => {
+      // Toggle: Save -> Saved/Unsave. Tapping again removes the saved
+      // copy (Recycle Bin + Undo toast via ctx.remove).
+      const existing = ctx.offers.find((o) => o.data.catalogueId === offer.id && o.data.status !== "used");
+      if (existing) {
+        ctx.remove(existing);
+        toast(`Removed ${offer.merchant} offer from My offers`);
+        return;
+      }
       const matching = ctx.cards.filter((c) => cardIsActive(c) && catalogueMatchesCard(offer, c.data));
       ctx.save("offer", uid("offer"), {
         merchant: offer.merchant, title: offer.title, category: offer.category,
@@ -3779,6 +3818,14 @@ export function App() {
   useEffect(() => {
     if (showLanding) void import("./components/Landing");
   }, [showLanding]);
+  // Warm main route chunks once in-app (idle), Cards first.
+  useEffect(() => {
+    if (showLanding || locked) return;
+    const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (ric) { const id = ric(preloadRouteChunks, { timeout: 2500 }); return () => window.cancelIdleCallback?.(id); }
+    const t = window.setTimeout(preloadRouteChunks, 1200);
+    return () => window.clearTimeout(t);
+  }, [showLanding, locked]);
   // In the app with no/unknown hash: stamp the current route (replace,
   // so Back isn't polluted). #landing/#card-design-preview untouched.
   useEffect(() => {
@@ -4071,7 +4118,7 @@ export function App() {
                         aria-current={item.active && item.target !== "notifications" ? "page" : undefined}
                         aria-label={item.badge != null ? `${item.label}, ${item.badge} live offers` : item.label} title={sidebarCollapsed ? item.label : undefined}
                         onClick={() => ctx.goView(item.target)}
-                        className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-300 ${sidebarCollapsed ? "justify-center" : ""} ${item.active ? "ref-nav-active" : "text-[var(--dim)] hover:bg-[var(--surface2)] hover:text-[var(--text)]"}`}>
+                        className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-100 ${sidebarCollapsed ? "justify-center" : ""} ${item.active ? "ref-nav-active" : "text-[var(--dim)] hover:bg-[var(--surface2)] hover:text-[var(--text)]"}`}>
                         <span className="relative flex shrink-0">
                           {item.icon}
                           {item.target === "notifications" && unreadCount > 0 && (
@@ -4132,7 +4179,7 @@ export function App() {
                 {effectiveTheme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
               </button>
               <button type="button" aria-label={ctx.t("settingsProfile")} onClick={() => goTab("profile")}
-                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[var(--text)]">
+                className="appbar-profile flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[var(--text)]">
                 <Avatar name={settings.user?.name || ""} size={28} />
               </button>
               <button type="button" aria-label={ctx.t("searchEverything")} onClick={() => setSearchOpen(true)}
@@ -4400,7 +4447,7 @@ export function App() {
               ["wallet", "Coupon", <ShoppingBag key="i" size={24} />, "coupon"],
               ["wallet", "Voucher", <Ticket key="i" size={24} />, "voucher"],
             ] as [string, string, ReactNode, string | undefined][]).map(([kind, label, icon, presetKind2], i) => (
-              <button key={label} type="button" style={stagger(i)} className={`${cardCls} anim-stagger hover-lift flex flex-col items-center gap-2 p-6 font-bold text-[var(--text)]`}
+              <button key={label} type="button" style={stagger(i)} className={`${cardCls} anim-stagger hover-lift flex flex-col items-center gap-2 p-6 font-bold text-[var(--text)] ${label === "Voucher" ? "quick-add-wide col-span-2 flex-row justify-center" : ""}`}
                 onClick={() => { setQuickAdd(false); setForm({ kind, presetKind2 }); }}>
                 <span className="text-[var(--accent)]">{icon}</span> {label}
               </button>
@@ -4456,7 +4503,7 @@ export function App() {
       )}
 
       {toastState && (
-        <div role="status" className="toast anim-toast fixed bottom-safe-offset-24 left-1/2 z-[70] -translate-x-1/2 flex w-[calc(100%-2rem)] max-w-md items-center gap-3 lg:bottom-6">
+        <div role="status" aria-live="polite" className="toast anim-toast fixed bottom-safe-offset-24 left-1/2 z-[70] -translate-x-1/2 flex items-center gap-2 lg:bottom-6">
           <span className="min-w-0 flex-1 text-sm">{toastState.msg}</span>
           {toastState.undoId && (
             <button type="button" className="font-bold text-[var(--accent2)]" onClick={() => { ctx.restore(toastState.undoId!); setToastState(null); }}>Undo</button>

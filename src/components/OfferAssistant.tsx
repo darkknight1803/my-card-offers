@@ -461,8 +461,8 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
 
   return (
     <div className="space-y-5">
-      <header>
-        <h1 className="page-title flex items-center gap-2"><Bot size={28} /> {t.title}</h1>
+      <header className="oa-header page-header">
+        <h1 className="page-title flex min-w-0 items-center gap-2"><Bot size={28} className="shrink-0" /> <span className="min-w-0">{t.title}</span></h1>
         <p className="mt-1 text-sm text-[var(--dim)]">
           URL, screenshot, PDF or pasted text → extraction → duplicate check → save privately or
           submit to the community. Unverified offers are never auto-published.

@@ -764,6 +764,18 @@ function baseOfferCardTypes(
   // Credit Cards only", "Debit Card transactions only"). A type stated
   // as the only eligible type in terms wins over generic eligibility;
   // it never widens a type eligibleCards already restricted.
+  // Credit-only networks/issuers with generic wording: Amex and Diners
+  // Club issue no debit cards in India, so "American Express Cards"
+  // must not leak into the Debit filter (mobile FAIL: Amex/PVR).
+  // Named premium credit variants with no type word (Kotak Luxe &
+  // Insignia PVR cards) are likewise credit-only.
+  if (eligible.length > 1 && !mentioned.Debit) {
+    const issuerText = `${s} ${String(offer.issuer ?? "").toLowerCase()}`;
+    if (/american express|\bamex\b|diners club/.test(issuerText)
+      || /\b(?:luxe|insignia)\b/.test(s)) {
+      eligible = ["Credit"];
+    }
+  }
   if (eligible.length > 1 && !(mentioned.Credit && mentioned.Debit)) {
     const terms = parseText([offer.terms, offer.exclusions].filter(Boolean).join(". "));
     const onlyType = (t: string) => new RegExp(

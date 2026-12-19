@@ -1202,7 +1202,7 @@ feature("BlackWhitePremium");
   check("visual: stacked toggle nowrap + flip text leak gated + show-expired aligned",
     ui.includes("whitespace-nowrap") && css.includes(".seg-tabs button { white-space: nowrap; }")
     && cardVisual.includes("card-flip-front") && cardVisual.includes('visibility: flipped ? "hidden" : "visible"')
-    && app.includes('className="flex min-h-11 items-center gap-2 text-sm font-medium text-[var(--text)]">\n              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--accent)]" checked={showExpired}'));
+    && app.includes('className="offers-check flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium text-[var(--text)]">\n              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--accent)]" checked={showExpired}'));
   const doc = readFileSync(join(root, "docs/ZERO_TO_ONE.md"), "utf8");
   check("ZERO_TO_ONE doc: project + screen map + honesty + recolour note",
     doc.includes("6156233848634305357") && doc.includes("45 screens")
@@ -1423,7 +1423,7 @@ feature("IconTabAudit");
   check("code button label state: idle label vs Copied, visible text",
     app.includes('aria-label={done ? `${label} — copied` : label}')
     && app.includes('data-copy-state={done ? "copied" : "idle"}')
-    && app.includes("> Copied</span>"));
+    && app.includes(">Copied</span>"));
   check("audit CSS layer is final",
     css.indexOf("ICON/TAB AUDIT FIXES layer") > css.indexOf("LIGHT PREMIUM ELEVATION layer"));
 }
@@ -2449,6 +2449,63 @@ feature("RetestTimeline");
     && tools.includes("saveToMyOffers") && tools.includes("Show at checkout")
     && tools.includes("goOffersExpiryMonth(g.month)")
     && offers.includes("fExpiryMonth") && app.includes("goOffersExpiryMonth"));
+}
+
+
+/* ================= Mobile one-by-one FAIL batch ================= */
+{
+  feature("MobileOneByOne");
+  const appM = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const toolsM = readFileSync(join(root, "src/components/Tools.tsx"), "utf8");
+  const offersM = readFileSync(join(root, "src/components/Offers.tsx"), "utf8");
+  const uiM = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
+  const cssM = readFileSync(join(root, "src/index.css"), "utf8");
+  check("expiry +N month filter preserved: pushState, no location.hash assignment",
+    appM.includes("window.history.pushState") && !appM.includes("window.location.hash = h"));
+  check("expiry detail Share feedback, cancel no copy, wallet code never shared",
+    toolsM.includes('ctx.toast("Offer shared")') && toolsM.includes('setTimelineShareMsg("Share cancelled")')
+    && toolsM.includes("code && !isWallet"));
+  check("Save toggles Saved/Unsave on catalogue, featured, expiry detail",
+    appM.includes("Removed ${offer.merchant} offer from My offers")
+    && offersM.includes("· Unsave") && toolsM.includes("savedCopy")
+    && !offersM.includes("disabled={alreadySaved}") && !appM.includes("disabled={alreadySaved}"));
+  check("white decorative shape removed mobile, headings above decoration",
+    cssM.includes(".app-shell::before, .app-shell::after { display: none")
+    && cssM.includes(".hero-sweep, .hero-glow, .ref-waves { display: none")
+    && cssM.includes("main .page-header, main .page-title"));
+  check("Available Benefits wraps, stack height reserved, nav opaque",
+    appM.includes("summary-tile-label") && cssM.includes(".wallet-stack { height:")
+    && cssM.includes("background: #080909; backdrop-filter: none"));
+  check("header profile hidden mobile, FAB 48px, expiry row clearance",
+    cssM.includes(".appbar-profile { display: none") && cssM.includes(".quick-fab { width: 48px")
+    && cssM.includes(".expiry-row { padding-right: 4.25rem; }"));
+  check("Cards lazy retry + idle preload route chunks",
+    appM.includes("lazyRetry") && appM.includes("preloadRouteChunks") && appM.includes("requestIdleCallback"));
+  check("featured channel full row, filter grid even, checkbox min-w-0",
+    cssM.includes(".ticket-grid .ticket-meta:last-child { grid-column: 1 / -1; }")
+    && cssM.includes(".offers-filter-grid > label:last-child:nth-child(odd)")
+    && offersM.includes("offers-check flex min-h-11 min-w-0"));
+  const amex = CATALOGUE.filter((o) => /american express/i.test(`${o.issuer} ${o.eligibleCards}`));
+  const pvr = CATALOGUE.filter((o) => /pvr/i.test(o.merchant) && /kotak/i.test(o.issuer));
+  check("debit filter: no Amex offer is Debit-eligible",
+    amex.length > 0 && amex.every((o) => !catH.offerCardTypes(o).includes("Debit")),
+    amex.filter((o) => catH.offerCardTypes(o).includes("Debit")).map((o) => o.id).join(","));
+  check("debit filter: Kotak PVR (Luxe/Insignia) not Debit-eligible",
+    pvr.length > 0 && pvr.every((o) => !catH.offerCardTypes(o).includes("Debit")),
+    pvr.map((o) => `${o.id}:${catH.offerCardTypes(o)}`).join(","));
+  check("toast compact + Showing spacing",
+    cssM.includes("max-width: min(22rem, calc(100vw - 2rem))")
+    && offersM.includes('{"Showing "}') && offersM.includes('{" of "}'));
+  check("Finder live offers honour channel/category, aria not duplicated",
+    toolsM.includes("!o.offlineOnly") && toolsM.includes("o.category === category")
+    && toolsM.includes('label="Online or offline"') && !toolsM.includes('<SegTabs label="Channel"'));
+  check("wallet swipe hidden at rest, SegTabs no w-max, sidebar sync",
+    uiM.includes("opacity: dx === 0 ? 0 : 1") && !uiM.includes("seg-tabs relative flex w-max")
+    && appM.includes('setLastNav(v === "gift"'));
+  check("AI heading clearance, search border, quick-add voucher spans",
+    cssM.includes(".oa-header { scroll-margin-top")
+    && appM.includes("palette-panel w-full max-w-xl overflow-hidden rounded-2xl border")
+    && appM.includes("quick-add-wide col-span-2"));
 }
 
 /* ================= Summary ================= */

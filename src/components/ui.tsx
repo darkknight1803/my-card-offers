@@ -89,7 +89,7 @@ export function SegTabs<T extends string>({ options, value, onChange, label, cla
 }) {
   const idx = Math.max(0, options.findIndex(([k]) => k === value));
   return (
-    <div className={`seg-tabs relative flex w-max max-w-full shrink-0 overflow-x-auto rounded-full bg-[var(--surface2)] p-1 ${className}`} role="tablist" aria-label={label}>
+    <div className={`seg-tabs relative flex max-w-full shrink-0 overflow-x-clip rounded-full bg-[var(--surface2)] p-1 ${className}`} role="tablist" aria-label={label}>
       <span aria-hidden className="seg-indicator absolute inset-y-1 left-1 rounded-full bg-[var(--surface)] shadow"
         style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${idx * 100}%)` }} />
       {options.map(([key, text]) => (
@@ -242,8 +242,11 @@ export function SwipeRow({ onSwipeRight, onSwipeLeft, children }: { onSwipeRight
   const [dx, setDx] = useState(0);
   const start = useRef<number | null>(null);
   return (
-    <div className="relative overflow-hidden rounded-[var(--radius)]">
-      <div className="absolute inset-0 flex items-center justify-between px-4 text-white">
+    <div className="swipe-row relative overflow-hidden rounded-[var(--radius)]">
+      {/* Reveal actions only while actually swiping — at rest they used
+          to peek past the card corners as a duplicate delete/star. */}
+      <div aria-hidden className="absolute inset-0 flex items-center justify-between px-4 text-white"
+        style={{ opacity: dx === 0 ? 0 : 1, pointerEvents: "none" }}>
         <span className="rounded-full bg-[var(--warn)] p-2"><Star size={16} /></span>
         <span className="rounded-full bg-[var(--bad)] p-2"><Trash2 size={16} /></span>
       </div>

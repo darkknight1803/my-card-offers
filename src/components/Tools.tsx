@@ -90,7 +90,12 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
   const top = topMerchants(ctx.prefs);
   const relevantOffers = merchant.trim()
     ? ctx.allCatalogue.filter((o) => isCatalogueLive(o)
-      && o.merchant.toLowerCase().includes(merchant.trim().toLowerCase())).slice(0, 3)
+      && o.merchant.toLowerCase().includes(merchant.trim().toLowerCase())
+      // Live-offers strip must honour the selected channel/category —
+      // an offline-only offer must not headline an Online search.
+      && (channel === "online" ? !o.offlineOnly && o.channel !== "offline"
+        : !o.onlineOnly && o.channel !== "online")
+      && (category === "Any" || o.category === category)).slice(0, 3)
     : [];
   const isFavMerchant = merchant.trim() !== ""
     && ctx.prefs.favouriteMerchants.some((m) => m.toLowerCase() === merchant.trim().toLowerCase());
@@ -276,7 +281,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
           </select>
         </Field>
         <Field label="Channel">
-          <SegTabs label="Channel" value={channel} onChange={setChannel} className="finder-channel-tabs w-full"
+          <SegTabs label="Online or offline" value={channel} onChange={setChannel} className="finder-channel-tabs w-full"
             options={[["online", "Online"], ["offline", "Offline"]] as const} />
         </Field>
         <div className="col-span-2 min-w-0 lg:col-span-1">
@@ -305,7 +310,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
           </Field>
         </div>
       </div>
-      <div className="mt-3">
+      <div className="finder-whatif mt-3">
         <label className={labelCls} htmlFor="whatif-amount">
           {amountError
             ? `${ctx.t("whatIfSpend")} — enter a valid amount above`
@@ -340,7 +345,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
       {relevantOffers.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-[var(--dim)]">
           <BrandSticker name={merchant.trim()} kind="merchant" brands={ctx.brands} size="md" />
-          <span>Live verified offers:</span>
+          <span>Live verified offers ({channel}{category !== "Any" ? ` · ${category}` : ""}):</span>
           {relevantOffers.map((o) => (
             <span key={o.id} className="inline-flex items-center gap-2">
               <BankLogo name={o.issuer} brands={ctx.brands} size="sm" />
@@ -737,6 +742,7 @@ export function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
   type TimelineItem = { id: string; brand: string; label: string; expiry: string;
     kind: "saved" | "wallet" | "catalogue"; rec?: Rec; offer?: (typeof ctx.allCatalogue)[number] };
   const [timelineDetail, setTimelineDetail] = useState<TimelineItem | null>(null);
+  const [timelineShareMsg, setTimelineShareMsg] = useState("");
   const timelineItems: TimelineItem[] = [
     ...ctx.offers.filter((o) => o.data.status === "active" && o.data.expiry)
       .map((o) => ({ id: `my-${o.id}`, kind: "saved" as const, rec: o, brand: String(o.data.merchant ?? ""), label: `${o.data.merchant} — ${o.data.title}`, expiry: o.data.expiry as string })),
@@ -885,7 +891,7 @@ export function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
           )}
         </div>
       </div>
-      <div className={`${cardCls} panel-pad`}>
+      <div className={`${cardCls} expiry-timeline panel-pad`}>
         <h3 className="flex items-center gap-2 font-bold text-[var(--text)]">
           <CalendarDays size={18} className="text-[var(--accent)]" /> Expiry timeline
         </h3>
@@ -899,9 +905,9 @@ export function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
                 const badge = expiryBadge(item.expiry);
                 return (
                   <li key={item.id}>
-                    <button type="button" onClick={() => setTimelineDetail(item)}
+                    <button type="button" onClick={() => { setTimelineShareMsg(""); setTimelineDetail(item); }}
                       aria-label={`View details: ${item.label}`}
-                      className="brand-row flex min-h-11 w-full items-center gap-2.5 rounded-2xl bg-[var(--surface2)] px-3 py-2.5 text-left text-sm transition hover:bg-[var(--surface)]">
+                      className="expiry-row brand-row flex min-h-11 w-full items-center gap-2.5 rounded-2xl bg-[var(--surface2)] px-3 py-2.5 text-left text-sm transition hover:bg-[var(--surface)]">
                     <BrandBadge name={item.brand} kind="merchant" brands={ctx.brands} showName={false} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[var(--text)]">{item.label}</span>
@@ -922,7 +928,7 @@ export function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
               {g.items.length > 8 && (
                 <li>
                   <button type="button" onClick={() => ctx.goOffersExpiryMonth(g.month)}
-                    className="flex min-h-11 w-full items-center justify-between rounded-2xl border border-dashed border-[var(--border-strong)]/50 px-3 py-2.5 text-left text-sm font-semibold text-[var(--accent)]">
+                    className="expiry-row expiry-more flex min-h-11 w-full items-center justify-between gap-2 rounded-2xl border border-dashed border-[var(--border-strong)]/50 px-3 py-2.5 text-left text-sm font-semibold text-[var(--accent)]">
                     +{g.items.length - 8} more expiring in {g.label} — view in Offers
                     <ChevronRight size={18} aria-hidden />
                   </button>
@@ -950,11 +956,28 @@ export function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
         const terms = o?.terms ?? d.terms ?? d.notes ?? "";
         const sourceUrl = o?.sourceUrl ?? d.sourceUrl ?? "";
         const left = daysLeft(item.expiry);
+        const savedCopy = o ? ctx.offers.find((x) => x.data.catalogueId === o.id && x.data.status !== "used") : undefined;
         const share = async () => {
-          const text = `${item.brand} — ${title}${code ? ` · Code ${code}` : ""} · Expires ${fmtDate(item.expiry)}${sourceUrl ? ` · ${sourceUrl}` : ""}`;
+          // Wallet codes/PINs are NEVER shared; catalogue codes are public.
+          const text = `${item.brand} — ${title}${code && !isWallet ? ` · Code ${code}` : ""} · Expires ${fmtDate(item.expiry)}${sourceUrl ? ` · ${sourceUrl}` : ""}`;
           const nav = navigator as Navigator & { share?: (x: { title: string; text: string }) => Promise<void> };
-          if (nav.share) { try { await nav.share({ title, text }); return; } catch { /* copy fallback */ } }
+          if (nav.share) {
+            try {
+              await nav.share({ title, text });
+              setTimelineShareMsg("Shared ✓");
+              ctx.toast("Offer shared");
+              return;
+            } catch (err) {
+              if (err instanceof DOMException && err.name === "AbortError") {
+                setTimelineShareMsg("Share cancelled");
+                ctx.toast("Share cancelled");
+                return;
+              }
+              /* share failed — copy fallback below */
+            }
+          }
           await copyText(text, ctx.toast, "Offer copied to share");
+          setTimelineShareMsg("Copied to share ✓");
         };
         const rows: [string, string][] = [
           ["Discount / value", discount],
@@ -1001,9 +1024,11 @@ export function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
               <div className="sheet-actions flex flex-wrap gap-2">
                 {o && (
                   <>
-                    <button type="button" className={`${btnPrimary} min-h-11`}
+                    <button type="button" className={`${savedCopy ? btnGhost : btnPrimary} min-h-11`}
+                      aria-pressed={!!savedCopy}
+                      aria-label={savedCopy ? `Remove ${o.merchant} offer from my offers` : `Save ${o.merchant} offer to my offers`}
                       onClick={() => { ctx.saveCatalogueOffer(o); }}>
-                      <Plus size={16} /> {ctx.t("saveToMyOffers")}
+                      {savedCopy ? <><Check size={16} /> {ctx.t("saved")} · Unsave</> : <><Plus size={16} /> {ctx.t("saveToMyOffers")}</>}
                     </button>
                     <button type="button" className={`${btnGhost} min-h-11`}
                       onClick={() => { setTimelineDetail(null); ctx.goViewOffer(o); }}>
@@ -1030,7 +1055,7 @@ export function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
                   </>
                 )}
                 <button type="button" className={`${btnGhost} min-h-11`} onClick={() => void share()}>
-                  <Share2 size={16} /> Share
+                  <Share2 size={16} /> {timelineShareMsg || "Share"}
                 </button>
                 {sourceUrl && (
                   <a href={sourceUrl} target="_blank" rel="noreferrer" className={`${btnGhost} min-h-11`}>

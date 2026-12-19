@@ -169,7 +169,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                     {c.data.nickname} <span className="font-normal text-[var(--dim)]">· {c.data.bank} {c.data.name}</span>
                   </p>
                 )}
-                <div className="flex items-center justify-between gap-2">
+                <div className="card-foot-row flex flex-wrap items-center justify-between gap-2">
                   {compareBox(c)}
                   <span className="mt-2 flex items-center gap-2 text-sm text-[var(--dim)]">
                     {cardIsExpired(c) ? ctx.t("expiredCard") : c.data.inactive ? ctx.t("inactive") : ctx.t("active")}

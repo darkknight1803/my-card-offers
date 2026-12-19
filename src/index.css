@@ -3866,3 +3866,91 @@ input[type="search"].field { min-width: 0; }
 .savings-journey-empty .font-display { margin-top: .5rem; }
 .savings-journey { scroll-margin-bottom: calc(11rem + env(safe-area-inset-bottom)); }
 .savings-journey-empty .btn { min-height: 44px; margin-bottom: .5rem; }
+
+/* ==========================================================================
+   MOBILE ONE-BY-ONE FIX LAYER (2026-12-19 evening)
+   White decorative shape over headings, FAB/nav overlaps, header crowding,
+   featured/filter squeeze, toast size, wallet tabs, search clip.
+   ========================================================================== */
+/* 2. Decorative washes never cover headings on mobile: ambient shell
+   gradients + hero sweep/glow/waves are removed below lg; headings sit
+   above any remaining decoration on every page. */
+@media (max-width: 1023px) {
+  .app-shell::before, .app-shell::after { display: none !important; }
+  .hero-sweep, .hero-glow, .ref-waves { display: none !important; }
+}
+main .page-header, main .page-title, main header:has(> .page-title),
+.dashboard-hero h1, .oa-header { position: relative; z-index: 2; }
+.oa-header { scroll-margin-top: calc(5.5rem + env(safe-area-inset-top)); padding-top: .25rem; }
+/* Header icons crowded: Profile lives in bottom nav on mobile. */
+@media (max-width: 639px) {
+  .appbar-profile { display: none !important; }
+  .sticky-appbar .icon-btn, .sticky-appbar button { flex: none; }
+}
+/* Available Benefits label wraps instead of truncating. */
+.summary-tile-label { overflow-wrap: break-word; hyphens: auto; }
+@media (max-width: 420px) {
+  .summary-tile-label { font-size: 12px; }
+}
+/* Stacked wallet reserves its height; second/third cards stay inside. */
+.wallet-stack { height: 11.5rem; }
+@media (max-width: 420px) { .wallet-stack { height: 10.75rem; } }
+/* Bottom nav fully opaque so stacked cards never show through. */
+.glass-nav, [data-theme="light"] .glass-nav, [data-theme="dark"] .glass-nav {
+  background: #080909; backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+/* FAB smaller + rows keep FAB/nav clearance when scrolled to. */
+@media (max-width: 1023px) {
+  .quick-fab { width: 48px !important; height: 48px !important; right: .875rem; }
+}
+.expiry-row, .finder-whatif, .card-foot-row, .offers-check-row {
+  scroll-margin-bottom: calc(11rem + env(safe-area-inset-bottom));
+}
+.expiry-timeline { padding-bottom: 1.25rem; }
+@media (max-width: 1023px) {
+  .expiry-row { padding-right: 4.25rem; }
+  .finder-whatif { padding-right: 4rem; }
+  .card-foot-row { padding-right: 4rem; }
+}
+/* 4. Featured ticket: channel meta gets its own full row (no squeeze),
+   row keeps end padding so last card clears FAB/nav. */
+.ticket-grid .ticket-meta:last-child { grid-column: 1 / -1; }
+.featured-offer-row { padding-right: 4.5rem; scroll-padding-right: 4.5rem; padding-bottom: .5rem; }
+@media (max-width: 640px) {
+  .offer-ticket--featured .ticket-hero { padding-right: 4.75rem; }
+  .offer-ticket--featured .ticket-stamp { position: absolute; top: .125rem; right: 0; margin-top: 0; }
+}
+/* Filter grids: even rows, inputs never squeeze labels/checkboxes. */
+.offers-filter-grid > label { min-width: 0; }
+.offers-filter-grid select, .offers-filter-grid input { width: 100%; min-width: 0; }
+@media (max-width: 639px) {
+  .offers-filter-grid { grid-template-columns: 1fr 1fr; }
+  .offers-filter-grid > label:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .offers-check-row { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 1rem; align-items: end; }
+  .offers-check-row > label:first-child { grid-column: 1 / -1; }
+  .offers-check { min-height: 44px; }
+  .offers-check span, .offers-check { overflow-wrap: break-word; }
+}
+/* Toast compact: never a full-width banner over sheet actions. */
+.toast {
+  width: fit-content; max-width: min(22rem, calc(100vw - 2rem));
+  padding: .625rem .875rem; font-size: 13px; line-height: 1.4;
+  border-radius: 1rem;
+}
+.toast button { min-height: 44px; }
+/* 6. Wallet tabs: equal columns, Used/Expired never squeezed. */
+.wallet-tabs { width: 100%; }
+.wallet-tabs .seg-tab { min-width: 0; padding-inline: .25rem; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 420px) {
+  .wallet-tabs .seg-tab { font-size: 12px; letter-spacing: -.01em; }
+  .copy-done-label { display: none; }
+}
+.seg-tab { transition-duration: 120ms; }
+/* Search palette border/focus never clipped. */
+.palette-panel { margin-inline: .25rem; box-sizing: border-box; }
+.palette-panel input:focus-visible { box-shadow: inset 0 0 0 2px var(--border-strong); border-radius: 1rem 1rem 0 0; }
+/* Sidebar Smart Saver card never clipped at column foot. */
+.sidebar-saver { flex: none; min-width: 0; overflow-wrap: break-word; }
+aside nav { padding-bottom: .75rem; }
+/* Quick-add voucher spans the half row. */
+.quick-add-wide { min-height: 44px; }
