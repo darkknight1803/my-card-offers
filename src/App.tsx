@@ -159,7 +159,7 @@ const STR: Record<string, Record<string, string>> = {
     searchPill: "Search cards, offers, merchants… (e.g. SBI, Amazon)",
     noRecommended: "Add a card and your best matched verified offer will appear here.",
     walletEmpty: "Your cards will stack here once you add them.",
-    savingsEmpty: "Log a saving and your gold savings line will grow here.",
+    savingsEmpty: "Log a saving and your savings line will grow here.",
     addGiftCardTool: "Add Gift Card", rewardPointsCalc: "Reward Points Calculator",
     introAnimation: "Intro animation", whichCardToday: "Which card should I use today?",
     milestoneSaved: "Milestone — over {amount} saved with your cards",
@@ -4559,7 +4559,13 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
       rows.push([r.kind, r.data.merchant ?? r.data.brand ?? r.data.name ?? r.id, r.data.title ?? "", r.data.bank ?? "",
         r.data.category ?? "", r.data.expiry ?? "", r.data.status ?? "", r.data.source ?? "", r.data.sourceUrl ?? ""]);
     }
-    download("my-card-offers.csv", rows.map((r) => r.map((c) => `"${String(c).replaceAll('"', '""')}"`).join(",")).join("\n"), "text/csv");
+    // Neutralise spreadsheet formula injection: a cell starting with
+    // =, +, -, @ (or tab/CR) is prefixed with an apostrophe (QA 2026-12-19).
+    const csvCell = (c: unknown) => {
+      const s = String(c);
+      return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replaceAll('"', '""')}"`;
+    };
+    download("my-card-offers.csv", rows.map((r) => r.map(csvCell).join(",")).join("\n"), "text/csv");
   };
   const issuers = [...new Set(ctx.allCatalogue.map((o) => o.issuer))];
 

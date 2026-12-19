@@ -84,6 +84,26 @@ function purgeExpiredTrash(records: WalletRecord[]): WalletRecord[] {
   return records.filter((r) => !r.deletedAt || new Date(r.deletedAt).getTime() >= cutoff);
 }
 
+/**
+ * Strip non-https URL fields anywhere in imported data (QA 2026-12-19):
+ * a crafted backup could otherwise plant a `javascript:` sourceUrl that
+ * later renders as a clickable href. Official source/logo links are
+ * https-only everywhere else in the app, so imports follow the same rule.
+ */
+function sanitizeImportedUrls(value: unknown): void {
+  if (!value || typeof value !== "object") return;
+  if (Array.isArray(value)) { value.forEach(sanitizeImportedUrls); return; }
+  const obj = value as Record<string, any>;
+  for (const key of Object.keys(obj)) {
+    if ((key === "sourceUrl" || key === "logoUrl" || key === "imageUrl")
+      && typeof obj[key] === "string" && obj[key] && !/^https:\/\//.test(obj[key])) {
+      delete obj[key];
+    } else {
+      sanitizeImportedUrls(obj[key]);
+    }
+  }
+}
+
 /** Validate an imported backup before it can replace the wallet. */
 export function validateBackup(parsed: unknown): { records: { id: string; kind: string; data: Record<string, any> }[]; settings: Record<string, any> | null } {
   if (!parsed || typeof parsed !== "object") throw new Error("Backup is not a JSON object.");
@@ -114,6 +134,7 @@ export function validateBackup(parsed: unknown): { records: { id: string; kind: 
     }
     // No prototype-pollution keys from imported JSON.
     for (const k of ["__proto__", "constructor", "prototype"]) delete r.data[k];
+    sanitizeImportedUrls(r.data);
     return { id: r.id, kind: r.kind, data: r.data };
   });
   const settings = p.settings && typeof p.settings === "object" && !Array.isArray(p.settings)
@@ -124,6 +145,7 @@ export function validateBackup(parsed: unknown): { records: { id: string; kind: 
     delete settings.adminHash;
     if (settings.appLock) settings.appLock = { ...settings.appLock, pinHash: "" };
     for (const k of ["__proto__", "constructor", "prototype"]) delete settings[k];
+    sanitizeImportedUrls(settings);
   }
   return { records, settings };
 }

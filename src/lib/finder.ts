@@ -356,7 +356,7 @@ export function rankPaymentOptions(
     if (!rec || rec.deletedAt || !rec.data) continue;
     const variants: boolean[] = [];
     if (methodOn("card")) variants.push(false);
-    if (methodOn("upi") && rec.data.upiLinked === true && !rec.data.archived) variants.push(true);
+    if (methodOn("upi") && rec.data.upiLinked === true && !rec.data.archived && !rec.data.inactive) variants.push(true);
     for (const viaUpi of variants) {
     const d = rec.data;
     const label = viaUpi
@@ -375,9 +375,11 @@ export function rankPaymentOptions(
     opt.fees = viaUpi ? 0 : fees;
     opt.gstOnFees = viaUpi ? 0 : gstOnFees;
 
-    if (d.archived) {
+    if (d.archived || d.inactive) {
+      // Engine-level guard (QA 2026-12-19): an inactive card must never
+      // win even if a caller forgets the UI's active-card filter.
       opt.eligible = false;
-      opt.reasons.push("Card is archived");
+      opt.reasons.push(d.archived ? "Card is archived" : "Card is inactive");
       opt.finalPayable = gross + opt.fees + opt.gstOnFees;
       opt.netSavings = -(opt.fees + opt.gstOnFees);
       options.push(opt);
@@ -532,7 +534,7 @@ export function rankPaymentOptions(
   // ---- saved platform / manual promos (own options, never stacked) -------
   if (methodOn("offer")) {
     const catalogueIds = new Set((catalogueOffers ?? []).map((o) => o.id));
-    const activeCardIds = new Set((cards ?? []).filter((c) => c && !c.deletedAt && !c.data.archived).map((c) => c.id));
+    const activeCardIds = new Set((cards ?? []).filter((c) => c && !c.deletedAt && !c.data.archived && !c.data.inactive).map((c) => c.id));
     for (const rec of opts.savedOffers ?? []) {
       if (!rec || rec.deletedAt || !rec.data) continue;
       const d = rec.data;

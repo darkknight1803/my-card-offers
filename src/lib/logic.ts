@@ -38,7 +38,7 @@ export interface BenefitResult {
  */
 export function offerBenefit(offer: BenefitInput, amount: number): BenefitResult {
   const min = Number(offer.minSpend ?? 0) || 0;
-  if (amount <= 0) return { value: 0, eligible: false, shortfall: min, estimated: false };
+  if (!Number.isFinite(amount) || amount <= 0) return { value: 0, eligible: false, shortfall: min, estimated: false };
   if (amount < min) return { value: 0, eligible: false, shortfall: min - amount, estimated: false };
 
   const v = Math.max(0, Number(offer.discountValue) || 0);
@@ -274,7 +274,10 @@ export function emiCost({ amount, annualRatePercent, months, processingFee = 0, 
   const gstPct = Math.min(100, Math.max(0, gstPercentOnFees || 0));
   const gstOnFees = Math.round((fees * gstPct) / 100);
   const disc = Math.min(principal, Math.max(0, discount || 0));
-  const cb = Math.min(principal, Math.max(0, cashback || 0));
+  // Discount + cashback together can never exceed the price (QA
+  // 2026-12-19: each clamped separately allowed net cost -₹1000 on a
+  // ₹1000 purchase, a 200% "effective discount").
+  const cb = Math.min(principal - disc, Math.max(0, cashback || 0));
   const interestCharged = noCost ? 0 : interestRaw;
   const gstOnInterest = Math.round((interestCharged * Math.min(100, Math.max(0, gstPercentOnInterest || 0))) / 100);
   const foreclosure = Math.max(0, foreclosureFee || 0);
@@ -296,12 +299,13 @@ export function emiCost({ amount, annualRatePercent, months, processingFee = 0, 
   };
 }
 /** Points value from user-entered value-per-point; never asserts bank rates. */
+const finiteNonNegative = (v: number) => (Number.isFinite(v) ? Math.max(0, v) : 0);
 export function pointsValue(points: number, rupeesPerPoint: number): number {
-  return Math.round(Math.max(0, points || 0) * Math.max(0, rupeesPerPoint || 0));
+  return Math.round(finiteNonNegative(points) * finiteNonNegative(rupeesPerPoint));
 }
 export function pointsNeededFor(targetRupees: number, rupeesPerPoint: number): number {
-  if (!rupeesPerPoint || rupeesPerPoint <= 0) return 0;
-  return Math.ceil(Math.max(0, targetRupees || 0) / rupeesPerPoint);
+  if (!Number.isFinite(rupeesPerPoint) || rupeesPerPoint <= 0) return 0;
+  return Math.ceil(finiteNonNegative(targetRupees) / rupeesPerPoint);
 }
 /** Group dated items by yyyy-mm for an expiry timeline, soonest first. */
 export function groupByExpiryMonth<T extends { expiry?: string | null }>(items: T[], today = localTodayISO()): { month: string; label: string; items: T[] }[] {

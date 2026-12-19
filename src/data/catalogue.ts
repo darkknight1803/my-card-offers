@@ -154,10 +154,32 @@ export interface CardLike {
  */
 export function offerCardTypes(offer: Pick<CatalogueOffer, "eligibleCards">): ("Credit" | "Debit")[] {
   const s = String(offer.eligibleCards ?? "").toLowerCase();
-  const credit = /credit/.test(s);
-  const debit = /debit/.test(s) && !/not[^.]*debit|no debit/.test(s);
-  if (credit && !debit) return ["Credit"];
-  if (debit && !credit) return ["Debit"];
+  const mentioned = { Credit: /credit/.test(s), Debit: /debit/.test(s) };
+  // A type named only inside an exclusion is excluded, whichever side of
+  // the list the exclusion word sits: "not corporate/debit",
+  // "corporate/debit/business excluded", "Debit Cards not eligible",
+  // "credit cards excluded" (QA 2026-12-19: the old not-before-debit-only
+  // check let live ICICI/Canara credit offers match debit cards).
+  // "not stated" is not an exclusion ("credit/debit tier not stated").
+  const excluded = (type: "Credit" | "Debit") => {
+    const t = type.toLowerCase();
+    return new RegExp(`\\b(?:not|no|excluding|excl\\.?|ineligible)\\b[^.;)]*\\b${t}\\b`).test(s)
+      || new RegExp(`\\b${t}\\b[^.;)]*\\b(?:excluded|not eligible|ineligible|not valid|not applicable)\\b`).test(s);
+  };
+  const ex = { Credit: excluded("Credit"), Debit: excluded("Debit") };
+  // Main-subject type (named before any exclusion marker, e.g. "All SBI
+  // Credit Cards excluding Corporate… Credit Cards") stays eligible even
+  // though a subtype of it is excluded.
+  const head = s.split(/[;()]/)[0] ?? "";
+  const headExclusion = head.search(/\b(?:not|no|excluding|excl\.?|ineligible|excluded)\b/);
+  const headMain = headExclusion >= 0 ? head.slice(0, headExclusion) : head;
+  const main = { Credit: /\bcredit\b/.test(headMain), Debit: /\bdebit\b/.test(headMain) };
+  const eligible = (["Credit", "Debit"] as const).filter((t) =>
+    mentioned[t] ? (!ex[t] || main[t]) : false);
+  if (eligible.length > 0) return [...eligible];
+  // Only an exclusion was stated ("Cards; debit excluded") -> the other type.
+  if (ex.Credit && !ex.Debit) return ["Debit"];
+  if (ex.Debit && !ex.Credit) return ["Credit"];
   return ["Credit", "Debit"];
 }
 

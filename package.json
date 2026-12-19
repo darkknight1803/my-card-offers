@@ -9,6 +9,7 @@
     "dev": "vite",
     "preview": "vite preview",
     "check": "node scripts/check.mjs",
+    "test:qa": "node scripts/qa-check.mjs",
     "icons": "node scripts/generate-icons.mjs",
     "prebuild": "node scripts/generate-icons.mjs",
     "predev": "node scripts/generate-icons.mjs"

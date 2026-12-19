@@ -1828,5 +1828,28 @@ check("bank-wide SBI offer applies to SBI Card credit",
     && app.includes("bottom-[calc(7.25rem+env(safe-area-inset-bottom))]"));
 }
 
+/* QA 2026-12-19 regressions (full suite: scripts/qa-check.mjs) */
+{
+  const t = (eligibleCards) => cat.offerCardTypes({ eligibleCards }).join(",");
+  check("qa: 'debit/... excluded' list is credit-only (ICICI/Canara live wording)",
+    t("ICICI Bank Credit Cards (full swipe; corporate/Amazon Pay/debit/business/prepaid/commercial excluded)") === "Credit"
+    && t("Selected Canara Bank Credit Cards (corporate/debit/MCC/PM SVANidhi excluded)") === "Credit"
+    && t("HDFC Bank Credit Cards (Debit Cards not eligible)") === "Credit"
+    && t("HDFC Bank Debit Cards only; credit cards excluded") === "Debit"
+    && t("Mastercard Cards issued in India (credit/debit tier not stated on official page)") === "Credit,Debit");
+  const inactiveOpts = finder.rankPaymentOptions(
+    { amount: 1000, merchant: "Amazon" },
+    [{ id: "qa-inactive", kind: "card", data: { bank: "HDFC Bank", name: "Regalia Gold", network: "Visa", type: "Credit", inactive: true, upiLinked: true } }],
+    [{ ...cat.CATALOGUE[0], merchant: "Amazon", matchBanks: ["hdfc"], matchNetworks: [], eligibleCards: "HDFC Bank Credit Cards", discountType: "percent", discountValue: 10, minSpend: null, maxBenefit: null, validFrom: null, validTill: null, emiOnly: false, timing: "", channel: "any" }],
+    [], { today: "2026-12-19" });
+  check("qa: inactive card never eligible in finder engine",
+    inactiveOpts.length > 0 && inactiveOpts.every((o) => !o.eligible && o.instantDiscount === 0));
+  check("qa: EMI discount+cashback cannot exceed principal",
+    logic.emiCost({ amount: 1000, annualRatePercent: 0, months: 1, discount: 1000, cashback: 1000, noCost: true }).netCost >= 0);
+  const appQa = readFileSync(join(root, "src/App.tsx"), "utf8");
+  check("qa: monochrome savings copy + CSV formula guard",
+    !appQa.includes("gold savings line") && appQa.includes("formula injection"));
+}
+
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log(`\nAll checks passed (${cat.CATALOGUE.length} catalogue offers, ${issuers.size} issuers).`);
