@@ -295,3 +295,78 @@ JioHotstar e-vouchers, RBL Blinkit ₹750, RBL Zepto, Canara More Visa debit.
 Catalogue 186 → **202 offers** (201 live + 1 expired auto-hidden).
 Seed regenerated: 259 cards + 202 offers. Supabase insertion: none
 (no legitimate credentials; owner migration pending) — catalogue-only.
+
+## Cycle 6 — 2026-12-19 (scheduled manual run: thin-coverage rotation)
+
+**Trigger:** scheduled autonomous research job (manual run, 09:20 IST).
+**Method:** 3 parallel sweeps, official sources only for verification
+(secondary discovery only): (A) Standard Chartered/DBS/PNB/Union/Indian/
+BOI/Central/IDBI + expiring-soon re-checks; (B) IDFC FIRST/AU/Equitas/
+Utkarsh/ESAF/Jana/Ujjivan/Suryoday/Bandhan/KVB/DCB/Karnataka/SIB/CUB/TMB;
+(C) Diners/RuPay/Mastercard/Visa + merchant offer pages (Amazon, Flipkart,
+Myntra, BookMyShow, Swiggy, Zomato, Blinkit, MakeMyTrip, ixigo, Cleartrip,
+Croma, Reliance Digital, Tata CLiQ). Deduped against the 202-offer
+catalogue.
+
+**Results:** ~90 candidates examined across sweeps · **29 unique verified
+on official pages** · **20 inserted** · 9 verified-but-held · remainder
+held/rejected/duplicates (below) · catalogue 202 → **222 offers**
+(221 live + 1 expired auto-hidden). 5 brand-registry merchants added
+(WHOOP, ELIVAAS, Hotels.com, The Postcard Hotels, EaseMyTrip). Seed
+regenerated.
+
+### Inserted (20)
+Standard Chartered: WHOOP 13% Beyond / 5% other eligible (till 12 Jan
+2027), Avis up to 35% Chauffeur Drive + Avis One/intl legs (till 30 Apr
+2027). DBS Spark (all till 31 Dec 2026, listing-level terms, code not
+stated): EazyDiner 15%/₹500, Tata CLiQ 15%/₹1,500, Zomato dining
+10%/₹500, Zomato delivery 10%/₹75, Amazon EMI up to 7.5%/₹1,500 Wednesdays,
+MakeMyTrip EMI up to 15%/₹20,000 Thu–Sat, AJIO LUXE 12%/₹2,500 Mondays,
+Vijay Sales EMI 10%/₹3,000 in-store. PNB Cleartrip flights 12%/₹1,700 +
+10%/₹6,000 code PNBCC (31 Dec 2026). Visa ELIVAAS stay-3-pay-2 /
+50%-off-2nd-night (till 30 Sep 2027). J&K Bank ixigo (first J&K offers,
+till 31 Jan 2027): domestic flights 15%/₹1,500 IXJKD, domestic hotels
+15%/₹1,500 IXJKD, international hotels 10%/₹7,500 IXJKN. South Indian
+Bank BookMyShow BOGO ₹250/month premium debit (31 Dec 2026). IDFC FIRST
+Private: Postcard Hotels flat ₹7,500 (till 10 Feb 2027), BookMyShow up to
+₹750 twice/month (till 31 Mar 2027). AU EaseMyTrip EMI 10%/₹6,000 AUEMI
+(31 Dec 2026). Mastercard Hotels.com 8% MCIN8 (book till 31 Jan 2027).
+
+### Expiring-soon re-verification (3 checked)
+Kotak Myntra (20 Dec) unchanged on kotak.bank.in. ICICI Apple (26 Dec)
+unchanged in Bonanza T&C PDF. SBI Cleartrip: full-swipe SBICC 17–23 Dec
+plus 3-month No Cost EMI SBIEMI 17–31 Dec — already reflected in the
+catalogue entry's terms, no edit needed. No withdrawals found.
+
+### Verified but held (9)
+Visa HoteLux status match (till 31 May 2027; membership status, not a
+discount the schema can model honestly). Evergreen card benefits with no
+stated validity/end date: IDFC Millennia District 25%/₹100, Bandhan
+Elite/Legacy movie tickets (merchant not stated), AU CS ICSI 25%
+cashback, Suryoday 0.5% / ESAF 1.25% / City Union 1.25% generic cashback,
+DCB Legends Apollo (account-linked, search-extract evidence only).
+
+### Held / rejected (incomplete or secondary-only)
+IDBI Adani One (no validity dates; min-spend conflicts between summary
+and T&Cs), PNB EaseMyTrip (JS-only page, conflicting constructs), Indian
+Bank Amazon / BOI / Central Bank (secondary only), Union Bank debit
+benefits (no expiry stated), DBS Spark EaseMyTrip (conflicting minimum),
+RuPay Tata CLiQ Luxury (no dates/code/min/tiers — still), Myntra EORS
+bank legs (no cap/min/end), Visa commercial offers (JBL/ClearTax/Samsung,
+commercial scope), HDFC Diners Privilege BookMyShow (no end date), AU
+Ananta (discount-vs-cashback conflict), AU/IDFC Dec-2026 secondary
+listings, IDFC debit offers (no validity), KVB network lists (merchant
+only in image filenames), Mastercard Apollo ProHealth (25% vs 15%
+conflict), Karnataka/SIB hub/Jana legacy pages (no terms). Rejected
+expired: IDFC Visa targeted spends (15 Dec), AU MakeMyTrip/EaseMyTrip
+fest (1–4 Dec), MakeMyTrip/Flipkart/Croma/Amazon Nov–early-Dec sales,
+old IDBI/StanChart/PNB PDFs. Duplicates prevented: PNB Cleartrip found
+by two sweeps (inserted once), Visa Swiss-Belhotel/Banyan Tree/SonyLIV/
+Dropbox, Mastercard Tresmode/ClearTax/Courtly/Faasos, Union BookMyShow,
+Indian Bank ixigo Trains, StanChart Beyond BookMyShow/EazyDiner, AU/IDFC/
+Utkarsh/Equitas existing offers.
+
+**Errors:** no 429s. EaseMyTrip deals page JS-template for some listings;
+DCB/priceless pages truncated/blank. **Database changes:** none in
+Supabase (no legitimate service credentials; owner migration pending) —
+catalogue-only + seed regenerated.

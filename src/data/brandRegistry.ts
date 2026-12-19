@@ -223,6 +223,13 @@ export const BRAND_REGISTRY: BrandEntry[] = [
   b("goibibo", "Goibibo", "goibibo", [], "merchant", "Travel", "https://www.goibibo.com", "#F26522", "#00539B", "GO"),
   b("kent-ro", "Kent RO", "Kent", ["kent ro", "kent"], "merchant", "Home", "https://www.kent.co.in", "#00539B", "#00A651", "KE"),
   b("native-urban-company", "Native by Urban Company", "Native", ["native", "urban company native"], "merchant", "Home", "https://www.urbancompany.com", "#111111", "#00B5B5", "NA"),
+  b("whoop", "WHOOP", "WHOOP", ["whoop.in"], "merchant", "Health", "https://whoop.in", "#111111", "#00B9A3", "WH"),
+  b("elivaas", "ELIVAAS", "ELIVAAS", ["elivaas"], "merchant", "Travel", "https://www.elivaas.com", "#1F4D3A", "#C9A227", "EL"),
+  b("hotels-com", "Hotels.com", "Hotels.com", ["hotels.com"], "merchant", "Travel", "https://in.hotels.com", "#D32F2F", "#111111", "HC"),
+  b("postcard-hotels", "The Postcard Hotels", "Postcard", ["postcard hotels", "the postcard"], "merchant", "Travel", "https://www.postcardresorts.com", "#6B1F3C", "#C9A227", "PC"),
+  b("easemytrip", "EaseMyTrip", "EaseMyTrip", ["easemytrip.com"], "merchant", "Travel", "https://www.easemytrip.com", "#F26522", "#00539B", "EM"),
+  b("jk-bank", "J&K Bank", "J&K Bank", ["j&k bank", "jammu and kashmir bank", "jk bank"], "bank", "Bank", "https://www.jkbank.com", "#00539B", "#E42529", "JK"),
+  b("south-indian-bank", "South Indian Bank", "SIB", ["south indian bank", "sib"], "bank", "Bank", "https://www.southindianbank.bank.in", "#8C1D2F", "#C9A227", "SI"),
 ];
 
 export const BRAND_CATEGORIES = [...new Set(BRAND_REGISTRY.map((x) => x.category))].sort();

@@ -1,8 +1,8 @@
 # Improvement Backlog (Quality Inspector)
 
-Generated 2026-12-19 by `node scripts/quality-audit.mjs --write` from the bundled catalogue (202 offers). Ranked by severity × user/financial impact. Regenerate after each research cycle; do not hand-edit counts.
+Generated 2026-12-19 by `node scripts/quality-audit.mjs --write` from the bundled catalogue (222 offers). Ranked by severity × user/financial impact. Regenerate after each research cycle; do not hand-edit counts.
 
-Quality issues: **114** (high 0 · medium 1 · low 113). High-severity issues must be zero before calling the catalogue clean.
+Quality issues: **126** (high 0 · medium 1 · low 125). High-severity issues must be zero before calling the catalogue clean.
 
 ## Ranked backlog
 
@@ -11,7 +11,7 @@ Quality issues: **114** (high 0 · medium 1 · low 113). High-severity issues mu
 | 1 | Zero-coverage banks/merchants | high | 25 | Users with those cards/merchants see nothing | Research: Diners Club, OneCard, Akasa Air, Amazon Pay, Burger King, Dell, DMart, Domino's… |
 | 2 | Thin categories | medium | 2 | Weak Best Card Finder answers in these categories | Discover offers for: Education, Fuel |
 | 3 | Expired records awaiting disposition | medium | 1 | Catalogue bloat; extension may be missed | Confirm withdrawn vs extended on official pages |
-| 4 | Fields not stated in official terms | low | 111 | Finder treats as unknown (honest, less precise) | Recheck sources; never guess values |
+| 4 | Fields not stated in official terms | low | 121 | Finder treats as unknown (honest, less precise) | Recheck sources; never guess values |
 
 ## Coverage gaps
 

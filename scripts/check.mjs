@@ -311,8 +311,8 @@ check("bank-wide SBI offer applies to SBI Card credit",
     && grouped[0].items[0].expiry === "2026-12-20" && grouped[1].month === "2027-01");
   const share = logic.shareOfferText({ merchant: "Zepto", title: "Flat ₹100 off", code: "ZEPINDCC", validTill: "2026-12-31", sourceUrl: "https://example.bank.in/offer" });
   check("share text has code/expiry/source", share.includes("ZEPINDCC") && share.includes("2026-12-31") && share.includes("https://example.bank.in/offer"));
-  check("catalogue expanded to 202 offers (186 + 16 ultimate low-coverage sweep)",
-    cat.CATALOGUE.length === 202
+  check("catalogue expanded to 222 offers (202 + 20 cycle-6 thin-coverage rotation)",
+    cat.CATALOGUE.length === 222
     && new Set(cat.CATALOGUE.map((o) => o.id)).size === cat.CATALOGUE.length
     && cat.CATALOGUE.every((o) => o.verified && o.sourceUrl.startsWith("https://") && o.lastVerified));
   const canara = cat.CATALOGUE.find((o) => o.id === "canara-zomato-2026");
@@ -1623,7 +1623,7 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("split: catalogue data array lives in catalogueData.ts only",
     !/export const CATALOGUE\s*:/.test(catSrc)
     && /export const CATALOGUE\s*:/.test(catDataSrc)
-    && cat.CATALOGUE.length === 202);
+    && cat.CATALOGUE.length === 222);
   check("split: App dynamically imports catalogue data, never statically",
     appSrc.includes('import("./data/catalogueData")')
     && !/from\s+"\.\/data\/catalogueData"/.test(appSrc)
