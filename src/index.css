@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Radio+Canada+Big:wght@400;500;600;700&family=Alata&family=Spline+Sans+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600&display=swap');
 @import "tailwindcss";
 @import "tailwindcss-safe-area";
 
@@ -1442,4 +1442,144 @@ input[type="checkbox"], input[type="radio"], .lp-range { accent-color: var(--tex
 @media (max-height: 560px) {
   .dashboard-hero { padding-top: 1.25rem; padding-bottom: 1.25rem; }
   .dashboard-hero-heading { font-size: clamp(1.625rem, 7vw, 2rem); }
+}
+
+/* ==========================================================================
+   Stitch redesign layer (2026-12-19) — Google Stitch project
+   stitch.google.com/projects/6949089847110692220 (71 artifacts).
+   Tokens: surface #080909, containers #121414/#191B1B/#222525/#2C3030,
+   on-surface #F5F3EE, variant #999B98, outline #383B3B/#252828,
+   champagne-gold #D6B878 (container #261E11), soft-gold #A99460,
+   success #4ADE80, warning #FBBF24, error #BA1A1A.
+   Type: Radio Canada Big (display/headline/label-lg), Alata (body),
+   Spline Sans Mono (mono) — system fallbacks if Google Fonts is offline.
+   Radius 6/10/12/16/20/full; spacing 4/8/12/16/24/32; page 16; 44px
+   targets. Black/white base per Krish; gold = accent highlights only
+   (badges, active states, focus), never a flood.
+   ========================================================================== */
+:root {
+  --st-surface: #080909;
+  --st-container: #121414; --st-container-2: #191B1B;
+  --st-container-3: #222525; --st-container-4: #2C3030;
+  --st-on-surface: #F5F3EE; --st-variant: #999B98;
+  --st-outline: #383B3B; --st-outline-variant: #252828;
+  --st-gold: #D6B878; --st-gold-container: #261E11; --st-soft-gold: #A99460;
+  --st-success: #4ADE80; --st-warning: #FBBF24; --st-error: #BA1A1A;
+  --radius-xs: 6px; --radius-sm: 10px; --radius-md: 12px;
+  --radius-lg: 16px; --radius-xl: 20px; --radius-full: 999px;
+  --radius: var(--radius-lg);
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-6: 24px; --space-8: 32px; --page-pad: 16px;
+  --control-h: 44px;
+  --font-sans: "Alata", "Inter", system-ui, -apple-system, "Noto Sans Devanagari", sans-serif;
+  --font-display: "Radio Canada Big", "Inter", system-ui, "Noto Sans Devanagari", sans-serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --focus-ring: 0 0 0 3px rgba(214,184,120,.35);
+}
+/* Light: warm-white inverse; gold darkened for AA text on light. */
+[data-theme="light"] {
+  --bg: #F5F3EE; --surface: #FFFFFF; --surface2: #EDEAE2; --surface-3: #E2DED2;
+  --text: #080909; --dim: #555753; --border: #DDD9CC; --border-strong: #C9C3B2;
+  --accent: #6E5510; --accent2: #7A5E14; --gold: #D6B878;
+  --gold-foil: linear-gradient(120deg, #E9D8A6 0%, #D6B878 55%, #A99460 100%);
+  --on-accent: #261E11; --good: #1E6B3C; --warn: #8A5700; --bad: #BA1A1A;
+}
+/* Dark: exact Stitch tokens. Error #BA1A1A is a fill token; --bad text
+   uses a lighter tint so error copy stays AA on #080909. */
+[data-theme="dark"] {
+  --bg: #080909; --surface: #121414; --surface2: #191B1B; --surface-3: #222525;
+  --text: #F5F3EE; --dim: #999B98; --border: #252828; --border-strong: #383B3B;
+  --accent: #D6B878; --accent2: #A99460; --gold: #D6B878;
+  --gold-foil: linear-gradient(120deg, #E9D8A6 0%, #D6B878 55%, #A99460 100%);
+  --on-accent: #261E11; --good: #4ADE80; --warn: #FBBF24; --bad: #F08A80;
+  --hero: linear-gradient(165deg, #191B1B 0%, #080909 60%, #000 100%);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-force-light]):not([data-theme="light"]) {
+    --bg: #080909; --surface: #121414; --surface2: #191B1B; --surface-3: #222525;
+    --text: #F5F3EE; --dim: #999B98; --border: #252828; --border-strong: #383B3B;
+    --accent: #D6B878; --accent2: #A99460; --gold: #D6B878;
+    --on-accent: #261E11; --good: #4ADE80; --warn: #FBBF24; --bad: #F08A80;
+  }
+}
+body { font-family: var(--font-sans); }
+body:has([data-theme="dark"]) { background: #080909; }
+h1, h2, h3, .page-title, .section-title, .font-display, .eyebrow {
+  font-family: var(--font-display);
+}
+.eyebrow { font-weight: 600; letter-spacing: .14em; }
+code, kbd, .mono, .font-mono { font-family: var(--font-mono); }
+.money, .tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* Components on Stitch tokens */
+.panel, .glass-card { border-radius: var(--radius-lg); }
+.ref-panel { border-radius: var(--radius-xl); }
+.btn { min-height: 44px; border-radius: var(--radius-md); font-family: var(--font-display); font-weight: 600; }
+.btn-sm { min-height: 44px; border-radius: var(--radius-sm); }
+.btn-primary, .btn-glow {
+  background: var(--text); color: var(--bg); border-color: transparent;
+}
+[data-theme="dark"] .btn-primary, [data-theme="dark"] .btn-glow {
+  background: #F5F3EE; color: #080909;
+}
+.btn-secondary { background: var(--surface); border-color: var(--border-strong); color: var(--text); }
+@media (hover: hover) and (pointer: fine) {
+  .btn-secondary:hover { border-color: var(--st-gold); }
+}
+.field { min-height: 44px; border-radius: var(--radius-md); background: var(--surface); }
+.field:focus { border-color: var(--st-gold); box-shadow: var(--focus-ring); }
+.chip, .badge { border-radius: var(--radius-full); font-family: var(--font-display); }
+.tab { min-height: 44px; border-radius: var(--radius-sm); font-family: var(--font-display); }
+.tab[aria-selected="true"], .tab.is-active {
+  background: var(--st-gold-container); color: var(--st-gold);
+  box-shadow: inset 0 0 0 1px rgba(214,184,120,.45);
+}
+[data-theme="light"] .tab[aria-selected="true"], [data-theme="light"] .tab.is-active {
+  background: #F3EAD2; color: #6E5510; box-shadow: inset 0 0 0 1px #D6B878;
+}
+.ref-nav-active {
+  background: var(--st-gold-container) !important; color: var(--st-gold) !important;
+  box-shadow: inset 2px 0 0 var(--st-gold); border-radius: var(--radius-md);
+}
+[data-theme="light"] .ref-nav-active {
+  background: #F3EAD2 !important; color: #6E5510 !important;
+  box-shadow: inset 2px 0 0 #A99460;
+}
+.ref-medallion, .stitch-medallion {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: var(--radius-md);
+  color: var(--st-gold); background: var(--st-gold-container);
+  box-shadow: inset 0 0 0 1px rgba(214,184,120,.35);
+}
+[data-theme="light"] .ref-medallion, [data-theme="light"] .stitch-medallion {
+  color: #6E5510; background: #F3EAD2; box-shadow: inset 0 0 0 1px #D6B878;
+}
+.brand-discount-badge {
+  background: var(--gold-foil); color: #261E11;
+  border-radius: var(--radius-full); font-family: var(--font-display);
+}
+:focus-visible { outline: 2px solid var(--st-gold); outline-offset: 2px; border-radius: var(--radius-xs); }
+.toast { border-radius: var(--radius-lg); }
+.skeleton { border-radius: var(--radius-md); }
+
+/* New Stitch sections */
+.stitch-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 16px; border: 1px solid var(--border);
+  border-radius: var(--radius-lg); background: var(--surface2);
+}
+.stitch-progress {
+  height: 10px; border-radius: var(--radius-full); overflow: hidden;
+  background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border);
+}
+.stitch-progress > span {
+  display: block; height: 100%; border-radius: inherit;
+  background: var(--gold-foil); transition: width .5s var(--ease-out);
+}
+.stitch-coming {
+  padding: 16px; border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg); background: var(--surface2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .stitch-progress > span { transition: none; }
 }

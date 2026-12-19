@@ -30,7 +30,7 @@ import {
   GripVertical, ImagePlus, Layers, Pin, Plus, RefreshCw, ScanBarcode, Search, Settings, Share2, ShieldCheck, ShoppingBag, Sparkles,
   Star, Sun, Ticket, Trash2, TrendingUp, Upload, User, Wallet, WifiOff, X,
   ArrowRight, BarChart3, Crown, Flame, Receipt, Users, Zap,
-  ArrowDown, ArrowUp, ChevronDown, Command, SlidersHorizontal,
+  ArrowDown, ArrowUp, ChevronDown, Command, SlidersHorizontal, Gauge,
 } from "lucide-react";
 import { api, validateBackup } from "./services/api";
 import {
@@ -89,6 +89,7 @@ import {
 } from "./components/ui";
 import { Codes } from "./components/Codes";
 const OfferAssistant = lazy(() => import("./components/OfferAssistant"));
+const StitchSections = lazy(() => import("./components/StitchSections"));
 import type { ExtractedOffer } from "./lib/offerImport";
 import {
   finderOffersFromCommunity, loadCommunitySubmissions, loadPersonalOffers,
@@ -102,10 +103,10 @@ type Tab = "home" | "cards" | "offers" | "wallet" | "profile" | "tools" | "analy
 type NavTarget =
   | "dashboard" | "cards" | "gift" | "coupons" | "vouchers" | "savedOffers"
   | "allOffers" | "bankOffers" | "shoppingOffers" | "merchantOffers"
-  | "finder" | "emi" | "points" | "analytics"
+  | "finder" | "emi" | "points" | "analytics" | "insights"
   | "transactions" | "notifications" | "family" | "profile" | "help" | "admin" | "offerAssistant";
 type WalletView = "gift" | "coupon" | "history";
-type ToolsView = "finder" | "emi" | "points";
+type ToolsView = "finder" | "emi" | "points" | "insights";
 /** Hash routing: #offers #cards #finder #home #wallet #tools #analytics
  *  #profile #help #admin (+ sub-views). #landing and
  *  #card-design-preview are special screens, handled separately. */
@@ -124,6 +125,13 @@ const HASH_ROUTES: Record<string, HashRoute> = {
   emi: { tab: "tools", toolsView: "emi" },
   points: { tab: "tools", toolsView: "points" },
   rewards: { tab: "tools", toolsView: "points" },
+  insights: { tab: "tools", toolsView: "insights" },
+  compare: { tab: "tools", toolsView: "insights" },
+  milestones: { tab: "tools", toolsView: "insights" },
+  subscriptions: { tab: "tools", toolsView: "insights" },
+  lounge: { tab: "tools", toolsView: "insights" },
+  insurance: { tab: "tools", toolsView: "insights" },
+  "spend-controls": { tab: "tools", toolsView: "insights" },
   analytics: { tab: "analytics" }, transactions: { tab: "analytics" },
   profile: { tab: "profile" }, settings: { tab: "profile" },
   help: { tab: "help" }, admin: { tab: "admin" },
@@ -132,7 +140,7 @@ const HASH_ROUTES: Record<string, HashRoute> = {
 const parseHashRoute = (hash: string): HashRoute | null =>
   HASH_ROUTES[hash.replace(/^#/, "").toLowerCase()] ?? null;
 const hashForRoute = (tab: Tab, toolsView: ToolsView, walletView: WalletView): string =>
-  tab === "tools" ? (toolsView === "finder" ? "#finder" : toolsView === "emi" ? "#emi" : "#points")
+  tab === "tools" ? (toolsView === "finder" ? "#finder" : toolsView === "emi" ? "#emi" : toolsView === "insights" ? "#insights" : "#points")
     : tab === "wallet" ? (walletView === "coupon" ? "#coupons" : walletView === "history" ? "#wallet-history" : "#wallet")
       : `#${tab}`;
 
@@ -163,6 +171,10 @@ const STR: Record<string, Record<string, string>> = {
     rewardPoints: "Reward Points", savingsAnalytics: "Savings Analytics",
     notifications: "Notifications", settingsProfile: "Settings / Profile", help: "Help", admin: "Admin",
     offerAssistant: "My Card AI",
+    cardInsights: "Card Insights", cardComparison: "Card Comparison",
+    savingsMilestones: "Savings Milestones", subscriptionsExpiring: "Subscriptions & Expiring Value",
+    loungeBenefits: "Lounge Benefits", insuranceBenefits: "Insurance Benefits",
+    spendControls: "Spend Controls", rewardsRedemption: "Rewards Redemption",
     tagline: "Your cards, offers and savings — all in one place",
     findBestCard: "Find Best Card", recommendedOffers: "Recommended Offers",
     bestDeals: "Best Deals", recentActivity: "Recent Activity", quickTools: "Quick Tools",
@@ -399,7 +411,11 @@ const STR: Record<string, Record<string, string>> = {
     unlockDesc: "व्यक्तिगत ऑफ़र, रिवॉर्ड और सर्वश्रेष्ठ भुगतान विकल्प खोजने के लिए अपने कार्ड जोड़ें।",
     addMyCard: "मेरा कार्ड जोड़ें", browseOffers: "ऑफ़र देखें",
     savingsTracked: "ट्रैक की गई बचत", availableBenefits: "उपलब्ध लाभ",
-    finderNav: "फ़ाइंडर", verifiedOnly: "केवल सत्यापित",
+    finderNav: "फ़ाइंडर",
+    cardInsights: "कार्ड जानकारी", cardComparison: "कार्ड तुलना",
+    savingsMilestones: "बचत मील के पत्थर", subscriptionsExpiring: "सदस्यता और समाप्त होने वाला मूल्य",
+    loungeBenefits: "लाउंज लाभ", insuranceBenefits: "बीमा लाभ",
+    spendControls: "खर्च नियंत्रण", rewardsRedemption: "रिवॉर्ड भुनाना", verifiedOnly: "केवल सत्यापित",
     creditCardsOnly: "क्रेडिट कार्ड", debitCardsOnly: "डेबिट कार्ड",
     clearFilters: "फ़िल्टर हटाएं",
   },
@@ -5708,6 +5724,7 @@ export function App() {
         case "finder": setToolsView("finder"); setTab("tools"); writeHash("#finder"); break;
         case "emi": setToolsView("emi"); setTab("tools"); writeHash("#emi"); break;
         case "points": setToolsView("points"); setTab("tools"); writeHash("#points"); break;
+        case "insights": setToolsView("insights"); setTab("tools"); writeHash("#insights"); break;
         case "analytics": setTab("analytics"); writeHash("#analytics"); break;
         case "transactions": setTab("analytics"); writeHash("#analytics"); break;
         case "notifications": setNotifOpen(true); break;
@@ -6025,6 +6042,7 @@ export function App() {
       { target: "emi", label: ctx.t("emiCalculator"), icon: <Calculator size={18} />, active: tab === "tools" && toolsView === "emi" },
       { target: "points", label: ctx.t("rewardPoints"), icon: <Coins size={18} />, active: tab === "tools" && toolsView === "points" },
       { target: "analytics", label: ctx.t("savingsAnalytics"), icon: <TrendingUp size={18} />, active: tab === "analytics" },
+      { target: "insights", label: ctx.t("cardInsights"), icon: <Gauge size={18} />, active: tab === "tools" && toolsView === "insights" },
       { target: "offerAssistant", label: ctx.t("offerAssistant"), icon: <Sparkles size={18} />, active: tab === "assistant" },
     ] },
     { label: ctx.t("account"), items: [
@@ -6348,11 +6366,29 @@ export function App() {
             {tab === "tools" && (
               <div className="space-y-6">
                 <header>
-                  <h1 className="page-title">{toolsView === "finder" ? ctx.t("bestCardFinder") : ctx.t("tools")}</h1>
+                  <h1 className="page-title">{toolsView === "finder" ? ctx.t("bestCardFinder") : toolsView === "insights" ? ctx.t("cardInsights") : ctx.t("tools")}</h1>
                   <p className="mt-1 text-sm text-[var(--dim)]">{toolsView === "finder" ? ctx.t("paySmarter") : ctx.t("tagline")}</p>
                 </header>
-                <BestCardFinder ctx={ctx} />
-                <MoneyTools ctx={ctx} focus={toolsView} />
+                {toolsView === "insights" ? (
+                  <Suspense fallback={<div className="skeleton h-64 rounded-2xl" aria-label="Loading Card Insights" />}>
+                    <StitchSections
+                      cards={ctx.cards.filter(cardIsActive)}
+                      wallet={ctx.wallet}
+                      savedOffers={ctx.offers.filter((o) => o.data.status === "active")}
+                      savings={ctx.savings}
+                      catalogue={ctx.allCatalogue}
+                      matchedCounts={Object.fromEntries(ctx.cards.filter(cardIsActive).map((c) => [
+                        c.id,
+                        ctx.allCatalogue.filter((o) => isCatalogueLive(o) && catalogueMatchesCard(o, c.data)).length,
+                      ]))}
+                      spendControls={settings.spendControls}
+                      onSaveSpendControls={(next) => { ctx.patchSettings({ spendControls: next }); toast("Spend controls saved"); }}
+                      cur={ctx.cur} hideBal={ctx.hideBal} today={todayISO()} t={ctx.t} />
+                  </Suspense>
+                ) : (<>
+                  <BestCardFinder ctx={ctx} />
+                  <MoneyTools ctx={ctx} focus={toolsView} />
+                </>)}
               </div>
             )}
             {tab === "analytics" && (

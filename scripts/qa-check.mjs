@@ -31,6 +31,7 @@ transpile("src/services/api.ts", "api.mjs", (s) => s.replace("../data/sampleData
 transpile("src/lib/offerImport.ts", "offerImport.mjs");
 transpile("src/lib/communityOffers.ts", "communityOffers.mjs",
   (x) => x.replace("../data/catalogue", "./catalogue.mjs").replace("./offerImport", "./offerImport.mjs"));
+transpile("src/lib/stitchSections.ts", "stitchSections.mjs");
 transpile("src/services/supabaseMapping.ts", "supabaseMapping.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("../data/cardCatalog", "./cardCatalog.mjs"));
 
 const catH = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
@@ -44,6 +45,7 @@ const cardsCat = await import(pathToFileURL(join(tmp, "cardCatalog.mjs")).href);
 const mapping = await import(pathToFileURL(join(tmp, "supabaseMapping.mjs")).href);
 const oi = await import(pathToFileURL(join(tmp, "offerImport.mjs")).href);
 const co = await import(pathToFileURL(join(tmp, "communityOffers.mjs")).href);
+const stitch = await import(pathToFileURL(join(tmp, "stitchSections.mjs")).href);
 const { validateBackup } = await import(pathToFileURL(join(tmp, "api.mjs")).href);
 
 const features = new Map();
@@ -794,6 +796,65 @@ feature("CommunityOffers");
   check("sync mapping: rows carry no client-asserted owner",
     !("owner_user_id" in co.personalOfferToRow(personal[0]))
     && !("submitted_by" in co.submissionToRow(subs[0])));
+}
+
+/* ===== Stitch redesign: tokens + honest new sections ===== */
+feature("StitchRedesign");
+{
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  for (const tok of ["#080909", "#121414", "#191B1B", "#222525", "#2C3030", "#F5F3EE",
+    "#999B98", "#383B3B", "#252828", "#D6B878", "#261E11", "#A99460",
+    "#4ADE80", "#FBBF24", "#BA1A1A",
+    "Radio Canada Big", "Alata", "Spline Sans Mono"]) {
+    check(`token present in CSS: ${tok}`, css.includes(tok));
+  }
+  check("tokens export matches Stitch spec",
+    stitch.STITCH_TOKENS.champagneGold === "#D6B878"
+    && stitch.STITCH_TOKENS.minTarget === 44
+    && JSON.stringify(stitch.STITCH_TOKENS.radius) === "[6,10,12,16,20]");
+  check("44px targets + gold accent classes in CSS",
+    /\.btn \{ min-height: 44px/.test(css) && css.includes(".brand-discount-badge")
+    && css.includes(".ref-nav-active"));
+  const m = stitch.milestoneTracker([{ amount: 600 }, { amount: 500 }, { amount: -50 }, { amount: "x" }]);
+  check("milestones: realised-only, next + remaining honest",
+    m.realised === 1100 && m.recordCount === 2 && m.next === 2500 && m.remaining === 1400
+    && JSON.stringify(m.reached) === "[500,1000]", JSON.stringify(m));
+  const exp = stitch.expiringValue([
+    { id: "w1", kind: "wallet", data: { brand: "Amazon", balance: 500, expiry: "2026-12-25", status: "active" } },
+    { id: "w2", kind: "wallet", data: { brand: "Old", balance: 100, expiry: "2026-12-01", status: "active" } },
+    { id: "w3", kind: "wallet", data: { brand: "Used", expiry: "2027-01-01", status: "used" } },
+  ], TODAY);
+  check("expiring value: soonest first, expired/used excluded",
+    exp.length === 1 && exp[0].label === "Amazon" && exp[0].daysLeft === 6 && exp[0].balance === 500);
+  const cat = [
+    { title: "Lounge access offer", merchant: "Airport", category: "Travel", verified: true, validTill: "2027-06-30" },
+    { title: "10% off dining", merchant: "Cafe", category: "Food", verified: true, validTill: "2027-06-30", terms: "insurance excluded" },
+    { title: "Insurance premium cashback", merchant: "Insurer", category: "Bills", verified: false, validTill: "2027-06-30" },
+    { title: "Old lounge deal", merchant: "Airport", category: "Travel", verified: true, validTill: "2026-01-01" },
+  ];
+  check("benefits: lounge verified+live only; insurance exclusion in terms never surfaces; unverified hidden",
+    stitch.benefitOffers(cat, "lounge", TODAY).length === 1
+    && stitch.benefitOffers(cat, "insurance", TODAY).length === 0);
+  const rows = stitch.cardComparison([
+    { id: "c1", data: { bank: "HDFC Bank", name: "BizPower", type: "Credit", network: "Visa", rewardPoints: 1000, rewardRate: 0.5 } },
+    { id: "c2", data: { bank: "Axis Bank", name: "NEO", type: "Credit", network: "RuPay" } },
+  ], { c1: 4 });
+  check("comparison: unknown fee/limit/value stay null, entered values exact",
+    rows[0].pointsValue === 500 && rows[0].matchedVerifiedOffers === 4
+    && rows[0].annualFee === null && rows[1].pointsValue === null && rows[1].creditLimit === null);
+  const ctl = stitch.normaliseSpendControls({ monthlyBudget: -5, perCardCaps: { c1: 20000, c2: -1, c3: "x" } });
+  check("spend controls: negatives/garbage dropped, local prefs only",
+    ctl.monthlyBudget === null && JSON.stringify(ctl.perCardCaps) === '{"c1":20000}');
+  const st = stitch.spendControlStatus({ data: {} }, 20000);
+  const st2 = stitch.spendControlStatus({ data: { creditLimit: 100000, creditUsed: 25000 } }, 20000);
+  check("spend status: usage unknown without entered data; over-cap flagged from entered data",
+    st.used === null && st.progress === null && st2.overCap === true && st2.progress === 1);
+  check("no fake screens: credit score/forex/dispute are coming-soon with reasons",
+    stitch.COMING_SOON.length === 3
+    && stitch.COMING_SOON.every((c) => /never|No |must/.test(c.reason)));
+  const comp = readFileSync(join(root, "src/components/StitchSections.tsx"), "utf8");
+  check("component labels coming soon + no invented score/rate figures",
+    comp.includes("Coming soon") && !/credit score of|score: \d|forex rate of/i.test(comp));
 }
 
 /* ================= Summary ================= */

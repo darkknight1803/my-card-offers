@@ -1951,5 +1951,22 @@ check("bank-wide SBI offer applies to SBI Card credit",
     && mig.includes("'offer-imports', 'offer-imports', false") && !/drop table/i.test(mig));
 }
 
+/* Stitch redesign wiring (full logic suite: qa-check StitchRedesign) */
+{
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const comp = readFileSync(join(root, "src/components/StitchSections.tsx"), "utf8");
+  check("stitch: tokens + fonts + 44px targets in CSS layer",
+    css.includes("#080909") && css.includes("#D6B878") && css.includes("#261E11")
+    && css.includes("Radio Canada Big") && css.includes("Alata")
+    && css.includes("Spline Sans Mono") && css.includes("min-height: 44px"));
+  check("stitch: Card Insights nav + #insights route + lazy sections",
+    app.includes('insights: { tab: "tools", toolsView: "insights" }')
+    && app.includes('cardInsights: "Card Insights"') && app.includes("StitchSections"));
+  check("stitch: honest sections, coming-soon never faked",
+    comp.includes("Coming soon") && comp.includes("never counted")
+    && comp.includes("no bank feed") && !/credit score of \d/i.test(comp));
+}
+
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log(`\nAll checks passed (${cat.CATALOGUE.length} catalogue offers, ${issuers.size} issuers).`);
