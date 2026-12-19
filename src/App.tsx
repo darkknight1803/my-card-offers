@@ -607,7 +607,7 @@ function CardTile({ rec, ctx, onClick, flippable = false, onOffers, size = "md" 
   const archivedOverlay = d.archived ? (
     <span className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-black/55 font-bold text-white">Archived</span>
   ) : d.inactive ? (
-    <span className="absolute right-3 top-3 z-10 rounded-full bg-black/65 px-3 py-1 text-xs font-bold text-[#f5eedc] ring-1 ring-inset ring-[rgba(212,175,55,.5)]">{ctx.t("inactive")}</span>
+    <span className="absolute right-3 top-3 z-10 rounded-full bg-black/65 px-3 py-1 text-xs font-bold text-[#fafaf8] ring-1 ring-inset ring-[rgba(212,175,55,.5)]">{ctx.t("inactive")}</span>
   ) : null;
   if (flippable) {
     const benefits: D[] = Array.isArray(d.benefits) ? d.benefits : [];
@@ -882,7 +882,7 @@ function CatalogueCard({ offer, ctx, index = 0 }: { offer: CatalogueOffer; ctx: 
                   name={matching[0]!.data.name} network={matching[0]!.data.network} type={matching[0]!.data.type}
                   last4={matching[0]!.data.last4} hideDetails={!!ctx.settings.hideCardDetails}
                   size="sm" tilt={false} style={{ width: 76 }} />
-              <span className={`${chipCls} anim-chip bg-[var(--accent)]/15 text-[var(--accent)] ring-1 ring-inset ring-[var(--gold)]/40`}>
+              <span className={`${chipCls} anim-chip bg-[var(--accent)]/15 text-[var(--accent)] ring-1 ring-inset ring-[var(--border-strong)]/40`}>
                 Matches your {matching.map((c) => `${c.data.bank} ${c.data.name}`).join(", ")}
               </span>
               </span>
@@ -1650,9 +1650,9 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
         <svg aria-hidden className="ref-waves" viewBox="0 0 1200 320" preserveAspectRatio="none">
           <defs>
             <linearGradient id="refWave" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#d4af37" stopOpacity="0" />
-              <stop offset=".55" stopColor="#d4af37" stopOpacity=".75" />
-              <stop offset="1" stopColor="#f5e7c1" stopOpacity=".95" />
+              <stop offset="0" stopColor="#a8a49a" stopOpacity="0" />
+              <stop offset=".55" stopColor="#a8a49a" stopOpacity=".55" />
+              <stop offset="1" stopColor="#fafaf8" stopOpacity=".8" />
             </linearGradient>
           </defs>
           <path d="M420 300 C 650 60, 880 330, 1200 40" fill="none" stroke="url(#refWave)" strokeWidth="2" />
@@ -1671,7 +1671,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
                 { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
             </p>
             {totalSaved >= 1000 && (
-              <p className="m-reveal mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[var(--gold)]/50 px-3.5 py-1.5 text-[13px] font-semibold text-[var(--accent)]">
+              <p className="m-reveal mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)]/50 px-3.5 py-1.5 text-[13px] font-semibold text-[var(--accent)]">
                 <Sparkles size={14} /> {ctx.t("milestoneSaved").replace("{amount}", money(1000, ctx.cur))}
               </p>
             )}
@@ -1793,7 +1793,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
             <h2 className="text-lg font-bold text-[var(--text)]">{ctx.t("savingsOverview")}</h2>
             <select aria-label={ctx.t("savingsOverview")} value={savingsRange}
               onChange={(e) => setSavingsRange(Number(e.target.value) === 12 ? 12 : 6)}
-              className="min-h-11 rounded-full border border-[var(--gold)]/40 bg-transparent px-3 text-sm font-medium text-[var(--text)]">
+              className="min-h-11 rounded-full border border-[var(--border-strong)]/40 bg-transparent px-3 text-sm font-medium text-[var(--text)]">
               <option value={6}>{ctx.t("last6Months")}</option>
               <option value={12}>{ctx.t("last12Months")}</option>
             </select>
@@ -1895,7 +1895,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
                         </span>
                       )}
                       <a href={o.sourceUrl} target="_blank" rel="noreferrer" aria-label={`${o.merchant} official page`}
-                        className="ml-auto flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--gold)]/40 text-[var(--accent)] transition hover:border-[var(--gold)]">
+                        className="ml-auto flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[var(--accent)] transition hover:border-[var(--border-strong)]">
                         <ChevronRight size={18} />
                       </a>
                     </div>
@@ -1950,7 +1950,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
           </button>
         </section>
         <button type="button" onClick={() => ctx.goView("finder")}
-          className="flex min-h-11 items-center gap-2.5 rounded-full border border-[var(--gold)]/55 px-6 py-3 text-sm font-bold text-[var(--text)] transition hover:border-[var(--gold)]"
+          className="flex min-h-11 items-center gap-2.5 rounded-full border border-[var(--border-strong)]/55 px-6 py-3 text-sm font-bold text-[var(--text)] transition hover:border-[var(--border-strong)]"
           >
           <Crown size={18} className="text-[var(--accent)]" /> {ctx.t("exploreMoneyTools")} <ArrowRight size={16} />
         </button>
@@ -2147,8 +2147,8 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
       const g = canvas.getContext("2d");
       if (!g) throw new Error("no canvas");
       g.fillStyle = "#000000"; g.fillRect(0, 0, 1080, 620);
-      g.strokeStyle = "#d4af37"; g.lineWidth = 3; g.strokeRect(28, 28, 1024, 564);
-      g.fillStyle = "#d4af37"; g.font = "600 34px Georgia, serif";
+      g.strokeStyle = "#3a3a35"; g.lineWidth = 3; g.strokeRect(28, 28, 1024, 564);
+      g.fillStyle = "#a8a49a"; g.font = "600 34px Georgia, serif";
       g.fillText(ctx.t("smartestPayment"), 64, 110);
       g.fillStyle = "#f7f3e9"; g.font = "700 52px Georgia, serif";
       g.fillText(winner.label.slice(0, 34), 64, 190);
@@ -2161,7 +2161,7 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
         + (winner.conditionalSavings > 0 ? ` · ${ctx.t("conditional")} ${money(winner.conditionalSavings, ctx.cur)}` : "")
         + (winner.estimatedSavings > 0 ? ` · ${ctx.t("estimated")} ${money(winner.estimatedSavings, ctx.cur)}` : ""), 64, 445);
       g.fillText(`${ctx.t("finalEffectiveCost")}: ${money(winner.finalPayable, ctx.cur)}`, 64, 510);
-      g.fillStyle = "#d4af37"; g.font = "600 28px sans-serif";
+      g.fillStyle = "#a8a49a"; g.font = "600 28px sans-serif";
       g.fillText("My Card Offers · No card details shared", 64, 565);
       const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/png"));
       if (!blob) throw new Error("no blob");
@@ -2280,7 +2280,7 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
           <span className="text-xs font-semibold text-[var(--dim)]">{ctx.t("merchantIntelligence")}:</span>
           {[...new Set([...ctx.prefs.favouriteMerchants, ...top.map((t) => t.name)])].slice(0, 8).map((m) => (
             <button key={m} type="button" onClick={() => setMerchant(m)}
-              className={`${chipCls} min-h-11 border px-3.5 ${merchant === m ? "border-[var(--gold)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
+              className={`${chipCls} min-h-11 border px-3.5 ${merchant === m ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
               {ctx.prefs.favouriteMerchants.includes(m) && <Star size={14} fill="currentColor" />}
               <BrandBadge name={m} kind="merchant" brands={ctx.brands} />
               {top.find((t) => t.name === m) ? ` · ${top.find((t) => t.name === m)!.count}×` : ""}
@@ -2330,14 +2330,14 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
 
         {winner && comparison ? (
           <>
-            <div className="winner-panel m-result mt-5 rounded-2xl border border-[var(--gold)]/55 bg-[var(--accent)]/[0.07] p-5"
+            <div className="winner-panel m-result mt-5 rounded-2xl border border-[var(--border-strong)]/55 bg-[var(--accent)]/[0.07] p-5"
               aria-label={ctx.t("bestPaymentMethod")}>
               <p className="eyebrow text-[var(--accent)]">{ctx.t("bestPaymentMethod")}</p>
               <div className="mt-3 grid items-center gap-5 sm:grid-cols-[1fr_auto]">
                 <div className="min-w-0">
                   <h3 className="flex flex-wrap items-center gap-2 text-xl font-bold text-[var(--text)]">
                     {winner.label}
-                    <span className={`${chipCls} bg-[var(--gold)] text-black`}>{ctx.t("bestValue")}</span>
+                    <span className={`${chipCls} bg-[var(--text)] text-[var(--bg)]`}>{ctx.t("bestValue")}</span>
                   </h3>
                   {winner.sublabel && <p className="text-sm text-[var(--dim)]">{winner.sublabel}</p>}
                   <p className="mt-2.5 flex flex-wrap items-center gap-2" aria-label="Payment identity">
@@ -2456,7 +2456,7 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
                 const expanded = expandedId === o.id;
                 return (
                   <li key={o.id} style={stagger(i)}
-                    className={`anim-stagger rounded-2xl p-4 ${i === 0 ? "bg-[var(--accent)]/[0.08] ring-1 ring-inset ring-[var(--gold)]/60" : "bg-[var(--surface2)]"}`}>
+                    className={`anim-stagger rounded-2xl p-4 ${i === 0 ? "bg-[var(--accent)]/[0.08] ring-1 ring-inset ring-[var(--border-strong)]/60" : "bg-[var(--surface2)]"}`}>
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="flex flex-wrap items-center gap-2 font-bold text-[var(--text)]">
@@ -2468,7 +2468,7 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
                               : <BrandBadge name={o.label} kind="merchant" brands={ctx.brands} showName={false} />;
                           })()}
                           {o.label}
-                          {i === 0 && <span className={`${chipCls} bg-[var(--gold)] text-black`}>{ctx.t("bestValue")}</span>}
+                          {i === 0 && <span className={`${chipCls} bg-[var(--text)] text-[var(--bg)]`}>{ctx.t("bestValue")}</span>}
                         </p>
                         {o.sublabel && <p className="text-sm text-[var(--dim)]">{o.sublabel}</p>}
                       </div>
@@ -2550,7 +2550,7 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
             {categoryBest.map(({ category: cat, best }) => (
               <button key={cat} type="button" onClick={() => setCategory(cat)}
                 aria-pressed={category === cat}
-                className={`w-[62%] shrink-0 rounded-2xl p-4 text-left transition sm:w-[38%] lg:w-auto ${category === cat ? "bg-[var(--accent)]/[0.1] ring-1 ring-inset ring-[var(--gold)]/60" : "bg-[var(--surface2)]"}`}>
+                className={`w-[62%] shrink-0 rounded-2xl p-4 text-left transition sm:w-[38%] lg:w-auto ${category === cat ? "bg-[var(--accent)]/[0.1] ring-1 ring-inset ring-[var(--border-strong)]/60" : "bg-[var(--surface2)]"}`}>
                 <p className="text-[13px] font-semibold text-[var(--dim)]">{cat}</p>
                 {best ? (
                   <>
@@ -2687,14 +2687,14 @@ function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
             <Toggle label="No-cost EMI" checked={emi.noCost} onChange={(v) => setEmi({ ...emi, noCost: v })} />
           </div>
           <div className="mt-4 grid grid-cols-2 gap-3" aria-label="EMI result summary">
-            <div className="rounded-2xl border border-[var(--gold)]/40 bg-[var(--accent)]/[0.07] px-4 py-3">
+            <div className="rounded-2xl border border-[var(--border-strong)]/40 bg-[var(--accent)]/[0.07] px-4 py-3">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--dim)]">Monthly EMI</p>
               <p className="mt-0.5 text-2xl font-extrabold leading-none tabular-nums text-[var(--text)]">
                 <CountUp value={result.monthly} format={(n) => money(n, ctx.cur)} />
               </p>
               <p className="mt-1 text-xs text-[var(--dim)]">for {emi.months} months</p>
             </div>
-            <div className="rounded-2xl border border-[var(--gold)]/40 bg-[var(--accent)]/[0.07] px-4 py-3">
+            <div className="rounded-2xl border border-[var(--border-strong)]/40 bg-[var(--accent)]/[0.07] px-4 py-3">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--dim)]">True cost</p>
               <p className="mt-0.5 text-2xl font-extrabold leading-none tabular-nums text-[var(--text)]">
                 <CountUp value={result.netCost} format={(n) => money(n, ctx.cur)} />
@@ -2749,7 +2749,7 @@ function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
                 const value = pointsValue(cardPoints(c.data), rate);
                 const pct = points.target > 0 ? Math.min(100, Math.round((value / points.target) * 100)) : 0;
                 return (
-                  <div key={c.id} className="rounded-2xl border border-[var(--gold)]/35 bg-[var(--accent)]/[0.05] p-4">
+                  <div key={c.id} className="rounded-2xl border border-[var(--border-strong)]/35 bg-[var(--accent)]/[0.05] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="flex items-center gap-2">
                         <BankLogo name={String(c.data.bank)} brands={ctx.brands} size="sm" />
@@ -2987,15 +2987,15 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter cards">
             {([["all", "All"], ["Credit", "Credit"], ["Debit", "Debit"]] as const).map(([v, label]) => (
               <button key={v} type="button" aria-pressed={fType === v} onClick={() => setFType(v)}
-                className={`${chipCls} min-h-11 border px-4 ${fType === v ? "border-[var(--gold)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{label}</button>
+                className={`${chipCls} min-h-11 border px-4 ${fType === v ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{label}</button>
             ))}
             {banks.map((b) => (
               <button key={b} type="button" aria-pressed={fBank === b} onClick={() => setFBank(fBank === b ? "all" : b)}
-                className={`${chipCls} min-h-11 border px-4 ${fBank === b ? "border-[var(--gold)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{b}</button>
+                className={`${chipCls} min-h-11 border px-4 ${fBank === b ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{b}</button>
             ))}
             {networks.map((n) => (
               <button key={n} type="button" aria-pressed={fNetwork === n} onClick={() => setFNetwork(fNetwork === n ? "all" : n)}
-                className={`${chipCls} min-h-11 border px-4 ${fNetwork === n ? "border-[var(--gold)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{n}</button>
+                className={`${chipCls} min-h-11 border px-4 ${fNetwork === n ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{n}</button>
             ))}
           </div>
         </div>
@@ -3090,12 +3090,12 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="flex items-center gap-2 font-bold text-[var(--text)]">
                 {d.bank} {d.name}
-                <span className={`${chipCls} bg-[var(--gold)] text-black`}>{ctx.t("selectedCard")}</span>
+                <span className={`${chipCls} bg-[var(--text)] text-[var(--bg)]`}>{ctx.t("selectedCard")}</span>
               </h2>
               <div className="flex items-center gap-2">
                 <button type="button" aria-pressed={isFav}
                   aria-label={`${ctx.t("favouriteCard")}: ${d.bank} ${d.name}`}
-                  className={`flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition ${isFav ? "border-[var(--gold)] text-[var(--warn)]" : "border-[var(--border)] text-[var(--dim)]"}`}
+                  className={`flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition ${isFav ? "border-[var(--text)] text-[var(--text)]" : "border-[var(--border)] text-[var(--dim)]"}`}
                   onClick={() => ctx.patchPrefs({
                     favouriteCardIds: toggleFavourite(ctx.prefs.favouriteCardIds, sel.id),
                   })}>
@@ -3112,7 +3112,7 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
                   <button key={c.id} type="button" role="tab"
                     aria-selected={sel.id === c.id}
                     aria-label={`${c.data.bank} ${c.data.name}`}
-                    className={`carousel-dot h-2 rounded-full ${sel.id === c.id ? "w-7 bg-[var(--gold)]" : "w-2 bg-[var(--border)]"}`}
+                    className={`carousel-dot h-2 rounded-full ${sel.id === c.id ? "w-7 bg-[var(--text)]" : "w-2 bg-[var(--border)]"}`}
                     onClick={() => {
                       setSelectedId(c.id);
                       carouselRef.current
@@ -3526,7 +3526,7 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
             {["all", ...CATEGORIES.filter((c) => ctx.allCatalogue.some((o) => o.category === c))].map((c) => (
               <button key={c} type="button" aria-pressed={fCategory === c} onClick={() => setFCategory(c)}
-                className={`${chipCls} m-chip min-h-11 border px-4 ${fCategory === c ? "border-[var(--gold)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
+                className={`${chipCls} m-chip min-h-11 border px-4 ${fCategory === c ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
                 {c === "all" ? "All categories" : c}
               </button>
             ))}
@@ -3658,11 +3658,11 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
             Expiring in 7 days only
           </label>
           {selectMode && selected.length > 0 && (
-            <div className="anim-pop flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--gold)]/50 bg-[var(--surface)] px-4 py-3 text-[var(--text)]">
+            <div className="anim-pop flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border-strong)]/50 bg-[var(--surface)] px-4 py-3 text-[var(--text)]">
               <span className="font-semibold">{selected.length} selected</span>
-              <button type="button" className="rounded-full border border-[var(--gold)]/50 px-3 py-1.5 text-sm font-semibold text-[var(--accent)]" onClick={() => bulk("favorite")}>Pin</button>
-              <button type="button" className="rounded-full border border-[var(--gold)]/50 px-3 py-1.5 text-sm font-semibold text-[var(--accent)]" onClick={() => bulk("used")}>Mark used</button>
-              <button type="button" className="rounded-full border border-[var(--gold)]/50 px-3 py-1.5 text-sm font-semibold text-[var(--accent)]" onClick={() => bulk("delete")}>Delete</button>
+              <button type="button" className="rounded-full border border-[var(--border-strong)]/50 px-3 py-1.5 text-sm font-semibold text-[var(--accent)]" onClick={() => bulk("favorite")}>Pin</button>
+              <button type="button" className="rounded-full border border-[var(--border-strong)]/50 px-3 py-1.5 text-sm font-semibold text-[var(--accent)]" onClick={() => bulk("used")}>Mark used</button>
+              <button type="button" className="rounded-full border border-[var(--border-strong)]/50 px-3 py-1.5 text-sm font-semibold text-[var(--accent)]" onClick={() => bulk("delete")}>Delete</button>
             </div>
           )}
           {view === "calendar" ? <OffersCalendar offers={mine} ctx={ctx} /> : (
@@ -3769,7 +3769,7 @@ function WalletScreen({ ctx }: { ctx: AppCtx }) {
             ].filter(Boolean))].map((brand) => (
               <button key={brand} type="button" onClick={() => ctx.openForm("wallet")}
                 aria-label={`Add a ${brand} gift card`}
-                className="shrink-0 rounded-2xl border border-[var(--border)] px-3 py-2.5 transition hover:border-[var(--gold)]/60">
+                className="shrink-0 rounded-2xl border border-[var(--border)] px-3 py-2.5 transition hover:border-[var(--border-strong)]/60">
                 <BrandSticker name={brand} kind="merchant" brands={ctx.brands} size="md" />
               </button>
             ))}
@@ -3798,7 +3798,7 @@ function WalletScreen({ ctx }: { ctx: AppCtx }) {
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter coupons by status">
           {([["all", "All"], ["active", "Active"], ["used", "Used"], ["expired", "Expired"]] as const).map(([v, label]) => (
             <button key={v} type="button" aria-pressed={couponStatus === v} onClick={() => setCouponStatus(v)}
-              className={`${chipCls} min-h-11 border px-4 ${couponStatus === v ? "border-[var(--gold)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
+              className={`${chipCls} min-h-11 border px-4 ${couponStatus === v ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
               {label} ({ctx.wallet.filter((w) => w.data.kind2 === "coupon" && (v === "all" || couponState(w) === v)).length})
             </button>
           ))}
@@ -3893,7 +3893,7 @@ function SavingsJourneySection({ ctx }: { ctx: AppCtx }) {
         {([["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"], ["annual", "Annual"]] as const).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={period === key}
             onClick={() => setPeriod(key)}
-            className={`${chipCls} min-h-11 border px-4 ${period === key ? "border-[var(--gold)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
+            className={`${chipCls} min-h-11 border px-4 ${period === key ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
             {label}
           </button>
         ))}
@@ -3954,7 +3954,7 @@ function SavingsJourneySection({ ctx }: { ctx: AppCtx }) {
           </div>
         </>
       )}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed border-[var(--gold)]/45 px-4 py-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed border-[var(--border-strong)]/45 px-4 py-3">
         <span className="text-sm text-[var(--dim)]">
           {ctx.t("potentialSavings")} — sum of caps on live verified offers matching your cards.
           Theoretical only; never added to realised savings.
@@ -4302,7 +4302,7 @@ function CommandPalette({ ctx, onClose, onAction, onOpenCard }: {
                   : item.kind === "result" && (item.entryKind === "card" || item.entryKind === "catalog-card")
                     ? <BankLogo name={item.title} brands={ctx.brands} size="sm" />
                     : (
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--gold)]/35 text-[var(--accent)]">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)]/35 text-[var(--accent)]">
                         {item.kind === "action" ? <Zap size={16} />
                           : item.entryKind === "benefit" ? <Star size={16} />
                           : <Search size={16} />}
@@ -4673,7 +4673,7 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
           : (
             <div className="flex flex-wrap gap-2">
               {ctx.prefs.favouriteMerchants.map((m) => (
-                <span key={m} className={`${chipCls} min-h-11 border border-[var(--gold)]/45 px-3.5 text-[var(--text)]`}>
+                <span key={m} className={`${chipCls} min-h-11 border border-[var(--border-strong)]/45 px-3.5 text-[var(--text)]`}>
                   <Star size={14} fill="currentColor" className="text-[var(--warn)]" /> {m}
                   <button type="button" aria-label={`Remove ${m} from favourite merchants`}
                     className="ml-1 flex min-h-11 min-w-11 items-center justify-center text-[var(--dim)]"
@@ -5012,17 +5012,17 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
         <div key={step} className="hero-panel cine-hero card-gloss anim-pop relative w-full overflow-hidden rounded-2xl px-6 pb-9 pt-11">
           <span aria-hidden className="hero-glint absolute inset-0" />
           <span aria-hidden className="hero-sweep absolute inset-y-0 left-0 w-1/2" />
-          <span aria-hidden className="anim-ring absolute -right-8 -top-12 h-40 w-40 rounded-full border border-[var(--gold)]/30" />
+          <span aria-hidden className="anim-ring absolute -right-8 -top-12 h-40 w-40 rounded-full border border-[var(--border-strong)]/30" />
           <span aria-hidden className="anim-ring absolute -right-2 -top-6 h-24 w-24 rounded-full border border-white/15" />
-          <span style={stagger(0)} className="anim-stagger anim-float relative mx-auto flex w-fit rounded-full border border-[var(--gold)]/50 bg-transparent p-5 text-[#f5eedc]">{slide.icon}</span>
-          <p style={stagger(1)} className="eyebrow anim-stagger relative mt-6 text-[#f5eedc]">My Card Offers</p>
+          <span style={stagger(0)} className="anim-stagger anim-float relative mx-auto flex w-fit rounded-full border border-[var(--border-strong)]/50 bg-transparent p-5 text-[#fafaf8]">{slide.icon}</span>
+          <p style={stagger(1)} className="eyebrow anim-stagger relative mt-6 text-[#fafaf8]">My Card Offers</p>
           <h1 className="font-display cine-title relative mt-2 text-[42px] font-semibold leading-[1.04]"><Kinetic text={slide.title} /></h1>
           <p style={stagger(3)} className="anim-stagger relative mx-auto mt-3 max-w-xs text-[15px] leading-relaxed text-white/85">{slide.body}</p>
           <div aria-hidden style={stagger(4)} className="float-card anim-stagger relative mx-auto mt-7 w-[248px] max-w-full rounded-2xl p-4 text-left">
-            <span className="eyebrow block text-[#f5eedc]">My Card Offers</span>
+            <span className="eyebrow block text-[#fafaf8]">My Card Offers</span>
             <span className="mt-3 flex items-center justify-between">
               <span className="float-chip block h-7 w-10 rounded-md" />
-              <span className="font-display text-[15px] font-semibold italic text-[#f5eedc]">Noir</span>
+              <span className="font-display text-[15px] font-semibold italic text-[#fafaf8]">Noir</span>
             </span>
             <span className="mt-3 block font-mono text-[12px] tracking-[.22em] text-white/85">•••• •••• •••• 2026</span>
           </div>
@@ -5043,8 +5043,8 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
       <div className="hero-panel cine-hero card-gloss anim-pop relative overflow-hidden rounded-2xl p-7">
         <span aria-hidden className="hero-glint absolute inset-0" />
         <span aria-hidden className="hero-sweep absolute inset-y-0 left-0 w-1/2" />
-        <span aria-hidden className="anim-ring absolute -right-8 -top-12 h-40 w-40 rounded-full border border-[var(--gold)]/30" />
-        <span style={stagger(0)} className="anim-stagger relative flex w-fit rounded-full border border-[var(--gold)]/50 bg-transparent p-3 text-[#f5eedc]"><Wallet size={28} /></span>
+        <span aria-hidden className="anim-ring absolute -right-8 -top-12 h-40 w-40 rounded-full border border-[var(--border-strong)]/30" />
+        <span style={stagger(0)} className="anim-stagger relative flex w-fit rounded-full border border-[var(--border-strong)]/50 bg-transparent p-3 text-[#fafaf8]"><Wallet size={28} /></span>
         <h1 style={stagger(1)} className="font-display cine-title anim-stagger relative mt-4 text-[36px] font-semibold leading-none">My Card Offers</h1>
         <p className="relative mt-2 text-[15px] leading-relaxed text-white/80">No bank login, ever. {supabaseConfigured
             ? "Sign in to sync your wallet privately across devices, or use guest/local mode on this device."
@@ -5716,7 +5716,8 @@ export function App() {
     && (!w.data.expiry || daysLeft(w.data.expiry) >= 0));
   const isAdmin = cloudRole === "admin" || !!settings.adminHash;
   const unreadCount = ctx.reminders.filter((r) => !(settings.readReminderIds ?? []).includes(r.id)).length;
-  const sidebarGroups: { label: string; items: { target: NavTarget; label: string; icon: ReactNode; active: boolean }[] }[] = [
+  const liveOfferCount = ctx.catalogueLoading ? null : ctx.allCatalogue.filter((o) => isCatalogueLive(o)).length;
+  const sidebarGroups: { label: string; items: { target: NavTarget; label: string; icon: ReactNode; active: boolean; badge?: number | null }[] }[] = [
     { label: "", items: [
       { target: "dashboard", label: ctx.t("dashboard"), icon: <Home size={18} />, active: tab === "home" },
     ] },
@@ -5728,7 +5729,7 @@ export function App() {
       { target: "savedOffers", label: ctx.t("savedOffers"), icon: <Heart size={18} />, active: tab === "offers" && offersPreset.tab === "mine" },
     ] },
     { label: ctx.t("discover"), items: [
-      { target: "allOffers", label: ctx.t("allOffers"), icon: <LayoutGrid size={18} />, active: tab === "offers" && offersPreset.tab === "discover" && !offersPreset.sourceType && !offersPreset.category },
+      { target: "allOffers", label: ctx.t("allOffers"), icon: <LayoutGrid size={18} />, badge: liveOfferCount, active: tab === "offers" && offersPreset.tab === "discover" && !offersPreset.sourceType && !offersPreset.category },
       { target: "bankOffers", label: ctx.t("bankOffers"), icon: <Landmark size={18} />, active: tab === "offers" && offersPreset.sourceType === "bank" },
       { target: "shoppingOffers", label: ctx.t("shoppingOffers"), icon: <ShoppingBag size={18} />, active: tab === "offers" && offersPreset.category === "Shopping" },
       { target: "merchantOffers", label: ctx.t("merchantOffers"), icon: <ShoppingBag size={18} />, active: tab === "offers" && offersPreset.sourceType === "merchant" },
@@ -5772,7 +5773,7 @@ export function App() {
           <span className="intro-logo intro-sweep"><CreditCard size={44} /></span>
           <p className="intro-name text-[30px] font-bold tracking-tight text-[#f7f3e9]">My Card Offers</p>
           <span className="intro-hairline" />
-          <p className="intro-tag text-[15px] font-medium text-[#f5eedc]">{ctx.t("brandTagline")}</p>
+          <p className="intro-tag text-[15px] font-medium text-[#fafaf8]">{ctx.t("brandTagline")}</p>
         </div>
       )}
       {!online && (
@@ -5919,7 +5920,7 @@ export function App() {
                     {group.items.map((item) => (
                       <button key={item.target} type="button"
                         aria-current={item.active ? "page" : undefined}
-                        aria-label={item.label} title={sidebarCollapsed ? item.label : undefined}
+                        aria-label={item.badge != null ? `${item.label}, ${item.badge} live offers` : item.label} title={sidebarCollapsed ? item.label : undefined}
                         onClick={() => ctx.goView(item.target)}
                         className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-300 ${sidebarCollapsed ? "justify-center" : ""} ${item.active ? "ref-nav-active" : "text-[var(--dim)] hover:bg-[var(--surface2)] hover:text-[var(--text)]"}`}>
                         <span className="relative flex shrink-0">
@@ -5927,12 +5928,18 @@ export function App() {
                           {item.target === "notifications" && unreadCount > 0 && (
                             <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--bad)] px-0.5 text-[10px] font-bold text-white">{unreadCount}</span>
                           )}
+                          {sidebarCollapsed && item.badge != null && (
+                            <span aria-hidden className="absolute -right-2.5 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--text)] px-0.5 text-[9px] font-bold tabular-nums text-[var(--bg)]">{item.badge}</span>
+                          )}
                         </span>
                         {!sidebarCollapsed && <span className="flex-1 truncate text-left">{item.label}</span>}
                         {!sidebarCollapsed && item.target === "notifications" && unreadCount > 0 && (
                           <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--bad)] px-1 text-[11px] font-bold text-white">{unreadCount}</span>
                         )}
-                        {!sidebarCollapsed && item.active && <ChevronRight size={16} aria-hidden />}
+                        {!sidebarCollapsed && item.badge != null && (
+                          <span aria-label={`${item.badge} live offers`} className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--surface2)] px-1.5 text-[11px] font-bold tabular-nums text-[var(--dim)] ring-1 ring-inset ring-[var(--border)]">{item.badge}</span>
+                        )}
+                        {!sidebarCollapsed && item.active && item.badge == null && <ChevronRight size={16} aria-hidden />}
                       </button>
                     ))}
                   </div>
@@ -5966,12 +5973,12 @@ export function App() {
               </span>
               <span className="min-w-0 flex-1 truncate font-bold text-[var(--text)]">My Card Offers</span>
               <button type="button" aria-label={ctx.t("searchEverything")} onClick={() => setSearchOpen(true)}
-                className="flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--gold)]/40 text-[var(--text)]">
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[var(--text)]">
                 <Search size={18} />
               </button>
               <button type="button" aria-label={`${ctx.t("notifications")}${unreadCount ? `, ${unreadCount} unread` : ""}`}
                 onClick={() => setNotifOpen(true)}
-                className="relative flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--gold)]/40 text-[var(--text)]">
+                className="relative flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[var(--text)]">
                 <Bell size={18} />
                 {unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--bad)] px-1 text-[11px] font-bold text-white">{unreadCount}</span>}
               </button>
@@ -6112,13 +6119,13 @@ export function App() {
       {settings.onboarded && session.loggedIn && !locked && !showLanding && (
         <>
           <button type="button" aria-label="Quick add" onClick={() => setQuickAdd(true)}
-            className="btn-glow anim-fab group fixed bottom-[calc(7.25rem+env(safe-area-inset-bottom))] right-4 z-40 rounded-full p-4 transition lg:hidden"
+            className="btn-glow anim-fab group fixed bottom-[calc(7.25rem+env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 flex h-14 w-14 items-center justify-center rounded-full transition lg:hidden"
             onClickCapture={() => keyActionFeedback("open")}>
             <Plus size={24} className="transition-transform duration-300 group-hover:rotate-90 group-active:rotate-45" />
           </button>
           <nav aria-label="Main" className="fixed inset-x-3 bottom-3 z-40 lg:hidden">
             <div className="relative mx-auto grid max-w-lg grid-cols-5 glass-nav rounded-2xl border p-1.5 pb-safe">
-              <span aria-hidden className="nav-indicator absolute left-1.5 top-1.5 h-[2px] rounded-full bg-[var(--gold)]"
+              <span aria-hidden className="nav-indicator absolute left-1.5 top-1.5 h-[2px] rounded-full bg-[var(--text)]"
                 style={{ width: "calc((100% - 0.75rem) / 5)", transform: `translateX(${Math.max(0, nav.findIndex((n) => n.key === tab)) * 100}%)` }} />
               {nav.map((n) => (
                 <button key={n.key} type="button" aria-current={tab === n.key ? "page" : undefined} onClick={() => setTab(n.key)}
@@ -7005,7 +7012,7 @@ function AdminResearchCentre({ ctx }: { ctx: AppCtx }) {
 function AdminBrandManager({ ctx }: { ctx: AppCtx }) {
   const [query, setQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState({ name: "", aliases: "", category: "Shopping & Electronics", colour: "#d4af37", logoUrl: "", active: true });
+  const [form, setForm] = useState({ name: "", aliases: "", category: "Shopping & Electronics", colour: "#8a8a84", logoUrl: "", active: true });
   const overrides: BrandOverride[] = Array.isArray(ctx.settings.brandOverrides) ? ctx.settings.brandOverrides : [];
   const saveOverrides = (next: BrandOverride[]) => ctx.patchSettings({ brandOverrides: next });
   const list = ctx.brands.filter((b) =>
@@ -7050,7 +7057,7 @@ function AdminBrandManager({ ctx }: { ctx: AppCtx }) {
       ctx.toast(`Brand added: ${name}`);
     }
     setEditingId(null);
-    setForm({ name: "", aliases: "", category: "Shopping & Electronics", colour: "#d4af37", logoUrl: "", active: true });
+    setForm({ name: "", aliases: "", category: "Shopping & Electronics", colour: "#8a8a84", logoUrl: "", active: true });
   };
   const previewBrand: BrandEntry = {
     brandId: "preview", brandName: form.name.trim() || "Your Brand",
@@ -7082,7 +7089,7 @@ function AdminBrandManager({ ctx }: { ctx: AppCtx }) {
         <Field label={ctx.t("brandColour")}>
           <span className="flex items-center gap-2">
             <input aria-label={ctx.t("brandColour")} type="color" className="h-11 w-14 shrink-0 rounded-xl border border-[var(--border)] bg-transparent"
-              value={/^#[0-9a-fA-F]{6}$/.test(form.colour) ? form.colour : "#d4af37"}
+              value={/^#[0-9a-fA-F]{6}$/.test(form.colour) ? form.colour : "#8a8a84"}
               onChange={(e) => setForm({ ...form, colour: e.target.value })} />
             <input aria-label={`${ctx.t("brandColour")} hex`} className={inputCls} value={form.colour}
               onChange={(e) => setForm({ ...form, colour: e.target.value })} />

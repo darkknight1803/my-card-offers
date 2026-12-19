@@ -115,7 +115,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
       <header className="sticky top-3 z-40 mt-3">
         <nav aria-label="Landing" className="glass-nav flex items-center gap-1 rounded-full border py-2 pl-4 pr-2 shadow-[var(--shadow-card)]">
           <a href="#landing-top" className="font-display mr-auto flex items-center gap-2 text-base font-semibold text-[var(--text)]">
-            <span className="hero-panel flex rounded-xl p-1.5 text-[#e9d8a6]"><Wallet size={16} /></span>
+            <span className="hero-panel flex rounded-xl p-1.5 text-[var(--text)]"><Wallet size={16} /></span>
             <span className="hidden xs:inline sm:inline">My Card Offers</span>
           </a>
           <a className="hidden min-h-11 items-center px-3 text-sm font-medium text-[var(--dim)] hover:text-[var(--text)] md:inline-flex" href="#lp-offers">{t("navOffers")}</a>
@@ -165,13 +165,13 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
               {t("heroCta")}
             </button>
             <a href="#lp-offers"
-              className="inline-flex min-h-12 items-center rounded-full border border-[var(--gold)]/50 px-7 text-[15px] font-semibold text-[var(--text)] transition hover:border-[var(--gold)]">
+              className="inline-flex min-h-12 items-center rounded-full border border-[var(--border-strong)]/50 px-7 text-[15px] font-semibold text-[var(--text)] transition hover:border-[var(--border-strong)]">
               {t("heroGhost")}
             </a>
           </div>
           <p className="lp-seq mt-5 text-[13px] font-medium tabular-nums text-[var(--dim)]" style={{ animationDelay: ".9s" }}>
             {t("trustLine", { offers: stats.liveOffers, banks: stats.issuers, date: fmtDate(stats.lastVerified) })}
-            <span className="mx-2 text-[var(--gold)]">·</span>{t("freeLine")}
+            <span className="mx-2 text-[var(--dim)]">·</span>{t("freeLine")}
           </p>
 
           {/* Gold Horizon stage */}
@@ -211,14 +211,14 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                 onClick={() => setBank(chip)}
                 className={`min-h-11 rounded-full border px-4 text-[13px] font-semibold transition ${
                   chip === activeBank
-                    ? "border-[var(--gold)] bg-[var(--surface2)] text-[var(--accent)]"
-                    : "border-[var(--border)] text-[var(--dim)] hover:border-[var(--gold)]/60 hover:text-[var(--text)]"}`}>
+                    ? "border-[var(--border-strong)] bg-[var(--surface2)] text-[var(--accent)]"
+                    : "border-[var(--border)] text-[var(--dim)] hover:border-[var(--border-strong)]/60 hover:text-[var(--text)]"}`}>
                 <span className="inline-flex items-center gap-2"><BankLogo name={chip} size="sm" />{chip}</span>
               </button>
             ))}
           </div>
           <button type="button" onClick={() => onAction("offers")}
-            className="mt-4 min-h-11 text-sm font-semibold text-[var(--accent)] underline decoration-[var(--gold)]/50 underline-offset-4">
+            className="mt-4 min-h-11 text-sm font-semibold text-[var(--accent)] underline decoration-[var(--border-strong)]/50 underline-offset-4">
             {t("seeBankOffers")} →
           </button>
           <p className="mt-2 text-xs text-[var(--dim)]">{t("illustrative")}</p>
@@ -255,7 +255,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
           <div className="snap-row no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
             {ticker.map((o) => (
               <button key={o.id} type="button" onClick={() => onAction("offers")}
-                className="lp-ticket-card glass-card w-[240px] shrink-0 snap-start rounded-2xl border border-[var(--border)] p-4 text-left transition hover:border-[var(--gold)]/60">
+                className="lp-ticket-card glass-card w-[240px] shrink-0 snap-start rounded-2xl border border-[var(--border)] p-4 text-left transition hover:border-[var(--border-strong)]/60">
                 <span className="flex items-center justify-between gap-2">
                   <BrandSticker name={o.merchant} kind="merchant" size="md" />
                   <span className="brand-discount-badge">{offerValue(o)}</span>
@@ -308,7 +308,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
               <button key={cat} type="button" aria-pressed={filter === cat} onClick={() => setFilter(cat)}
                 className={`min-h-11 rounded-full border px-4 text-[13px] font-semibold transition ${
                   filter === cat
-                    ? "border-[var(--gold)] bg-[var(--surface2)] text-[var(--accent)]"
+                    ? "border-[var(--border-strong)] bg-[var(--surface2)] text-[var(--accent)]"
                     : "border-[var(--border)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
                 {cat === "All" ? t("all") : cat}
               </button>
@@ -335,7 +335,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                 ))}
               </ul>
               <button type="button" onClick={() => onAction("offers")}
-                className="mt-3 min-h-11 text-sm font-semibold text-[var(--accent)] underline decoration-[var(--gold)]/50 underline-offset-4">
+                className="mt-3 min-h-11 text-sm font-semibold text-[var(--accent)] underline decoration-[var(--border-strong)]/50 underline-offset-4">
                 {t("browseAll")} →
               </button>
             </div>
@@ -378,7 +378,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                 <button key={cat} type="button" aria-pressed={bestCat === cat} onClick={() => setBestCat(cat)}
                   className={`min-h-11 rounded-full border px-4 text-[13px] font-semibold transition ${
                     bestCat === cat
-                      ? "border-[var(--gold)] bg-[var(--surface2)] text-[var(--accent)]"
+                      ? "border-[var(--border-strong)] bg-[var(--surface2)] text-[var(--accent)]"
                       : "border-[var(--border)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
                   {cat === "Any" ? t("all") : cat}
                 </button>
@@ -392,7 +392,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                   className="lp-range min-w-0 flex-1" />
                 <input type="number" min={0} value={bestAmt} aria-label={t("amount")}
                   onChange={(e) => setBestAmt(Math.max(0, Number(e.target.value) || 0))}
-                  className="w-28 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 tabular-nums text-[var(--text)] outline-none focus:border-[var(--gold)]" />
+                  className="w-28 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 tabular-nums text-[var(--text)] outline-none focus:border-[var(--border-strong)]" />
               </span>
             </label>
             <p className="mt-5 text-[12px] font-semibold uppercase tracking-[.18em] text-[var(--dim)]">
@@ -469,7 +469,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                 [<ShieldCheck key="i" size={20} />, t("privacyTitle"), t("privacy1")],
               ].map(([icon, title, body], i) => (
                 <div key={i} className="flex gap-4 border-b border-[var(--border)] pb-5 last:border-b-0">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--gold)]/45 text-[var(--accent)]">{icon}</span>
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)]/45 text-[var(--accent)]">{icon}</span>
                   <div>
                     <h3 className="font-display text-[20px] font-semibold text-[var(--text)]">{title}</h3>
                     <p className="mt-0.5 text-[14px] leading-relaxed text-[var(--dim)]">{body}</p>
@@ -477,7 +477,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                 </div>
               ))}
               <button type="button" onClick={() => onAction("wallet")}
-                className="inline-flex min-h-11 items-center rounded-full border border-[var(--gold)]/50 px-6 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--gold)]">
+                className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-strong)]/50 px-6 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--border-strong)]">
                 {t("navWallet")} →
               </button>
             </div>
@@ -496,14 +496,14 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
               [<AlarmClock key="i" size={20} />, t("expiryT"), t("expiryB")],
             ].map(([icon, title, body], i) => (
               <div key={i} className="glass-card rounded-2xl border border-[var(--border)] p-6">
-                <span className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--gold)]/45 text-[var(--accent)]">{icon}</span>
+                <span className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-strong)]/45 text-[var(--accent)]">{icon}</span>
                 <h3 className="font-display mt-4 text-xl font-semibold text-[var(--text)]">{title}</h3>
                 <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--dim)]">{body}</p>
               </div>
             ))}
           </div>
           <button type="button" onClick={() => onAction("tools")}
-            className="mt-5 inline-flex min-h-11 items-center rounded-full border border-[var(--gold)]/50 px-6 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--gold)]">
+            className="mt-5 inline-flex min-h-11 items-center rounded-full border border-[var(--border-strong)]/50 px-6 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--border-strong)]">
             {t("openTools")} →
           </button>
         </section>
@@ -540,14 +540,14 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
       <Reveal className="mt-24">
         <section aria-label={t("privacyTitle")} className="hero-panel card-gloss relative overflow-hidden rounded-3xl px-6 py-10 text-center sm:px-12">
           <span aria-hidden className="hero-glint absolute inset-0" />
-          <span className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[var(--gold)]/50 text-[#e9d8a6]">
+          <span className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[var(--border-strong)]/50 text-[var(--text)]">
             <Lock size={24} />
           </span>
           <h2 className="font-display relative mt-5 text-[34px] font-semibold leading-tight">{t("privacyTitle")}</h2>
           <div className="relative mx-auto mt-7 grid max-w-2xl gap-4 text-left sm:grid-cols-3">
             {[t("privacy1"), t("privacy2"), t("privacy3")].map((line) => (
-              <p key={line} className="flex gap-2.5 border-t border-[var(--gold)]/30 pt-4 text-[14px] leading-relaxed text-white/85">
-                <ShieldCheck size={16} className="mt-0.5 shrink-0 text-[#e9d8a6]" /> {line}
+              <p key={line} className="flex gap-2.5 border-t border-[var(--border-strong)]/30 pt-4 text-[14px] leading-relaxed text-white/85">
+                <ShieldCheck size={16} className="mt-0.5 shrink-0 text-[var(--text)]" /> {line}
               </p>
             ))}
           </div>
@@ -589,7 +589,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
               {t("heroCta")}
             </button>
             <button type="button" onClick={() => onAction("offers")}
-              className="inline-flex min-h-12 items-center rounded-full border border-[var(--gold)]/50 px-7 text-[15px] font-semibold text-[var(--text)] transition hover:border-[var(--gold)]">
+              className="inline-flex min-h-12 items-center rounded-full border border-[var(--border-strong)]/50 px-7 text-[15px] font-semibold text-[var(--text)] transition hover:border-[var(--border-strong)]">
               {t("heroGhost")}
             </button>
           </div>
@@ -602,7 +602,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
         <div className="grid gap-8 sm:grid-cols-3">
           <div>
             <p className="font-display flex items-center gap-2 text-lg font-semibold text-[var(--text)]">
-              <span className="hero-panel flex rounded-xl p-1.5 text-[#e9d8a6]"><Wallet size={16} /></span>
+              <span className="hero-panel flex rounded-xl p-1.5 text-[var(--text)]"><Wallet size={16} /></span>
               My Card Offers
             </p>
             <p className="mt-3 text-[13px] leading-relaxed text-[var(--dim)]">

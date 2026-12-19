@@ -1292,3 +1292,75 @@ h1, h2, h3, p, span, a, button { overflow-wrap: break-word; }
 @media (prefers-reduced-motion: reduce) {
   .winner-panel::before, .hero-sweep, .marquee-track { animation: none !important; }
 }
+
+/* ==========================================================================
+   Monochrome enforcement (2026-12-19 live-verification fix)
+   Gold was still prominent via --accent (date, View All links, sparkles,
+   icon rings, active nav) and gold borders/curves. Now: white/grey carries
+   ALL UI; gold survives ONLY in the tiny discount badge
+   (.brand-discount-badge). Green verified + merchant/bank brand colours
+   are brand identity and stay. India flag icon unchanged.
+   ========================================================================== */
+:root, [data-theme="light"] {
+  --accent: #0b0b0a; --accent2: #55534d; --on-accent: #ffffff;
+  --focus-ring: 0 0 0 3px rgba(11,11,10,.22);
+}
+[data-theme="dark"] {
+  --accent: #fafaf8; --accent2: #a8a49a; --on-accent: #080909;
+  --focus-ring: 0 0 0 3px rgba(250,250,248,.28);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-force-light]):not([data-theme="light"]) {
+    --accent: #fafaf8; --accent2: #a8a49a; --on-accent: #080909;
+    --focus-ring: 0 0 0 3px rgba(250,250,248,.28);
+  }
+}
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+input:focus, select:focus, textarea:focus { box-shadow: 0 1px 0 0 var(--text); }
+input[type="checkbox"], input[type="radio"], .lp-range { accent-color: var(--text); }
+.field:focus { border-color: var(--text); box-shadow: var(--focus-ring); }
+/* Active nav / palette: white bar, no gold */
+.ref-nav-active { box-shadow: inset 2px 0 0 var(--text); }
+.palette-item[aria-selected="true"] { box-shadow: inset 2px 0 0 var(--text); }
+[data-gold="subtle"] .ref-panel { border-color: var(--border); }
+[data-gold="subtle"] .ref-medallion { box-shadow: inset 0 0 0 1px var(--border); }
+/* Hero curves/glow, landing horizon/spine/underline: monochrome */
+.ref-hero::before {
+  background:
+    radial-gradient(42rem 18rem at 82% 0%, rgba(250,250,248,.07), transparent 62%),
+    radial-gradient(30rem 14rem at 55% 110%, rgba(250,250,248,.05), transparent 65%);
+  opacity: 1;
+}
+[data-theme="light"] .ref-hero::before {
+  background:
+    radial-gradient(42rem 18rem at 82% 0%, rgba(11,11,10,.06), transparent 62%),
+    radial-gradient(30rem 14rem at 55% 110%, rgba(11,11,10,.04), transparent 65%);
+}
+.ref-waves { opacity: .5; }
+.hero-panel { border-color: var(--border-strong); }
+.hero-glint { background: radial-gradient(90% 70% at 85% -10%, rgba(250,250,248,.08), transparent 55%); }
+.lp-horizon { border-top-color: rgba(250,250,248,.45); box-shadow: 0 -14px 36px -14px rgba(250,250,248,.25); }
+.lp-dotted { -webkit-text-stroke: 1px rgba(250,250,248,.16); }
+.lp-underline::after { background: var(--text); }
+.lp-spine::before { background: linear-gradient(180deg, var(--border-strong), transparent); }
+.lp-perforation { background-image: linear-gradient(90deg, var(--border-strong) 55%, transparent 45%); }
+.lp-winner { background: var(--surface2); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.marquee-item::after { color: var(--dim); }
+.intro-hairline { background: linear-gradient(90deg, transparent, #fafaf8, transparent); }
+.gold-text { color: var(--text); background: none; -webkit-text-fill-color: currentColor; }
+.section-rule::after { background: linear-gradient(90deg, var(--border-strong), transparent); }
+.empty-rings::before { border-color: var(--border-strong); }
+.empty-rings::after { border-color: var(--border); }
+.spotlight::after { background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 50%), rgba(250,250,248,.08), transparent 55%); }
+.winner-panel::before { background: linear-gradient(105deg, transparent 35%, rgba(250,250,248,.10) 50%, transparent 65%); }
+.copy-flash { box-shadow: 0 0 0 2px var(--border-strong); }
+.card-gloss::after { box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px rgba(250,250,248,.18); }
+.hover-lift:hover { border-color: var(--border-strong); }
+::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }
+/* The ONE remaining gold moment: tiny discount badge */
+.brand-discount-badge { background: var(--gold-foil); color: #14120c; }
+
+/* Fixed-position guard: .app-shell > * sets position:relative, which
+   outranked Tailwind's .fixed and left the mobile Quick-add FAB in flow,
+   clipped at the left edge. Restore fixed for direct fixed children. */
+.app-shell > .fixed { position: fixed; }

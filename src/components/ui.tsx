@@ -4,7 +4,6 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { Star, Trash2, X } from "lucide-react";
-import { hashColor } from "../lib/format";
 
 export const cardCls = "panel";
 export const btnPrimary = "btn btn-primary";
@@ -100,8 +99,8 @@ export function SegTabs<T extends string>({ options, value, onChange, label }: {
 export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
   const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
   return (
-    <span aria-hidden className="font-display flex shrink-0 items-center justify-center rounded-xl font-semibold text-[#f7f3e9] ring-1 ring-inset ring-[var(--border-strong)]"
-      style={{ width: size, height: size, background: `linear-gradient(135deg, ${hashColor(name)}, ${hashColor(name + "x")})`, fontSize: size * 0.36 }}>
+    <span aria-hidden className="flex shrink-0 items-center justify-center rounded-xl font-semibold text-[var(--bg)] ring-1 ring-inset ring-[var(--border-strong)]"
+      style={{ width: size, height: size, background: "var(--text)", fontSize: size * 0.36 }}>
       {initials}
     </span>
   );
@@ -109,8 +108,8 @@ export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
 export function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
-      className={`toggle-track relative h-7 w-12 shrink-0 rounded-full ${checked ? "bg-[var(--gold)]" : "bg-[var(--border)]"}`}>
-      <span className={`toggle-knob absolute top-0.5 h-6 w-6 rounded-full shadow ${checked ? "left-[22px] bg-[#0a0a0a]" : "left-0.5 bg-[var(--surface)]"}`} />
+      className={`toggle-track relative h-7 w-12 shrink-0 rounded-full ${checked ? "bg-[var(--text)]" : "bg-[var(--border)]"}`}>
+      <span className={`toggle-knob absolute top-0.5 h-6 w-6 rounded-full shadow ${checked ? "left-[22px] bg-[var(--bg)]" : "left-0.5 bg-[var(--surface)]"}`} />
     </button>
   );
 }
@@ -186,10 +185,10 @@ export function Empty({ icon, title, sub, action }: { icon: ReactNode; title: st
   return (
     <div className="anim-rise empty-pool spotlight flex flex-col items-center gap-2 px-6 py-12 text-center"
       onPointerMove={spotlightMove}>
-      <span className="empty-rings anim-pop empty-halo mt-4 rounded-full border border-[var(--gold)]/60 p-4 text-[var(--accent)]">
+      <span className="empty-rings anim-pop empty-halo mt-4 rounded-full border border-[var(--border-strong)]/60 p-4 text-[var(--accent)]">
         {icon}
         <svg aria-hidden viewBox="0 0 100 24" className="pointer-events-none absolute -bottom-7 left-1/2 w-24 -translate-x-1/2">
-          <path d="M4 22 C 34 2, 66 2, 96 22" fill="none" stroke="var(--gold)" strokeWidth="1.2" opacity=".55" />
+          <path d="M4 22 C 34 2, 66 2, 96 22" fill="none" stroke="var(--border-strong)" strokeWidth="1.2" opacity=".55" />
         </svg>
       </span>
       <p className="font-display mt-5 text-lg font-semibold text-[var(--text)]">{title}</p>

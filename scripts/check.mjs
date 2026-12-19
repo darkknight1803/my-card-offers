@@ -1802,5 +1802,31 @@ check("bank-wide SBI offer applies to SBI Card credit",
     && verifiedOnly.every((o) => o.verified !== false && o.sourceUrl));
 }
 
+/* Live-verification fixes: monochrome UI, live-count badge, FAB fixed */
+{
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const uiFix = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
+  const landingFix = readFileSync(join(root, "src/components/Landing.tsx"), "utf8");
+  check("bw-fix: accent monochrome, gold only in discount badge",
+    css.includes("--accent: #fafaf8; --accent2: #a8a49a")
+    && css.includes(".brand-discount-badge { background: var(--gold-foil)")
+    && !app.includes("border-[var(--gold)]") && !app.includes("bg-[var(--gold)]")
+    && !landingFix.includes("border-[var(--gold)]")
+    && !app.includes('stopColor="#d4af37"')
+    && css.includes(".ref-nav-active { box-shadow: inset 2px 0 0 var(--text); }"));
+  check("bw-fix: avatar monochrome (no hash-colour gradient)",
+    uiFix.includes('background: "var(--text)"') && !uiFix.includes("hashColor("));
+  check("bw-fix: sidebar All Offers badge shows LIVE count, not catalogue total",
+    app.includes("const liveOfferCount = ctx.catalogueLoading ? null : ctx.allCatalogue.filter((o) => isCatalogueLive(o)).length")
+    && app.includes("badge: liveOfferCount")
+    && cat.CATALOGUE.filter((o) => cat.isCatalogueLive(o, "2026-12-19")).length === 262
+    && cat.CATALOGUE.length === 263);
+  check("bw-fix: mobile Quick-add FAB fixed + safe-area, not clipped",
+    css.includes(".app-shell > .fixed { position: fixed; }")
+    && app.includes("right-[max(1rem,env(safe-area-inset-right))]")
+    && app.includes("bottom-[calc(7.25rem+env(safe-area-inset-bottom))]"));
+}
+
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log(`\nAll checks passed (${cat.CATALOGUE.length} catalogue offers, ${issuers.size} issuers).`);

@@ -180,7 +180,7 @@ export function BrandHero(props: BrandVisualProps & { subtitle?: string }) {
   const brand = resolve(props);
   return (
     <div className={`brand-hero ${props.className ?? ""}`}
-      style={{ ["--brand-glow" as string]: brand?.brandColour ?? "#d4af37" } as CSSProperties}>
+      style={{ ["--brand-glow" as string]: brand?.brandColour ?? "#8a8a84" } as CSSProperties}>
       <BrandSticker {...props} size="xl" />
       <div className="min-w-0">
         <p className="truncate text-lg font-bold text-[var(--text)]">{brand?.brandName ?? props.name}</p>
