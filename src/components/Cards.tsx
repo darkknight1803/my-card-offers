@@ -80,6 +80,14 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
     </label>
   );
   const frontCard = cards.find((c) => c.id === frontId) ?? cards[cards.length - 1];
+  // Stacked initial front MUST equal selected panel (was front=last,
+  // selected=first). Sync selection to front in stacked view.
+  useEffect(() => {
+    if (view === "stacked" && frontCard && selectedId !== frontCard.id) {
+      setSelectedId(frontCard.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, frontCard?.id]);
   const stackedCards = frontCard
     ? [...cards.filter((c) => c.id !== frontCard.id), frontCard]
     : cards;
@@ -232,7 +240,8 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
           </div>
         )}
       {cards.length > 0 && (() => {
-        const sel = cards.find((c) => c.id === (selectedId ?? cards[0]?.id)) ?? cards[0]!;
+        const sel = view === "stacked" && frontCard ? frontCard
+          : cards.find((c) => c.id === (selectedId ?? cards[0]?.id)) ?? cards[0]!;
         const d = sel.data;
         const matched = matchedOffersForCard(ctx.allCatalogue, d);
         const linkedSaved = ctx.offers.filter((o) => (o.data.cardIds ?? []).includes(sel.id) && o.data.status === "active");

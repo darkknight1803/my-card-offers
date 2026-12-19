@@ -1,19 +1,19 @@
 // Route-level chunk: Best Card Finder + Money Tools (EMI/points).
 // Lazy-loaded from App so finder maths/UI stay out of the initial bundle.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Calculator, CalendarDays, Check, ChevronDown, Coins, Download, Gift, Plus, Share2, Sparkles, Star } from "lucide-react";
+import { Calculator, CalendarDays, Check, ChevronDown, ChevronRight, Coins, Copy, Download, ExternalLink, Gift, Plus, Share2, Sparkles, Star } from "lucide-react";
 import { BankLogo, BrandBadge, BrandSticker, NetworkLogo } from "./Brand";
 import { CardVisual } from "./CardVisual";
 import { CountUp, Field, SegTabs, Sheet, Toggle, btnGhost, btnPrimary, cardCls, chipCls, inputCls, labelCls, prefersReducedMotion, stagger } from "./ui";
 import { CATEGORIES, expiryBadge, fmtDate, todayISO, uid } from "../lib/format";
 import { SMART_CATEGORIES, bestByCategory, compareWinner, rankPaymentOptions, topThreePaymentOptions, type FinderOption, type PaymentMethodKind } from "../lib/finder";
 import { daysLeft, emiCost, groupByExpiryMonth, pointsNeededFor, pointsValue } from "../lib/logic";
-import { isCatalogueLive } from "../data/catalogue";
+import { canonicalMerchantName, isCatalogueLive } from "../data/catalogue";
 import { finderOffersFromCommunity, loadCommunitySubmissions, loadPersonalOffers } from "../lib/communityOffers";
 import { recordMerchantSearch, toggleFavourite, topMerchants } from "../lib/prefs";
 import { keyActionFeedback } from "../lib/feedback";
 import { designForUserCard } from "../data/cardDesigns";
-import { Magnetic, StarterCardsButton, cardIsActive, cardPoints, copyText, money, plural, type AppCtx, type Rec, type ToolsView } from "../App";
+import { Magnetic, StarterCardsButton, cardIsOwned, cardPoints, copyText, money, offerValue, plural, type AppCtx, type Rec, type ToolsView } from "../App";
 
 export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: boolean }) {
   const [merchant, setMerchant] = useState("");
@@ -49,7 +49,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
   const [confirmOpt, setConfirmOpt] = useState<FinderOption | null>(null);
   const [actualSaving, setActualSaving] = useState("");
   const resultsRef = useRef<HTMLDivElement>(null);
-  const activeCards = ctx.cards.filter(cardIsActive);
+  const activeCards = ctx.cards.filter(cardIsOwned); // sample set is not wallet
   const hasUpiCard = activeCards.some((c) => c.data.upiLinked === true);
   const options = useMemo<FinderOption[]>(() => {
     if (amount <= 0) return [];
@@ -78,10 +78,11 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
   const categoryBest = useMemo(() => (amount > 0 ? bestByCategory(
     SMART_CATEGORIES, amount, activeCards,
     finderCatalogue, ctx.wallet,
-    { savedOffers: ctx.offers },
+    { savedOffers: ctx.offers, channel, stackCoupon,
+      emi: Number(emiMonths) > 0 ? { months: Number(emiMonths), annualRatePercent: Math.max(0, Number(emiRate) || 0) } : undefined },
   ) : []),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [amount, ctx.cards, ctx.wallet, ctx.offers, finderCatalogue, emiMonths, emiRate]);
+  [amount, ctx.cards, ctx.wallet, ctx.offers, finderCatalogue, emiMonths, emiRate, channel, stackCoupon]);
   const merchantNames = useMemo(() => [...new Set([
     ...ctx.allCatalogue.map((o) => o.merchant),
     ...ctx.wallet.map((w) => String(w.data.brand ?? "")),
@@ -325,7 +326,8 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
       {(ctx.prefs.favouriteMerchants.length > 0 || top.length > 0) && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-[var(--dim)]">{ctx.t("merchantIntelligence")}:</span>
-          {[...new Set([...ctx.prefs.favouriteMerchants, ...top.map((t) => t.name)])].slice(0, 8).map((m) => (
+          {[...new Map([...ctx.prefs.favouriteMerchants, ...top.map((t) => t.name)]
+            .map((m) => [canonicalMerchantName(m), m] as const)).values()].slice(0, 8).map((m) => (
             <button key={m} type="button" onClick={() => setMerchant(m)}
               className={`${chipCls} min-h-11 border px-3.5 ${merchant === m ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
               {ctx.prefs.favouriteMerchants.includes(m) && <Star size={14} fill="currentColor" />}
@@ -732,13 +734,17 @@ export function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
       {numErrors[label] && <span className="field-error" role="alert">{numErrors[label]}</span>}
     </Field>
   );
-  const timelineItems = [
+  type TimelineItem = { id: string; brand: string; label: string; expiry: string;
+    kind: "saved" | "wallet" | "catalogue"; rec?: Rec; offer?: (typeof ctx.allCatalogue)[number] };
+  const [timelineDetail, setTimelineDetail] = useState<TimelineItem | null>(null);
+  const timelineItems: TimelineItem[] = [
     ...ctx.offers.filter((o) => o.data.status === "active" && o.data.expiry)
-      .map((o) => ({ id: `my-${o.id}`, brand: String(o.data.merchant ?? ""), label: `${o.data.merchant} — ${o.data.title}`, expiry: o.data.expiry as string })),
+      .map((o) => ({ id: `my-${o.id}`, kind: "saved" as const, rec: o, brand: String(o.data.merchant ?? ""), label: `${o.data.merchant} — ${o.data.title}`, expiry: o.data.expiry as string })),
     ...ctx.wallet.filter((w) => (w.data.status === "active" || w.data.status === "partial") && w.data.expiry)
-      .map((w) => ({ id: `w-${w.id}`, brand: String(w.data.brand ?? ""), label: `${w.data.brand} ${w.data.kind2 === "gift" ? "gift card" : w.data.kind2 === "voucher" ? "voucher" : "coupon"} · ${money(Number(w.data.balance ?? 0), ctx.cur, ctx.hideBal)} left`, expiry: w.data.expiry as string })),
-    ...ctx.allCatalogue.filter((o) => isCatalogueLive(o) && o.validTill)
-      .map((o) => ({ id: `cat-${o.id}`, brand: o.merchant, label: `${o.merchant} (${o.issuer}) — ${o.title}`, expiry: o.validTill as string })),
+      .map((w) => ({ id: `w-${w.id}`, kind: "wallet" as const, rec: w, brand: String(w.data.brand ?? ""), label: `${w.data.brand} ${w.data.kind2 === "gift" ? "gift card" : w.data.kind2 === "voucher" ? "voucher" : "coupon"} · ${money(Number(w.data.balance ?? 0), ctx.cur, ctx.hideBal)} left`, expiry: w.data.expiry as string })),
+    ...ctx.allCatalogue.filter((o) => isCatalogueLive(o) && o.validTill
+      && !ctx.offers.some((s) => s.data.catalogueId === o.id && s.data.status === "active"))
+      .map((o) => ({ id: `cat-${o.id}`, kind: "catalogue" as const, offer: o, brand: o.merchant, label: `${o.merchant} (${o.issuer}) — ${o.title}`, expiry: o.validTill as string })),
   ];
   const grouped = groupByExpiryMonth(timelineItems).slice(0, 4);
   return (
@@ -892,7 +898,10 @@ export function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
               {g.items.slice(0, 8).map((item) => {
                 const badge = expiryBadge(item.expiry);
                 return (
-                  <li key={item.id} className="brand-row flex items-center gap-2.5 rounded-2xl bg-[var(--surface2)] px-3 py-2.5 text-sm">
+                  <li key={item.id}>
+                    <button type="button" onClick={() => setTimelineDetail(item)}
+                      aria-label={`View details: ${item.label}`}
+                      className="brand-row flex min-h-11 w-full items-center gap-2.5 rounded-2xl bg-[var(--surface2)] px-3 py-2.5 text-left text-sm transition hover:bg-[var(--surface)]">
                     <BrandBadge name={item.brand} kind="merchant" brands={ctx.brands} showName={false} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[var(--text)]">{item.label}</span>
@@ -905,14 +914,135 @@ export function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
                     </span>
                     <span className={`${chipCls} ${badge.cls} shrink-0`}>{badge.label}</span>
                     <span className="hidden shrink-0 text-xs text-[var(--dim)] sm:block">{fmtDate(item.expiry)}</span>
+                    <ChevronRight size={18} className="shrink-0 text-[var(--dim)]" aria-hidden />
+                    </button>
                   </li>
                 );
               })}
-              {g.items.length > 8 && <li className="text-xs text-[var(--dim)]">+{g.items.length - 8} more this month — see Offers tab.</li>}
+              {g.items.length > 8 && (
+                <li>
+                  <button type="button" onClick={() => ctx.goOffersExpiryMonth(g.month)}
+                    className="flex min-h-11 w-full items-center justify-between rounded-2xl border border-dashed border-[var(--border-strong)]/50 px-3 py-2.5 text-left text-sm font-semibold text-[var(--accent)]">
+                    +{g.items.length - 8} more expiring in {g.label} — view in Offers
+                    <ChevronRight size={18} aria-hidden />
+                  </button>
+                </li>
+              )}
             </ul>
           </div>
         ))}
       </div>
+      {timelineDetail && (() => {
+        const item = timelineDetail;
+        const o = item.offer;
+        const d = item.rec?.data ?? {};
+        const isWallet = item.kind === "wallet";
+        const title = o ? o.title : isWallet
+          ? `${d.brand} ${d.kind2 === "gift" ? "gift card" : d.kind2 === "voucher" ? "voucher" : "coupon"}`
+          : String(d.title ?? item.label);
+        const discount = o ? offerValue(o as unknown as Record<string, any>)
+          : isWallet ? `${money(Number(d.balance ?? 0), ctx.cur, ctx.hideBal)} balance left`
+          : offerValue(d);
+        const code = String(o?.code ?? d.code ?? "");
+        const eligible = o?.eligibleCards ?? d.eligibleCards ?? d.bank ?? "";
+        const minSpend = o ? o.minSpend : (d.minSpend ?? null);
+        const maxBenefit = o ? o.maxBenefit : (d.maxBenefit ?? null);
+        const terms = o?.terms ?? d.terms ?? d.notes ?? "";
+        const sourceUrl = o?.sourceUrl ?? d.sourceUrl ?? "";
+        const left = daysLeft(item.expiry);
+        const share = async () => {
+          const text = `${item.brand} — ${title}${code ? ` · Code ${code}` : ""} · Expires ${fmtDate(item.expiry)}${sourceUrl ? ` · ${sourceUrl}` : ""}`;
+          const nav = navigator as Navigator & { share?: (x: { title: string; text: string }) => Promise<void> };
+          if (nav.share) { try { await nav.share({ title, text }); return; } catch { /* copy fallback */ } }
+          await copyText(text, ctx.toast, "Offer copied to share");
+        };
+        const rows: [string, string][] = [
+          ["Discount / value", discount],
+          ["Eligible", eligible ? String(eligible) : "Not stated"],
+          ["Minimum spend", minSpend != null && Number(minSpend) > 0 ? money(Number(minSpend), ctx.cur) : "Not stated"],
+          ["Maximum benefit", maxBenefit != null && Number(maxBenefit) > 0 ? money(Number(maxBenefit), ctx.cur) : "Not stated"],
+          ["Expiry", `${fmtDate(item.expiry)} · ${left === 0 ? "expires today" : left === 1 ? "1 day left" : `${left} days left`}`],
+          ...(o ? [["Issuer", o.issuer], ["Channel", o.channel === "offline" || o.offlineOnly ? "Offline" : o.channel === "online" || o.onlineOnly ? "Online" : "Online / offline"],
+            ["Last verified", fmtDate(o.lastVerified)]] as [string, string][] : []),
+          ...(isWallet ? [["Status", String(d.status ?? "active")]] as [string, string][] : []),
+        ];
+        return (
+          <Sheet title={`${item.brand} — expiry details`} onClose={() => setTimelineDetail(null)}>
+            <div className="space-y-4">
+              <div className="flex items-start gap-3">
+                <BrandSticker name={item.brand} kind="merchant" brands={ctx.brands} size="lg" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-lg font-semibold leading-snug text-[var(--text)]">{title}</p>
+                  <p className="mt-1"><span className="brand-discount-badge">{discount}</span></p>
+                </div>
+              </div>
+              <dl className="divide-y divide-[var(--border)] rounded-2xl bg-[var(--surface2)] px-4">
+                {rows.map(([k, v]) => (
+                  <div key={k} className="flex items-start justify-between gap-4 py-2.5 text-sm">
+                    <dt className="shrink-0 font-medium text-[var(--dim)]">{k}</dt>
+                    <dd className="min-w-0 text-right font-semibold text-[var(--text)]">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              {code && (
+                <button type="button" className={`${btnGhost} min-h-11 w-full justify-between`}
+                  aria-label={`Copy ${item.brand} code`}
+                  onClick={() => void copyText(code, ctx.toast, "Code copied")}>
+                  <span className="font-mono font-bold tracking-wide">{isWallet ? "Copy code" : code}</span>
+                  <Copy size={16} />
+                </button>
+              )}
+              {terms && (
+                <div>
+                  <p className={labelCls}>Terms</p>
+                  <p className="text-sm leading-relaxed text-[var(--dim)]">{terms}</p>
+                </div>
+              )}
+              <div className="sheet-actions flex flex-wrap gap-2">
+                {o && (
+                  <>
+                    <button type="button" className={`${btnPrimary} min-h-11`}
+                      onClick={() => { ctx.saveCatalogueOffer(o); }}>
+                      <Plus size={16} /> {ctx.t("saveToMyOffers")}
+                    </button>
+                    <button type="button" className={`${btnGhost} min-h-11`}
+                      onClick={() => { setTimelineDetail(null); ctx.goViewOffer(o); }}>
+                      {ctx.t("viewDeal")} <ChevronRight size={16} />
+                    </button>
+                  </>
+                )}
+                {item.kind === "saved" && item.rec && (
+                  <button type="button" className={`${btnPrimary} min-h-11`}
+                    onClick={() => { setTimelineDetail(null); ctx.markOfferUsed(item.rec!); }}>
+                    <Check size={16} /> Log use
+                  </button>
+                )}
+                {isWallet && item.rec && (
+                  <>
+                    <button type="button" className={`${btnPrimary} min-h-11`}
+                      onClick={() => { setTimelineDetail(null); ctx.openCheckout(item.rec!); }}>
+                      Show at checkout
+                    </button>
+                    <button type="button" className={`${btnGhost} min-h-11`}
+                      onClick={() => { setTimelineDetail(null); ctx.setWalletView(d.kind2 === "gift" ? "gift" : d.kind2 === "voucher" ? "voucher" : "coupon"); ctx.go("wallet"); }}>
+                      Open wallet
+                    </button>
+                  </>
+                )}
+                <button type="button" className={`${btnGhost} min-h-11`} onClick={() => void share()}>
+                  <Share2 size={16} /> Share
+                </button>
+                {sourceUrl && (
+                  <a href={sourceUrl} target="_blank" rel="noreferrer" className={`${btnGhost} min-h-11`}>
+                    <ExternalLink size={16} /> {ctx.t("officialPage")}
+                  </a>
+                )}
+              </div>
+              <p className="text-xs text-[var(--dim)]">Re-check the official page before paying — banks can change or withdraw offers.</p>
+            </div>
+          </Sheet>
+        );
+      })()}
     </section>
   );
 }

@@ -86,6 +86,16 @@ export function offerBenefit(offer: BenefitInput, amount: number): BenefitResult
   return { value: Math.round(value), eligible: value > 0, shortfall: 0, estimated };
 }
 
+/** Sample/starter/demo cards are NOT owned payment methods until the
+ *  user confirms them with a real last-4 (starter adds have blank last4,
+ *  demo seed uses 0000). Finder/Best Deals/Intelligence/expiry must never
+ *  recommend an unowned sample card (browser retest 2026-12-19). */
+export function isUnconfirmedSampleCard(d: Record<string, any>): boolean {
+  if (!d || !(d.starter || d.demo)) return false;
+  const last4 = String(d.last4 ?? "").replace(/\D/g, "");
+  return !(last4.length === 4 && last4 !== "0000") && d.confirmedOwned !== true;
+}
+
 /* ------------------------------------------------- expiring-soon (single source) */
 /**
  * THE expiring-soon rule, shared by Home (strip/list/widget), Offers
@@ -129,9 +139,13 @@ export function isExpiringSoonRecord(
 const expiringDedupeKey = (rec: ExpiryRecLike): string => {
   const d = rec.data ?? {};
   const norm = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  // A saved copy of a catalogue offer and the matched catalogue row are
+  // the SAME expiring item (Home/Command/Reminders/Intelligence must
+  // count it once even if the saved title was edited).
+  if (d.catalogueId) return [rec.kind, "catalogue", norm(d.catalogueId)].join("|");
   return [
     rec.kind, norm(d.merchant ?? d.brand), norm(d.title ?? d.code ?? d.kind2),
-    expiryOf(d), norm(d.catalogueId),
+    expiryOf(d),
   ].join("|");
 };
 export function expiringSoonItems<T extends ExpiryRecLike>(

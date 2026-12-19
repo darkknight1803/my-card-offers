@@ -63,7 +63,7 @@ import {
   isCatalogueLive, localTodayISO, merchantNamesMatch, offerCardTypes,
   offerMinSpendExclusive, offerTimingAllows, type CatalogueOffer,
 } from "../data/catalogue";
-import { daysLeft, emiCost, offerBenefit } from "./logic";
+import { daysLeft, emiCost, isUnconfirmedSampleCard, offerBenefit } from "./logic";
 
 export type PaymentMethodKind = "card" | "upi" | "giftcard" | "coupon" | "offer";
 
@@ -150,6 +150,10 @@ export interface FinderRec {
 }
 
 export interface FinderOpts {
+  /** Channel for bestByCategory (must match the main Finder input). */
+  channel?: "online" | "offline" | "any";
+  /** EMI terms for bestByCategory (must match the main Finder input). */
+  emi?: FinderInput["emi"];
   /** ISO yyyy-mm-dd override for offer/wallet expiry (tests). */
   today?: string;
   /**
@@ -165,6 +169,14 @@ export interface FinderOpts {
   savedOffers?: FinderRec[];
 }
 
+/** Minimum EMI tenure stated in eligibility/terms, if any. */
+export function offerMinEmiMonths(offer: { eligibleCards?: string; terms?: string }): number {
+  const s = `${offer.eligibleCards ?? ""} ${offer.terms ?? ""}`.toLowerCase();
+  const m = s.match(/(?:tenure|emi)[^.;]{0,40}?(\d{1,2})\s*months?\s*(?:&|and)?\s*(?:above|or above|and above|minimum|min\.?)/)
+    || s.match(/(\d{1,2})\s*months?\s*(?:&|and)\s*above/)
+    || s.match(/minimum\s*(?:tenure\s*(?:of\s*)?)?(\d{1,2})\s*months?/);
+  return m ? Number(m[1]) : 0;
+}
 const num = (v: any) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const inr = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
 const norm = (s: any) => String(s ?? "").trim().toLowerCase();
@@ -551,6 +563,7 @@ export function rankPaymentOptions(
   //      UPI-linked; without that data we claim no UPI benefit) ----------
   for (const rec of cards ?? []) {
     if (!rec || rec.deletedAt || !rec.data) continue;
+    if (isUnconfirmedSampleCard(rec.data)) continue; // sample set != wallet
     const variants: boolean[] = [];
     if (methodOn("card")) variants.push(false);
     if (methodOn("upi") && rec.data.upiLinked === true && !rec.data.archived && !rec.data.inactive) variants.push(true);
@@ -608,6 +621,7 @@ export function rankPaymentOptions(
       return Math.min(value, gross);
     };
     let incompatibleEmi = false;
+    let emiTermBlocked = "";
     for (const offer of liveOffers) {
       const matches = catalogueMatchesCard(offer, d)
         || (viaUpi && offer.matchNetworks.some((n) => /rupay|upi/i.test(n))
@@ -623,6 +637,19 @@ export function rankPaymentOptions(
         && offerCardTypes(offer).includes("Debit");
       if (offer.emiOnly && (viaUpi || (d.type !== "Credit" && !debitEmiExplicit))) {
         incompatibleEmi = true; continue;
+      }
+      // EMI-only value is never recommended without an entered tenure:
+      // interest/fees are unknown, so it cannot be the winner. Enter
+      // EMI months (>= any stated minimum tenure) to count it.
+      if (offer.emiOnly) {
+        const minMonths = offerMinEmiMonths(offer);
+        const entered = Number(input.emi?.months ?? 0);
+        if (!(entered > 0) || (minMonths > 0 && entered < minMonths)) {
+          emiTermBlocked = minMonths > 0
+            ? `${offer.merchant} EMI offer needs ${minMonths}+ months — enter EMI months to count it`
+            : `${offer.merchant} is EMI-only — enter EMI months to count it (interest not included otherwise)`;
+          continue;
+        }
       }
       const benefitInput = { ...offer, minSpendExclusive: offerMinSpendExclusive(offer) };
       const b = offerBenefit(benefitInput, gross);
@@ -718,7 +745,8 @@ export function rankPaymentOptions(
           catalogueMatchesCard(o, d) && offerTimingAllows(o, today)
           && !(o.emiOnly && d.type !== "Credit"
             && !(/\bdebit\b/i.test(String(o.eligibleCards ?? ""))
-              && offerCardTypes(o).includes("Debit"))));
+              && offerCardTypes(o).includes("Debit")))
+          && !(o.emiOnly && !(Number(input.emi?.months ?? 0) > 0)));
         let hint: FinderOption["matchedHint"];
         for (const offer of matched) {
           const benefitInput = { ...offer, minSpendExclusive: offerMinSpendExclusive(offer) };
@@ -742,7 +770,8 @@ export function rankPaymentOptions(
           );
         }
       }
-      if (!opt.matchedHint) {
+      if (emiTermBlocked) opt.reasons.push(emiTermBlocked);
+      if (!opt.matchedHint && !emiTermBlocked) {
         opt.reasons.push(incompatibleEmi
           ? viaUpi
             ? "Matching offer is EMI-only — incompatible with UPI, so excluded"
@@ -882,7 +911,8 @@ export function rankPaymentOptions(
   if (methodOn("offer")) {
     const catalogueIds = new Set((catalogueOffers ?? []).map((o) => o.id));
     const activeCards = (cards ?? []).filter(
-      (c) => c && !c.deletedAt && c.data && !c.data.archived && !c.data.inactive,
+      (c) => c && !c.deletedAt && c.data && !c.data.archived && !c.data.inactive
+        && !isUnconfirmedSampleCard(c.data),
     );
     const activeCardIds = new Set(activeCards.map((c) => c.id));
     for (const rec of opts.savedOffers ?? []) {
@@ -956,6 +986,9 @@ export function rankPaymentOptions(
       } else if (!restrictionOk) {
         opt.eligible = false;
         opt.reasons.push("No active card matches this saved offer's bank/card terms — promo excluded");
+      } else if (d.emiOnly && !(Number(input.emi?.months ?? 0) > 0)) {
+        opt.eligible = false;
+        opt.reasons.push("EMI-only promo — enter EMI months to count it (interest not included otherwise)");
       } else if (b.shortfall > 0) {
         opt.eligible = false;
         const threshold = minSpend ? (minSpendExclusive ? minSpend + 1 : minSpend) : gross;
@@ -1252,7 +1285,8 @@ export function bestByCategory(
 ): CategoryBest[] {
   return categories.map((category) => {
     const options = rankPaymentOptions(
-      { amount, category }, cards, catalogueOffers, walletItems, opts,
+      { amount, category, channel: opts.channel, emi: opts.emi },
+      cards, catalogueOffers, walletItems, opts,
     );
     return { category, best: topPaymentOptions(options, 1)[0] ?? null };
   });

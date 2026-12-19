@@ -507,7 +507,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
 
   // Cap: AJIO 12% capped at ₹1,000 on a ₹20,000 basket.
   const capped = finder.rankPaymentOptions(
-    { amount: 20000, merchant: "AJIO", category: "Shopping", channel: "online" },
+    { amount: 20000, merchant: "AJIO", category: "Shopping", channel: "online", emi: { months: 6, annualRatePercent: 0 } },
     [hdfc, axis], cat.CATALOGUE, [], { today });
   check("finder: capped instant discount (EMI-only = conditional, audit)", capped[0].id === "c-hdfc"
     && capped[0].instantDiscount === 1000 && capped[0].finalPayable === 19000
@@ -517,7 +517,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
 
   // Near-miss below min spend ₹3,000.
   const near = finder.rankPaymentOptions(
-    { amount: 2500, merchant: "AJIO", category: "Shopping" }, [hdfc], cat.CATALOGUE, [], { today });
+    { amount: 2500, merchant: "AJIO", category: "Shopping", emi: { months: 6, annualRatePercent: 0 } }, [hdfc], cat.CATALOGUE, [], { today });
   check("finder: min-spend near-miss", near[0].instantDiscount === 0
     && near[0].nearMiss?.shortfall === 500 && near[0].nearMiss?.potentialSaving === 360);
 
@@ -530,7 +530,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
   const generic = { ...ajio, id: "generic-shopping", merchant: "All merchants", category: "Shopping", title: "10% shopping",
     discountValue: 10, minSpend: null, maxBenefit: null, validTill: null, onlineOnly: true };
   const genericOnline = finder.rankPaymentOptions(
-    { amount: 1000, merchant: "Amazon", category: "Shopping", channel: "online" }, [hdfc], [generic], [], { today });
+    { amount: 1000, merchant: "Amazon", category: "Shopping", channel: "online", emi: { months: 6, annualRatePercent: 0 } }, [hdfc], [generic], [], { today });
   const genericOffline = finder.rankPaymentOptions(
     { amount: 1000, merchant: "Amazon", category: "Shopping", channel: "offline" }, [hdfc], [generic], [], { today });
   check("finder: generic category offer + channel filter",
@@ -973,18 +973,18 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
   check("smart: expired offer excluded", expired[0].instantDiscount === 0);
 
   // Min-spend unmet + cap reached (also covered above, asserted here too).
-  const unmet = finder.rankPaymentOptions({ amount: 1000, merchant: "AJIO" },
+  const unmet = finder.rankPaymentOptions({ amount: 1000, merchant: "AJIO", emi: { months: 6, annualRatePercent: 0 } },
     [hdfc], cat.CATALOGUE, [], { today });
   check("smart: min-spend unmet -> near miss, no discount",
     unmet[0].instantDiscount === 0 && unmet[0].nearMiss?.shortfall === 2000);
-  const capped = finder.rankPaymentOptions({ amount: 50000, merchant: "AJIO" },
+  const capped = finder.rankPaymentOptions({ amount: 50000, merchant: "AJIO", emi: { months: 6, annualRatePercent: 0 } },
     [hdfc], cat.CATALOGUE, [], { today });
   check("smart: cap reached at maxBenefit", capped[0].instantDiscount === 1000);
 
   // Multiple compatible: instant offer + wallet coupon stack once.
   const coupon = { id: "w-c", kind: "wallet", data: { kind2: "coupon", brand: "AJIO", category: "Shopping",
     balance: 250, code: "AJIO250XYZ", status: "active", expiry: "2027-06-01" } };
-  const stacked = finder.rankPaymentOptions({ amount: 20000, merchant: "AJIO" },
+  const stacked = finder.rankPaymentOptions({ amount: 20000, merchant: "AJIO", emi: { months: 6, annualRatePercent: 0 } },
     [hdfc], cat.CATALOGUE, [coupon], { today, stackCoupon: true });
   const stackedCard = stacked.find((o) => o.kind === "card");
   check("smart: opt-in stacked offer+coupon counted once each (EMI part conditional)",

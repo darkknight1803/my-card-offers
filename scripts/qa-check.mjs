@@ -123,7 +123,7 @@ check("Infinity amount -> no options", finder.rankPaymentOptions({ amount: Infin
 // EMI-only: credit conditional, debit excluded, UPI excluded
 {
   const emi = { ...baseOffer, id: "qa-emi", emiOnly: true, eligibleCards: "HDFC Bank Credit Cards (EMI only)" };
-  const [c] = finder.rankPaymentOptions({ amount: 10000, merchant: "Amazon" }, [credit], [emi], [], { today: TODAY });
+  const [c] = finder.rankPaymentOptions({ amount: 10000, merchant: "Amazon", emi: { months: 6, annualRatePercent: 0 } }, [credit], [emi], [], { today: TODAY });
   check("EMI offer on credit = conditional, not guaranteed", c.instantDiscount === 150 && c.conditionalSavings === 150 && c.guaranteedSavings === 0);
   const [d] = finder.rankPaymentOptions({ amount: 10000, merchant: "Amazon" }, [debit], [emi], [], { today: TODAY });
   check("EMI offer excluded on debit", d.instantDiscount === 0);
@@ -1596,7 +1596,7 @@ feature("RealPersonFixes");
   const guaranteed = { ...baseOffer, id: "g100", minSpend: null, maxBenefit: 100 };
   const emiBig = { ...baseOffer, id: "emi500", issuer: "Axis Bank", matchBanks: ["axis"],
     eligibleCards: "Axis Bank Credit Cards (EMI only)", discountValue: 50, minSpend: null, maxBenefit: 500, emiOnly: true };
-  const ranked = finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon", channel: "online" },
+  const ranked = finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon", channel: "online", emi: { months: 6, annualRatePercent: 0 } },
     [axisCard, credit], [emiBig, guaranteed], [], { today: TODAY });
   check("guaranteed outranks EMI conditional, signed compare difference",
     ranked[0].id === credit.id && ranked[0].guaranteedNetSavings === 100
@@ -2259,7 +2259,7 @@ feature("BrowserFixFinder");
   const emiDebitOffer = { ...baseOffer, id: "bf-emi-debit", emiOnly: true,
     eligibleCards: "HDFC Bank Credit Cards and Debit Cards (EMI only)" };
   const [emiDebit] = finder.rankPaymentOptions(
-    { amount: 10000, merchant: "Amazon", channel: "online" }, [debit], [emiDebitOffer], [], { today: TODAY });
+    { amount: 10000, merchant: "Amazon", channel: "online", emi: { months: 6, annualRatePercent: 0 } }, [debit], [emiDebitOffer], [], { today: TODAY });
   const emiCreditOnly = { ...baseOffer, id: "bf-emi-credit", emiOnly: true };
   const [emiDebitLoose] = finder.rankPaymentOptions(
     { amount: 10000, merchant: "Amazon", channel: "online" }, [debit], [emiCreditOnly], [], { today: TODAY });
@@ -2368,6 +2368,87 @@ feature("FinderForm");
     && (tools.match(/pr-16/g) ?? []).length >= 2
     && (tools.match(/shrink-0 accent-\[var\(--accent\)\]/g) ?? []).length === 2
     && layer.includes(".finder-check > input"));
+}
+
+feature("RetestTimeline");
+{
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const tools = readFileSync(join(root, "src/components/Tools.tsx"), "utf8");
+  const offers = readFileSync(join(root, "src/components/Offers.tsx"), "utf8");
+  const cardsSrc = readFileSync(join(root, "src/components/Cards.tsx"), "utf8");
+  const analytics = readFileSync(join(root, "src/components/Analytics.tsx"), "utf8");
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  // 1 expiry unified: saved + matched catalogue deduped by catalogueId
+  const savedCopy = { id: "s1", kind: "offer", data: { merchant: "Myntra", title: "edited title", expiry: "2026-12-20", status: "active", catalogueId: "kotak-myntra-dec26" } };
+  const matchedCopy = { id: "cat-kotak-myntra-dec26", kind: "offer", data: { merchant: "Myntra", title: "10% off", expiry: "2026-12-20", status: "active", catalogueId: "kotak-myntra-dec26" } };
+  const gift30 = { id: "w1", kind: "wallet", data: { kind2: "gift", brand: "Demo", balance: 500, status: "active", expiry: "2027-01-18" } };
+  const sum7 = logic.expiringSoonSummary([savedCopy, matchedCopy], [gift30], 7, TODAY);
+  const sum30 = logic.expiringSoonSummary([savedCopy, matchedCopy], [gift30], 30, TODAY);
+  check("expiry: matched catalogue counts once with saved copy; gift in 30d window",
+    sum7.total === 1 && sum7.offers === 1 && sum30.total === 2 && sum30.giftCards === 1,
+    JSON.stringify([sum7.total, sum30.total]));
+  check("expiry: Home/Command/Reminders share expiryOfferRecs universe",
+    app.includes("expiringSoonFor(ctx, 30)") && app.includes("expiringSoonFor(ctx, 7)")
+    && app.includes("expiringSummaryFor(ctx, 7)") && app.includes("expiryOfferRecs([], dedupeCatalogueOffers"));
+  // 2 Finder sample set + EMI no term + category same inputs
+  const sampleCard = { id: "sample1", kind: "card", data: { bank: "IndusInd Bank", name: "Signature Legend", network: "Visa", type: "Credit", last4: "", starter: true } };
+  const emiOffer = { ...baseOffer, id: "rt-emi", issuer: "IndusInd Bank", matchBanks: ["indusind"],
+    eligibleCards: "IndusInd Bank Credit Cards (EMI, 6 months & above)", emiOnly: true, discountValue: 10, maxBenefit: 1000 };
+  const sampleOpts = finder.rankPaymentOptions({ amount: 10000, merchant: "Amazon" }, [sampleCard], [emiOffer], [], { today: TODAY });
+  check("finder: sample/starter card never evaluated as wallet",
+    sampleOpts.length === 0 && logic.isUnconfirmedSampleCard(sampleCard.data)
+    && !logic.isUnconfirmedSampleCard({ ...sampleCard.data, last4: "4321" }));
+  const ownedIndus = { ...sampleCard, id: "own1", data: { ...sampleCard.data, starter: false, last4: "4321" } };
+  const noTerm = finder.rankPaymentOptions({ amount: 10000, merchant: "Amazon" }, [ownedIndus], [emiOffer], [], { today: TODAY });
+  const shortTerm = finder.rankPaymentOptions({ amount: 10000, merchant: "Amazon", emi: { months: 3, annualRatePercent: 0 } }, [ownedIndus], [emiOffer], [], { today: TODAY });
+  const okTerm = finder.rankPaymentOptions({ amount: 10000, merchant: "Amazon", emi: { months: 6, annualRatePercent: 0 } }, [ownedIndus], [emiOffer], [], { today: TODAY });
+  check("finder: EMI not recommended without tenure / below stated minimum; counts with term",
+    noTerm[0].instantDiscount === 0 && noTerm[0].reasons.some((r) => r.includes("enter EMI months"))
+    && shortTerm[0].instantDiscount === 0 && okTerm[0].instantDiscount === 1000
+    && finder.offerMinEmiMonths(emiOffer) === 6);
+  check("finder: category tiles use same channel/EMI/stack inputs as main ranking",
+    tools.includes("{ savedOffers: ctx.offers, channel, stackCoupon,")
+    && tools.includes("channel: opts.channel, emi: opts.emi") === false
+    && readFileSync(join(root, "src/lib/finder.ts"), "utf8").includes("{ amount, category, channel: opts.channel, emi: opts.emi }"));
+  // 3 debit isolation wiring
+  check("debit filter: explicit-type + owned debit match rank first, business excluded",
+    offers.includes("Debit/Credit filter isolation") && offers.includes("offerCardTypes(o)")
+    && offers.includes("c.data.type === fCardType"));
+  // 4 hide balances intelligence
+  const ins = insights.buildInsights({ cards: [credit], savedOffers: [], wallet: [
+    { id: "wg", kind: "wallet", data: { kind2: "gift", brand: "Amazon", balance: 777, status: "active", expiry: "2026-12-25" } },
+  ], catalogue: [], today: TODAY, hideBalances: true });
+  check("hide balances: intelligence gift amount masked",
+    ins.length > 0 && !JSON.stringify(ins).includes("777") && JSON.stringify(ins).includes("••••"),
+    JSON.stringify(ins));
+  // 5 featured View Deal + Best Deals owned
+  check("featured/Best Deals: View Deal deep-links filtered+highlight; matched owned only",
+    app.includes("goViewOffer") && app.includes("highlightId: offer.id")
+    && offers.includes("offer-ticket--highlight") && app.includes("cardIsOwned(c) && catalogueMatchesCard"));
+  // 6 duplicates District chip + AJIO featured/rest
+  check("duplicates: District chip canonical dedupe; featured excluded from rest even with query",
+    tools.includes("canonicalMerchantName(m)") && offers.includes("const discoverRest = discover.filter((o) => !featuredIds.has(o.id));")
+    && tools.includes("!ctx.offers.some((s) => s.data.catalogueId === o.id"));
+  // 7 dialog buttons + wallet tab
+  check("dialog sticky submit + sheet actions wrap; wallet tabs equal nowrap",
+    app.includes("sheet-actions sticky bottom-0") && css.includes(".wallet-tabs .seg-tab")
+    && css.includes("RETEST + EXPIRY TIMELINE FIX"));
+  // 8 stacked front = selected
+  check("stacked initial front equals selected panel",
+    cardsSrc.includes('view === "stacked" && frontCard ? frontCard')
+    && cardsSrc.includes("Stacked initial front MUST equal selected"));
+  // 9 savings journey
+  check("savings: centred total mobile, compact empty, CTA clearance",
+    analytics.includes("savings-journey-total text-center") && analytics.includes("savings-journey-empty")
+    && css.includes(".savings-journey-empty .empty-pool"));
+  // Timeline clickable detail + more
+  check("expiry timeline: clickable chevron rows, detail sheet fields/actions, +more filtered month",
+    tools.includes("View details: ${item.label}") && tools.includes("<ChevronRight size={18}")
+    && tools.includes("expiry details") && tools.includes("Minimum spend")
+    && tools.includes("Maximum benefit") && tools.includes("Copy ${item.brand} code")
+    && tools.includes("saveToMyOffers") && tools.includes("Show at checkout")
+    && tools.includes("goOffersExpiryMonth(g.month)")
+    && offers.includes("fExpiryMonth") && app.includes("goOffersExpiryMonth"));
 }
 
 /* ================= Summary ================= */

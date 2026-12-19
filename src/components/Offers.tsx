@@ -1,13 +1,13 @@
 // Route-level chunk (lazy-loaded from App).
 import { BrandOfferCard } from "./Brand";
 import { Empty, SwipeRow, btnGhost, btnPrimary, cardCls, chipCls, inputCls, labelCls } from "./ui";
-import { latestCatalogueVerifiedOn } from "../data/catalogue";
+import { catalogueMatchesCard, latestCatalogueVerifiedOn, offerCardTypes } from "../data/catalogue";
 import { CATEGORIES, fmtDate, money, todayISO } from "../lib/format";
 import { daysLeft, expiringSoonSummary } from "../lib/logic";
 import { catalogueDuplicateKey, filterCatalogueOffers, merchantFilterOptions } from "../lib/offerFilters";
 import { BadgeCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Flag, Pin, Plus, Search, Sparkles, Ticket } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { cardIsActive, copyText, liveCatalogueOffers, matchedCatalogueOffers, plural, issuerFilterOptions, issuerMatchesFilter, networkFilterOptions, offerValue, OfferCard, CatalogueCard, type AppCtx, type D, type Rec } from "../App";
+import { cardIsActive, cardIsOwned, copyText, liveCatalogueOffers, matchedCatalogueOffers, plural, issuerFilterOptions, issuerMatchesFilter, networkFilterOptions, offerValue, OfferCard, CatalogueCard, type AppCtx, type D, type Rec } from "../App";
 
 export function OffersScreen({ ctx }: { ctx: AppCtx }) {
   const [tab, setTab] = useState<"discover" | "mine">("discover");
@@ -22,6 +22,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
   const [fVerification, setFVerification] = useState("all");
   const [fExpiry, setFExpiry] = useState("all");
   const [fCardType, setFCardType] = useState("all");
+  const [fExpiryMonth, setFExpiryMonth] = useState("");
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [discoverSort, setDiscoverSort] = useState("match");
   const [showExpired, setShowExpired] = useState(false);
@@ -46,7 +47,8 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
     setFCategory(preset.category ?? "all");
     // Preset landings (Bank/Shopping/Merchant/Saved) start from a clean
     // filter set so heading, filters and results always agree.
-    setQuery(""); setFIssuer("all"); setFMerchant("all"); setFNetwork("all");
+    setQuery(preset.query ?? ""); setFIssuer("all"); setFMerchant("all"); setFNetwork("all");
+    setFExpiryMonth(preset.expiryMonth ?? "");
     setFChannel("all"); setFVerification("all"); setFExpiry("all"); setFCardType("all");
     setVerifiedOnly(false); setMatchesOnly(false); setShowExpired(false); setDiscoverSort("match");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -68,7 +70,25 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
     cardType: fCardType, verifiedOnly,
   }, ctx.cards.filter(cardIsActive))
     .filter((o) => issuerMatchesFilter(o.issuer, fIssuer))
+    .filter((o) => !fExpiryMonth || String(o.validTill ?? "").startsWith(fExpiryMonth))
+    // Debit/Credit filter isolation: explicit-type offers first, then
+    // both-types; unknown-type and business-only wording never lead.
+    // (Credit/business offers used to top the Debit list via match sort.)
+    .filter((o) => fCardType === "all"
+      || !/\b(?:business|corporate|commercial)\b/i.test(o.eligibleCards)
+      || offerCardTypes(o).length === 1)
     .sort((a, b) => {
+    if (fCardType !== "all") {
+      const rank = (o: typeof a) => {
+        const types = offerCardTypes(o);
+        const explicit = types.length === 1 && types[0] === fCardType;
+        const ownedMatch = ctx.cards.some((c) => cardIsOwned(c)
+          && c.data.type === fCardType && catalogueMatchesCard(o, c.data));
+        return (explicit ? 0 : 2) + (ownedMatch ? 0 : 1);
+      };
+      const dr = rank(a) - rank(b);
+      if (dr) return dr;
+    }
     if (discoverSort === "value") return Number(b.maxBenefit ?? b.discountValue) - Number(a.maxBenefit ?? a.discountValue);
     if (discoverSort === "verified") return b.lastVerified.localeCompare(a.lastVerified);
     if (discoverSort === "expiry") return (a.validTill ?? "9999-12-31").localeCompare(b.validTill ?? "9999-12-31");
@@ -76,7 +96,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
     const bm = matchedIds.has(b.id) ? 0 : 1;
     if (am !== bm) return am - bm;
     return (a.validTill ?? "9999-12-31").localeCompare(b.validTill ?? "9999-12-31");
-  }), [query, fIssuer, fCategory, fMerchant, fNetwork, fSourceType, fChannel, fVerification, fExpiry, fCardType, verifiedOnly, discoverSort, matchesOnly, showExpired, ctx.cards, ctx.allCatalogue, matchedIds]);
+  }), [query, fIssuer, fCategory, fMerchant, fNetwork, fSourceType, fChannel, fVerification, fExpiry, fExpiryMonth, fCardType, verifiedOnly, discoverSort, matchesOnly, showExpired, ctx.cards, ctx.allCatalogue, matchedIds]);
 
   // Single-source expiring count: the same helper Home's strip/list and
   // notifications use, so this filter's count can never contradict them.
@@ -149,7 +169,15 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
     }).slice(0, 6);
   }, [discover]);
   const featuredIds = new Set(featured.map((o) => o.id));
-  const discoverRest = query.trim() ? discover : discover.filter((o) => !featuredIds.has(o.id));
+  const discoverRest = discover.filter((o) => !featuredIds.has(o.id));
+  useEffect(() => {
+    const id = ctx.offersPreset.highlightId;
+    if (!id) return;
+    const t = window.setTimeout(() => {
+      document.getElementById(`offer-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, [ctx.offersPreset.highlightId, ctx.offersPreset.nonce, discover.length]);
   const bulk = (action: "favorite" | "used" | "delete") => {
     for (const id of selected) {
       const rec = ctx.offers.find((o) => o.id === id);
@@ -218,10 +246,12 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
         </section>
       )}
 
-      {tab === "discover" && !query.trim() && featured.length > 0 && (
+      {tab === "discover" && featured.length > 0 && (
         <div className="featured-offer-row no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1" aria-label="Featured brand offers">
           {featured.map((o) => (
-            <BrandOfferCard key={`feat-${o.id}`} className="featured-offer-card shrink-0 snap-start"
+            <div key={`feat-${o.id}`} id={`offer-${o.id}`}
+              className={`featured-offer-wrap shrink-0 snap-start ${ctx.offersPreset.highlightId === o.id ? "offer-ticket--highlight" : ""}`}>
+            <BrandOfferCard className="featured-offer-card h-full"
               merchant={o.merchant} headline={o.title}
               discountLabel={offerValue(o as unknown as D)}
               bank={o.issuer} code={o.code || undefined}
@@ -236,6 +266,10 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                 const alreadySaved = ctx.offers.some((x) => x.data.catalogueId === o.id && x.data.status !== "used");
                 const live = !o.validTill || daysLeft(o.validTill) >= 0;
                 return (<>
+                  <button type="button" className={btnPrimary} aria-label={`View ${o.merchant} deal`}
+                    onClick={() => ctx.goViewOffer(o)}>
+                    {ctx.t("viewDeal")}
+                  </button>
                   {o.code && (
                     <button type="button" className={btnGhost} aria-label={`Copy ${o.merchant} code`}
                       onClick={() => void copyText(o.code, ctx.toast, "Code copied")}>
@@ -257,6 +291,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                     onClick={() => ctx.openReport(o)}><Flag size={16} /> {ctx.t("reportWrong")}</button>
                 </>);
               })()} />
+            </div>
           ))}
         </div>
       )}
@@ -345,7 +380,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
               <input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--accent)]" checked={showExpired} onChange={(e) => setShowExpired(e.target.checked)} />
               {ctx.t("showExpired")}
             </label>
-            <button type="button" className={btnGhost} onClick={() => { setQuery(""); setFIssuer("all"); setFCategory("all"); setFMerchant("all"); setFNetwork("all"); setFSourceType("all"); setFChannel("all"); setFVerification("all"); setFExpiry("all"); setFCardType("all"); setVerifiedOnly(false); setMatchesOnly(false); setShowExpired(false); setDiscoverSort("match"); ctx.setOffersView({ tab: "discover" }); }}>{ctx.t("clearFilters")}</button>
+            <button type="button" className={btnGhost} onClick={() => { setQuery(""); setFIssuer("all"); setFCategory("all"); setFMerchant("all"); setFNetwork("all"); setFSourceType("all"); setFChannel("all"); setFVerification("all"); setFExpiry("all"); setFCardType("all"); setVerifiedOnly(false); setMatchesOnly(false); setShowExpired(false); setDiscoverSort("match"); setFExpiryMonth(""); ctx.setOffersView({ tab: "discover" }); }}>{ctx.t("clearFilters")}</button>
             <button type="button" className={btnGhost} onClick={ctx.openSuggest}><Plus size={16} /> {ctx.t("suggestOffer")}</button>
           </div>
           {ctx.catalogueLoading
@@ -361,8 +396,9 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                   : undefined} />
             : <>
                 <p className="text-sm text-[var(--dim)]" aria-live="polite">
-                  Showing {(query.trim() ? 0 : featured.length) + Math.min(visibleCount, discoverRest.length)} of {plural(discover.length, "offer", "offers")}
-                  {!query.trim() && featured.length > 0 ? ` (including ${featured.length} featured above)` : ""}
+                  Showing {featured.length + Math.min(visibleCount, discoverRest.length)} of {plural(discover.length, "offer", "offers")}
+                  {featured.length > 0 ? ` (including ${featured.length} featured above)` : ""}
+                  {fExpiryMonth ? ` · expiring ${fExpiryMonth}` : ""}
                 </p>
                 <div className="grid gap-3 lg:grid-cols-2">
                   {discoverRest.slice(0, visibleCount).map((o, i) => <CatalogueCard key={o.id} offer={o} ctx={ctx} index={i} />)}

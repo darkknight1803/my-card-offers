@@ -9,9 +9,10 @@ import {
   catalogueMatchesCard, categoryNamesMatch, isCatalogueLive, localTodayISO,
   type CatalogueOffer,
 } from "../data/catalogue";
-import { daysLeft } from "./logic";
+import { daysLeft, isUnconfirmedSampleCard } from "./logic";
 import {
-  guaranteedNetSavingsOf, rankPaymentOptions, topPaymentOptions, type FinderRec,
+  guaranteedNetSavingsOf, rankPaymentOptions,
+  topPaymentOptions, type FinderRec,
 } from "./finder";
 
 export type InsightKind =
@@ -40,6 +41,8 @@ export interface InsightsInput {
   /** Category the user cares about (favourite/default), if set. */
   focusCategory?: string;
   today?: string;
+  /** Mask every amount in insight copy (gift balance must not leak). */
+  hideBalances?: boolean;
 }
 
 const num = (v: any) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -53,6 +56,7 @@ const firstPositive = (...vals: any[]) => {
 const cardPoints = (d: Record<string, any>) => firstPositive(d.rewardPoints, d.points);
 const isActiveCard = (c: FinderRec) => {
   if (c.deletedAt || c.data.archived || c.data.inactive) return false;
+  if (isUnconfirmedSampleCard(c.data)) return false; // sample != owned
   const m = /^(\d{2})\/(\d{2})$/.exec(String(c.data.expiry ?? ""));
   return !(m && new Date(2000 + Number(m[2]), Number(m[1]), 0, 23, 59, 59) < new Date());
 };
@@ -63,6 +67,8 @@ export const INSIGHT_REFERENCE_SPEND = 2000;
 
 export function buildInsights(input: InsightsInput): Insight[] {
   const today = input.today ?? localTodayISO();
+  const hide = !!input.hideBalances;
+  const amt = (v: number) => (hide ? "••••" : inr(v));
   const cards = (input.cards ?? []).filter(isActiveCard);
   const saved = (input.savedOffers ?? []).filter((r) => r && !r.deletedAt);
   const wallet = (input.wallet ?? []).filter((r) => r && !r.deletedAt);
@@ -112,7 +118,7 @@ export function buildInsights(input: InsightsInput): Insight[] {
       id: `${isGift ? "gift" : isVoucher ? "voucher" : "coupon"}-expiring-${r.id}`,
       kind: isGift ? "gift-expiring" : isVoucher ? "voucher-expiring" : "coupon-expiring",
       priority: 85 - Math.min(left, 30),
-      title: `${inr(balance)} on your ${d.brand ?? "wallet"} ${isGift ? "gift card" : isVoucher ? "voucher" : "coupon"} expires ${when(left)}`,
+      title: `${amt(balance)} on your ${d.brand ?? "wallet"} ${isGift ? "gift card" : isVoucher ? "voucher" : "coupon"} expires ${when(left)}`,
       body: `Use it before ${d.expiry} or the balance is lost.`,
       actionLabel: isGift ? "Open gift wallet" : isVoucher ? "Open vouchers" : "Open coupons",
       target: isGift ? "gift" : isVoucher ? "vouchers" : "coupons", brandName: d.brand ? String(d.brand) : undefined,
@@ -129,9 +135,9 @@ export function buildInsights(input: InsightsInput): Insight[] {
     const rate = firstPositive(c.data.rewardRate, c.data.rupeesPerPoint);
     out.push({
       id: `points-expiring-${c.id}`, kind: "points-expiring", priority: 80 - Math.min(left, 60) / 2,
-      title: `${points.toLocaleString("en-IN")} points on ${cardLabel(c.data)} expire ${when(left)}`,
+      title: `${hide ? "••••" : points.toLocaleString("en-IN")} points on ${cardLabel(c.data)} expire ${when(left)}`,
       body: rate > 0
-        ? `Worth about ${inr(points * rate)} at your entered ₹${rate}/point. Redeem before ${expiry}.`
+        ? hide ? `Redeem before ${expiry} — amount hidden.` : `Worth about ${inr(points * rate)} at your entered ₹${rate}/point. Redeem before ${expiry}.`
         : `Redeem before ${expiry} — add a value-per-point on the card to see what they're worth.`,
       actionLabel: "Reward points", target: "points", brandName: c.data.bank ? String(c.data.bank) : undefined,
     });
@@ -194,8 +200,8 @@ export function buildInsights(input: InsightsInput): Insight[] {
         id: `better-card-${best.category}`, kind: "better-card", priority: 60,
         title: `For ${best.category}, your ${best.winner} wins`,
         body: best.diff > 0
-          ? `On a ${inr(INSIGHT_REFERENCE_SPEND)} ${best.category} purchase it saves ${inr(best.saving)} — ${inr(best.diff)} more than your ${best.runner}, from generic category offers and your entered reward rates. Merchant-specific offers need a named merchant in the finder.`
-          : `On a ${inr(INSIGHT_REFERENCE_SPEND)} ${best.category} purchase it guarantees ${inr(best.guaranteed)} net of fees. Your ${best.runner} shows a higher total only from conditional/estimated value, so the guaranteed card ranks first. Merchant-specific offers need a named merchant in the finder.`,
+          ? `On a ${inr(INSIGHT_REFERENCE_SPEND)} ${best.category} purchase it saves ${amt(best.saving)} — ${amt(best.diff)} more than your ${best.runner}, from generic category offers and your entered reward rates. Merchant-specific offers need a named merchant in the finder.`
+          : `On a ${inr(INSIGHT_REFERENCE_SPEND)} ${best.category} purchase it guarantees ${amt(best.guaranteed)} net of fees. Your ${best.runner} shows a higher total only from conditional/estimated value, so the guaranteed card ranks first. Merchant-specific offers need a named merchant in the finder.`,
         actionLabel: "Try the finder", target: "finder",
       });
     }
@@ -209,8 +215,8 @@ export function buildInsights(input: InsightsInput): Insight[] {
     const fee = num(c.data.annualFee);
     out.push({
       id: `fee-waiver-${c.id}`, kind: "fee-waiver", priority: 30,
-      title: `${inr(target - spent)} more on ${cardLabel(c.data)} waives its annual fee`,
-      body: `You've entered ${inr(spent)} of the ${inr(target)} waiver target${fee > 0 ? ` for the ${inr(fee)} fee` : ""}.`,
+      title: `${amt(target - spent)} more on ${cardLabel(c.data)} waives its annual fee`,
+      body: hide ? "Fee-waiver progress hidden." : `You've entered ${inr(spent)} of the ${inr(target)} waiver target${fee > 0 ? ` for the ${inr(fee)} fee` : ""}.`,
       actionLabel: "View card", target: "cards", brandName: c.data.bank ? String(c.data.bank) : undefined,
     });
   }

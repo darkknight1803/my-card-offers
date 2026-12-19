@@ -69,7 +69,7 @@ import {
   buildReminders, daysLeft, emiCost,
   expiringSoonItems as expiringSoonItemsLib,
   expiringSoonSummary as expiringSoonSummaryLib,
-  groupByExpiryMonth, hashPin, localTodayISO,
+  groupByExpiryMonth, hashPin, isUnconfirmedSampleCard, localTodayISO,
   offerBenefit, pointsNeededFor, pointsValue, shareOfferText, verifyPin,
   type ReminderItem,
 } from "./lib/logic";
@@ -496,7 +496,11 @@ export interface AppCtx {
   walletView: WalletView;
   setWalletView: (v: WalletView) => void;
   /** Preset applied to OffersScreen when arriving via sidebar (nonce = re-apply). */
-  offersPreset: { tab: "discover" | "mine"; sourceType?: string; category?: string; nonce: number };
+  offersPreset: { tab: "discover" | "mine"; sourceType?: string; category?: string; query?: string; highlightId?: string; expiryMonth?: string; nonce: number };
+  /** View Deal: open Offers filtered to this offer and highlight it. */
+  goViewOffer: (offer: { id: string; merchant: string }) => void;
+  /** Expiry timeline "+N more": Offers filtered to that expiry month. */
+  goOffersExpiryMonth: (month: string) => void;
   /** Sync Offers sub-tab/filters with hash + sidebar without resetting filters. */
   setOffersView: (view: { tab: "discover" | "mine"; sourceType?: string; category?: string }) => void;
   toolsView: ToolsView;
@@ -598,6 +602,10 @@ export const cardIsExpired = (c: { data: D }, now = new Date()): boolean => {
 /** A card counts for matching/finder/dashboard only when not
  *  archived/inactive and not past its printed expiry month. */
 export const cardIsActive = (c: Rec) => !c.data.archived && !c.data.inactive && !cardIsExpired(c);
+/** Owned = active AND not an unconfirmed sample/starter/demo card.
+ *  Matching, Best Deals, Finder, Intelligence and expiry use owned
+ *  cards only — the sample set is not the user's wallet. */
+export const cardIsOwned = (c: Rec) => cardIsActive(c) && !isUnconfirmedSampleCard(c.data);
 
 /* ---- single-source counts (bug 4): every surface must derive matched
  * offers, expiring-soon items and wallet balances from these helpers,
@@ -605,13 +613,14 @@ export const cardIsActive = (c: Rec) => !c.data.archived && !c.data.inactive && 
 /** Live verified catalogue offers matching ONE card (detail/list/tile). */
 export const matchedOffersForCard = (catalogue: CatalogueOffer[], cardData: D): CatalogueOffer[] =>
   cardIsExpired({ data: cardData }) || cardData.archived || cardData.inactive
+    || isUnconfirmedSampleCard(cardData)
     ? []
     : dedupeCatalogueOffers(catalogue).filter(
       (o) => isCatalogueLive(o) && catalogueMatchesCard(o, cardData));
 /** Live verified offers matching ANY active card, each offer once (dashboard). */
 export const matchedCatalogueOffers = (catalogue: CatalogueOffer[], cards: Rec[]): CatalogueOffer[] =>
   dedupeCatalogueOffers(catalogue).filter((o) => isCatalogueLive(o)
-    && cards.some((c) => cardIsActive(c) && catalogueMatchesCard(o, c.data)));
+    && cards.some((c) => cardIsOwned(c) && catalogueMatchesCard(o, c.data)));
 export const liveCatalogueOffers = (catalogue: CatalogueOffer[]): CatalogueOffer[] =>
   dedupeCatalogueOffers(catalogue).filter((o) => isCatalogueLive(o));
 
@@ -627,6 +636,34 @@ export function expiringSoonItems(offers: Rec[], wallet: Rec[], withinDays = 7):
 }
 export const expiringSoonSummary = (offers: Rec[], wallet: Rec[], withinDays = 7) =>
   expiringSoonSummaryLib(offers, wallet, withinDays);
+/** Expiry universe shared by Home strip/list, Command Centre widget,
+ *  Reminders and Card Intelligence: saved offers PLUS live catalogue
+ *  offers matched to owned cards (converted to offer records), deduped
+ *  by catalogueId in logic.ts. Before, Home/Reminders counted saved
+ *  only while Intelligence counted matched catalogue — Myntra ending
+ *  tomorrow / Cleartrip in 4 days contradicted "all clear". */
+export function expiryOfferRecs(
+  savedOffers: Rec[], catalogue: CatalogueOffer[], cards: Rec[],
+): Rec[] {
+  const matched = matchedCatalogueOffers(catalogue, cards).map((o) => ({
+    id: `cat-${o.id}`, kind: "offer",
+    data: {
+      merchant: o.merchant, title: o.title, expiry: o.validTill ?? "",
+      startDate: o.validFrom ?? "", status: "active", catalogueId: o.id,
+    },
+  } as unknown as Rec));
+  return [...savedOffers, ...matched];
+}
+export const expiringSoonFor = (
+  ctx: { offers: Rec[]; wallet: Rec[]; allCatalogue: CatalogueOffer[]; cards: Rec[] },
+  withinDays = 7,
+) => expiringSoonItemsLib(
+  expiryOfferRecs(ctx.offers, ctx.allCatalogue, ctx.cards), ctx.wallet, withinDays);
+export const expiringSummaryFor = (
+  ctx: { offers: Rec[]; wallet: Rec[]; allCatalogue: CatalogueOffer[]; cards: Rec[] },
+  withinDays = 7,
+) => expiringSoonSummaryLib(
+  expiryOfferRecs(ctx.offers, ctx.allCatalogue, ctx.cards), ctx.wallet, withinDays);
 
 /** Wallet items that still hold spendable value (not used/expired, balance > 0). */
 export const spendableWalletItems = (wallet: Rec[], kind2?: string): Rec[] =>
@@ -1166,12 +1203,13 @@ export function OfferCard({ rec, ctx, selectable, selected, onSelect, index = 0 
 export function CatalogueCard({ offer, ctx, index = 0 }: { offer: CatalogueOffer; ctx: AppCtx; index?: number }) {
   const badge = expiryBadge(offer.validTill);
   const live = isCatalogueLive(offer);
-  const matching = ctx.cards.filter((c) => cardIsActive(c) && catalogueMatchesCard(offer, c.data));
+  const matching = ctx.cards.filter((c) => cardIsOwned(c) && catalogueMatchesCard(offer, c.data));
   const alreadySaved = ctx.offers.some((o) => o.data.catalogueId === offer.id && o.data.status !== "used");
   const channel = offer.channel === "offline" || offer.offlineOnly ? "Offline" : offer.channel === "online" || offer.onlineOnly ? "Online" : "Online / offline";
   return (
-    <article style={{ ...stagger(index), ...ticketBrandStyle(offer.merchant, ctx.brands) }}
-      className={`offer-ticket anim-stagger hover-lift ${live ? "" : "offer-ticket--expired"}`}>
+    <article id={`offer-${offer.id}`} data-offer-id={offer.id}
+      style={{ ...stagger(index), ...ticketBrandStyle(offer.merchant, ctx.brands) }}
+      className={`offer-ticket anim-stagger hover-lift ${live ? "" : "offer-ticket--expired"} ${ctx.offersPreset.highlightId === offer.id ? "offer-ticket--highlight" : ""}`}>
       <div className="ticket-band">
         <BrandSticker name={offer.merchant} kind="merchant" brands={ctx.brands} size="lg" />
         <div className="min-w-0 flex-1">
@@ -1778,7 +1816,8 @@ function CardIntelligence({ ctx }: { ctx: AppCtx }) {
     cards: ctx.cards, savedOffers: ctx.offers, wallet: ctx.wallet,
     catalogue: ctx.allCatalogue,
     focusCategory: ctx.prefs.defaultCategory || undefined,
-  }), [ctx.cards, ctx.offers, ctx.wallet, ctx.allCatalogue, ctx.prefs.defaultCategory]);
+    hideBalances: ctx.hideBal,
+  }), [ctx.cards, ctx.offers, ctx.wallet, ctx.allCatalogue, ctx.prefs.defaultCategory, ctx.hideBal]);
   return (
     <section aria-label={ctx.t("cardIntelligence")}>
       <h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-[var(--text)]">
@@ -1827,7 +1866,7 @@ function CommandCentre({ ctx }: { ctx: AppCtx }) {
     () => savingsJourney(ctx.savings.map((x) => ({ ...x.data }))),
     [ctx.savings],
   );
-  const expiringItems = expiringSoonItems(ctx.offers, ctx.wallet, 30).map((i) => i.rec);
+  const expiringItems = expiringSoonFor(ctx, 30).map((i) => i.rec);
   const matchedCount = matchedCatalogueOffers(ctx.allCatalogue, ctx.cards).length;
   const savedActive = ctx.offers.filter((o) => o.data.status === "active"
     && (!o.data.expiry || daysLeft(o.data.expiry) >= 0)).length;
@@ -1858,7 +1897,7 @@ function CommandCentre({ ctx }: { ctx: AppCtx }) {
       sub: expiringItems.length
         ? `In 30 days · next: ${expiringItems[0]!.data.merchant ?? expiringItems[0]!.data.brand} · ${fmtDate(expiringItems[0]!.data.expiry)}`
         : "Nothing in the next 30 days",
-      icon: <AlarmClock size={20} />, go: () => ctx.go("wallet") },
+      icon: <AlarmClock size={20} />, go: () => ctx.go(expiringItems[0]?.kind === "offer" ? "offers" : "wallet") },
     discounts: { label: ctx.t("widgetDiscounts"), value: String(matchedCount + savedActive),
       sub: `${matchedCount} verified matched · ${savedActive} saved`,
       icon: <Ticket size={20} />, go: () => ctx.goView("allOffers") },
@@ -1930,7 +1969,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
   // coupons AND vouchers) + known reward-point value. Gift-only here
   // understated the tile whenever a coupon/voucher held value.
   const walletBenefits = walletBalanceTotal(ctx.wallet);
-  const expiring = expiringSoonItems(ctx.offers, ctx.wallet, 7).map((i) => i.rec);
+  const expiring = expiringSoonFor(ctx, 7).map((i) => i.rec);
   const totalSaved = ctx.savings.reduce((s, x) => s + Number(x.data.amount ?? 0), 0);
   const readIds: string[] = ctx.settings.readReminderIds ?? [];
   const unread = ctx.reminders.filter((r) => !readIds.includes(r.id)).length;
@@ -2002,7 +2041,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
   // unowned-bank deals.
   const bestDeals = byBenefit.filter((o) => o.id !== recommended?.id).slice(0, 6);
   // Same helper as the expiring list below — strip and list always agree.
-  const expCounts = expiringSoonSummary(ctx.offers, ctx.wallet, 7);
+  const expCounts = expiringSummaryFor(ctx, 7);
   const expParts = [
     expCounts.offers > 0 ? `${expCounts.offers} ${ctx.t(expCounts.offers === 1 ? "offerWord" : "offersWord")}` : "",
     expCounts.giftCards > 0 ? `${expCounts.giftCards} ${ctx.t(expCounts.giftCards === 1 ? "giftCardWord" : "giftCardsWord")}` : "",
@@ -2206,7 +2245,8 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
             style={{ background: "radial-gradient(closest-side, rgba(250,250,248,.10), transparent)" }} />
           <div className="relative mb-3 flex items-center justify-between">
             <h2 className="text-lg font-bold text-[var(--text)]">{ctx.t("recommendedOffer")}</h2>
-            <button type="button" className="flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--accent)]" onClick={() => ctx.goView("allOffers")}>
+            <button type="button" className="flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--accent)]"
+              onClick={() => recommended ? ctx.goViewOffer(recommended) : ctx.goView("allOffers")}>
               {ctx.t("viewDeal")} <ArrowRight size={16} />
             </button>
           </div>
@@ -2283,10 +2323,10 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
                           {ctx.t("tillDate").replace("{date}", new Date(`${o.validTill}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" }))}
                         </span>
                       )}
-                      <a href={o.sourceUrl} target="_blank" rel="noreferrer" aria-label={`${o.merchant} official page`}
-                        className="ml-auto flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[var(--accent)] transition hover:border-[var(--border-strong)]">
-                        <ChevronRight size={18} />
-                      </a>
+                      <button type="button" onClick={() => ctx.goViewOffer(o)} aria-label={`View ${o.merchant} deal`}
+                        className="ml-auto flex min-h-11 items-center gap-1 rounded-full border border-[var(--border-strong)]/40 px-3 text-sm font-bold text-[var(--accent)] transition hover:border-[var(--border-strong)]">
+                        {ctx.t("viewDeal")} <ChevronRight size={18} />
+                      </button>
                     </div>
                   </article>
                 ))}
@@ -2336,7 +2376,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
               ? ctx.t(expCounts.total === 1 ? "expiringSoonStripOne" : "expiringSoonStrip").replace("{text}", expText)
               : ctx.t("expiringAllClear")}
           </p>
-          <button type="button" onClick={() => ctx.go("wallet")}
+          <button type="button" onClick={() => ctx.go(expCounts.offers > 0 ? "offers" : "wallet")}
             className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-bold text-[var(--accent)]">
             {ctx.t("viewDetails")} <ArrowRight size={16} />
           </button>
@@ -3285,7 +3325,16 @@ export function App() {
 
   const reminders = useMemo(
     () => [
-      ...buildReminders(live.filter(visible), {
+      ...buildReminders([
+        ...live.filter(visible),
+        // Matched catalogue offers expiring soon remind too — same
+        // universe as Home/Intelligence, deduped by catalogueId/title.
+        ...expiryOfferRecs([], dedupeCatalogueOffers([
+          ...(remoteOffers ?? bundledOffers ?? []),
+          ...byKind("adminOffer").filter((r) => r.data.status !== "archived")
+            .map(adminOfferToCatalogue),
+        ]), byKind("card").filter(visible)),
+      ], {
         daysBefore: Number(settings.reminders.daysBefore ?? 3),
         types: settings.reminders.types ?? {},
         hideBalances: !!settings.hideBalances,
@@ -3304,7 +3353,7 @@ export function App() {
       && x.title.trim().toLowerCase() === r.title.trim().toLowerCase()) === i)
       .sort((a, b) => a.date.localeCompare(b.date)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.data, settings.activeProfileId, settings.sharedWallet, settings.hideBalances, settings.reminders.daysBefore, JSON.stringify(settings.reminders.types ?? {}), cloudUser?.id, hash],
+    [state.data, settings.activeProfileId, settings.sharedWallet, settings.hideBalances, settings.reminders.daysBefore, JSON.stringify(settings.reminders.types ?? {}), cloudUser?.id, hash, bundledOffers, remoteOffers],
   );
 
   const toast = (msg: string, undoId?: string) => {
@@ -3438,6 +3487,16 @@ export function App() {
       if (tab === "wallet") writeHash(hashForRoute("wallet", toolsView, v));
     },
     offersPreset, toolsView,
+    goViewOffer: (offer) => {
+      setLastNav("allOffers");
+      setOffersPreset({ tab: "discover", query: offer.merchant, highlightId: offer.id, nonce: Date.now() });
+      setTab("offers"); writeHash("#offers");
+    },
+    goOffersExpiryMonth: (month) => {
+      setLastNav("allOffers");
+      setOffersPreset({ tab: "discover", expiryMonth: month, nonce: Date.now() });
+      setTab("offers"); writeHash("#offers");
+    },
     setOffersView: (view) => {
       // Same nonce: OffersScreen's preset effect must not reset filters
       // for a change the user just made inside Offers itself.
@@ -4636,7 +4695,7 @@ function AddCardForm({ ctx, onClose, onAdded }: {
           )}
         </div>
       )}
-      <button type="submit" className={`${btnPrimary} w-full`}>Add card & show its offers</button>
+      <div className="sheet-actions sticky bottom-0 -mx-1 bg-[var(--bg)] px-1 pb-1 pt-2"><button type="submit" className={`${btnPrimary} min-h-11 w-full`}>Add card & show its offers</button></div>
     </form>
   );
 }

@@ -21,7 +21,7 @@ export function SavingsJourneySection({ ctx }: { ctx: AppCtx }) {
   const buckets = journey[period];
   const max = Math.max(1, ...buckets.map((b) => b.saved));
   return (
-    <section aria-label={ctx.t("savingsJourney")} className="ref-panel spotlight p-5" onPointerMove={spotlightMove}>
+    <section aria-label={ctx.t("savingsJourney")} className="savings-journey ref-panel spotlight p-5" onPointerMove={spotlightMove}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="flex items-center gap-2 text-lg font-bold text-[var(--text)]">
@@ -32,7 +32,7 @@ export function SavingsJourneySection({ ctx }: { ctx: AppCtx }) {
             {journey.activeMonths > 0 ? ` across ${journey.activeMonths} active month${journey.activeMonths === 1 ? "" : "s"}` : ""}.
           </p>
         </div>
-        <div className="text-right">
+        <div className="savings-journey-total text-center sm:text-right">
           <p className="text-[32px] font-bold leading-none tabular-nums text-[var(--good)]">
             <CountUp value={journey.realisedTotal} format={(n) => money(n, ctx.cur, ctx.hideBal)} />
           </p>
@@ -60,9 +60,11 @@ export function SavingsJourneySection({ ctx }: { ctx: AppCtx }) {
         ))}
       </div>
       {journey.recordCount === 0 ? (
+        <div className="savings-journey-empty">
         <Empty icon={<TrendingUp size={24} />} title="Your journey starts with one saving"
           sub="Log an offer use or confirm a payment in the finder — realised savings will grow here. Estimates are never counted."
           action={<button type="button" className={btnPrimary} onClick={() => ctx.goView("finder")}>{ctx.t("findBestDeal")}</button>} />
+        </div>
       ) : (
         <>
           <div className="mt-4 flex h-36 items-end gap-1.5" role="img"

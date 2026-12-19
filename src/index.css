@@ -3827,3 +3827,42 @@ input[type="search"].field { min-width: 0; }
 .finder-check { scroll-margin-bottom: calc(11rem + env(safe-area-inset-bottom)); }
 .finder-check > input[type="checkbox"] { flex: none; }
 .finder-check > span { min-width: 0; overflow-wrap: break-word; word-break: normal; }
+
+/* ==========================================================================
+   RETEST + EXPIRY TIMELINE FIX (2026-12-19)
+   Highlight deep-linked offer, dialog actions never cut by nav/FAB,
+   wallet tabs (Used / Expired) one line, Savings Journey compact.
+   ========================================================================== */
+.offer-ticket--highlight {
+  outline: 2px solid var(--text); outline-offset: 3px;
+  border-radius: var(--radius, 1.25rem);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--text) 14%, transparent);
+  scroll-margin-block: 7rem;
+}
+.featured-offer-wrap { width: min(85vw, 320px); max-width: 85vw; }
+.featured-offer-wrap .featured-offer-card { width: 100%; max-width: 100%; }
+/* Sheet actions: wrap, full clearance above bottom nav / safe area. */
+.sheet-panel { padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom) + .75rem)); }
+.sheet-actions { flex-wrap: wrap; }
+.sheet-actions .btn, .sheet-panel form .btn { white-space: normal; overflow-wrap: break-word; }
+.sheet-panel .btn { max-width: 100%; }
+/* Wallet tabs: 4 equal, one line, no wrap/laggy indicator. */
+.wallet-tabs { width: 100%; overflow-x: clip; }
+.wallet-tabs .seg-tab {
+  flex: 1 1 0; min-width: 0; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+  padding-inline: .35rem; font-size: 12.5px;
+}
+.wallet-tabs .seg-indicator { transition: transform .18s ease; }
+@media (min-width: 640px) { .wallet-tabs .seg-tab { font-size: 14px; padding-inline: .75rem; } }
+/* Savings Journey: centred total on mobile, compact empty chart area,
+   CTA clear of bottom nav/FAB. */
+@media (max-width: 639px) {
+  .savings-journey-total { width: 100%; text-align: center; }
+  .savings-journey-total p { text-align: center; }
+}
+.savings-journey-empty .empty-pool { padding-block: 1.25rem 1rem; gap: .35rem; }
+.savings-journey-empty .empty-rings { margin-top: 0; padding: .75rem; }
+.savings-journey-empty .font-display { margin-top: .5rem; }
+.savings-journey { scroll-margin-bottom: calc(11rem + env(safe-area-inset-bottom)); }
+.savings-journey-empty .btn { min-height: 44px; margin-bottom: .5rem; }
