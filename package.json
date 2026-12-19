@@ -12,7 +12,9 @@
     "test:qa": "node scripts/qa-check.mjs",
     "icons": "node scripts/generate-icons.mjs",
     "prebuild": "node scripts/generate-icons.mjs",
-    "predev": "node scripts/generate-icons.mjs"
+    "predev": "node scripts/generate-icons.mjs",
+    "verify:supabase": "node scripts/verify-supabase-static.mjs",
+    "test:e2e": "node scripts/qa-check.mjs"
   },
   "dependencies": {
     "@paulmillr/qr": "^0.3.0",

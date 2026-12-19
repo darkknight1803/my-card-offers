@@ -1,0 +1,891 @@
+// Route-level chunk: Best Card Finder + Money Tools (EMI/points).
+// Lazy-loaded from App so finder maths/UI stay out of the initial bundle.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Calculator, CalendarDays, Check, ChevronDown, Coins, Download, Gift, Plus, Share2, Sparkles, Star } from "lucide-react";
+import { BankLogo, BrandBadge, BrandSticker, NetworkLogo } from "./Brand";
+import { CardVisual } from "./CardVisual";
+import { CountUp, Field, SegTabs, Sheet, Toggle, btnGhost, btnPrimary, cardCls, chipCls, inputCls, labelCls, prefersReducedMotion, stagger } from "./ui";
+import { CATEGORIES, expiryBadge, fmtDate, todayISO, uid } from "../lib/format";
+import { SMART_CATEGORIES, bestByCategory, compareWinner, rankPaymentOptions, type FinderOption, type PaymentMethodKind } from "../lib/finder";
+import { daysLeft, emiCost, groupByExpiryMonth, pointsNeededFor, pointsValue } from "../lib/logic";
+import { isCatalogueLive } from "../data/catalogue";
+import { finderOffersFromCommunity, loadCommunitySubmissions, loadPersonalOffers } from "../lib/communityOffers";
+import { recordMerchantSearch, toggleFavourite, topMerchants } from "../lib/prefs";
+import { keyActionFeedback } from "../lib/feedback";
+import { designForUserCard } from "../data/cardDesigns";
+import { Magnetic, StarterCardsButton, cardIsActive, cardPoints, copyText, money, plural, type AppCtx, type Rec, type ToolsView } from "../App";
+
+export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: boolean }) {
+  const [merchant, setMerchant] = useState("");
+  // Raw strings so a typed "-500" shows a validation error instead of
+  // silently flipping/clamping to a positive amount.
+  const [amountRaw, setAmountRaw] = useState("2000");
+  const amount = Number(amountRaw) > 0 ? Number(amountRaw) : 0;
+  const amountError = amountRaw.trim() !== "" && !(Number(amountRaw) > 0)
+    ? "Enter an amount above ₹0 — negative amounts aren't accepted." : "";
+  const setAmount = (n: number) => setAmountRaw(String(n));
+  const [category, setCategory] = useState(ctx.prefs.defaultCategory || "Any");
+  const [channel, setChannel] = useState<"online" | "offline">("online");
+  const [feeRaw, setFeeRaw] = useState("0");
+  const fee = Number(feeRaw) > 0 ? Number(feeRaw) : 0;
+  const feeError = feeRaw.trim() !== "" && !(Number(feeRaw) >= 0)
+    ? "Fee can't be negative." : "";
+  const [gstRaw, setGstRaw] = useState("18");
+  const gstPct = Number(gstRaw) >= 0 && Number(gstRaw) <= 100 ? Number(gstRaw) : 0;
+  const gstError = gstRaw.trim() !== "" && !(Number(gstRaw) >= 0 && Number(gstRaw) <= 100)
+    ? "GST must be between 0% and 100%." : "";
+  const [methodFilter, setMethodFilter] = useState<"all" | PaymentMethodKind>("all");
+  const [stackCoupon, setStackCoupon] = useState(false);
+  const [emiMonths, setEmiMonths] = useState("");
+  const [emiRate, setEmiRate] = useState("");
+  const [includeUnverifiedPersonal, setIncludeUnverifiedPersonal] = useState(false);
+  const ownerKey = ctx.account?.id || ctx.account?.email || "guest-local";
+  const finderCatalogue = useMemo(() => [
+    ...ctx.allCatalogue.filter((o) => isCatalogueLive(o)),
+    ...finderOffersFromCommunity(loadPersonalOffers(), loadCommunitySubmissions(), ownerKey,
+      { includeUnverifiedPersonal }).filter((o) => isCatalogueLive(o)),
+  ], [ctx.allCatalogue, ownerKey, includeUnverifiedPersonal]);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [confirmOpt, setConfirmOpt] = useState<FinderOption | null>(null);
+  const [actualSaving, setActualSaving] = useState("");
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const activeCards = ctx.cards.filter(cardIsActive);
+  const hasUpiCard = activeCards.some((c) => c.data.upiLinked === true);
+  const options = useMemo<FinderOption[]>(() => {
+    if (amount <= 0) return [];
+    try {
+      return rankPaymentOptions(
+        {
+          amount, merchant: merchant.trim() || undefined,
+          category: category === "Any" ? undefined : category, channel,
+          fee: fee || undefined, gstPercentOnFees: fee > 0 ? gstPct : undefined,
+          emi: Number(emiMonths) > 0 ? { months: Number(emiMonths), annualRatePercent: Math.max(0, Number(emiRate) || 0) } : undefined,
+          methods: methodFilter === "all" ? undefined : [methodFilter],
+        },
+        activeCards, finderCatalogue, ctx.wallet,
+        { savedOffers: ctx.offers, stackCoupon },
+      );
+    } catch { return []; }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [amount, merchant, category, channel, fee, gstPct, methodFilter, stackCoupon, ctx.cards, ctx.wallet, ctx.offers, finderCatalogue, emiMonths, emiRate]);
+  const eligible = options.filter((o) => o.eligible);
+  const nearMisses = options.filter((o) => !o.eligible && o.nearMiss);
+  const comparison = useMemo(() => compareWinner(options), [options]);
+  const winner = comparison?.winner ?? null;
+  const winnerCard = winner && (winner.kind === "card" || winner.kind === "upi")
+    ? ctx.cards.find((c) => c.id === winner.id.replace(/-upi$/, "")) : undefined;
+  const categoryBest = useMemo(() => (amount > 0 ? bestByCategory(
+    SMART_CATEGORIES, amount, activeCards,
+    finderCatalogue, ctx.wallet,
+    { savedOffers: ctx.offers },
+  ) : []),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [amount, ctx.cards, ctx.wallet, ctx.offers, finderCatalogue, emiMonths, emiRate]);
+  const merchantNames = useMemo(() => [...new Set([
+    ...ctx.allCatalogue.map((o) => o.merchant),
+    ...ctx.wallet.map((w) => String(w.data.brand ?? "")),
+  ].filter(Boolean))].sort(), [ctx.allCatalogue, ctx.wallet]);
+  const top = topMerchants(ctx.prefs);
+  const relevantOffers = merchant.trim()
+    ? ctx.allCatalogue.filter((o) => isCatalogueLive(o)
+      && o.merchant.toLowerCase().includes(merchant.trim().toLowerCase())).slice(0, 3)
+    : [];
+  const isFavMerchant = merchant.trim() !== ""
+    && ctx.prefs.favouriteMerchants.some((m) => m.toLowerCase() === merchant.trim().toLowerCase());
+
+  const breakdown = (o: FinderOption): [string, number, string][] => ([
+    ["Purchase amount", o.gross, ""],
+    ["Instant discount", -o.instantDiscount, "good"],
+    ["Coupon discount", -o.couponDiscount, "good"],
+    ["Gift card value used (your money)", -o.giftCardValue, ""],
+    ["Gift-card purchase discount realised", -o.giftCardDiscountRealised, "good"],
+    ["Cashback (conditional, paid later)", -o.cashback, "warn"],
+    ["Reward value (estimated)", -o.rewardValue, "warn"],
+    ["Payment fee", o.fees, "bad"],
+    ["GST on fee", o.gstOnFees, "bad"],
+  ] as [string, number, string][]).filter(([, v], i) => i === 0 || v !== 0);
+  const benefitChips = (o: FinderOption) => (
+    <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
+      <span className={`${chipCls} bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}>
+        {ctx.t("guaranteed")}: {money(o.guaranteedSavings - o.fees - o.gstOnFees, ctx.cur)} net of fees
+      </span>
+      {o.conditionalSavings > 0 && (
+        <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>
+          {ctx.t("conditional")}: {money(o.conditionalSavings, ctx.cur)}
+        </span>
+      )}
+      {o.estimatedSavings > 0 && (
+        <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>
+          {ctx.t("estimated")}: {money(o.estimatedSavings, ctx.cur)}
+        </span>
+      )}
+      {o.unverified && (
+        <span className={`${chipCls} bg-red-500/10 text-[var(--bad)]`}>{ctx.t("notVerified")}</span>
+      )}
+      {o.sourceKind === "personal" && (
+        <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>Personal offer</span>
+      )}
+      {o.sourceKind === "community" && (
+        <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>Community offer</span>
+      )}
+    </p>
+  );
+  const findBestDeal = () => {
+    keyActionFeedback("select");
+    if (merchant.trim()) {
+      ctx.patchPrefs(recordMerchantSearch(ctx.prefs, merchant, todayISO()));
+    }
+    resultsRef.current?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+  };
+  const shareText = winner
+    ? [
+        `${ctx.t("smartestPayment")} — ${merchant.trim() || category} ${money(amount, ctx.cur)}`,
+        `${ctx.t("bestPaymentMethod")}: ${winner.label}`,
+        `${ctx.t("totalBenefit")}: ${money(winner.netSavings, ctx.cur)} (${ctx.t("guaranteed")} ${money(winner.guaranteedSavings, ctx.cur)}`
+          + `${winner.conditionalSavings > 0 ? ` · ${ctx.t("conditional")} ${money(winner.conditionalSavings, ctx.cur)}` : ""}`
+          + `${winner.estimatedSavings > 0 ? ` · ${ctx.t("estimated")} ${money(winner.estimatedSavings, ctx.cur)}` : ""})`,
+        `${ctx.t("finalEffectiveCost")}: ${money(winner.finalPayable, ctx.cur)}`,
+        "Shared from My Card Offers — re-check the official offer page before paying.",
+      ].join("\n")
+    : "";
+  const shareResult = async () => {
+    if (!winner) return;
+    const nav = navigator as Navigator & { share?: (d: { title: string; text: string }) => Promise<void> };
+    if (nav.share) {
+      try { await nav.share({ title: ctx.t("smartestPayment"), text: shareText }); return; }
+      catch { /* fall through to copy */ }
+    }
+    await copyText(shareText, ctx.toast, "Result copied to share");
+  };
+  const shareImage = async () => {
+    if (!winner) return;
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1080; canvas.height = 620;
+      const g = canvas.getContext("2d");
+      if (!g) throw new Error("no canvas");
+      g.fillStyle = "#080909"; g.fillRect(0, 0, 1080, 620);
+      g.strokeStyle = "#D6B878"; g.lineWidth = 3; g.strokeRect(28, 28, 1024, 564);
+      g.fillStyle = "#A8A49A"; g.font = "600 34px Georgia, serif";
+      g.fillText(ctx.t("smartestPayment"), 64, 110);
+      g.fillStyle = "#FAFAF8"; g.font = "700 52px Georgia, serif";
+      g.fillText(winner.label.slice(0, 34), 64, 190);
+      g.font = "400 36px sans-serif"; g.fillStyle = "#A8A49A";
+      g.fillText(`${merchant.trim() || category} · ${money(amount, ctx.cur)}`, 64, 255);
+      g.fillStyle = "#FAFAF8"; g.font = "700 72px sans-serif";
+      g.fillText(`Save ${money(winner.netSavings, ctx.cur)}`, 64, 370);
+      g.fillStyle = "#FAFAF8"; g.font = "400 36px sans-serif";
+      g.fillText(`${ctx.t("guaranteed")} ${money(winner.guaranteedSavings, ctx.cur)}`
+        + (winner.conditionalSavings > 0 ? ` · ${ctx.t("conditional")} ${money(winner.conditionalSavings, ctx.cur)}` : "")
+        + (winner.estimatedSavings > 0 ? ` · ${ctx.t("estimated")} ${money(winner.estimatedSavings, ctx.cur)}` : ""), 64, 445);
+      g.fillText(`${ctx.t("finalEffectiveCost")}: ${money(winner.finalPayable, ctx.cur)}`, 64, 510);
+      g.fillStyle = "#A8A49A"; g.font = "600 28px sans-serif";
+      g.fillText("My Card Offers · No card details shared", 64, 565);
+      const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/png"));
+      if (!blob) throw new Error("no blob");
+      const file = new File([blob], "smartest-payment.png", { type: "image/png" });
+      const nav = navigator as Navigator & {
+        canShare?: (d: { files: File[] }) => boolean;
+        share?: (d: { files: File[]; title: string }) => Promise<void>;
+      };
+      if (nav.canShare?.({ files: [file] }) && nav.share) {
+        await nav.share({ files: [file], title: ctx.t("smartestPayment") });
+        ctx.toast("Result image shared (no card details)");
+      } else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = "smartest-payment.png"; a.click();
+        URL.revokeObjectURL(url);
+        ctx.toast("Result image downloaded (no card details)");
+      }
+    } catch { ctx.toast("Could not create the result image"); }
+  };
+
+  // Smart-match summary: each figure is picked from ONE ranked option —
+  // never summed across options, so nothing is double-counted.
+  const bestBankOffer = eligible.find((o) => (o.kind === "card" || o.kind === "upi") && o.offerId);
+  const highestCashback = [...eligible].sort((a, b) => b.cashback - a.cashback)[0];
+  const bestGift = [...eligible].filter((o) => o.kind === "giftcard")
+    .sort((a, b) => b.giftCardDiscountRealised - a.giftCardDiscountRealised)[0];
+  const bestCouponOpt = [...eligible].sort((a, b) => b.couponDiscount - a.couponDiscount)[0];
+  const bestRewards = [...eligible].sort((a, b) => b.rewardValue - a.rewardValue)[0];
+  const hasRewardRate = activeCards.some((c) =>
+    Number(c.data.rewardRate) > 0 || Number(c.data.baseRewardPercent) > 0);
+  const summary: [string, string][] = winner ? [
+    ["Best bank offer", bestBankOffer ? `${bestBankOffer.label} · ${money(bestBankOffer.instantDiscount + bestBankOffer.cashback, ctx.cur)}` : "None matched"],
+    ["Highest cashback", highestCashback && highestCashback.cashback > 0 ? `${money(highestCashback.cashback, ctx.cur)} · ${highestCashback.label}` : "None"],
+    ["Best gift-card discount", bestGift && bestGift.giftCardDiscountRealised > 0 ? `${money(bestGift.giftCardDiscountRealised, ctx.cur)} · ${bestGift.label}` : "None"],
+    ["Best coupon", bestCouponOpt && bestCouponOpt.couponDiscount > 0 ? `${money(bestCouponOpt.couponDiscount, ctx.cur)} · ${bestCouponOpt.label}` : "None"],
+    ["Reward benefits", bestRewards && bestRewards.rewardValue > 0
+      ? `≈ ${money(bestRewards.rewardValue, ctx.cur)} · ${bestRewards.label}`
+      : hasRewardRate ? "Rate entered — no reward value on this purchase" : "None entered"],
+    ["Fees + GST (winner)", money(winner.fees + winner.gstOnFees, ctx.cur)],
+    [`${ctx.t("totalBenefit")} (winner)`, money(winner.netSavings, ctx.cur)],
+  ] : [];
+
+  return (
+    <section aria-label={ctx.t("smartestPayment")} className={`${prominent ? "ref-panel" : cardCls} p-5`}>
+      <p className="eyebrow text-[var(--accent)]">{ctx.t("paySmarter")}</p>
+      <h2 className={`mt-1 flex items-center gap-2 font-bold tracking-tight text-[var(--text)] ${prominent ? "text-[24px]" : "font-display text-xl font-semibold"}`}>
+        <Sparkles size={prominent ? 23 : 19} className="text-[var(--accent)]" />
+        {prominent ? ctx.t("whichCardToday") : ctx.t("smartestPayment")}
+      </h2>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        Compares every saved payment method — cards, UPI-linked cards, bank offers,
+        gift cards, coupons and saved promos — for this purchase.
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <Field label="Merchant (optional)">
+          <span className="relative block">
+            <input aria-label="Merchant" className={`${inputCls} pr-11`} placeholder="e.g. Amazon"
+              list="finder-merchants" value={merchant} onChange={(e) => setMerchant(e.target.value)} />
+            <datalist id="finder-merchants">
+              {merchantNames.map((m) => <option key={m} value={m} />)}
+            </datalist>
+            <button type="button" disabled={!merchant.trim()}
+              aria-label={isFavMerchant ? `Remove ${merchant} from favourite merchants` : `Save ${merchant || "merchant"} as favourite`}
+              aria-pressed={isFavMerchant}
+              className={`absolute right-1 top-1/2 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-full disabled:opacity-30 ${isFavMerchant ? "text-[var(--warn)]" : "text-[var(--dim)]"}`}
+              onClick={() => ctx.patchPrefs({
+                favouriteMerchants: toggleFavourite(ctx.prefs.favouriteMerchants, merchant.trim()),
+              })}>
+              <Star size={18} fill={isFavMerchant ? "currentColor" : "none"} />
+            </button>
+          </span>
+        </Field>
+        <Field label="Amount (₹)">
+          <input aria-label="Purchase amount" type="number" min={0} className={inputCls} value={amountRaw}
+            aria-invalid={!!amountError} onChange={(e) => setAmountRaw(e.target.value)} />
+          {amountError && <span className="field-error" role="alert">{amountError}</span>}
+        </Field>
+        <Field label="Category">
+          <select aria-label="Purchase category" className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option>Any</option>
+            {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </Field>
+        <Field label="Channel">
+          <SegTabs label="Channel" value={channel} onChange={setChannel}
+            options={[["online", "Online"], ["offline", "Offline"]] as const} />
+        </Field>
+        <Field label="Payment method">
+          <select aria-label="Payment method filter" className={inputCls} value={methodFilter}
+            onChange={(e) => setMethodFilter(e.target.value as "all" | PaymentMethodKind)}>
+            <option value="all">All my methods</option>
+            <option value="card">Cards only</option>
+            <option value="upi">UPI only</option>
+            <option value="giftcard">Gift cards only</option>
+            <option value="coupon">Coupons only</option>
+            <option value="offer">Saved promos only</option>
+          </select>
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Extra fee (₹)">
+            <input aria-label="Extra fee" type="number" min={0} className={inputCls} value={feeRaw}
+              aria-invalid={!!feeError} onChange={(e) => setFeeRaw(e.target.value)} />
+            {feeError && <span className="field-error" role="alert">{feeError}</span>}
+          </Field>
+          <Field label="GST on fee (%)">
+            <input aria-label="GST percent on fee" type="number" min={0} max={100} className={inputCls} value={gstRaw}
+              aria-invalid={!!gstError} onChange={(e) => setGstRaw(e.target.value)} />
+            {gstError && <span className="field-error" role="alert">{gstError}</span>}
+          </Field>
+        </div>
+      </div>
+      <div className="mt-3">
+        <label className={labelCls} htmlFor="whatif-amount">
+          {ctx.t("whatIfSpend")} {money(amount, ctx.cur)}?
+        </label>
+        <input id="whatif-amount" aria-label={ctx.t("whatIfSpend")} type="range" min={100} max={50000} step={100}
+          className="lp-range w-full" value={Math.min(50000, Math.max(100, amount || 100))}
+          onChange={(e) => setAmount(Number(e.target.value))} />
+      </div>
+      {(ctx.prefs.favouriteMerchants.length > 0 || top.length > 0) && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-[var(--dim)]">{ctx.t("merchantIntelligence")}:</span>
+          {[...new Set([...ctx.prefs.favouriteMerchants, ...top.map((t) => t.name)])].slice(0, 8).map((m) => (
+            <button key={m} type="button" onClick={() => setMerchant(m)}
+              className={`${chipCls} min-h-11 border px-3.5 ${merchant === m ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
+              {ctx.prefs.favouriteMerchants.includes(m) && <Star size={14} fill="currentColor" />}
+              <BrandBadge name={m} kind="merchant" brands={ctx.brands} />
+              {top.find((t) => t.name === m) ? ` · ${top.find((t) => t.name === m)!.count}×` : ""}
+            </button>
+          ))}
+        </div>
+      )}
+      {relevantOffers.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-[var(--dim)]">
+          <BrandSticker name={merchant.trim()} kind="merchant" brands={ctx.brands} size="md" />
+          <span>Live verified offers:</span>
+          {relevantOffers.map((o) => (
+            <span key={o.id} className="inline-flex items-center gap-2">
+              <BankLogo name={o.issuer} brands={ctx.brands} size="sm" />
+              <span>{o.title}</span>
+            </span>
+          ))}
+        </div>
+      )}
+      {!hasUpiCard && (
+        <p className="mt-2 text-xs text-[var(--dim)]">
+          No UPI-linked card marked yet — edit a RuPay card and mark it UPI-linked to compare UPI
+          benefits. UPI benefits are never assumed without your data.
+        </p>
+      )}
+      <Magnetic className="mt-4">
+          <Field label="EMI months (optional, for EMI offers)"><input aria-label="EMI months" type="number" min={0} className={inputCls} value={emiMonths} onChange={(e) => setEmiMonths(e.target.value)} /></Field>
+          <Field label="EMI rate % p.a. (optional)"><input aria-label="EMI rate percent" type="number" min={0} className={inputCls} value={emiRate} onChange={(e) => setEmiRate(e.target.value)} /></Field>
+        <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-[var(--text)]">
+          <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={stackCoupon}
+            onChange={(e) => setStackCoupon(e.target.checked)} />
+          My wallet coupon stacks with the card offer (only if terms allow)
+        </label>
+        <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-[var(--text)]">
+          <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={includeUnverifiedPersonal}
+            onChange={(e) => setIncludeUnverifiedPersonal(e.target.checked)} />
+          Include my unverified personal offers (conditional, never guaranteed)
+        </label>
+        <button type="button" className={`${btnPrimary} min-h-11 px-7`} onClick={findBestDeal}>
+          <Sparkles size={16} /> {ctx.t("findBestDeal")}
+        </button>
+      </Magnetic>
+
+      <div ref={resultsRef} className="scroll-mt-24">
+        {activeCards.length === 0 && ctx.wallet.length === 0 && ctx.offers.length === 0 && (
+          <div className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]">
+            <p>Add a card or gift card first — the finder only ranks payment methods you actually have.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> {ctx.t("addCard")}</button>
+              <StarterCardsButton ctx={ctx} />
+            </div>
+          </div>
+        )}
+
+        {winner && comparison ? (
+          <>
+            <div className="winner-panel m-result mt-5 rounded-2xl border border-[var(--border-strong)]/55 bg-[var(--accent)]/[0.07] p-5"
+              aria-label={ctx.t("bestPaymentMethod")}>
+              <p className="eyebrow text-[var(--accent)]">{ctx.t("bestPaymentMethod")}</p>
+              <div className="mt-3 grid items-center gap-5 sm:grid-cols-[1fr_auto]">
+                <div className="min-w-0">
+                  <h3 className="flex flex-wrap items-center gap-2 text-xl font-bold text-[var(--text)]">
+                    {winner.label}
+                    <span className={`${chipCls} bg-[var(--text)] text-[var(--bg)]`}>{ctx.t("bestValue")}</span>
+                  </h3>
+                  {winner.sublabel && <p className="text-sm text-[var(--dim)]">{winner.sublabel}</p>}
+                  <p className="mt-2.5 flex flex-wrap items-center gap-2" aria-label="Payment identity">
+                    {merchant.trim() && <BrandSticker name={merchant.trim()} kind="merchant" brands={ctx.brands} size="md" />}
+                    {winnerCard && <BankLogo name={winnerCard.data.bank} brands={ctx.brands} size="md" />}
+                    {winnerCard && <NetworkLogo name={winnerCard.data.network} brands={ctx.brands} size="md" />}
+                    {!winnerCard && (winner.kind === "giftcard" || winner.kind === "coupon") && (
+                      <BrandSticker name={winner.label} kind="merchant" brands={ctx.brands} size="md" />
+                    )}
+                    <span className="brand-discount-badge">Save {money(winner.netSavings, ctx.cur)}</span>
+                  </p>
+                  <p className="mt-2 text-[34px] font-bold leading-none text-[var(--good)]">
+                    Save <CountUp value={winner.netSavings} format={(n) => money(n, ctx.cur)} />
+                  </p>
+                  <p className="mt-1 text-sm text-[var(--dim)]">
+                    {ctx.t("finalEffectiveCost")}: <strong className="text-[var(--text)]">{money(winner.finalPayable, ctx.cur)}</strong>
+                    {" "}on {money(amount, ctx.cur)}{merchant.trim() ? ` at ${merchant.trim()}` : ""}
+                  </p>
+                  {benefitChips(winner)}
+                  <ul className="mt-3 list-disc space-y-0.5 pl-5 text-sm text-[var(--dim)]">
+                    {comparison.reasons.map((r, i) => <li key={i}>{r}</li>)}
+                  </ul>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button type="button" className={`${btnPrimary} min-h-11`}
+                      onClick={() => { setConfirmOpt(winner); setActualSaving(String(winner.netSavings)); }}>
+                      <Check size={16} /> {ctx.t("iPaidWithThis")}
+                    </button>
+                    <button type="button" className={`${btnGhost} min-h-11`} onClick={() => void shareResult()}>
+                      <Share2 size={16} /> {ctx.t("shareResult")}
+                    </button>
+                    <button type="button" className={`${btnGhost} min-h-11`} onClick={() => void shareImage()}>
+                      <Download size={16} /> {ctx.t("shareResult")} (image)
+                    </button>
+                  </div>
+                </div>
+                {winnerCard && (
+                  <div className="winner-card mx-auto w-[min(300px,80vw)]">
+                    <CardVisual design={designForUserCard(winnerCard.data)} bank={winnerCard.data.bank}
+                      name={winnerCard.data.name} network={winnerCard.data.network} type={winnerCard.data.type}
+                      last4={winnerCard.data.last4} hideDetails={!!ctx.settings.hideCardDetails}
+                      size="md" style={{ width: "100%" }} />
+                    <p className="mt-1.5 text-center text-[11px] text-[var(--dim)]">{ctx.t("illustrativeNote")}</p>
+                  </div>
+                )}
+              </div>
+              <dl className="mt-4 space-y-1 border-t border-[var(--border)] pt-3 text-sm">
+                {breakdown(winner).map(([label, v, tone]) => (
+                  <div key={label} className="flex justify-between">
+                    <dt className="text-[var(--dim)]">{label}</dt>
+                    <dd className={`font-semibold ${tone === "good" ? "text-[var(--good)]" : tone === "bad" ? "text-[var(--bad)]" : tone === "warn" ? "text-[var(--warn)]" : "text-[var(--text)]"}`}>
+                      {v < 0 ? `−${money(-v, ctx.cur)}` : money(v, ctx.cur)}
+                    </dd>
+                  </div>
+                ))}
+                <div className="flex justify-between border-t border-[var(--border)] pt-1.5">
+                  <dt className="font-semibold text-[var(--text)]">{ctx.t("totalBenefit")}</dt>
+                  <dd className="font-extrabold text-[var(--good)]">{money(winner.netSavings, ctx.cur)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="font-semibold text-[var(--text)]">{ctx.t("finalEffectiveCost")}</dt>
+                  <dd className="font-extrabold text-[var(--text)]">{money(winner.finalPayable, ctx.cur)}</dd>
+                </div>
+              </dl>
+            </div>
+
+            {summary.length > 0 && (
+              <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label="Smart match summary">
+                {summary.map(([label, value]) => (
+                  <div key={label} className="rounded-2xl bg-[var(--surface2)] px-3.5 py-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--dim)]">{label}</p>
+                    <p className="mt-0.5 truncate text-sm font-bold text-[var(--text)]" title={value}>{value}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {eligible.length > 1 && (
+              <div className="mt-5 overflow-x-auto">
+                <h3 className="mb-2 font-bold text-[var(--text)]">Top {Math.min(3, eligible.length)} compared</h3>
+                <table className="table-pro w-full min-w-[560px]">
+                  <thead>
+                    <tr className="text-left text-[var(--dim)]">
+                      <th className="p-2">Method</th><th className="num p-2">Instant</th>
+                      <th className="num p-2">{ctx.t("conditional")}</th><th className="num p-2">{ctx.t("estimated")}</th>
+                      <th className="num p-2">Fees+GST</th><th className="num p-2">{ctx.t("totalBenefit")}</th>
+                      <th className="num p-2">You pay</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {eligible.slice(0, 3).map((o, i) => (
+                      <tr key={o.id} className={`border-t border-[var(--border)] ${i === 0 ? "font-semibold text-[var(--text)]" : "text-[var(--dim)]"}`}>
+                        <td className="p-2">
+                          <span className="flex items-center gap-2">
+                            <span>{i + 1}.</span>
+                            {(() => {
+                              const oc = (o.kind === "card" || o.kind === "upi")
+                                ? ctx.cards.find((c) => c.id === o.id.replace(/-upi$/, "")) : undefined;
+                              return oc
+                                ? <><BankLogo name={oc.data.bank} brands={ctx.brands} size="sm" /><NetworkLogo name={oc.data.network} brands={ctx.brands} size="sm" /></>
+                                : <BrandBadge name={o.label} kind="merchant" brands={ctx.brands} showName={false} />;
+                            })()}
+                            <span>{o.label}{o.unverified ? ` (${ctx.t("notVerified")})` : ""}</span>
+                          </span>
+                        </td>
+                        <td className="num p-2 tabular-nums">{money(o.instantDiscount + o.couponDiscount + o.giftCardDiscountRealised, ctx.cur)}</td>
+                        <td className="num p-2 tabular-nums">{money(o.conditionalSavings, ctx.cur)}</td>
+                        <td className="num p-2 tabular-nums">{money(o.estimatedSavings, ctx.cur)}</td>
+                        <td className="num p-2 tabular-nums">{money(o.fees + o.gstOnFees, ctx.cur)}</td>
+                        <td className="num p-2 font-bold tabular-nums text-[var(--good)]">{money(o.netSavings, ctx.cur)}</td>
+                        <td className="num p-2 tabular-nums">{money(o.finalPayable, ctx.cur)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <ol className="mt-4 space-y-3">
+              {eligible.map((o, i) => {
+                const expanded = expandedId === o.id;
+                return (
+                  <li key={o.id} style={stagger(i)}
+                    className={`anim-stagger rounded-2xl p-4 ${i === 0 ? "bg-[var(--accent)]/[0.08] ring-1 ring-inset ring-[var(--border-strong)]/60" : "bg-[var(--surface2)]"}`}>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="flex flex-wrap items-center gap-2 font-bold text-[var(--text)]">
+                          {(() => {
+                            const oc = (o.kind === "card" || o.kind === "upi")
+                              ? ctx.cards.find((c) => c.id === o.id.replace(/-upi$/, "")) : undefined;
+                            return oc
+                              ? <><BankLogo name={oc.data.bank} brands={ctx.brands} size="sm" /><NetworkLogo name={oc.data.network} brands={ctx.brands} size="sm" /></>
+                              : <BrandBadge name={o.label} kind="merchant" brands={ctx.brands} showName={false} />;
+                          })()}
+                          {o.label}
+                          {i === 0 && <span className={`${chipCls} bg-[var(--text)] text-[var(--bg)]`}>{ctx.t("bestValue")}</span>}
+                        </p>
+                        {o.sublabel && <p className="text-sm text-[var(--dim)]">{o.sublabel}</p>}
+                      </div>
+                      <div className="text-right">
+                        <p className="font-display text-xl font-bold leading-none text-[var(--good)]">Save {money(o.netSavings, ctx.cur)}</p>
+                        <p className="mt-1 text-xs text-[var(--dim)]">You pay {money(o.finalPayable, ctx.cur)}</p>
+                      </div>
+                    </div>
+                    {benefitChips(o)}
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button type="button" aria-expanded={expanded}
+                        className="flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--accent)]"
+                        onClick={() => setExpandedId(expanded ? null : o.id)}>
+                        Calculation <ChevronDown size={16} className={expanded ? "rotate-180 transition-transform" : "transition-transform"} />
+                      </button>
+                      <button type="button" className="flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--dim)]"
+                        onClick={() => { setConfirmOpt(o); setActualSaving(String(o.netSavings)); }}>
+                        <Check size={16} /> {ctx.t("iPaidWithThis")}
+                      </button>
+                    </div>
+                    {expanded && (
+                      <div className="m-result">
+                        <dl className="mt-2 space-y-1 text-sm">
+                          {breakdown(o).map(([label, v, tone]) => (
+                            <div key={label} className="flex justify-between">
+                              <dt className="text-[var(--dim)]">{label}</dt>
+                              <dd className={`font-semibold ${tone === "good" ? "text-[var(--good)]" : tone === "bad" ? "text-[var(--bad)]" : tone === "warn" ? "text-[var(--warn)]" : "text-[var(--text)]"}`}>
+                                {v < 0 ? `−${money(-v, ctx.cur)}` : money(v, ctx.cur)}
+                              </dd>
+                            </div>
+                          ))}
+                          <div className="flex justify-between border-t border-[var(--border)] pt-1.5">
+                            <dt className="font-semibold text-[var(--text)]">{ctx.t("totalBenefit")}</dt>
+                            <dd className="font-extrabold text-[var(--good)]">{money(o.netSavings, ctx.cur)}</dd>
+                          </div>
+                          <div className="flex justify-between">
+                            <dt className="font-semibold text-[var(--text)]">{ctx.t("finalEffectiveCost")}</dt>
+                            <dd className="font-extrabold text-[var(--text)]">{money(o.finalPayable, ctx.cur)}</dd>
+                          </div>
+                        </dl>
+                        {o.reasons.length > 0 && (
+                          <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm text-[var(--dim)]">
+                            {o.reasons.map((r, j) => <li key={j}>{r}</li>)}
+                          </ul>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </>
+        ) : amount > 0 && (activeCards.length > 0 || ctx.wallet.length > 0 || ctx.offers.length > 0) ? (
+          <p className="mt-4 rounded-2xl bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]">
+            No eligible payment method beats paying {money(amount, ctx.cur)} in full
+            {merchant.trim() ? ` at ${merchant.trim()}` : ""} right now.
+            {methodFilter === "upi" && !hasUpiCard
+              ? " No card is marked UPI-linked, so no UPI benefit can be claimed."
+              : ""}
+          </p>
+        ) : null}
+        {nearMisses.length > 0 && (
+          <div className="mt-4">
+            <h3 className="font-bold text-[var(--text)]">Near misses</h3>
+            <ul className="mt-1 space-y-1 text-sm text-[var(--dim)]">
+              {nearMisses.map((o) => (
+                <li key={o.id}>
+                  <strong className="text-[var(--text)]">{o.label}</strong> — spend {money(o.nearMiss!.shortfall, ctx.cur)} more
+                  to unlock {o.nearMiss!.offerLabel} (save about {money(o.nearMiss!.potentialSaving, ctx.cur)}).
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div className="mt-6">
+          <h3 className="font-bold text-[var(--text)]">{ctx.t("bestByCategory")}</h3>
+          <p className="text-xs text-[var(--dim)]">
+            Ranked from your cards and live verified offers at {money(amount, ctx.cur)}.
+            Categories with no eligible saving say so — nothing is invented.
+          </p>
+          <div className="swipe-rail no-scrollbar -mx-4 mt-3 flex gap-3 overflow-x-auto px-4 pb-1 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
+            {categoryBest.map(({ category: cat, best }) => (
+              <button key={cat} type="button" onClick={() => setCategory(cat)}
+                aria-pressed={category === cat}
+                className={`w-[62%] shrink-0 rounded-2xl p-4 text-left transition sm:w-[38%] lg:w-auto ${category === cat ? "bg-[var(--accent)]/[0.1] ring-1 ring-inset ring-[var(--border-strong)]/60" : "bg-[var(--surface2)]"}`}>
+                <p className="text-[13px] font-semibold text-[var(--dim)]">{cat}</p>
+                {best ? (
+                  <>
+                    <p className="mt-0.5 truncate font-bold text-[var(--text)]">{best.label}</p>
+                    <p className="text-sm font-semibold text-[var(--good)]">Save {money(best.netSavings, ctx.cur)}</p>
+                  </>
+                ) : (
+                  <p className="mt-0.5 text-sm text-[var(--dim)]">No eligible saving yet</p>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <p className="mt-4 text-xs leading-relaxed text-[var(--dim)]">
+        Assumptions: verified catalogue offers only count as guaranteed, with their stated caps and
+        minimum spends; cashback is conditional (paid later, never instant); “up to” discounts and
+        reward-point values are estimates; unverified promos are conditional, never guaranteed.
+        Gift-card saving is only the purchase discount on the portion spent — face value is your own
+        money and is never counted. The entered fee (plus GST) applies to card payments, not UPI.
+        EMI-only offers are excluded for UPI and debit cards. Re-check the official offer page before
+        paying — banks can change or withdraw offers.
+      </p>
+      {confirmOpt && (
+        <Sheet title={ctx.t("iPaidWithThis")} onClose={() => setConfirmOpt(null)}>
+          <form className="space-y-4" onSubmit={(e) => {
+            e.preventDefault();
+            if (actualSaving.trim() !== "" && !(Number(actualSaving) >= 0)) {
+              ctx.toast("Actual saving can't be negative."); return;
+            }
+            const amt = Number(actualSaving) || 0;
+            const cardId = (confirmOpt.kind === "card" || confirmOpt.kind === "upi")
+              ? confirmOpt.id.replace(/-upi$/, "") : "";
+            ctx.save("saving", uid("saving"), {
+              amount: amt,
+              merchant: merchant.trim() || confirmOpt.label,
+              category: category === "Any" ? "Other" : category,
+              cardId,
+              walletId: confirmOpt.kind === "giftcard" || confirmOpt.kind === "coupon" ? confirmOpt.id : "",
+              offerId: confirmOpt.offerId ?? "",
+              method: confirmOpt.kind,
+              cashbackPortion: Math.min(amt, confirmOpt.cashback),
+              date: todayISO(),
+              note: `Confirmed via Smartest Payment · ${confirmOpt.label} · guaranteed ${money(confirmOpt.guaranteedSavings, ctx.cur)} · conditional ${money(confirmOpt.conditionalSavings, ctx.cur)} · estimated ${money(confirmOpt.estimatedSavings, ctx.cur)}`,
+            });
+            keyActionFeedback("copy");
+            ctx.toast(`Realised saving logged: ${money(amt, ctx.cur)}`);
+            setConfirmOpt(null);
+          }}>
+            <p className="text-sm text-[var(--dim)]">
+              Only what you confirm here is stored as a realised saving and added to your
+              Savings Journey. Estimates are never auto-counted.
+            </p>
+            <p className="font-bold text-[var(--text)]">{confirmOpt.label}</p>
+            {benefitChips(confirmOpt)}
+            <Field label="Actual saving you received (₹)">
+              <input aria-label="Actual saving" type="number" min={0} className={inputCls}
+                value={actualSaving} onChange={(e) => setActualSaving(e.target.value)} />
+            </Field>
+            <button type="submit" className={`${btnPrimary} w-full min-h-11`}>
+              <Check size={16} /> Confirm realised saving
+            </button>
+          </form>
+        </Sheet>
+      )}
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------- money tools */
+export function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
+  const [emi, setEmi] = useState({ amount: 50000, rate: 14, months: 12, fee: 0, discount: 5000, gstPercent: 18, cashback: 0, noCost: false, rateType: "reducing" as "reducing" | "flat", gstInterest: 0, foreclosure: 0 });
+  const [points, setPoints] = useState({ balance: 0, perPoint: 0, target: 5000 });
+  const result = emiCost({
+    amount: emi.amount, annualRatePercent: emi.rate, months: emi.months,
+    processingFee: emi.fee, discount: emi.discount,
+    gstPercentOnFees: emi.gstPercent, cashback: emi.cashback, noCost: emi.noCost,
+    rateType: emi.rateType, gstPercentOnInterest: emi.gstInterest, foreclosureFee: emi.foreclosure,
+  });
+  const gstOnFees = result.gstOnFees;
+  const totalCharges = result.totalCharges;
+  useEffect(() => {
+    if (!focus || focus === "finder") return;
+    // Delayed + retried: the parent tab effect scrolls to top on view
+    // change and child effects run first, which used to cancel this.
+    const timers = [60, 260].map((ms) => window.setTimeout(() => {
+      document.getElementById(`tool-${focus}`)?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+    }, ms));
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [focus]);
+  // Raw text per field: typing a negative shows an error and leaves the
+  // calculation untouched instead of flipping/clamping the sign.
+  const [rawNums, setRawNums] = useState<Record<string, string>>({});
+  const [numErrors, setNumErrors] = useState<Record<string, string>>({});
+  const num = (label: string, value: number, set: (n: number) => void, step = "1") => (
+    <Field label={label}>
+      <input aria-label={label} type="number" min={0} step={step} className={inputCls}
+        value={rawNums[label] ?? String(value)} aria-invalid={!!numErrors[label]}
+        onChange={(e) => {
+          const raw = e.target.value;
+          setRawNums((r) => ({ ...r, [label]: raw }));
+          if (raw.trim() === "") { setNumErrors((r) => ({ ...r, [label]: "" })); set(0); return; }
+          const n = Number(raw);
+          if (!Number.isFinite(n) || n < 0) {
+            setNumErrors((r) => ({ ...r, [label]: `${label} can't be negative.` }));
+            return;
+          }
+          setNumErrors((r) => ({ ...r, [label]: "" }));
+          set(n);
+        }} />
+      {numErrors[label] && <span className="field-error" role="alert">{numErrors[label]}</span>}
+    </Field>
+  );
+  const timelineItems = [
+    ...ctx.offers.filter((o) => o.data.status === "active" && o.data.expiry)
+      .map((o) => ({ id: `my-${o.id}`, brand: String(o.data.merchant ?? ""), label: `${o.data.merchant} — ${o.data.title}`, expiry: o.data.expiry as string })),
+    ...ctx.wallet.filter((w) => (w.data.status === "active" || w.data.status === "partial") && w.data.expiry)
+      .map((w) => ({ id: `w-${w.id}`, brand: String(w.data.brand ?? ""), label: `${w.data.brand} ${w.data.kind2 === "gift" ? "gift card" : w.data.kind2 === "voucher" ? "voucher" : "coupon"} · ${money(Number(w.data.balance ?? 0), ctx.cur, ctx.hideBal)} left`, expiry: w.data.expiry as string })),
+    ...ctx.allCatalogue.filter((o) => isCatalogueLive(o) && o.validTill)
+      .map((o) => ({ id: `cat-${o.id}`, brand: o.merchant, label: `${o.merchant} (${o.issuer}) — ${o.title}`, expiry: o.validTill as string })),
+  ];
+  const grouped = groupByExpiryMonth(timelineItems).slice(0, 4);
+  return (
+    <section aria-label="Money tools" className="space-y-4">
+      <h2 className="flex items-center gap-2 font-display text-xl font-semibold tracking-tight text-[var(--text)]">
+        <Calculator size={18} className="text-[var(--accent)]" /> Money tools
+      </h2>
+      <div className="grid gap-4 lg:grid-cols-5">
+        <div id="tool-emi" className={`${cardCls} scroll-mt-24 p-5 lg:col-span-3`}>
+          <h3 className="font-bold text-[var(--text)]">EMI true-cost calculator</h3>
+          <p className="mt-1 text-sm text-[var(--dim)]">
+            Many bank offers are EMI-only. Enter your bank's actual rate and fees to see whether the
+            discount survives the interest. Your figures only — nothing is fetched.
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {num("Price (₹)", emi.amount, (n) => setEmi({ ...emi, amount: n }))}
+            {num("Instant discount (₹)", emi.discount, (n) => setEmi({ ...emi, discount: n }))}
+            {num("Interest rate (% / year)", emi.rate, (n) => setEmi({ ...emi, rate: n }), "0.1")}
+            {num("Tenure (months)", emi.months, (n) => setEmi({ ...emi, months: Math.max(1, Math.round(n)) }))}
+            {num("Processing fee (₹)", emi.fee, (n) => setEmi({ ...emi, fee: n }))}
+            {num("GST on fees (%)", emi.gstPercent, (n) => setEmi({ ...emi, gstPercent: n }), "0.1")}
+            {num("Cashback on EMI (₹)", emi.cashback, (n) => setEmi({ ...emi, cashback: n }))}
+            <Field label="Rate type">
+              <select aria-label="EMI rate type" className={inputCls} value={emi.rateType}
+                onChange={(e) => setEmi({ ...emi, rateType: e.target.value as "reducing" | "flat" })}>
+                <option value="reducing">Reducing balance (standard)</option>
+                <option value="flat">Flat rate</option>
+              </select>
+            </Field>
+            {num("GST on interest (%)", emi.gstInterest, (n) => setEmi({ ...emi, gstInterest: n }), "0.1")}
+            {num("Foreclosure fee if closing early (₹)", emi.foreclosure, (n) => setEmi({ ...emi, foreclosure: n }))}
+          </div>
+          <p className="mt-2 text-xs text-[var(--dim)]">Banks differ: check whether your rate is reducing or flat, and whether GST applies to interest/fees. Foreclosure is an assumption only if you close early.</p>
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <span className="text-sm font-medium text-[var(--text)]">
+              No-cost EMI {emi.noCost ? <span className={`${chipCls} ml-1 bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}>No-cost</span> : <span className={`${chipCls} ml-1 bg-[var(--surface2)] text-[var(--dim)]`}>Regular EMI</span>}
+              <span className="block text-xs font-normal text-[var(--dim)]">Interest offset by an upfront discount from the merchant/bank.</span>
+            </span>
+            <Toggle label="No-cost EMI" checked={emi.noCost} onChange={(v) => setEmi({ ...emi, noCost: v })} />
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3" aria-label="EMI result summary">
+            <div className="rounded-2xl border border-[var(--border-strong)]/40 bg-[var(--accent)]/[0.07] px-4 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--dim)]">Monthly EMI</p>
+              <p className="mt-0.5 text-2xl font-extrabold leading-none tabular-nums text-[var(--text)]">
+                <CountUp value={result.monthly} format={(n) => money(n, ctx.cur)} />
+              </p>
+              <p className="mt-1 text-xs text-[var(--dim)]">for {plural(emi.months, "month", "months")}</p>
+            </div>
+            <div className="rounded-2xl border border-[var(--border-strong)]/40 bg-[var(--accent)]/[0.07] px-4 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--dim)]">True cost</p>
+              <p className="mt-0.5 text-2xl font-extrabold leading-none tabular-nums text-[var(--text)]">
+                <CountUp value={result.netCost} format={(n) => money(n, ctx.cur)} />
+              </p>
+              <p className="mt-1 text-xs text-[var(--dim)]">all-in, after discount{emi.cashback > 0 ? " + cashback" : ""}</p>
+            </div>
+          </div>
+          <dl className="mt-4 space-y-1.5 text-sm">
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">Monthly EMI</dt><dd className="font-bold text-[var(--text)]">{money(result.monthly, ctx.cur)}</dd></div>
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">Principal financed</dt><dd className="font-semibold text-[var(--text)]">{money(result.principal, ctx.cur)}</dd></div>
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">{emi.noCost ? "Interest subvented by merchant/bank (not charged to you)" : `Total interest (${emi.rateType})`}</dt><dd className="font-semibold text-[var(--bad)]">{emi.noCost ? "" : "+"}{money(result.totalInterest, ctx.cur)}</dd></div>
+            {result.gstOnInterest > 0 && <div className="flex justify-between"><dt className="text-[var(--dim)]">GST on interest ({emi.gstInterest}%)</dt><dd className="font-semibold text-[var(--text)]">+{money(result.gstOnInterest, ctx.cur)}</dd></div>}
+            {result.foreclosureFee > 0 && <div className="flex justify-between"><dt className="text-[var(--dim)]">Foreclosure fee (assumed)</dt><dd className="font-semibold text-[var(--text)]">+{money(result.foreclosureFee, ctx.cur)}</dd></div>}
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">Processing fee</dt><dd className="font-semibold text-[var(--text)]">+{money(result.fees, ctx.cur)}</dd></div>
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">GST on fees ({emi.gstPercent}%)</dt><dd className="font-semibold text-[var(--text)]">+{money(gstOnFees, ctx.cur)}</dd></div>
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">Total charges (interest + fees + GST)</dt><dd className="font-semibold text-[var(--bad)]">+{money(totalCharges, ctx.cur)}</dd></div>
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">Discount</dt><dd className="font-semibold text-[var(--good)]">−{money(result.discount, ctx.cur)}</dd></div>
+            {emi.cashback > 0 && <div className="flex justify-between"><dt className="text-[var(--dim)]">Cashback</dt><dd className="font-semibold text-[var(--good)]">−{money(emi.cashback, ctx.cur)}</dd></div>}
+            <div className="flex justify-between border-t border-[var(--border)] pt-2"><dt className="font-semibold text-[var(--text)]">True cost</dt><dd className="font-extrabold text-[var(--text)]">{money(result.netCost, ctx.cur)}</dd></div>
+          </dl>
+          <p className={`mt-3 rounded-2xl px-4 py-3 text-sm font-medium ${result.netExtraVsCash <= 0 ? "bg-[var(--surface2)] text-[var(--good)]" : "bg-red-500/10 text-[var(--bad)]"}`}>
+            {result.netExtraVsCash <= 0
+              ? `Worth it: you save ${money(-result.netExtraVsCash, ctx.cur)} vs paying cash (${result.effectiveDiscountPercent}% effective).`
+              : `Not worth it: EMI costs ${money(result.netExtraVsCash, ctx.cur)} more than paying cash — the interest eats the discount.`}
+          </p>
+        </div>
+        <div id="tool-points" className={`${cardCls} scroll-mt-24 p-5 lg:col-span-2`}>
+          <h3 className="flex items-center gap-2 font-bold text-[var(--text)]"><Coins size={18} className="text-[var(--accent)]" /> Reward-points calculator</h3>
+          <p className="mt-1 text-sm text-[var(--dim)]">
+            Point values differ by bank and redemption type, so enter the value from your bank's
+            rewards page — this app never assumes one.
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {num("Points balance", points.balance, (n) => setPoints({ ...points, balance: n }))}
+            {num("Value per point (₹)", points.perPoint, (n) => setPoints({ ...points, perPoint: n }), "0.01")}
+            {num("Target saving (₹)", points.target, (n) => setPoints({ ...points, target: n }))}
+          </div>
+          <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-[var(--dim)]">Manual estimate — not a saved balance</p>
+          <dl className="mt-2 space-y-1.5 text-sm">
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">Manually entered points are worth (estimate)</dt>
+              <dd className="font-extrabold text-[var(--good)]">{money(pointsValue(points.balance, points.perPoint), ctx.cur)}</dd></div>
+            <div className="flex justify-between"><dt className="text-[var(--dim)]">Points needed for {money(points.target, ctx.cur)}</dt>
+              <dd className="font-bold text-[var(--text)]">{points.perPoint > 0 ? pointsNeededFor(points.target, points.perPoint).toLocaleString("en-IN") : "Enter a value per point"}</dd></div>
+          </dl>
+          {ctx.cards.filter((c) => cardPoints(c.data) > 0).length > 0 ? (
+            <div className="mt-3 border-t border-[var(--border)] pt-3">
+              <p className={labelCls}>Your cards' points balances</p>
+              <div className="space-y-3">
+              {ctx.cards.filter((c) => cardPoints(c.data) > 0).map((c) => {
+                const knownRate = Number(c.data.rewardRate) > 0;
+                const rate = knownRate ? Number(c.data.rewardRate) : points.perPoint;
+                const value = pointsValue(cardPoints(c.data), rate);
+                const pct = points.target > 0 ? Math.min(100, Math.round((value / points.target) * 100)) : 0;
+                return (
+                  <div key={c.id} className="rounded-2xl border border-[var(--border-strong)]/35 bg-[var(--accent)]/[0.05] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex items-center gap-2">
+                        <BankLogo name={String(c.data.bank)} brands={ctx.brands} size="sm" />
+                        <NetworkLogo name={String(c.data.network ?? "")} brands={ctx.brands} size="sm" />
+                        <span className="font-bold text-[var(--text)]">{c.data.bank} {c.data.name}</span>
+                      </span>
+                      <span className="text-lg font-extrabold tabular-nums text-[var(--good)]">
+                        <CountUp value={value} format={(n) => money(n, ctx.cur)} />
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-[var(--dim)]">
+                      {cardPoints(c.data).toLocaleString("en-IN")} points · ₹{rate}/point
+                      {knownRate ? " (your card's rate)" : rate > 0 ? " (manual estimate — rate not saved on card)" : " (no rate known — value not shown)"}
+                    </p>
+                    <div className="mt-2.5" role="img" aria-label={`${pct}% of your ${money(points.target, ctx.cur)} target`}>
+                      <div className="h-2 overflow-hidden rounded-full bg-[var(--surface2)]">
+                        <div className="m-progress h-full rounded-full" style={{ width: `${pct}%`, background: "var(--text)" }} />
+                      </div>
+                      <p className="mt-1 text-xs text-[var(--dim)]">{pct}% of your {money(points.target, ctx.cur)} target</p>
+                    </div>
+                  </div>
+                );
+              })}
+              </div>
+              <p className="mt-1 text-sm text-[var(--dim)]">
+                Total at known per-card rates: <strong className="text-[var(--text)]">{money(ctx.cards.reduce((sum, c) => sum + (Number(c.data.rewardRate) > 0 ? pointsValue(cardPoints(c.data), Number(c.data.rewardRate)) : 0), 0), ctx.cur)}</strong>
+                {" "}(cards without a saved rate are excluded — manual estimates above are not added in).
+              </p>
+            </div>
+          ) : (
+            <p className="mt-3 border-t border-[var(--border)] pt-3 text-sm text-[var(--dim)]">
+              No points balances yet — add reward points and value-per-point when editing a card.
+            </p>
+          )}
+        </div>
+      </div>
+      <div className={`${cardCls} panel-pad`}>
+        <h3 className="flex items-center gap-2 font-bold text-[var(--text)]">
+          <CalendarDays size={18} className="text-[var(--accent)]" /> Expiry timeline
+        </h3>
+        <p className="mt-1 text-sm text-[var(--dim)]">Your saved offers, gift cards/coupons and live verified offers, grouped by expiry month.</p>
+        {grouped.length === 0 && <p className="mt-3 text-sm text-[var(--dim)]">Nothing with an expiry date yet.</p>}
+        {grouped.map((g) => (
+          <div key={g.month} className="mt-3">
+            <p className={labelCls}>{g.label}</p>
+            <ul className="space-y-1.5">
+              {g.items.slice(0, 8).map((item) => {
+                const badge = expiryBadge(item.expiry);
+                return (
+                  <li key={item.id} className="flex items-center gap-2.5 rounded-2xl bg-[var(--surface2)] px-3 py-2.5 text-sm">
+                    <BrandBadge name={item.brand} kind="merchant" brands={ctx.brands} showName={false} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[var(--text)]">{item.label}</span>
+                      <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-[var(--bg)]" aria-hidden>
+                        <span className="m-progress block h-full rounded-full" style={{
+                          width: `${Math.max(4, Math.min(100, 100 - Math.max(0, daysLeft(item.expiry)) * 2))}%`,
+                          background: daysLeft(item.expiry) <= 7 ? "var(--bad)" : daysLeft(item.expiry) <= 30 ? "var(--warn)" : "var(--text)",
+                        }} />
+                      </span>
+                    </span>
+                    <span className={`${chipCls} ${badge.cls} shrink-0`}>{badge.label}</span>
+                    <span className="hidden shrink-0 text-xs text-[var(--dim)] sm:block">{fmtDate(item.expiry)}</span>
+                  </li>
+                );
+              })}
+              {g.items.length > 8 && <li className="text-xs text-[var(--dim)]">+{g.items.length - 8} more this month — see Offers tab.</li>}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+

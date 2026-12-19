@@ -62,7 +62,7 @@ import {
   catalogueMatchesCard, isCatalogueLive, localTodayISO, offerTimingAllows,
   type CatalogueOffer,
 } from "../data/catalogue";
-import { daysLeft, offerBenefit } from "./logic";
+import { daysLeft, emiCost, offerBenefit } from "./logic";
 
 export type PaymentMethodKind = "card" | "upi" | "giftcard" | "coupon" | "offer";
 
@@ -77,6 +77,9 @@ export interface FinderInput {
   gstPercentOnFees?: number;
   /** Restrict to these payment methods (default: all the user has). */
   methods?: PaymentMethodKind[];
+  /** Optional EMI terms to net interest/fees against an EMI-only offer.
+   *  Without these, EMI value stays conditional with interest excluded. */
+  emi?: { months: number; annualRatePercent: number; processingFee?: number; gstPercentOnFees?: number; noCost?: boolean };
 }
 
 export interface FinderOption {
@@ -293,6 +296,7 @@ function rewardValueFor(cardData: Record<string, any>, charged: number): { value
 
 interface WalletCandidate {
   rec: FinderRec;
+  minSpend: number;
   discount: number; // coupon discount, or gift value usable here
   eligible: boolean;
   reasons: string[];
@@ -314,6 +318,8 @@ function walletUsability(d: Record<string, any>, today: string): { ok: boolean; 
  * a generic item whose category matches.
  */
 function walletMatches(d: Record<string, any>, input: FinderInput): boolean {
+  const ch = norm(d.channel);
+  if (input.channel && input.channel !== "any" && (ch === "online" || ch === "offline") && ch !== input.channel) return false;
   const brandMatch = input.merchant ? textMatch(d.brand ?? d.merchant ?? "", input.merchant) : false;
   const categoryMatch = input.category ? textMatch(d.category ?? "", input.category) : false;
   if (!input.merchant
@@ -389,7 +395,7 @@ export function rankPaymentOptions(
     else if (value > 0) reasons.push(`${inr(value)} coupon discount from your wallet`);
     else reasons.push("No value left on this coupon");
     couponCandidates.push({
-      rec, discount: value,
+      rec, minSpend: num(rec.data.minSpend), discount: value,
       eligible: usable.ok && value > 0,
       reasons,
     });
@@ -467,6 +473,7 @@ export function rankPaymentOptions(
 
     let instantEstimated = 0;
     let instantConditional = 0;
+    let emiCostTotal = 0;
     if (best) {
       const { offer, value } = best;
       opt.offerId = offer.id;
@@ -484,6 +491,7 @@ export function rankPaymentOptions(
       // never guaranteed. Percent scales with the basket and is capped,
       // so verified merchant-matched percent stays guaranteed.
       const flatNoMin = offer.discountType === "flat" && offer.minSpend == null;
+      const channelUnknown = !!input.channel && input.channel !== "any" && !offer.channel;
       if (offer.discountType === "cashbackPercent" || offer.discountType === "cashbackFlat") {
         opt.cashback = Math.min(value, gross); // conditional — paid later, terms apply, never instant
       } else {
@@ -491,7 +499,7 @@ export function rankPaymentOptions(
         // EMI-only: interest/fees are not in this figure, so it is never
         // "guaranteed" net saving. Waiver: only offsets an actual
         // surcharge, so conditional. BOGO/"up to": estimated.
-        if (unverified || offer.emiOnly || offer.discountType === "waiverPercent" || flatNoMin) instantConditional = opt.instantDiscount;
+        if (unverified || offer.emiOnly || offer.discountType === "waiverPercent" || flatNoMin || channelUnknown) instantConditional = opt.instantDiscount;
         else if (best.estimated || offer.upTo) instantEstimated = opt.instantDiscount;
       }
       opt.reasons.push(offerReason(offer, value));
@@ -499,6 +507,15 @@ export function rankPaymentOptions(
         opt.reasons.push(`Minimum spend not stated on source — counted as conditional, not guaranteed; check the product/minimum terms at ${offer.merchant} before relying on it`);
       }
       if (unverified) opt.reasons.push("Unverified offer — counted as conditional, never guaranteed");
+      if (channelUnknown) opt.reasons.push(`Channel not stated on source — counted as conditional for ${input.channel} purchase, check terms`);
+      if (offer.emiOnly && input.emi && input.emi.months > 0) {
+        const ec = emiCost({ amount: gross, annualRatePercent: Math.max(0, num(input.emi.annualRatePercent)),
+          months: Math.round(input.emi.months), processingFee: Math.max(0, num(input.emi.processingFee)),
+          gstPercentOnFees: Math.min(100, Math.max(0, num(input.emi.gstPercentOnFees ?? 18))),
+          discount: opt.instantDiscount, noCost: !!input.emi.noCost });
+        emiCostTotal = Math.round(ec.totalCharges);
+        opt.reasons.push(`EMI cost netted: ${inr(Math.round(ec.totalCharges))} interest/fees/GST over ${Math.round(input.emi.months)} months (your entered rate)`);
+      }
       if (offer.emiOnly) opt.reasons.push("EMI transaction only — interest/fees not included above; counted as conditional, check tenure/fee (EMI calculator) before choosing");
       if (offer.discountType === "waiverPercent") opt.reasons.push("Surcharge waiver — only saves if a surcharge is actually charged; counted as conditional");
       if (offer.timing) opt.reasons.push(`Timing restriction: ${offer.timing}`);
@@ -516,7 +533,7 @@ export function rankPaymentOptions(
         : "No matching verified offer for this purchase");
     }
 
-    if (stackCoupon && bestCoupon) {
+    if (stackCoupon && bestCoupon && gross - opt.instantDiscount >= bestCoupon.minSpend) {
       opt.couponDiscount = Math.min(bestCoupon.discount, gross - opt.instantDiscount);
       if (opt.couponDiscount > 0) {
         opt.reasons.push(
@@ -551,7 +568,7 @@ export function rankPaymentOptions(
     opt.guaranteedSavings = (opt.instantDiscount - instantEstimated - instantConditional) + opt.couponDiscount;
     opt.conditionalSavings = opt.cashback + instantConditional;
     opt.estimatedSavings = instantEstimated + opt.rewardValue;
-    opt.netSavings = gross - opt.finalPayable + opt.cashback + opt.rewardValue;
+    opt.netSavings = gross - opt.finalPayable + opt.cashback + opt.rewardValue - emiCostTotal;
     options.push(opt);
     }
   }
@@ -618,7 +635,7 @@ export function rankPaymentOptions(
       const d = rec.data;
       // Saved copy of a catalogue offer: already represented via its card.
       if (d.catalogueId && catalogueIds.has(d.catalogueId)) continue;
-      if (!walletMatches({ brand: d.merchant, category: d.category }, input)) continue;
+      if (!walletMatches({ brand: d.merchant, category: d.category, channel: d.channel }, input)) continue;
       const opt = blank(rec.id, "offer", `${d.merchant ?? "Saved"} promo`, gross);
       const source = String(d.source ?? "Manual");
       opt.sublabel = `${source} · ${d.title ?? ""}`.trim();

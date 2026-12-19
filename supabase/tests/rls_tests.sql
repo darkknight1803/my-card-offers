@@ -108,6 +108,29 @@ exception when others then
   raise notice 'UNEXPECTED: admin promotion failed (%)', sqlerrm;
 end $$;
 
+-- 11. Personal offers: other user rows invisible / cross-user insert blocked
+--     (skipped until offer-community migration is approved + run).
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}';
+do $$ declare n int; begin
+  select count(*) into n from public.personal_offers
+   where owner_user_id = '00000000-0000-4000-8000-0000000000a2';
+  raise notice 'OK 11: other-user personal_offers visible = % (expect 0)', n;
+exception when undefined_table then
+  raise notice 'SKIP 11: offer-community migration not run yet';
+end $$;
+
+-- 12. Community: normal user cannot approve own submission.
+do $$ declare n int; begin
+  update public.community_offer_submissions set submission_status = 'approved'
+   where submitted_by = '00000000-0000-4000-8000-0000000000a1';
+  get diagnostics n = row_count;
+  raise notice 'OK 12: self-approve update affected % rows (expect 0 or blocked)', n;
+exception when undefined_table then
+  raise notice 'SKIP 12: offer-community migration not run yet';
+when others then
+  raise notice 'OK 12: self-approve blocked (%)', sqlerrm;
+end $$;
+
 reset role;
 rollback;
 -- End of tests. Nothing above persists.

@@ -394,7 +394,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="page-title flex items-center gap-2"><Bot size={26} /> {t.title}</h1>
+        <h1 className="page-title flex items-center gap-2"><Bot size={28} /> {t.title}</h1>
         <p className="mt-1 text-sm text-[var(--dim)]">
           URL, screenshot, PDF or pasted text → extraction → duplicate check → save privately or
           submit to the community. Unverified offers are never auto-published.
@@ -415,7 +415,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Offer Assistant sections">
         {([["chat", t.title], ["mine", t.myAiOffers], ...(canModerate ? [["moderation", t.moderation] as const] : [])] as const).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={section === key}
-            className={`${chipCls} ${section === key ? "bg-[var(--text)] text-[var(--bg)]" : ""}`}
+            className={`${chipCls} oa-section-tab ${section === key ? "oa-section-tab-active" : ""}`}
             onClick={() => setSection(key)}>{label}</button>
         ))}
       </div>
@@ -428,12 +428,12 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
           {msgs.map((m) => (
             <div key={m.id} className={`flex gap-2 ${m.role === "user" ? "anim-chat-user flex-row-reverse" : "anim-chat-assistant"}`}>
               <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--border)]">
-                {m.role === "assistant" ? <Bot size={15} /> : <User size={15} />}
+                {m.role === "assistant" ? <Bot size={16} /> : <User size={16} />}
               </span>
               <p className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${m.role === "user" ? "bg-[var(--text)] text-[var(--bg)]" : "bg-[var(--surface2)] text-[var(--text)]"}`}>{m.text}</p>
             </div>
           ))}
-          {busy && <p className="anim-chat-assistant flex items-center gap-2 text-sm text-[var(--dim)]"><Loader2 size={15} className="animate-spin" /> {busy} <span className="typing-dots" aria-hidden><span /><span /><span /></span></p>}
+          {busy && <p className="anim-chat-assistant flex items-center gap-2 text-sm text-[var(--dim)]"><Loader2 size={16} className="animate-spin" /> {busy} <span className="typing-dots" aria-hidden><span /><span /><span /></span></p>}
           {pendingDestination && draft && (
             <div className="flex flex-wrap gap-2 pl-9" role="group" aria-label="Save destination">
               <button type="button" className={btnPrimary} onClick={savePersonal}>
@@ -455,10 +455,10 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
                 <span key={`${f.name}-${i}`} className="relative">
                   {f.type.startsWith("image/")
                     ? <img src={URL.createObjectURL(f)} alt={f.name} className="h-16 w-16 rounded-xl object-cover" />
-                    : <span className="flex h-16 w-16 items-center justify-center rounded-xl bg-[var(--surface2)]"><FileText size={22} /></span>}
+                    : <span className="flex h-16 w-16 items-center justify-center rounded-xl bg-[var(--surface2)]"><FileText size={24} /></span>}
                   <button type="button" aria-label={`Remove ${f.name}`}
                     className="absolute -right-1.5 -top-1.5 rounded-full bg-[var(--text)] p-0.5 text-[var(--bg)]"
-                    onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}><X size={12} /></button>
+                    onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}><X size={14} /></button>
                 </span>
               ))}
             </div>
@@ -470,7 +470,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
           <input id="oa-url" className={`${inputCls} flex-1`} placeholder={t.urlPh} value={url}
             onChange={(e) => setUrl(e.target.value)} inputMode="url" />
           <button type="button" className={btnPrimary} disabled={!!busy} onClick={() => void fromUrl()}>
-            <Link2 size={15} /> {t.extract}
+            <Link2 size={16} /> {t.extract}
           </button>
         </div>
         <label className="sr-only" htmlFor="oa-text">Paste offer details</label>
@@ -478,7 +478,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
           value={text} onChange={(e) => setText(e.target.value)} />
         <button type="button" className={`${btnPrimary} mt-2`} disabled={!!busy}
           onClick={() => { say("user", text.slice(0, 160) + (text.length > 160 ? "…" : "")); fromText(text, sessionStorage.getItem("mco-import-source-url")); }}>
-          <Send size={15} /> {t.send}
+          <Send size={16} /> {t.send}
         </button>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <label className="sr-only" htmlFor="oa-ask">{t.ask}</label>
@@ -486,10 +486,10 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") askQuestion(); }} />
           <button type="button" className={btnGhost} onClick={askQuestion}>
-            <MessageCircleQuestion size={15} /> Ask
+            <MessageCircleQuestion size={16} /> Ask
           </button>
           <button type="button" className={btnGhost} onClick={() => fileRef.current?.click()}>
-            <Camera size={15} /> Camera / gallery
+            <Camera size={16} /> Camera / gallery
           </button>
         </div>
       </section>
@@ -497,7 +497,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
       {draft && result && (
         <section id="oa-manual-form" className={`${cardCls} panel-pad anim-section scroll-mt-28`} aria-label="Extracted offer preview">
           <h2 className="flex flex-wrap items-center gap-2 font-bold text-[var(--text)]">
-            <Sparkles size={17} /> Offer preview — edit before approving
+            <Sparkles size={18} /> Offer preview — edit before approving
             <span className="brand-discount-badge rounded-full px-2 py-0.5 text-xs font-bold">{result.status}</span>
             <span className="text-xs font-medium text-[var(--dim)]">{result.sourceTier}</span>
           </h2>
@@ -505,7 +505,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
             {t.confidence}: {Math.round(result.confidence * 100)}%. {t.notProof}
           </p>
           {result.warnings.map((w) => (
-            <p key={w} className="mt-1.5 flex gap-1.5 text-sm text-[var(--warn)]"><AlertTriangle size={15} className="mt-0.5 shrink-0" /> {w}</p>
+            <p key={w} className="mt-1.5 flex gap-1.5 text-sm text-[var(--warn)]"><AlertTriangle size={16} className="mt-0.5 shrink-0" /> {w}</p>
           ))}
           {dupes.length > 0 && (
             <div className="mt-3 rounded-xl border border-[var(--border)] p-3 text-sm">
@@ -547,14 +547,14 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
             <textarea className={`${inputCls} mt-1 min-h-24 w-full`} value={draft.terms ?? ""}
               onChange={(e) => setDraft({ ...draft, terms: e.target.value || null })} /></label>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" className={btnPrimary} onClick={savePersonal}><Lock size={15} /> {t.savePersonal}</button>
-            <button type="button" className={btnPrimary} onClick={submitCommunity}><Users size={15} /> {t.submitCommunity}</button>
+            <button type="button" className={btnPrimary} onClick={savePersonal}><Lock size={16} /> {t.savePersonal}</button>
+            <button type="button" className={btnPrimary} onClick={submitCommunity}><Users size={16} /> {t.submitCommunity}</button>
             <button type="button" className={btnGhost} onClick={saveDraft}>{t.draft}</button>
             <button type="button" className={btnGhost} disabled={!!busy} onClick={() => void verifyAgain()}><RefreshCw size={14} /> {t.verifyAgain}</button>
             <button type="button" className={btnGhost} onClick={() => document.querySelector<HTMLInputElement>("[aria-label='Extracted offer preview'] input")?.focus()}>{t.edit}</button>
             <button type="button" className={btnGhost} onClick={reject}><Trash2 size={14} /> {t.reject}</button>
           </div>
-          <p className="mt-2 flex gap-1.5 text-xs text-[var(--dim)]"><Lock size={13} className="mt-0.5 shrink-0" /> {t.privacy}</p>
+          <p className="mt-2 flex gap-1.5 text-xs text-[var(--dim)]"><Lock size={14} className="mt-0.5 shrink-0" /> {t.privacy}</p>
         </section>
       )}
 
@@ -585,7 +585,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
                     {isOfferExpired(x.offer) && <span className={chipCls}>Expired</span>}
                     {x.manuallyChecked && <span className={chipCls}>manually checked</span>}</p>
                   <p className="text-xs text-[var(--dim)]">{x.offer.merchant ?? "—"} · {x.offer.bank ?? "—"} · valid till {x.offer.endDate ?? "not specified"}
-                    {x.offer.sourceUrl ? <> · <a className="underline" href={x.offer.sourceUrl} target="_blank" rel="noreferrer noopener">source</a></> : ""}</p>
+                    {x.offer.sourceUrl ? <> · <a className="underline" href={x.offer.sourceUrl} target="_blank" rel="noreferrer">source</a></> : ""}</p>
                   <div className="mt-1.5 flex flex-wrap gap-2">
                     <button type="button" className={btnGhost} onClick={() => {
                       setSection("chat"); setDraft({ ...x.offer });
@@ -639,7 +639,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
         const queue = submissions.filter((x) => ["submitted", "under-review", "needs-more-info"].includes(x.status));
         return (
           <section className={`${cardCls} panel-pad`} aria-label="Moderation Centre">
-            <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><ShieldCheck size={17} /> {t.moderation}</h2>
+            <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><ShieldCheck size={18} /> {t.moderation}</h2>
             <p className="mt-1 text-sm text-[var(--dim)]">
               {isAdmin ? "Admin moderation queue (this device until the Supabase migration + RLS are live)."
                 : "Local demo queue — on this device only, not real community moderation. Signed-in non-admin users never see this; production moderation is moderator-only via RLS."}
@@ -679,7 +679,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
                     {x.demo && <span className={chipCls}>demo</span>}</p>
                   <p className="text-xs text-[var(--dim)]">Submitter: {x.submittedBy} · submitted {new Date(x.createdAt).toLocaleString("en-IN")} · {x.offer.merchant ?? "—"} · {x.offer.bank ?? "—"} · valid till {x.offer.endDate ?? "not specified"}
                     {isOfferExpired(x.offer) ? " · Expired" : ""}
-                    {x.offer.sourceUrl ? <> · source: <a className="underline" href={x.offer.sourceUrl} target="_blank" rel="noreferrer noopener">{x.offer.sourceName ?? x.offer.sourceUrl}</a></> : " · no source URL"}
+                    {x.offer.sourceUrl ? <> · source: <a className="underline" href={x.offer.sourceUrl} target="_blank" rel="noreferrer">{x.offer.sourceName ?? x.offer.sourceUrl}</a></> : " · no source URL"}
                     {x.sourceSessionId ? ` · import session ${x.sourceSessionId}` : ""}
                     {x.duplicateOf ? ` · duplicate match ${x.duplicateOf}${x.duplicateDiffs.length ? ` (${x.duplicateDiffs.join("; ")})` : ""}` : ""}</p>
                   <p className="mt-1 text-xs text-[var(--dim)]">
@@ -728,7 +728,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
       })()}
 
       <section className={`${cardCls} panel-pad`} aria-label="Import statistics">
-        <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><BadgeCheck size={17} /> Import stats <span className="text-xs font-medium text-[var(--dim)]">(this device)</span></h2>
+        <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><BadgeCheck size={18} /> Import stats <span className="text-xs font-medium text-[var(--dim)]">(this device)</span></h2>
         <div className="mt-3 grid grid-cols-3 gap-3 text-center sm:grid-cols-6">
           {([["Imported", stats.total], ["Extracted", stats.extracted], ["Verified/published", stats.verified],
             ["Pending", stats.pending], ["Duplicates", stats.duplicates], ["Failed/rejected", stats.failed]] as const)
@@ -744,7 +744,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
           <div className="mt-3">
             <div className="flex flex-col gap-2 sm:flex-row">
               <label className="relative flex-1">
-                <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--dim)]" />
+                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--dim)]" />
                 <input className={`${inputCls} w-full pl-9`} placeholder="Search imports…" value={histQ} onChange={(e) => setHistQ(e.target.value)} aria-label="Search import history" />
               </label>
               <select className={inputCls} value={histFilter} onChange={(e) => setHistFilter(e.target.value)} aria-label="Filter import history">
@@ -761,7 +761,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
                     <span className="block truncate font-medium">{s.title}</span>
                     <span className="block text-xs text-[var(--dim)]">
                       {s.inputType} · {new Date(s.createdAt).toLocaleString("en-IN")}
-                      {s.sourceUrl ? <> · <a className="underline" href={s.sourceUrl} target="_blank" rel="noreferrer noopener">source</a></> : ""}
+                      {s.sourceUrl ? <> · <a className="underline" href={s.sourceUrl} target="_blank" rel="noreferrer">source</a></> : ""}
                       {s.approvedBy ? ` · approved by ${s.approvedBy}` : ""}
                     </span>
                   </span>

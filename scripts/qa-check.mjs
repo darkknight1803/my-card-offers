@@ -3,7 +3,7 @@
 // below are independently calculated (hand/table maths), not copied from the
 // implementation. Run: npm run test:qa
 // Exit 1 on any failure; prints per-feature pass/fail counts for QA_REPORT.
-import { readFileSync, writeFileSync, mkdtempSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync, mkdtempSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -72,7 +72,7 @@ const baseOffer = {
   issuer: "HDFC Bank", matchBanks: ["hdfc"], matchNetworks: [], eligibleCards: "HDFC Bank Credit Cards",
   discountType: "percent", discountValue: 10, upTo: false, minSpend: 500, maxBenefit: 150,
   code: "", validFrom: "2026-12-01", validTill: "2027-01-31", emiOnly: false, scope: "bank",
-  sourceType: "bank", timing: "", verified: true, sourceUrl: "https://www.hdfcbank.com/offers",
+  sourceType: "bank", timing: "", channel: "online", verified: true, sourceUrl: "https://www.hdfcbank.com/offers",
   lastVerified: TODAY,
 };
 const credit = { id: "c1", kind: "card", data: { bank: "HDFC Bank", name: "Regalia Gold", network: "Visa", type: "Credit", last4: "1234" } };
@@ -347,7 +347,7 @@ feature("DataQuality");
 
 /* ================= i18n / copy / contrast / a11y static ================= */
 feature("I18nA11y");
-const appSrc = readFileSync(join(root, "src/App.tsx"), "utf8");
+const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
 const cssSrc = readFileSync(join(root, "src/index.css"), "utf8");
 {
   const en = appSrc.match(/en: \{([\s\S]*?)\n  \},/)[1];
@@ -977,7 +977,7 @@ feature("AssistantDiscoverability");
     check(`palette "${q}" includes offer-assistant action`,
       prefs.filterPaletteActions(q, labelOf).some((a) => a.id === "offer-assistant"));
   }
-  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
   for (const cls of ["ai-entry-home", "ai-entry-quicktools", "ai-entry-offers",
     "ai-entry-profile", "ai-entry-tools", "ai-entry-quickadd"]) {
     const at = app.indexOf(cls);
@@ -996,7 +996,7 @@ feature("AssistantDiscoverability");
 /* ============ Route reachability + feature search (audit) ============ */
 feature("RouteReachability");
 {
-  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
   const hashBlock = app.match(/const HASH_ROUTES[^=]*= \{([\s\S]*?)\n\};/)[1];
   const hashes = [...hashBlock.matchAll(/(?:^|[,\n])\s*"?([a-z][a-z-]*)"?:\s*\{/g)].map((m) => m[1]);
   const featureRoutes = new Set(searchIdx.FEATURE_SEARCH_ENTRIES.map((f) => f.route));
@@ -1072,7 +1072,7 @@ feature("RouteReachability");
 /* ============ Vouchers tab (distinct from coupons/gift cards) ============ */
 feature("VouchersTab");
 {
-  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
   check("wallet view + hash route are distinct voucher view",
     app.includes('type WalletView = "gift" | "coupon" | "voucher" | "history"')
     && app.includes('vouchers: { tab: "wallet", walletView: "voucher" }')
@@ -1121,7 +1121,7 @@ feature("VouchersTab");
 feature("BlackWhitePremium");
 {
   const css = readFileSync(join(root, "src/index.css"), "utf8");
-  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
   const marker = "BLACK + WHITE PREMIUM identity";
   const layer = css.slice(css.indexOf(marker));
   check("black-white layer is the final identity layer",
@@ -1211,7 +1211,7 @@ feature("PremiumAnimations");
 {
   const css = readFileSync(join(root, "src/index.css"), "utf8");
   const layer = css.slice(css.indexOf("PREMIUM ANIMATION layer"));
-  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
   const ui = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
   const oa = readFileSync(join(root, "src/components/OfferAssistant.tsx"), "utf8");
   const charts = readFileSync(join(root, "src/components/Charts.tsx"), "utf8");
@@ -1334,7 +1334,7 @@ feature("LightPremium");
 /* ===== Icon/tab audit fixes (exhaustive icon/tab test FAILs) ===== */
 feature("IconTabAudit");
 {
-  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
   const css = readFileSync(join(root, "src/index.css"), "utf8");
   const layer = css.slice(css.indexOf("ICON/TAB AUDIT FIXES layer"));
   const ui = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
@@ -1422,6 +1422,75 @@ feature("IconTabAudit");
     && app.includes("> Copied</span>"));
   check("audit CSS layer is final",
     css.indexOf("ICON/TAB AUDIT FIXES layer") > css.indexOf("LIGHT PREMIUM ELEVATION layer"));
+}
+
+/* ================= End-to-end improvement pass ================= */
+feature("EndToEnd");
+{
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"),
+    ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx"))
+      .map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const html = readFileSync(join(root, "index.html"), "utf8");
+  const sw = readFileSync(join(root, "public/sw.js"), "utf8");
+  // Route-level code splitting: every heavy screen is a lazy chunk.
+  for (const chunk of ["Cards", "Offers", "Wallet", "Analytics", "Profile", "Tools", "Admin"])
+    check(`lazy route chunk: ${chunk}`, app.includes(`import("./components/${chunk}")`));
+  check("tab content wrapped in Suspense + LazyBoundary (no blank on chunk fail)",
+    app.includes('<LazyBoundary label="Page"><Suspense'));
+  check("research pipeline only in Admin chunk, not App shell",
+    !readFileSync(join(root, "src/App.tsx"), "utf8").includes('from "./lib/research"'));
+  // Fonts: no render-blocking @import; non-blocking link + fallbacks + SW cache.
+  check("fonts: no @import googleapis in CSS", !css.includes("@import url('https://fonts.googleapis.com"));
+  check("fonts: preconnect + media=print swap + display=swap in index.html",
+    html.includes('rel="preconnect" href="https://fonts.gstatic.com"')
+    && html.includes('media="print" onload=') && html.includes("display=swap"));
+  check("fonts: system fallbacks in stacks",
+    css.includes('"Manrope", system-ui') && css.includes('"Fraunces", "Noto Serif Devanagari", Georgia'));
+  check("fonts: SW stale-while-revalidate for googleapis/gstatic",
+    sw.includes('fonts.googleapis.com') && sw.includes('fonts.gstatic.com'));
+  // AI Assistant selected tab contrast both themes (live retest FAIL).
+  check("oa tab active: dark white pill/black text, light black pill/white text",
+    css.includes('[data-theme="dark"] .oa-section-tab-active')
+    && css.includes("background: #FAFAF8 !important; color: #080909 !important")
+    && css.includes('[data-theme="light"] .oa-section-tab-active')
+    && css.includes("background: #080909 !important; color: #FFFFFF !important")
+    && app.includes("oa-section-tab-active"));
+  // Finder: channel-unknown conditional, wallet channel, coupon-stack min, EMI netting.
+  const noChannel = { ...baseOffer, id: "qa-nochan" }; delete noChannel.channel;
+  const [nc] = finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon", channel: "online" }, [credit], [noChannel], [], { today: TODAY });
+  check("finder: channel unstated = conditional, never guaranteed",
+    nc.instantDiscount === 100 && nc.conditionalSavings === 100 && nc.guaranteedSavings === 0);
+  const offCoupon = [{ id: "w1", kind: "wallet", data: { kind2: "coupon", brand: "Amazon", balance: 200, channel: "offline", status: "active" } }];
+  const onOpts = finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon", channel: "online" }, [credit], [], offCoupon, { today: TODAY });
+  check("finder: offline-only coupon excluded online", !onOpts.some((o) => o.kind === "coupon"));
+  const stackCoupon = [{ id: "w2", kind: "wallet", data: { kind2: "coupon", brand: "Amazon", balance: 50, minSpend: 950, status: "active" } }];
+  const [st] = finder.rankPaymentOptions({ amount: 1000, merchant: "Amazon", channel: "online" }, [credit], [baseOffer], stackCoupon, { today: TODAY, stackCoupon: true });
+  check("finder: stacked coupon min-spend checked after instant discount (900<950, no stack)",
+    st.instantDiscount === 100 && st.couponDiscount === 0);
+  const emiOffer = { ...baseOffer, id: "qa-emi2", emiOnly: true, discountValue: 10, maxBenefit: 1000, minSpend: 500 };
+  const [em] = finder.rankPaymentOptions(
+    { amount: 10000, merchant: "Amazon", channel: "online", emi: { months: 12, annualRatePercent: 14 } },
+    [credit], [emiOffer], [], { today: TODAY });
+  check("finder: EMI interest netted from netSavings when terms entered",
+    em.instantDiscount === 1000 && em.netSavings < 1000 && em.conditionalSavings === 1000
+    && em.reasons.some((r) => r.includes("EMI cost netted")));
+  // Supabase static: every created table has RLS; guard trigger; no using(true) except catalog.
+  const sqlFiles = readdirSync(join(root, "supabase")).filter((x) => x.endsWith(".sql") && x !== "seed.sql");
+  const sql = sqlFiles.map((x) => readFileSync(join(root, "supabase", x), "utf8")).join("\n");
+  const tables = [...sql.matchAll(/create table if not exists public\.(\w+)/g)].map((m) => m[1]);
+  check("supabase: RLS enabled on every table",
+    tables.length >= 25 && tables.every((t) => sql.includes(`alter table public.${t} enable row level security`)));
+  check("supabase: only catalog_read uses using(true)",
+    (sql.match(/using \(true\)/g) ?? []).length === 1 && sql.includes("catalog_read"));
+  check("supabase: profile role guard + insert forces role=user",
+    sql.includes("guard_profile_role") && sql.includes("role = 'user'"));
+  check("supabase: security-definer functions pin search_path",
+    ![...sql.matchAll(/security definer(?! set search_path)/g)].length);
+  // Honest placeholders.
+  check("honest: device admin labelled local, email/SMS setting-only, coming-soon labelled",
+    app.includes("Device admin (local)") && app.includes("Email reminders (setting only)")
+    && app.includes("Coming soon — honestly"));
 }
 
 /* ================= Summary ================= */

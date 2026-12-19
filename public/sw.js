@@ -1,7 +1,7 @@
 // Service worker v2: network-first for page navigations (so a new deploy is
 // picked up immediately, with cache fallback offline), cache-first for
 // hashed static assets. Bump CACHE to invalidate old caches.
-const CACHE = "my-card-offers-v3";
+const CACHE = "my-card-offers-v4";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -23,6 +23,23 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
+  // Google Fonts: stale-while-revalidate so repeat/offline visits keep
+  // Fraunces/Manrope; first visit falls back to system fonts if blocked.
+  if (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com") {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        const network = fetch(request).then((response) => {
+          if (response.ok || response.type === "opaque") {
+            const copy = response.clone();
+            caches.open(CACHE).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        }).catch(() => cached);
+        return cached || network;
+      }),
+    );
+    return;
+  }
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {

@@ -1,4 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Serif+Devanagari:wght@500;600&display=swap');
+/* Fonts load non-blocking from index.html; system fallbacks below render
+   immediately if Google Fonts is slow/blocked/offline (no @import FOIT). */
 @import "tailwindcss";
 @import "tailwindcss-safe-area";
 
@@ -2800,3 +2801,14 @@ body:has([data-theme="light"]) { background: #EFEFEC; }
 @media (max-width: 380px) {
   .glass-nav button { font-size: 10px; padding-inline: 2px; }
 }
+
+/* AI Assistant selected tab: chip base styles overrode the Tailwind
+   bg/text utilities, leaving near-white text on a white pill.
+   Explicit high-contrast pair per theme (live retest FAIL fix). */
+.oa-section-tab { color: var(--dim); }
+[data-theme="dark"] .oa-section-tab-active,
+[data-theme="dark"] .oa-section-tab-active:hover { background: #FAFAF8 !important; color: #080909 !important; border-color: #FAFAF8 !important; }
+[data-theme="light"] .oa-section-tab-active,
+[data-theme="light"] .oa-section-tab-active:hover { background: #080909 !important; color: #FFFFFF !important; border-color: #080909 !important; }
+[data-theme="dark"] .tools-tab-active, [data-theme="dark"] .tools-tab-active:hover { background: #FAFAF8 !important; color: #080909 !important; }
+[data-theme="light"] .tools-tab-active, [data-theme="light"] .tools-tab-active:hover { background: #080909 !important; color: #FFFFFF !important; }
