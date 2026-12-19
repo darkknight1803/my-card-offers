@@ -2744,3 +2744,59 @@ body:has([data-theme="light"]) { background: #EFEFEC; }
   box-shadow: 0 2px 4px rgba(20,20,18,.14), 0 24px 48px -24px rgba(8,9,9,.55);
 }
 [data-theme="light"] ::-webkit-scrollbar-thumb { background: #C9C6BC; border-color: #EFEFEC; }
+
+/* ==========================================================================
+   ICON/TAB AUDIT FIXES layer (2026-12-19) — exhaustive icon/tab test.
+   Final layer: wins the cascade.
+   ========================================================================== */
+/* Sidebar: hover must never turn active (white pill) or Smart Saver
+   (white card) labels white-on-white. Saved/Merchant/SmartSaver fix. */
+.sidebar button.ref-nav-active:hover,
+[data-theme="light"] .sidebar button.ref-nav-active:hover,
+[data-theme="dark"] .sidebar button.ref-nav-active:hover {
+  background: #FAFAF8 !important; color: #080909 !important;
+}
+.sidebar button.ref-gold-card:hover {
+  background: #FFFFFF !important; color: #080909 !important;
+}
+.sidebar .sidebar-nav-label, .sidebar .sidebar-saver-title, .sidebar .sidebar-saver-sub {
+  white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word;
+}
+/* Flip: backface-visibility on every descendant hid the back content
+   in Chromium; faces themselves + visibility gating are enough. */
+.card-flip-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.card-flip-face * { backface-visibility: visible; -webkit-backface-visibility: visible; }
+.card-flip-back, .card-flip-back p, .card-flip-back li { color: inherit; }
+/* Tools tab strip (incl. My Card AI tab): explicit readable colours,
+   no clipping of the last tab, snap scrolling on narrow screens. */
+.tools-tab-strip { scroll-padding-inline: 1rem; scroll-snap-type: x proximity; }
+.tools-tab {
+  color: var(--dim); background: var(--surface); white-space: nowrap;
+  flex: none; scroll-snap-align: start;
+}
+.tools-tab-active { color: var(--text); background: var(--surface2); }
+[data-theme="light"] .tools-tab { background: #FFFFFF; color: #55534D; }
+[data-theme="light"] .tools-tab-active { background: #080909; color: #FFFFFF; }
+[data-theme="dark"] .tools-tab { background: #191B1B; color: #A8A49A; }
+[data-theme="dark"] .tools-tab-active { background: #FAFAF8; color: #080909; }
+/* Segmented tabs (Stacked wallet etc.): labels never clip. */
+.seg-tabs { max-width: 100%; }
+.seg-tabs .seg-tab { white-space: nowrap; overflow: visible; text-overflow: clip; }
+@media (max-width: 420px) {
+  .seg-tabs .seg-tab { padding-inline: .65rem; font-size: 12.5px; }
+}
+/* Card carousel dots: real circles inside 44px targets. */
+.carousel-dot { min-height: 44px; min-width: 44px; padding: 0; background: transparent; }
+.carousel-dot-mark { transition: width .4s var(--ease-out), background-color .3s ease; }
+/* Narrow appbar: brand yields space; language/theme/profile stay. */
+@media (max-width: 480px) {
+  .mobile-brand { font-size: 14px; }
+}
+@media (max-width: 360px) {
+  .mobile-brand { display: none; }
+}
+/* Bottom nav labels: never clipped at narrow widths. */
+.glass-nav button { min-width: 0; overflow: visible; white-space: nowrap; }
+@media (max-width: 380px) {
+  .glass-nav button { font-size: 10px; padding-inline: 2px; }
+}

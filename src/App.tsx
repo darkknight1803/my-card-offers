@@ -85,7 +85,7 @@ import {
 import {
   Avatar, btnDanger, btnGhost, btnPrimary, cardCls, chipCls, CountUp, Empty, Field,
   inputCls, Kinetic, labelCls, Marquee, prefersReducedMotion, Progress, Reveal, Row,
-  SegTabs, Sheet, spotlightMove, stagger, SwipeRow, Toggle,
+  LazyBoundary, SegTabs, Sheet, spotlightMove, stagger, SwipeRow, Toggle,
 } from "./components/ui";
 import { Codes } from "./components/Codes";
 const OfferAssistant = lazy(() => import("./components/OfferAssistant"));
@@ -111,10 +111,13 @@ type ToolsView = "finder" | "emi" | "points" | "insights";
 /** Hash routing: #offers #cards #finder #home #wallet #tools #analytics
  *  #profile #help #admin (+ sub-views). #landing and
  *  #card-design-preview are special screens, handled separately. */
-interface HashRoute { tab: Tab; toolsView?: ToolsView; walletView?: WalletView; offersTab?: "discover" | "mine" }
+interface HashRoute { tab: Tab; toolsView?: ToolsView; walletView?: WalletView; offersTab?: "discover" | "mine"; offersSourceType?: string; offersCategory?: string; scrollId?: string }
 const HASH_ROUTES: Record<string, HashRoute> = {
   home: { tab: "home" }, dashboard: { tab: "home" },
   cards: { tab: "cards" }, offers: { tab: "offers" },
+  "bank-offers": { tab: "offers", offersTab: "discover", offersSourceType: "bank" },
+  "shopping-offers": { tab: "offers", offersTab: "discover", offersCategory: "Shopping" },
+  "merchant-offers": { tab: "offers", offersTab: "discover", offersSourceType: "merchant" },
   "saved-offers": { tab: "offers", offersTab: "mine" },
   wallet: { tab: "wallet", walletView: "gift" },
   "gift-cards": { tab: "wallet", walletView: "gift" },
@@ -123,8 +126,8 @@ const HASH_ROUTES: Record<string, HashRoute> = {
   "wallet-history": { tab: "wallet", walletView: "history" },
   tools: { tab: "tools" },
   finder: { tab: "tools", toolsView: "finder" },
-  emi: { tab: "tools", toolsView: "emi" },
-  points: { tab: "tools", toolsView: "points" },
+  emi: { tab: "tools", toolsView: "emi", scrollId: "tool-emi" },
+  points: { tab: "tools", toolsView: "points", scrollId: "tool-points" },
   rewards: { tab: "tools", toolsView: "points" },
   insights: { tab: "tools", toolsView: "insights" },
   compare: { tab: "tools", toolsView: "insights" },
@@ -133,8 +136,8 @@ const HASH_ROUTES: Record<string, HashRoute> = {
   lounge: { tab: "tools", toolsView: "insights" },
   insurance: { tab: "tools", toolsView: "insights" },
   "spend-controls": { tab: "tools", toolsView: "insights" },
-  analytics: { tab: "analytics" }, transactions: { tab: "analytics" },
-  profile: { tab: "profile" }, settings: { tab: "profile" },
+  analytics: { tab: "analytics" }, transactions: { tab: "analytics", scrollId: "transactions" },
+  profile: { tab: "profile" }, settings: { tab: "profile" }, family: { tab: "profile", scrollId: "family-profiles" },
   help: { tab: "help" }, admin: { tab: "admin" },
   "offer-assistant": { tab: "assistant" }, assistant: { tab: "assistant" },
 };
@@ -249,7 +252,7 @@ const STR: Record<string, Record<string, string>> = {
     paletteAddCard: "Add a card", paletteFinder: "Find my smartest payment",
     paletteOffers: "Search verified offers", paletteGift: "Gift card wallet",
     paletteCoupons: "Coupons", paletteRewards: "Reward points",
-    paletteAnalytics: "Savings analytics", paletteAddGift: "Add gift card or coupon",
+    paletteAnalytics: "Savings analytics", paletteAddGift: "Add gift card", paletteAddCoupon: "Add coupon",
     paletteNotifications: "Reminders", paletteTheme: "Toggle theme",
     paletteLanguage: "Switch language", paletteSettings: "Settings and personalisation",
     recentSearches: "Recent searches", suggestionsLabel: "Suggestions",
@@ -387,7 +390,7 @@ const STR: Record<string, Record<string, string>> = {
     paletteAddCard: "कार्ड जोड़ें", paletteFinder: "मेरा सबसे स्मार्ट भुगतान खोजें",
     paletteOffers: "सत्यापित ऑफ़र खोजें", paletteGift: "गिफ्ट कार्ड वॉलेट",
     paletteCoupons: "कूपन", paletteRewards: "रिवॉर्ड पॉइंट्स",
-    paletteAnalytics: "बचत विश्लेषण", paletteAddGift: "गिफ्ट कार्ड या कूपन जोड़ें",
+    paletteAnalytics: "बचत विश्लेषण", paletteAddGift: "गिफ्ट कार्ड जोड़ें", paletteAddCoupon: "कूपन जोड़ें",
     paletteNotifications: "रिमाइंडर", paletteTheme: "थीम बदलें",
     paletteLanguage: "भाषा बदलें", paletteSettings: "सेटिंग्स और पर्सनलाइज़ेशन",
     recentSearches: "हाल की खोजें", suggestionsLabel: "सुझाव",
@@ -516,14 +519,17 @@ function CopyButton({ text, toast, label, className, children }: {
 }) {
   const [done, setDone] = useState(false);
   return (
-    <button type="button" aria-label={label}
+    <button type="button" aria-label={done ? "Copied" : label} aria-live="polite"
+      data-copy-state={done ? "copied" : "idle"}
       className={`${className ?? ""} ${done ? "copy-flash" : ""}`}
       onClick={async () => {
         await copyText(text, toast, label);
         setDone(true);
         setTimeout(() => setDone(false), 1600);
       }}>
-      {done ? <Check size={18} className="copy-done" /> : children ?? <Copy size={18} />}
+      {done
+        ? <span className="inline-flex items-center gap-1.5"><Check size={18} className="copy-done" /> Copied</span>
+        : children ?? <Copy size={18} />}
     </button>
   );
 }
@@ -2868,7 +2874,12 @@ function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
   const totalCharges = result.totalCharges;
   useEffect(() => {
     if (!focus || focus === "finder") return;
-    document.getElementById(`tool-${focus}`)?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+    // Delayed + retried: the parent tab effect scrolls to top on view
+    // change and child effects run first, which used to cancel this.
+    const timers = [60, 260].map((ms) => window.setTimeout(() => {
+      document.getElementById(`tool-${focus}`)?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+    }, ms));
+    return () => timers.forEach((t) => window.clearTimeout(t));
   }, [focus]);
   // Raw text per field: typing a negative shows an error and leaves the
   // calculation untouched instead of flipping/clamping the sign.
@@ -3239,10 +3250,18 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
               value={cardQuery} onChange={(e) => setCardQuery(e.target.value)} />
           </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter cards">
-            {([["all", "All"], ["Credit", "Credit"], ["Debit", "Debit"]] as const).map(([v, label]) => (
-              <button key={v} type="button" aria-pressed={fType === v} onClick={() => setFType(v)}
-                className={`${chipCls} min-h-11 border px-4 ${fType === v ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{label}</button>
-            ))}
+            {([["all", "All"], ["Credit", "Credit"], ["Debit", "Debit"]] as const).map(([v, label]) => {
+              const allClear = fType === "all" && fBank === "all" && fNetwork === "all" && !cardQuery;
+              const pressed = v === "all" ? allClear : fType === v;
+              return (
+              <button key={v} type="button" aria-pressed={pressed}
+                onClick={() => {
+                  if (v === "all") { setFType("all"); setFBank("all"); setFNetwork("all"); setCardQuery(""); }
+                  else setFType(v);
+                }}
+                className={`${chipCls} min-h-11 border px-4 ${pressed ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{label}</button>
+              );
+            })}
             {banks.map((b) => (
               <button key={b} type="button" aria-pressed={fBank === b} onClick={() => setFBank(fBank === b ? "all" : b)}
                 className={`${chipCls} min-h-11 border px-4 ${fBank === b ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{b}</button>
@@ -3371,13 +3390,15 @@ function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailI
                   <button key={c.id} type="button" role="tab"
                     aria-selected={sel.id === c.id}
                     aria-label={`${c.data.bank} ${c.data.name}`}
-                    className={`carousel-dot h-2 rounded-full ${sel.id === c.id ? "w-7 bg-[var(--text)]" : "w-2 bg-[var(--border)]"}`}
+                    className="carousel-dot flex h-11 min-w-11 items-center justify-center rounded-full"
                     onClick={() => {
                       setSelectedId(c.id);
                       carouselRef.current
                         ?.querySelector(`[data-card-id="${c.id}"]`)
                         ?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", inline: "center", block: "nearest" });
-                    }} />
+                    }}>
+                    <span aria-hidden className={`carousel-dot-mark block h-2 rounded-full ${sel.id === c.id ? "w-7 bg-[var(--text)]" : "w-2 bg-[var(--dim)]"}`} />
+                  </button>
                 ))}
               </div>
             )}
@@ -3687,6 +3708,11 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
     setTab(preset.tab);
     setFSourceType(preset.sourceType ?? "all");
     setFCategory(preset.category ?? "all");
+    // Preset landings (Bank/Shopping/Merchant/Saved) start from a clean
+    // filter set so heading, filters and results always agree.
+    setQuery(""); setFIssuer("all"); setFMerchant("all"); setFNetwork("all");
+    setFChannel("all"); setFVerification("all"); setFExpiry("all"); setFCardType("all");
+    setVerifiedOnly(false); setMatchesOnly(false); setShowExpired(false); setDiscoverSort("match");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctx.offersPreset.nonce]);
 
@@ -3748,7 +3774,11 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="page-title">{ctx.t("offers")}</h1>
+        <h1 className="page-title">{tab === "mine" ? ctx.t("savedOffers")
+            : fSourceType === "bank" ? ctx.t("bankOffers")
+            : fSourceType === "merchant" ? ctx.t("merchantOffers")
+            : fCategory === "Shopping" ? ctx.t("shoppingOffers")
+            : ctx.t("offers")}</h1>
         <span className="flex flex-wrap gap-2">
           <button type="button" className={`${btnGhost} ai-entry-offers min-h-11`} aria-label={ctx.t("aiAssistantOpen")}
             onClick={() => ctx.goView("offerAssistant")}><Sparkles size={16} /> {ctx.t("aiAddOffer")}</button>
@@ -4396,8 +4426,8 @@ function Analytics({ ctx }: { ctx: AppCtx }) {
                 right={<span className="font-bold text-[var(--accent)]">{r.points.toLocaleString("en-IN")} pts</span>} />
             ))}
         </section>
-        <section className="ref-panel m-panel p-5" aria-label="Savings and cashback history">
-          <h3 className="mb-2 font-bold text-[var(--text)]">Savings & cashback history</h3>
+        <section id="transactions" className="ref-panel m-panel scroll-mt-28 p-5" aria-label="Transactions">
+          <h3 className="mb-2 font-bold text-[var(--text)]">Transactions · savings & cashback history</h3>
           {history.length === 0
             ? <p className="text-sm text-[var(--dim)]">No savings logged in this range yet.</p>
             : history.map((h) => (
@@ -4489,6 +4519,13 @@ function CommandPalette({ ctx, onClose, onAction, onOpenCard }: {
   ];
   useEffect(() => { setActive(0); }, [query]);
   useEffect(() => { inputRef.current?.focus(); }, []);
+  // Esc must close even after clicking a recent/suggestion chip (focus
+  // leaves the input, so the input's own key handler never sees it).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); onClose(); } };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
   useEffect(() => {
     listRef.current?.querySelector(`[data-idx="${active}"]`)
       ?.scrollIntoView({ block: "nearest" });
@@ -4549,7 +4586,7 @@ function CommandPalette({ ctx, onClose, onAction, onOpenCard }: {
                 <p className={labelCls}>{ctx.t("recentSearches")}</p>
                 <div className="flex flex-wrap gap-2">
                   {recent.map((r) => (
-                    <button key={r} type="button" className={`${btnGhost} min-h-11`} onClick={() => setQuery(r)}>{r}</button>
+                    <button key={r} type="button" className={`${btnGhost} min-h-11`} onClick={() => { setQuery(r); inputRef.current?.focus(); }}>{r}</button>
                   ))}
                   <button type="button" className="min-h-11 px-2 text-sm font-semibold text-[var(--dim)]"
                     onClick={() => ctx.patchPrefs({ recentSearches: [] })}>Clear</button>
@@ -4561,7 +4598,7 @@ function CommandPalette({ ctx, onClose, onAction, onOpenCard }: {
                 <p className={labelCls}>{ctx.t("suggestionsLabel")}</p>
                 <div className="flex flex-wrap gap-2">
                   {suggestions.map((s) => (
-                    <button key={s} type="button" className={`${btnGhost} min-h-11`} onClick={() => setQuery(s)}>{s}</button>
+                    <button key={s} type="button" className={`${btnGhost} min-h-11`} onClick={() => { setQuery(s); inputRef.current?.focus(); }}>{s}</button>
                   ))}
                 </div>
               </div>
@@ -4927,8 +4964,8 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
 
       <Analytics ctx={ctx} />
 
-      <section className={`${cardCls} panel-pad`} aria-label="Profiles">
-        <h2 className="font-bold text-[var(--text)]">Profiles</h2>
+      <section id="family-profiles" className={`${cardCls} panel-pad scroll-mt-28`} aria-label="Family profiles">
+        <h2 className="font-bold text-[var(--text)]">{ctx.t("familyProfiles")}</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           {ctx.profiles.map((p) => (
             <button key={p.id} type="button" aria-pressed={s.activeProfileId === p.id}
@@ -5546,19 +5583,43 @@ export function App() {
   const [tab, setTab] = useState<Tab>(initialRoute?.tab ?? "home");
   const [walletView, setWalletView] = useState<WalletView>(initialRoute?.walletView ?? "gift");
   const [offersPreset, setOffersPreset] = useState<AppCtx["offersPreset"]>(
-    { tab: initialRoute?.offersTab ?? "discover", nonce: initialRoute?.offersTab ? 1 : 0 });
+    { tab: initialRoute?.offersTab ?? "discover", sourceType: initialRoute?.offersSourceType,
+      category: initialRoute?.offersCategory,
+      nonce: initialRoute?.offersTab || initialRoute?.offersSourceType || initialRoute?.offersCategory ? 1 : 0 });
   const [toolsView, setToolsView] = useState<ToolsView>(initialRoute?.toolsView ?? "finder");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const tabOrder: Tab[] = ["home", "cards", "offers", "wallet", "profile"];
   const prevTab = useRef<Tab>("home");
   const [pageX, setPageX] = useState(0);
+  // Deep-link scroll target (EMI calculator, Transactions, Family
+  // Profiles): child effects run before this parent effect, so a plain
+  // scrollIntoView in the child was overridden by scroll-to-top here.
+  const pendingScrollRef = useRef<string | null>(initialRoute?.scrollId ?? null);
+  const scrollToPending = () => {
+    const id = pendingScrollRef.current;
+    if (!id) return false;
+    let tries = 0;
+    const attempt = () => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+        pendingScrollRef.current = null;
+      } else if (++tries < 12) {
+        window.setTimeout(attempt, 80);
+      } else {
+        pendingScrollRef.current = null;
+      }
+    };
+    requestAnimationFrame(attempt);
+    return true;
+  };
   useEffect(() => {
     const dir = Math.sign(tabOrder.indexOf(tab) - tabOrder.indexOf(prevTab.current));
     setPageX(dir * 16);
     prevTab.current = tab;
-    // New view starts at the top (audit: scroll position was preserved
-    // mid-page when switching views).
-    window.scrollTo({ top: 0, behavior: "auto" });
+    // New view starts at the top — unless a deep link asked for a
+    // specific section (EMI / Transactions / Family), which wins.
+    if (!scrollToPending()) window.scrollTo({ top: 0, behavior: "auto" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
   const [toastState, setToastState] = useState<{ msg: string; undoId?: string } | null>(null);
@@ -5601,7 +5662,11 @@ export function App() {
       setTab(route.tab);
       if (route.toolsView) setToolsView(route.toolsView);
       if (route.walletView) setWalletView(route.walletView);
-      if (route.offersTab) setOffersPreset({ tab: route.offersTab, nonce: Date.now() });
+      if (route.offersTab || route.offersSourceType || route.offersCategory) {
+        setOffersPreset({ tab: route.offersTab ?? "discover", sourceType: route.offersSourceType,
+          category: route.offersCategory, nonce: Date.now() });
+      }
+      if (route.scrollId) { pendingScrollRef.current = route.scrollId; scrollToPending(); }
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
@@ -5816,17 +5881,17 @@ export function App() {
         case "vouchers": setWalletView("voucher"); setTab("wallet"); writeHash("#vouchers"); break;
         case "savedOffers": setOffersPreset({ tab: "mine", nonce: Date.now() }); setTab("offers"); writeHash("#saved-offers"); break;
         case "allOffers": setOffersPreset({ tab: "discover", nonce: Date.now() }); setTab("offers"); writeHash("#offers"); break;
-        case "bankOffers": setOffersPreset({ tab: "discover", sourceType: "bank", nonce: Date.now() }); setTab("offers"); writeHash("#offers"); break;
-        case "shoppingOffers": setOffersPreset({ tab: "discover", category: "Shopping", nonce: Date.now() }); setTab("offers"); writeHash("#offers"); break;
-        case "merchantOffers": setOffersPreset({ tab: "discover", sourceType: "merchant", nonce: Date.now() }); setTab("offers"); writeHash("#offers"); break;
+        case "bankOffers": setOffersPreset({ tab: "discover", sourceType: "bank", nonce: Date.now() }); setTab("offers"); writeHash("#bank-offers"); break;
+        case "shoppingOffers": setOffersPreset({ tab: "discover", category: "Shopping", nonce: Date.now() }); setTab("offers"); writeHash("#shopping-offers"); break;
+        case "merchantOffers": setOffersPreset({ tab: "discover", sourceType: "merchant", nonce: Date.now() }); setTab("offers"); writeHash("#merchant-offers"); break;
         case "finder": setToolsView("finder"); setTab("tools"); writeHash("#finder"); break;
-        case "emi": setToolsView("emi"); setTab("tools"); writeHash("#emi"); break;
-        case "points": setToolsView("points"); setTab("tools"); writeHash("#points"); break;
+        case "emi": pendingScrollRef.current = "tool-emi"; setToolsView("emi"); setTab("tools"); writeHash("#emi"); scrollToPending(); break;
+        case "points": pendingScrollRef.current = "tool-points"; setToolsView("points"); setTab("tools"); writeHash("#points"); scrollToPending(); break;
         case "insights": setToolsView("insights"); setTab("tools"); writeHash("#insights"); break;
         case "analytics": setTab("analytics"); writeHash("#analytics"); break;
-        case "transactions": setTab("analytics"); writeHash("#analytics"); break;
+        case "transactions": pendingScrollRef.current = "transactions"; setTab("analytics"); writeHash("#transactions"); scrollToPending(); break;
         case "notifications": setNotifOpen(true); break;
-        case "family": setTab("profile"); writeHash("#profile"); break;
+        case "family": pendingScrollRef.current = "family-profiles"; setTab("profile"); writeHash("#family"); scrollToPending(); break;
         case "profile": setTab("profile"); writeHash("#profile"); break;
         case "help": setTab("help"); writeHash("#help"); break;
         case "admin": setTab("admin"); writeHash("#admin"); break;
@@ -6369,20 +6434,34 @@ export function App() {
             </button>
           </aside>
 
-          <main className="min-w-0 flex-1 px-4 pb-32 pt-4 lg:px-8 lg:pb-10">
+          <main className="min-w-0 flex-1 px-4 pb-[calc(12rem+env(safe-area-inset-bottom))] pt-4 lg:px-8 lg:pb-10">
             <div className="sticky-appbar -mx-4 mb-4 flex items-center gap-2 px-4 py-2.5 lg:hidden">
               <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-xl"
                 style={{ background: "var(--text)", color: "var(--bg)" }}>
                 <CreditCard size={18} />
               </span>
-              <span className="min-w-0 flex-1 truncate font-bold text-[var(--text)]">My Card Offers</span>
+              <span className="mobile-brand min-w-0 flex-1 truncate font-bold text-[var(--text)]">My Card Offers</span>
+              <button type="button" aria-label={settings.language === "hi" ? "Switch to English" : "हिंदी में बदलें"}
+                onClick={() => ctx.patchSettings({ language: settings.language === "hi" ? "en" : "hi" })}
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[11px] font-bold text-[var(--text)]">
+                {settings.language === "hi" ? "हिं" : "EN"}
+              </button>
+              <button type="button" aria-label={settings.theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+                onClick={() => ctx.patchSettings({ theme: settings.theme === "dark" ? "light" : "dark" })}
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[var(--text)]">
+                {settings.theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+              </button>
+              <button type="button" aria-label={ctx.t("settingsProfile")} onClick={() => goTab("profile")}
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[var(--text)]">
+                <Avatar name={settings.user?.name || "Me"} size={28} />
+              </button>
               <button type="button" aria-label={ctx.t("searchEverything")} onClick={() => setSearchOpen(true)}
-                className="flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[var(--text)]">
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[var(--text)]">
                 <Search size={18} />
               </button>
               <button type="button" aria-label={`${ctx.t("notifications")}${unreadCount ? `, ${unreadCount} unread` : ""}`}
                 onClick={() => setNotifOpen(true)}
-                className="relative flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[var(--text)]">
+                className="relative flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[var(--text)]">
                 <Bell size={18} />
                 {unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--bad)] px-1 text-[11px] font-bold text-white">{unreadCount}</span>}
               </button>
@@ -6489,7 +6568,7 @@ export function App() {
                     return (
                       <button key={target} type="button" role="tab" aria-selected={active}
                         onClick={() => ctx.goView(target)}
-                        className={`${chipCls} min-h-11 shrink-0 border px-4 ${active ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
+                        className={`tools-tab ${chipCls} min-h-11 shrink-0 border px-4 ${active ? "tools-tab-active border-[var(--border-strong)]" : "border-[var(--border)]"}`}>
                         {label}
                       </button>
                     );
@@ -6497,6 +6576,7 @@ export function App() {
                 </div>
                 <div key={toolsView} className="anim-section">
                 {toolsView === "insights" ? (
+                  <LazyBoundary label="Card Insights">
                   <Suspense fallback={<div className="skeleton h-64 rounded-2xl" aria-label="Loading Card Insights" />}>
                     <StitchSections
                       cards={ctx.cards.filter(cardIsActive)}
@@ -6512,6 +6592,7 @@ export function App() {
                       onSaveSpendControls={(next) => { ctx.patchSettings({ spendControls: next }); toast("Spend controls saved"); }}
                       cur={ctx.cur} hideBal={ctx.hideBal} today={todayISO()} t={ctx.t} />
                   </Suspense>
+                  </LazyBoundary>
                 ) : (<>
                   <BestCardFinder ctx={ctx} />
                   <MoneyTools ctx={ctx} focus={toolsView} />
@@ -6529,6 +6610,7 @@ export function App() {
               </div>
             )}
             {tab === "assistant" && (
+              <LazyBoundary label="Offer Assistant">
               <Suspense fallback={<div className="skeleton h-64 rounded-2xl" aria-label="Loading Offer Assistant" />}>
                 <OfferAssistant catalogue={ctx.allCatalogue} language={settings.language ?? "en"}
                   cloudRole={cloudUser ? cloudRole : null} toast={toast}
@@ -6555,6 +6637,7 @@ export function App() {
                     toast("Offer added to your catalogue view with its verification label");
                   }} />
               </Suspense>
+              </LazyBoundary>
             )}
             {tab === "help" && <HelpScreen ctx={ctx} />}
             {tab === "admin" && (
@@ -6594,11 +6677,11 @@ export function App() {
       {settings.onboarded && session.loggedIn && !locked && !showLanding && (
         <>
           <button type="button" aria-label="Quick add" onClick={() => setQuickAdd(true)}
-            className="btn-glow anim-fab group fixed bottom-[calc(7.25rem+env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 flex h-14 w-14 items-center justify-center rounded-full transition lg:hidden"
+            className="btn-glow anim-fab group fixed bottom-[calc(8rem+env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 flex h-14 w-14 items-center justify-center rounded-full transition lg:hidden"
             onClickCapture={() => keyActionFeedback("open")}>
             <Plus size={24} className="transition-transform duration-300 group-hover:rotate-90 group-active:rotate-45" />
           </button>
-          <nav aria-label="Main" className="fixed inset-x-3 bottom-3 z-40 lg:hidden">
+          <nav aria-label="Main" className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 lg:hidden">
             <div className="relative mx-auto grid max-w-lg grid-cols-5 glass-nav rounded-2xl border p-1.5 pb-safe">
               <span aria-hidden className="nav-indicator absolute left-1.5 top-1.5 h-[2px] rounded-full bg-[var(--text)]"
                 style={{ width: "calc((100% - 0.75rem) / 5)", transform: `translateX(${Math.max(0, nav.findIndex((n) => n.key === tab)) * 100}%)` }} />
@@ -6627,13 +6710,14 @@ export function App() {
           </button>
           <div className="grid grid-cols-2 gap-3">
             {([
-              ["card", "Card", <CreditCard key="i" size={24} />],
-              ["offer", "Offer", <Ticket key="i" size={24} />],
-              ["wallet", "Gift card", <Gift key="i" size={24} />],
-              ["wallet", "Coupon", <ShoppingBag key="i" size={24} />],
-            ] as [string, string, ReactNode][]).map(([kind, label, icon], i) => (
+              ["card", "Card", <CreditCard key="i" size={24} />, undefined],
+              ["offer", "Offer", <Ticket key="i" size={24} />, undefined],
+              ["wallet", "Gift card", <Gift key="i" size={24} />, "gift"],
+              ["wallet", "Coupon", <ShoppingBag key="i" size={24} />, "coupon"],
+              ["wallet", "Voucher", <Ticket key="i" size={24} />, "voucher"],
+            ] as [string, string, ReactNode, string | undefined][]).map(([kind, label, icon, presetKind2], i) => (
               <button key={label} type="button" style={stagger(i)} className={`${cardCls} anim-stagger hover-lift flex flex-col items-center gap-2 p-6 font-bold text-[var(--text)]`}
-                onClick={() => { setQuickAdd(false); setForm({ kind }); }}>
+                onClick={() => { setQuickAdd(false); setForm({ kind, presetKind2 }); }}>
                 <span className="text-[var(--accent)]">{icon}</span> {label}
               </button>
             ))}
@@ -6659,7 +6743,8 @@ export function App() {
           onAction={(actionId) => {
             switch (actionId) {
               case "add-card": setForm({ kind: "card" }); break;
-              case "add-gift": setForm({ kind: "wallet" }); break;
+              case "add-gift": setForm({ kind: "wallet", presetKind2: "gift" }); break;
+              case "add-coupon": setForm({ kind: "wallet", presetKind2: "coupon" }); break;
               case "finder": ctx.goView("finder"); break;
               case "search-offers": ctx.goView("allOffers"); break;
               case "gift-wallet": ctx.goView("gift"); break;

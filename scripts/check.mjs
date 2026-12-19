@@ -1843,7 +1843,7 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("bw-fix: mobile Quick-add FAB fixed + safe-area, not clipped",
     css.includes(".app-shell > .fixed { position: fixed; }")
     && app.includes("right-[max(1rem,env(safe-area-inset-right))]")
-    && app.includes("bottom-[calc(7.25rem+env(safe-area-inset-bottom))]"));
+    && app.includes("bottom-[calc(8rem+env(safe-area-inset-bottom))]"));
 }
 
 /* QA 2026-12-19 regressions (full suite: scripts/qa-check.mjs) */

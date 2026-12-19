@@ -8,7 +8,7 @@
 // proportionally at small/medium/large widths, at the standard card
 // ratio 85.6 × 54 mm ≈ 1.586:1 (inverted for vertical cards).
 
-import { useRef, type CSSProperties, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   cardAriaLabel, maskedDigits, networkKind,
   type CardDesignConfig, type ChipStyle,
@@ -170,6 +170,7 @@ export function CardVisual({
   tilt = true, className = "", style,
 }: CardVisualProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const [photoFailed, setPhotoFailed] = useState(false);
   const vertical = design.layout === "vertical";
   const small = size === "sm";
   const bg = design.texture === "solid" || design.texture === "matte"
@@ -227,9 +228,9 @@ export function CardVisual({
           fontFamily: "Inter, system-ui, sans-serif",
         }}
       >
-        {photoUrl ? (
+        {photoUrl && !photoFailed ? (
           <>
-            <img src={photoUrl} alt="" aria-hidden
+            <img src={photoUrl} alt="" aria-hidden onError={() => setPhotoFailed(true)}
               style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
             {/* Defence in depth: the stored photo already has the number
                 area blurred on canvas; this band hides it again at render. */}
@@ -373,7 +374,7 @@ export function FlippableCardVisual({ flipped, onFlip, flipLabel, back, ...props
             position: "absolute", inset: 0,
             backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden",
             visibility: flipped ? "visible" : "hidden",
-            transition: flipped ? "visibility 0s linear .32s" : "visibility 0s linear .32s",
+            transition: flipped ? "visibility 0s linear .3s" : "visibility 0s linear .3s",
             pointerEvents: flipped ? "auto" : "none",
             transform: "rotateY(180deg) translateZ(1px)", cursor: "pointer",
             borderRadius: "5.5cqw", overflow: "hidden",

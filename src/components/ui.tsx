@@ -2,7 +2,7 @@
 // App.tsx (refactor plan: small components into src/components/).
 // Identical names/props; no behaviour change.
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { Component, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { Star, Trash2, X } from "lucide-react";
 
 export const cardCls = "panel";
@@ -88,12 +88,12 @@ export function SegTabs<T extends string>({ options, value, onChange, label }: {
 }) {
   const idx = Math.max(0, options.findIndex(([k]) => k === value));
   return (
-    <div className="seg-tabs relative flex shrink-0 rounded-full bg-[var(--surface2)] p-1" role="tablist" aria-label={label}>
+    <div className="seg-tabs relative flex w-max max-w-full shrink-0 overflow-x-auto rounded-full bg-[var(--surface2)] p-1" role="tablist" aria-label={label}>
       <span aria-hidden className="seg-indicator absolute inset-y-1 left-1 rounded-full bg-[var(--surface)] shadow"
         style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${idx * 100}%)` }} />
       {options.map(([key, text]) => (
         <button key={key} type="button" role="tab" aria-selected={value === key} onClick={() => onChange(key)}
-          className={`relative z-10 min-w-0 flex-1 whitespace-nowrap rounded-full px-1.5 py-2.5 text-[13px] font-semibold transition-colors duration-300 sm:px-4 sm:text-sm ${value === key ? "text-[var(--text)]" : "text-[var(--dim)]"}`}>
+          className={`seg-tab relative z-10 flex-1 whitespace-nowrap rounded-full px-3 py-2.5 text-[13px] font-semibold transition-colors duration-300 sm:px-4 sm:text-sm ${value === key ? "text-[var(--text)]" : "text-[var(--dim)]"}`}>
           {text}
         </button>
       ))}
@@ -238,3 +238,32 @@ export const spotlightMove = (e: PointerEvent<HTMLElement>) => {
   el.style.setProperty("--mx", `${((e.clientX - r.left) / Math.max(1, r.width)) * 100}%`);
   el.style.setProperty("--my", `${((e.clientY - r.top) / Math.max(1, r.height)) * 100}%`);
 };
+
+/** Error boundary for lazy chunks (Card Insights, Offer Assistant):
+ *  a stale-deploy chunk 404 or a render throw must show a retry card,
+ *  never a blank/black screen. Retry remounts; Reload fetches fresh
+ *  chunks after a deploy. */
+export class LazyBoundary extends Component<
+  { label: string; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="panel p-6 text-center" role="alert">
+        <p className="font-bold text-[var(--text)]">{this.props.label} couldn't load</p>
+        <p className="mt-1 text-sm text-[var(--dim)]">
+          This can happen right after an app update. Retry, or reload to fetch the latest version.
+        </p>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <button type="button" className={btnPrimary}
+            onClick={() => this.setState({ failed: false })}>Retry</button>
+          <button type="button" className={btnGhost}
+            onClick={() => window.location.reload()}>Reload app</button>
+        </div>
+      </div>
+    );
+  }
+}

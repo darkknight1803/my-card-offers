@@ -318,6 +318,13 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
       warnings: ["Manual entry — unverified until checked against an official source."], status: "needs-review", sourceTier: "unknown", sanitisedText: "" });
     setDupes([]);
     say("assistant", "Manual entry: fill the preview (bank/merchant/SMS/email/targeted offers welcome), then save privately or submit to the community. Leave unknown fields blank — they stay “Not specified”.");
+    // The preview form renders below the chat — bring it into view and
+    // focus its first field instead of leaving the user at the top.
+    window.setTimeout(() => {
+      const form = document.getElementById("oa-manual-form");
+      form?.scrollIntoView({ behavior: "smooth", block: "start" });
+      form?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+    }, 80);
   };
   const applyModeration = (sub: CommunitySubmission, action: ModerationAction) => {
     const moderatorId = isAdmin ? `admin:${userKey}` : "local-demo-moderator";
@@ -395,9 +402,9 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
       </header>
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="Quick actions">
-        <button type="button" className={chipCls} onClick={() => document.getElementById("oa-url")?.focus()}><Globe size={14} /> {t.extractWeb}</button>
+        <button type="button" className={chipCls} onClick={() => { const el = document.getElementById("oa-url"); el?.scrollIntoView({ behavior: "smooth", block: "center" }); el?.focus({ preventScroll: true }); }}><Globe size={14} /> {t.extractWeb}</button>
         <button type="button" className={chipCls} onClick={() => fileRef.current?.click()}><ImagePlus size={14} /> {t.uploadShot}</button>
-        <button type="button" className={chipCls} onClick={() => document.getElementById("oa-text")?.focus()}><ClipboardPaste size={14} /> {t.paste}</button>
+        <button type="button" className={chipCls} onClick={() => { const el = document.getElementById("oa-text"); el?.scrollIntoView({ behavior: "smooth", block: "center" }); el?.focus({ preventScroll: true }); }}><ClipboardPaste size={14} /> {t.paste}</button>
         <button type="button" className={chipCls} onClick={() => setSection("mine")}><Lock size={14} /> {t.personal}</button>
         <button type="button" className={chipCls} onClick={() => setSection("mine")}><Users size={14} /> {t.community}</button>
         <button type="button" className={chipCls} onClick={manualAdd}><PenLine size={14} /> {t.manual}</button>
@@ -488,7 +495,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
       </section>
 
       {draft && result && (
-        <section className={`${cardCls} panel-pad anim-section`} aria-label="Extracted offer preview">
+        <section id="oa-manual-form" className={`${cardCls} panel-pad anim-section scroll-mt-28`} aria-label="Extracted offer preview">
           <h2 className="flex flex-wrap items-center gap-2 font-bold text-[var(--text)]">
             <Sparkles size={17} /> Offer preview — edit before approving
             <span className="brand-discount-badge rounded-full px-2 py-0.5 text-xs font-bold">{result.status}</span>

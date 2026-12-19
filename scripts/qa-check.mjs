@@ -1275,8 +1275,9 @@ feature("PremiumAnimations");
 feature("LightPremium");
 {
   const css = readFileSync(join(root, "src/index.css"), "utf8");
-  const layer = css.slice(css.indexOf("LIGHT PREMIUM ELEVATION layer"));
-  check("light layer is final + light-scoped only (dark untouched)",
+  const layer = css.slice(css.indexOf("LIGHT PREMIUM ELEVATION layer"),
+    css.indexOf("ICON/TAB AUDIT FIXES layer"));
+  check("light layer after animation + light-scoped only (dark untouched)",
     css.indexOf("LIGHT PREMIUM ELEVATION layer") > css.indexOf("PREMIUM ANIMATION layer")
     && !/\[data-theme="dark"\]/.test(layer)
     && layer.includes('[data-theme="light"]'));
@@ -1327,6 +1328,100 @@ feature("LightPremium");
   for (const [name, fg, bg] of pairs) {
     check(`light AA contrast: ${name} (${ratio(fg, bg).toFixed(2)}:1)`, ratio(fg, bg) >= 4.5);
   }
+}
+
+
+/* ===== Icon/tab audit fixes (exhaustive icon/tab test FAILs) ===== */
+feature("IconTabAudit");
+{
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const layer = css.slice(css.indexOf("ICON/TAB AUDIT FIXES layer"));
+  const ui = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
+  const cv = readFileSync(join(root, "src/components/CardVisual.tsx"), "utf8");
+  const oa = readFileSync(join(root, "src/components/OfferAssistant.tsx"), "utf8");
+  const prefs = readFileSync(join(root, "src/lib/prefs.ts"), "utf8");
+  const sidx = readFileSync(join(root, "src/lib/searchIndex.ts"), "utf8");
+  check("vouchers still distinct (bfb2ac6 verified)",
+    app.includes('case "vouchers": setWalletView("voucher"); setTab("wallet"); writeHash("#vouchers")')
+    && app.includes('vouchers: { tab: "wallet", walletView: "voucher" }'));
+  check("transactions nav: #transactions + anchor + pending scroll (not dead analytics alias)",
+    app.includes('transactions: { tab: "analytics", scrollId: "transactions" }')
+    && app.includes('pendingScrollRef.current = "transactions"')
+    && app.includes('writeHash("#transactions")')
+    && app.includes('id="transactions"')
+    && sidx.includes('route: "transactions", target: "transactions"'));
+  check("card insights lazy error boundary with retry/reload (no blank/black)",
+    ui.includes("class LazyBoundary") && ui.includes("getDerivedStateFromError")
+    && ui.includes("Reload app")
+    && app.includes('<LazyBoundary label="Card Insights">')
+    && app.includes('<LazyBoundary label="Offer Assistant">'));
+  check("quick-add coupon/voucher presets (coupon no longer defaults to gift)",
+    app.includes('["wallet", "Coupon", <ShoppingBag key="i" size={24} />, "coupon"]')
+    && app.includes('["wallet", "Voucher", <Ticket key="i" size={24} />, "voucher"]')
+    && app.includes('setForm({ kind, presetKind2 })')
+    && prefs.includes('{ id: "add-coupon"')
+    && app.includes('case "add-coupon": setForm({ kind: "wallet", presetKind2: "coupon" })'));
+  check("flip back visible: no backface-hidden on descendants",
+    layer.includes(".card-flip-face * { backface-visibility: visible")
+    && cv.includes("card-flip-back"));
+  check("view details blank image: broken photo falls back to designed face",
+    cv.includes("photoFailed") && cv.includes("onError={() => setPhotoFailed(true)}")
+    && cv.includes("photoUrl && !photoFailed"));
+  check("search Esc closes after chip click (global capture + refocus)",
+    app.includes('window.addEventListener("keydown", onKey, true)')
+    && app.includes("inputRef.current?.focus()"));
+  check("narrow bottom nav/FAB safe-area + content padding clears both",
+    app.includes("pb-[calc(12rem+env(safe-area-inset-bottom))]")
+    && app.includes("bottom-[calc(8rem+env(safe-area-inset-bottom))]")
+    && app.includes("bottom-[calc(0.75rem+env(safe-area-inset-bottom))]")
+    && layer.includes(".glass-nav button { min-width: 0"));
+  check("theme/language/profile present in narrow mobile appbar",
+    app.includes('className="mobile-brand')
+    && (app.match(/Switch to light theme/g) ?? []).length >= 2
+    && app.includes('settings.language === "hi" ? "हिं" : "EN"'));
+  check("labels not invisible: sidebar active/SmartSaver hover stays dark-on-white",
+    layer.includes(".sidebar button.ref-nav-active:hover")
+    && layer.includes(".sidebar button.ref-gold-card:hover")
+    && layer.includes("color: #080909 !important"));
+  check("AI/tools tab + stacked labels explicit colours, no clip",
+    app.includes("tools-tab-active")
+    && layer.includes('[data-theme="dark"] .tools-tab-active')
+    && layer.includes('[data-theme="light"] .tools-tab-active')
+    && layer.includes(".seg-tabs .seg-tab { white-space: nowrap; overflow: visible")
+    && ui.includes("seg-tab relative"));
+  check("card tab circles: 44px targets with visible dot marks",
+    app.includes("carousel-dot flex h-11 min-w-11")
+    && app.includes("carousel-dot-mark")
+    && layer.includes(".carousel-dot { min-height: 44px"));
+  check("cards All filter clears type+bank+network+search",
+    app.includes('if (v === "all") { setFType("all"); setFBank("all"); setFNetwork("all"); setCardQuery(""); }'));
+  check("bank/shopping/merchant deep-link hashes + preset reset + heading sync",
+    app.includes('"bank-offers": { tab: "offers", offersTab: "discover", offersSourceType: "bank" }')
+    && app.includes('"shopping-offers": { tab: "offers", offersTab: "discover", offersCategory: "Shopping" }')
+    && app.includes('"merchant-offers": { tab: "offers", offersTab: "discover", offersSourceType: "merchant" }')
+    && app.includes('writeHash("#bank-offers")') && app.includes('writeHash("#merchant-offers")')
+    && app.includes('fSourceType === "bank" ? ctx.t("bankOffers")')
+    && sidx.includes('route: "bank-offers"') && sidx.includes('route: "merchant-offers"'));
+  check("EMI sidebar scrolls to calculator (pending scroll beats scroll-to-top)",
+    app.includes('pendingScrollRef.current = "tool-emi"')
+    && app.includes("if (!scrollToPending()) window.scrollTo")
+    && app.includes("[60, 260].map"));
+  check("family scrolls to profiles section",
+    app.includes('pendingScrollRef.current = "family-profiles"')
+    && app.includes('id="family-profiles"')
+    && app.includes('writeHash("#family")')
+    && sidx.includes('route: "family", target: "family"'));
+  check("add manually scrolls to + focuses the form",
+    oa.includes('id="oa-manual-form"')
+    && oa.includes('document.getElementById("oa-manual-form")')
+    && oa.includes("scrollIntoView"));
+  check("code button label state: idle label vs Copied, visible text",
+    app.includes('aria-label={done ? "Copied" : label}')
+    && app.includes('data-copy-state={done ? "copied" : "idle"}')
+    && app.includes("> Copied</span>"));
+  check("audit CSS layer is final",
+    css.indexOf("ICON/TAB AUDIT FIXES layer") > css.indexOf("LIGHT PREMIUM ELEVATION layer"));
 }
 
 /* ================= Summary ================= */
