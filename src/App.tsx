@@ -1819,6 +1819,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
       {/* Reference hero band: greeting, CTAs, fanned cards over gold waves */}
       <header className="ref-hero ref-panel dashboard-hero anim-rise px-5 py-6 sm:px-7">
         <span aria-hidden className="hero-glow" />
+        <span aria-hidden className="hero-sweep absolute inset-y-0 left-0 w-1/2" />
         <svg aria-hidden className="ref-waves" viewBox="0 0 1200 320" preserveAspectRatio="none">
           <defs>
             <linearGradient id="refWave" x1="0" y1="0" x2="1" y2="0">
@@ -6488,6 +6489,7 @@ export function App() {
                     );
                   })}
                 </div>
+                <div key={toolsView} className="anim-section">
                 {toolsView === "insights" ? (
                   <Suspense fallback={<div className="skeleton h-64 rounded-2xl" aria-label="Loading Card Insights" />}>
                     <StitchSections
@@ -6508,6 +6510,7 @@ export function App() {
                   <BestCardFinder ctx={ctx} />
                   <MoneyTools ctx={ctx} focus={toolsView} />
                 </>)}
+                </div>
               </div>
             )}
             {tab === "analytics" && (

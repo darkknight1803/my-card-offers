@@ -8,24 +8,25 @@ const tooltipStyle = {
   background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 10,
   color: "var(--text)", fontSize: 13, boxShadow: "var(--shadow-card)",
 };
+const chartMotion = () => typeof window === "undefined" || !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const fmt = (cur: string) => (v: any) => `${cur === "INR" ? "₹" : cur}${Math.round(Number(v)).toLocaleString("en-IN")}`;
 
 export function MonthlyBar({ data, cur }: { data: { month: string; saved: number }[]; cur: string }) {
   return (
-    <ResponsiveContainer width="100%" height={200}>
+    <div className="chart-draw" style={{ height: 200 }}><ResponsiveContainer width="100%" height="100%">
       <BarChart data={data}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
         <XAxis dataKey="month" tick={{ fill: "var(--dim)", fontSize: 12 }} />
         <YAxis tick={{ fill: "var(--dim)", fontSize: 12 }} width={44} />
         <Tooltip formatter={fmt(cur)} contentStyle={tooltipStyle} cursor={{ fill: "var(--surface2)", opacity: 0.5 }} />
-        <Bar dataKey="saved" fill="var(--accent)" radius={[3, 3, 0, 0]} animationDuration={850} animationEasing="ease-out" />
+        <Bar dataKey="saved" fill="var(--accent)" radius={[3, 3, 0, 0]} animationDuration={850} animationEasing="ease-out" isAnimationActive={chartMotion()} />
       </BarChart>
-    </ResponsiveContainer>
+    </ResponsiveContainer></div>
   );
 }
 export function MonthlyLine({ data, cur }: { data: { month: string; saved: number }[]; cur: string }) {
   return (
-    <ResponsiveContainer width="100%" height={190}>
+    <div className="chart-draw" style={{ height: 190 }}><ResponsiveContainer width="100%" height="100%">
       <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
         <defs>
           <linearGradient id="mcoMonoArea" x1="0" y1="0" x2="0" y2="1">
@@ -40,33 +41,33 @@ export function MonthlyLine({ data, cur }: { data: { month: string; saved: numbe
         <Area type="monotone" dataKey="saved" name="Saved" stroke="var(--text)" strokeWidth={2.5}
           fill="url(#mcoMonoArea)" dot={{ r: 3.5, fill: "#FAFAF8", stroke: "#5C5A54", strokeWidth: 2 }}
           activeDot={{ r: 5, fill: "#FAFAF8", stroke: "#080909" }}
-          animationDuration={900} animationEasing="ease-out" />
+          animationDuration={900} animationEasing="ease-out" isAnimationActive={chartMotion()} />
       </AreaChart>
-    </ResponsiveContainer>
+    </ResponsiveContainer></div>
   );
 }
 export function CategoryPie({ data, cur, colors }: { data: { name: string; value: number }[]; cur: string; colors: string[] }) {
   return (
-    <ResponsiveContainer width="55%" height={190}>
+    <div className="chart-draw" style={{ width: "55%", height: 190 }}><ResponsiveContainer width="100%" height="100%">
       <PieChart>
-        <Pie data={data} dataKey="value" nameKey="name" innerRadius={48} outerRadius={78} paddingAngle={3} animationDuration={850} animationEasing="ease-out">
+        <Pie data={data} dataKey="value" nameKey="name" innerRadius={48} outerRadius={78} paddingAngle={3} animationDuration={850} animationEasing="ease-out" isAnimationActive={chartMotion()}>
           {data.map((_, i) => <Cell key={i} fill={colors[i % colors.length]} />)}
         </Pie>
         <Tooltip formatter={fmt(cur)} contentStyle={tooltipStyle} cursor={{ fill: "var(--surface2)", opacity: 0.5 }} />
       </PieChart>
-    </ResponsiveContainer>
+    </ResponsiveContainer></div>
   );
 }
 export function MerchantBar({ data, cur }: { data: { name: string; value: number }[]; cur: string }) {
   return (
-    <ResponsiveContainer width="100%" height={190}>
+    <div className="chart-draw" style={{ height: 190 }}><ResponsiveContainer width="100%" height="100%">
       <BarChart data={data} layout="vertical">
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
         <XAxis type="number" tick={{ fill: "var(--dim)", fontSize: 12 }} />
         <YAxis type="category" dataKey="name" tick={{ fill: "var(--dim)", fontSize: 12 }} width={84} />
         <Tooltip formatter={fmt(cur)} contentStyle={tooltipStyle} cursor={{ fill: "var(--surface2)", opacity: 0.5 }} />
-        <Bar dataKey="value" fill="var(--accent2)" radius={[0, 3, 3, 0]} animationDuration={850} animationEasing="ease-out" />
+        <Bar dataKey="value" fill="var(--accent2)" radius={[0, 3, 3, 0]} animationDuration={850} animationEasing="ease-out" isAnimationActive={chartMotion()} />
       </BarChart>
-    </ResponsiveContainer>
+    </ResponsiveContainer></div>
   );
 }

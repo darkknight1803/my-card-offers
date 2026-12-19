@@ -52,7 +52,7 @@ export function CountUp({ value, format }: { value: number; format: (n: number) 
     return () => cancelAnimationFrame(raf);
   }, [value, inView]);
   return (
-    <span ref={hostRef} role="img" aria-label={format(value)} className="tabular-nums">
+    <span ref={hostRef} role="img" aria-label={format(value)} className="count-up tabular-nums">
       <span aria-hidden>{format(display)}</span>
     </span>
   );

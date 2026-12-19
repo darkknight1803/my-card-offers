@@ -1157,6 +1157,71 @@ feature("BlackWhitePremium");
     && doc.includes("Black + White Premium"));
 }
 
+/* ===== Premium animations (black + white motion layer) ===== */
+feature("PremiumAnimations");
+{
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const layer = css.slice(css.indexOf("PREMIUM ANIMATION layer"));
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const ui = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
+  const oa = readFileSync(join(root, "src/components/OfferAssistant.tsx"), "utf8");
+  const charts = readFileSync(join(root, "src/components/Charts.tsx"), "utf8");
+  const cardVisual = readFileSync(join(root, "src/components/CardVisual.tsx"), "utf8");
+  check("animation layer is final + transform/opacity only keyframes",
+    css.indexOf("PREMIUM ANIMATION layer") > css.indexOf("BLACK + WHITE PREMIUM identity")
+    && !/@keyframes bw-[^{]+\{[^}]*\b(width|height|top|left|margin|padding)\s*:/.test(layer));
+  check("page/section transitions with direction + spring tokens",
+    layer.includes("@keyframes bw-page-in") && layer.includes("var(--page-x")
+    && layer.includes(".anim-section") && layer.includes("--ease-premium-spring")
+    && app.includes('key={tab} className="anim-page"') && app.includes('key={toolsView} className="anim-section"'));
+  check("staggered entrance capped + ends visible (both fill)",
+    layer.includes("@keyframes bw-stagger-in") && layer.includes("min(var(--i, 0), 10) * 55ms")
+    && layer.includes("both") && app.includes("anim-stagger"));
+  check("hero gradient drift + shine sweep wired on dashboard",
+    layer.includes("@keyframes bw-hero-shine") && layer.includes("@keyframes bw-hero-drift")
+    && app.includes('className="hero-glow"') && app.includes("hero-sweep absolute"));
+  check("card tilt/flip/shine polish + reduced-motion guard in tilt handler",
+    layer.includes(".card-visual-shine") && layer.includes(".card-flip-inner")
+    && cardVisual.includes("card-visual-shine") && cardVisual.includes("prefers-reduced-motion: reduce"));
+  check("button hover/press/shine + disabled never transforms",
+    layer.includes(".btn:hover") && layer.includes(".btn:active") && layer.includes(".btn::after")
+    && layer.includes("button:disabled { transform: none !important; }"));
+  check("nav indicator spring slide + active icon pop",
+    layer.includes(".nav-indicator, .seg-indicator") && layer.includes("520ms var(--ease-premium-spring)")
+    && layer.includes("@keyframes bw-nav-pop") && app.includes("nav-indicator"));
+  check("modal/sheet spring + backdrop + palette pop",
+    layer.includes("@keyframes bw-sheet-in") && layer.includes(".anim-sheet")
+    && layer.includes("@keyframes bw-backdrop-in") && ui.includes("anim-sheet"));
+  check("toast slide-spring keeps -50% centring",
+    layer.includes("@keyframes bw-toast-in") && layer.includes("translate(-50%, 26px)")
+    && app.includes("toast anim-toast"));
+  check("skeleton shimmer is transform overlay",
+    layer.includes(".skeleton::after") && layer.includes("@keyframes bw-skeleton-shimmer")
+    && layer.includes("translateX(-110%)"));
+  check("counter exact-value-first (never counts through wrong figure)",
+    ui.includes("prev.current ?? value") && !ui.includes("value * 0.92")
+    && ui.includes("count-up") && layer.includes(".count-up"));
+  check("chart draw/grow + reduced-motion disables Recharts animation",
+    layer.includes("@keyframes bw-chart-draw") && layer.includes("@keyframes bw-chart-grow")
+    && charts.includes("chart-draw") && charts.includes("isAnimationActive={chartMotion()}")
+    && charts.includes("prefers-reduced-motion: reduce"));
+  check("chat directional entrance + typing dots wired",
+    layer.includes(".anim-chat-assistant") && layer.includes(".anim-chat-user")
+    && layer.includes(".typing-dots") && oa.includes("anim-chat-user")
+    && oa.includes("anim-chat-assistant") && oa.includes("typing-dots"));
+  check("scroll reveal JS + CSS failsafes, content never stuck invisible",
+    ui.includes("failsafe") && ui.includes("1600")
+    && layer.includes("bw-reveal-failsafe") && layer.includes("1750ms forwards")
+    && layer.includes(".reveal-init.reveal-in"));
+  check("reduced-motion disables premium layer + forces visible",
+    layer.includes("@media (prefers-reduced-motion: reduce)")
+    && layer.includes(".anim-chat-assistant, .anim-chat-user")
+    && layer.includes("opacity: 1 !important; transform: none !important")
+    && layer.includes("animation: none !important"));
+  check("no new animation dependency",
+    !readFileSync(join(root, "package.json"), "utf8").match(/framer|gsap|animejs|lottie/i));
+}
+
 /* ================= Summary ================= */
 let totalPass = 0, totalFail = 0;
 console.log("\nQA suite results by feature:");

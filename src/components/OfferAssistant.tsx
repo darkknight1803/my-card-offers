@@ -419,14 +419,14 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
         onDrop={(e) => { e.preventDefault(); setDrag(false); void addFiles(e.dataTransfer.files); }}>
         <div className="max-h-[46vh] space-y-3 overflow-y-auto pr-1" aria-live="polite">
           {msgs.map((m) => (
-            <div key={m.id} className={`flex gap-2 ${m.role === "user" ? "flex-row-reverse" : ""}`}>
+            <div key={m.id} className={`flex gap-2 ${m.role === "user" ? "anim-chat-user flex-row-reverse" : "anim-chat-assistant"}`}>
               <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--border)]">
                 {m.role === "assistant" ? <Bot size={15} /> : <User size={15} />}
               </span>
               <p className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${m.role === "user" ? "bg-[var(--text)] text-[var(--bg)]" : "bg-[var(--surface2)] text-[var(--text)]"}`}>{m.text}</p>
             </div>
           ))}
-          {busy && <p className="flex items-center gap-2 text-sm text-[var(--dim)]"><Loader2 size={15} className="animate-spin" /> {busy}</p>}
+          {busy && <p className="anim-chat-assistant flex items-center gap-2 text-sm text-[var(--dim)]"><Loader2 size={15} className="animate-spin" /> {busy} <span className="typing-dots" aria-hidden><span /><span /><span /></span></p>}
           {pendingDestination && draft && (
             <div className="flex flex-wrap gap-2 pl-9" role="group" aria-label="Save destination">
               <button type="button" className={btnPrimary} onClick={savePersonal}>
@@ -488,7 +488,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
       </section>
 
       {draft && result && (
-        <section className={`${cardCls} panel-pad`} aria-label="Extracted offer preview">
+        <section className={`${cardCls} panel-pad anim-section`} aria-label="Extracted offer preview">
           <h2 className="flex flex-wrap items-center gap-2 font-bold text-[var(--text)]">
             <Sparkles size={17} /> Offer preview — edit before approving
             <span className="brand-discount-badge rounded-full px-2 py-0.5 text-xs font-bold">{result.status}</span>

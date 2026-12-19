@@ -222,7 +222,7 @@ export function CardVisual({
           color: design.textColor,
           boxShadow: "0 24px 44px -20px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 0 1px rgba(255,255,255,.08)",
           transform: "perspective(900px) rotateX(var(--cv-rx, 0deg)) rotateY(var(--cv-ry, 0deg))",
-          transition: "transform .35s cubic-bezier(.22,1,.36,1)",
+          transition: "transform .22s cubic-bezier(.22,1,.36,1)",
           touchAction: "pan-y",
           fontFamily: "Inter, system-ui, sans-serif",
         }}
@@ -251,9 +251,9 @@ export function CardVisual({
           </>
         )}
         {/* Glossy shine following the pointer */}
-        <div aria-hidden style={{
+        <div aria-hidden className="card-visual-shine" style={{
           position: "absolute", inset: 0, pointerEvents: "none",
-          background: "radial-gradient(420px circle at var(--cv-mx, 72%) var(--cv-my, 16%), rgba(245,231,193,.26), rgba(212,175,55,.08) 34%, transparent 52%)",
+          background: "radial-gradient(420px circle at var(--cv-mx, 72%) var(--cv-my, 16%), rgba(250,250,248,.26), rgba(250,250,248,.08) 34%, transparent 52%)",
         }} />
 
         <div style={{
@@ -343,7 +343,7 @@ export function FlippableCardVisual({ flipped, onFlip, flipLabel, back, ...props
           position: "relative",
           aspectRatio: vertical ? "54 / 85.6" : "85.6 / 54",
           transformStyle: "preserve-3d",
-          transition: "transform .65s cubic-bezier(.22,1,.36,1)",
+          transition: "transform .72s cubic-bezier(.22,1,.36,1)",
           transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)",
           willChange: "transform",
         }}

@@ -2011,5 +2011,20 @@ check("bank-wide SBI offer applies to SBI Card credit",
     && readFileSync(join(root, "src/App.tsx"), "utf8").includes('theme: "dark"'));
 }
 
+/* Premium animation wiring (full suite: qa-check PremiumAnimations) */
+{
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const layer = css.slice(css.indexOf("PREMIUM ANIMATION layer"));
+  check("animations: premium layer final, page/stagger/hero/sheet/toast/chat/chart present",
+    css.indexOf("PREMIUM ANIMATION layer") > css.indexOf("BLACK + WHITE PREMIUM identity")
+    && ["bw-page-in","bw-stagger-in","bw-hero-shine","bw-sheet-in","bw-toast-in",
+        "bw-chat-in-user","bw-chart-draw","bw-skeleton-shimmer","bw-reveal-failsafe"]
+       .every((k) => layer.includes(k)));
+  check("animations: reduced-motion disables layer, reveal failsafe visible",
+    layer.includes("@media (prefers-reduced-motion: reduce)")
+    && layer.includes("animation: none !important")
+    && layer.includes("1750ms forwards"));
+}
+
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log(`\nAll checks passed (${cat.CATALOGUE.length} catalogue offers, ${issuers.size} issuers).`);
