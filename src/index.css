@@ -3235,3 +3235,166 @@ img, video { max-width: 100%; }
   .sidebar button:hover, .glass-nav button:hover { transform: none !important; }
   .sheet-panel > div:first-of-type { position: static; box-shadow: 0 1px 0 var(--border); }
 }
+
+/* ==========================================================================
+   OFFER TICKET layer (2026-12-19) — premium ticket/coupon offer cards.
+   Merchant brand band + discount hero + perforation + tear-off code stub.
+   Black/white premium; brand colour is an accent band/edge only, gold stays
+   discount-badge, green stays Verified. Both themes, mobile no squeeze.
+   ========================================================================== */
+.offer-ticket {
+  --ticket-brand: #3d3a33; --ticket-brand-2: #171717;
+  position: relative; display: flex; flex-direction: column; height: 100%;
+  min-width: 0; overflow: hidden; isolation: isolate;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: 1.375rem;
+  box-shadow: var(--shadow-card);
+  transition: transform 260ms var(--ease-premium-out, ease-out),
+    box-shadow 260ms ease, border-color 260ms ease;
+}
+[data-theme="light"] .offer-ticket { background: #FFFFFF; border-color: #E3E1DA; }
+@media (hover: hover) and (pointer: fine) {
+  .offer-ticket:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--ticket-brand) 55%, var(--border));
+    box-shadow: 0 24px 44px -22px color-mix(in srgb, var(--ticket-brand) 55%, transparent),
+      var(--shadow-card);
+  }
+  .offer-ticket:hover .ticket-discount { transform: scale(1.03); }
+  .offer-ticket:hover .ticket-code { border-color: var(--text); }
+}
+.offer-ticket--expired { opacity: .62; }
+.offer-ticket--expired .ticket-discount { text-decoration: line-through; text-decoration-thickness: 2px; }
+/* Merchant brand header band: brand gradient edge over monochrome surface */
+.ticket-band {
+  display: flex; align-items: center; gap: .75rem; min-width: 0;
+  padding: .875rem 1rem;
+  background:
+    linear-gradient(100deg, color-mix(in srgb, var(--ticket-brand) 22%, transparent), transparent 62%),
+    var(--surface2);
+  border-bottom: 1px solid var(--border);
+  box-shadow: inset 0 3px 0 var(--ticket-brand);
+}
+[data-theme="light"] .ticket-band {
+  background:
+    linear-gradient(100deg, color-mix(in srgb, var(--ticket-brand) 16%, #FFFFFF), #FFFFFF 65%),
+    #F4F4F2;
+}
+.ticket-merchant {
+  font-size: 1rem; font-weight: 750; line-height: 1.25; letter-spacing: -.01em;
+  overflow-wrap: break-word; word-break: normal;
+}
+.ticket-band-sub { font-size: .75rem; line-height: 1.4; color: var(--bw-dim-strong, var(--dim)); overflow-wrap: break-word; }
+.ticket-countdown {
+  flex: none; margin-left: auto; padding: .3125rem .625rem; border-radius: 999px;
+  font-size: .75rem; font-weight: 750; line-height: 1.3; text-align: center;
+  background: var(--surface); color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border-strong); font-variant-numeric: tabular-nums;
+}
+.ticket-pin { flex: none; min-width: 44px; min-height: 44px; display: grid; place-items: center; color: var(--dim); }
+.ticket-body { display: flex; flex-direction: column; gap: .75rem; padding: 1rem; min-width: 0; flex: 1; }
+/* Big discount hero + verified stamp */
+.ticket-hero { position: relative; min-width: 0; padding-right: 5.5rem; }
+.ticket-discount {
+  font-family: var(--font-display, inherit);
+  font-size: clamp(1.75rem, 6vw, 2.375rem); font-weight: 750; line-height: 1.05;
+  letter-spacing: -.02em; color: var(--text); overflow-wrap: break-word;
+  transform-origin: left center; transition: transform 260ms var(--ease-premium-out, ease-out);
+}
+.ticket-title { margin-top: .375rem; font-size: .9375rem; font-weight: 600; line-height: 1.45; overflow-wrap: break-word; }
+.ticket-stamp {
+  position: absolute; top: .125rem; right: 0; transform: rotate(6deg);
+  display: inline-flex; align-items: center; gap: .3rem;
+  padding: .3rem .55rem; border-radius: .5rem;
+  border: 1.5px solid var(--good); color: var(--good);
+  font-size: .6875rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  background: color-mix(in srgb, var(--good) 8%, transparent);
+}
+.ticket-identity { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; }
+.ticket-matched { display: inline-flex; align-items: center; gap: .625rem; min-width: 0; flex-wrap: wrap; }
+.ticket-matched-label {
+  font-size: .75rem; font-weight: 700; line-height: 1.4; color: var(--text);
+  background: var(--surface2); border-radius: 999px; padding: .3125rem .625rem;
+  box-shadow: inset 0 0 0 1px var(--border); overflow-wrap: break-word;
+}
+/* Clean eligibility / min / max / channel grid */
+.ticket-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.ticket-meta {
+  min-width: 0; padding: .625rem .75rem; border-radius: .875rem;
+  background: var(--surface2); box-shadow: inset 0 0 0 1px var(--border);
+}
+[data-theme="light"] .ticket-meta { background: #F4F4F2; box-shadow: inset 0 0 0 1px #E3E1DA; }
+.ticket-meta:first-child { grid-column: 1 / -1; }
+.ticket-meta-label {
+  display: block; font-size: .625rem; font-weight: 800; letter-spacing: .09em;
+  text-transform: uppercase; color: var(--bw-dim-strong, var(--dim));
+}
+.ticket-meta-value {
+  display: block; margin-top: .1875rem; font-size: .8125rem; font-weight: 650;
+  line-height: 1.45; overflow-wrap: break-word; font-variant-numeric: tabular-nums;
+}
+/* Perforation with punched notches */
+.ticket-perforation { position: relative; display: flex; align-items: center; height: 1.25rem; margin-top: auto; }
+.ticket-dashes { flex: 1; border-top: 2px dashed var(--border-strong); opacity: .75; }
+.ticket-notch {
+  flex: none; width: 1.25rem; height: 1.25rem; border-radius: 999px;
+  background: var(--bg); border: 1px solid var(--border);
+}
+[data-theme="light"] .ticket-notch { background: #EFEFEC; border-color: #E3E1DA; }
+.ticket-notch--left { margin-left: -.6875rem; }
+.ticket-notch--right { margin-right: -.6875rem; }
+/* Tear-off code stub + compact actions */
+.ticket-stub {
+  display: flex; flex-wrap: wrap; align-items: stretch; gap: .625rem;
+  padding: .75rem 1rem 1rem;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--ticket-brand) 7%, transparent));
+}
+.ticket-code {
+  display: inline-flex; flex-direction: column; align-items: flex-start; gap: .125rem;
+  min-height: 44px; padding: .5rem .875rem; border-radius: .875rem;
+  border: 1.5px dashed var(--border-strong); background: var(--surface);
+  color: var(--text); text-align: left; transition: border-color 200ms ease, transform 160ms ease;
+}
+.ticket-code:active { transform: scale(.98); }
+.ticket-code-label { font-size: .625rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--bw-dim-strong, var(--dim)); }
+.ticket-code-value {
+  display: inline-flex; align-items: center; gap: .4375rem;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: .9375rem; font-weight: 800; letter-spacing: .04em; overflow-wrap: anywhere;
+}
+.ticket-code--none { border-style: solid; border-color: var(--border); }
+.ticket-code--none .ticket-code-value { font-family: inherit; font-size: .8125rem; font-weight: 650; color: var(--bw-dim-strong, var(--dim)); }
+.ticket-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; margin-left: auto; }
+.ticket-actions .btn, .ticket-actions button, .ticket-actions a { min-height: 44px; }
+.ticket-foot {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
+  padding: 0 1rem 1rem; font-size: .6875rem; line-height: 1.5; color: var(--bw-dim-strong, var(--dim));
+}
+.offer-ticket .expandable { transition: grid-template-rows 320ms var(--ease-premium-out, ease-out); }
+@media (max-width: 420px) {
+  .ticket-band, .ticket-body, .ticket-stub, .ticket-foot { padding-inline: .875rem; }
+  .ticket-hero { padding-right: 0; }
+  .ticket-stamp { position: static; transform: rotate(-2deg); margin-top: .5rem; }
+  .ticket-actions { margin-left: 0; width: 100%; }
+  .ticket-code { flex: 1 1 100%; }
+  .ticket-countdown { font-size: .6875rem; padding-inline: .5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .offer-ticket, .ticket-discount, .ticket-code { transition: none !important; }
+  .offer-ticket:hover, .offer-ticket:hover .ticket-discount { transform: none !important; }
+}
+
+/* Header curve/title fix: sticky appbar is fully opaque in both themes so
+   page titles (Profile, AI Assistant, …) never show through half-clipped
+   under a translucent white curve; titles keep scroll clearance. */
+.sticky-appbar, [data-theme="light"] .sticky-appbar, [data-theme="dark"] .sticky-appbar {
+  background: var(--bg); border-bottom: 1px solid var(--border);
+  box-shadow: 0 10px 24px -20px rgba(8,9,9,.45);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+[data-theme="light"] .sticky-appbar { background: #F4F4F2; border-bottom-color: #E3E1DA; }
+main .page-header, main header:has(> .page-title), main .page-title {
+  scroll-margin-top: calc(5.5rem + env(safe-area-inset-top));
+}
+.ref-waves { z-index: 0; }
+.dashboard-hero > *:not(.ref-waves), .ref-hero > *:not(.ref-waves) { position: relative; z-index: 1; }

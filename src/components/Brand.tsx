@@ -200,6 +200,11 @@ export interface BrandOfferCardProps {
   bank?: string;
   network?: string;
   expiryLabel?: string;
+  code?: string;
+  minSpendLabel?: string;
+  maxBenefitLabel?: string;
+  channelLabel?: string;
+  eligibleLabel?: string;
   verificationLabel?: string;
   verified?: boolean;
   brands?: BrandEntry[];
@@ -207,25 +212,54 @@ export interface BrandOfferCardProps {
   className?: string;
 }
 
-/** Black offer card: merchant colours + gold discount badge + bank identity. */
+/** Premium ticket/coupon card: merchant brand band, discount hero,
+ *  perforation, tear-off code stub, verified stamp. Text wordmarks only. */
 export function BrandOfferCard(p: BrandOfferCardProps) {
+  const brand = merchantBrand(p.merchant, p.brands);
   return (
-    <article className={`brand-offer-card ${p.className ?? ""}`}>
-      <div className="flex items-start justify-between gap-3">
+    <article className={`brand-offer-card offer-ticket offer-ticket--featured ${p.className ?? ""}`}
+      style={{ ["--ticket-brand" as string]: brand?.brandColour ?? "#3d3a33",
+        ["--ticket-brand-2" as string]: brand?.secondaryColour ?? "#171717" } as CSSProperties}>
+      <div className="ticket-band">
         <BrandSticker name={p.merchant} kind="merchant" brands={p.brands} size="lg" />
-        {p.discountLabel && <span className="brand-discount-badge">{p.discountLabel}</span>}
+        <div className="min-w-0 flex-1">
+          <h3 className="ticket-merchant">{p.merchant}</h3>
+          {p.bank && <p className="ticket-band-sub">{p.bank}</p>}
+        </div>
+        {p.expiryLabel && <span className="ticket-countdown">{p.expiryLabel}</span>}
       </div>
-      <h3 className="mt-3 font-bold text-[var(--text)]">{p.merchant}</h3>
-      <p className="mt-0.5 text-sm text-[var(--dim)]">{p.headline}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {p.bank && <BankLogo name={p.bank} brands={p.brands} size="sm" />}
-        {p.network && <NetworkLogo name={p.network} brands={p.brands} size="sm" />}
-        {p.verificationLabel && (
-          <span className={`brand-verify ${p.verified ? "brand-verify--ok" : ""}`}>{p.verificationLabel}</span>
+      <div className="ticket-body">
+        <div className="ticket-hero">
+          {p.discountLabel && <p className="ticket-discount">{p.discountLabel}</p>}
+          <p className="ticket-title">{p.headline}</p>
+          {p.verified && p.verificationLabel && (
+            <span className="ticket-stamp" aria-label={p.verificationLabel}>✓ {p.verificationLabel}</span>
+          )}
+        </div>
+        <div className="ticket-identity">
+          {p.bank && <BankLogo name={p.bank} brands={p.brands} size="sm" />}
+          {p.network && <NetworkLogo name={p.network} brands={p.brands} size="sm" />}
+          {p.verificationLabel && !p.verified && (
+            <span className="brand-verify">{p.verificationLabel}</span>
+          )}
+        </div>
+        {(p.eligibleLabel || p.minSpendLabel || p.maxBenefitLabel || p.channelLabel) && (
+          <div className="ticket-grid">
+            {p.eligibleLabel && <div className="ticket-meta"><span className="ticket-meta-label">Eligible</span><span className="ticket-meta-value">{p.eligibleLabel}</span></div>}
+            {p.minSpendLabel && <div className="ticket-meta"><span className="ticket-meta-label">Min spend</span><span className="ticket-meta-value">{p.minSpendLabel}</span></div>}
+            {p.maxBenefitLabel && <div className="ticket-meta"><span className="ticket-meta-label">Max discount</span><span className="ticket-meta-value">{p.maxBenefitLabel}</span></div>}
+            {p.channelLabel && <div className="ticket-meta"><span className="ticket-meta-label">Channel</span><span className="ticket-meta-value">{p.channelLabel}</span></div>}
+          </div>
         )}
-        {p.expiryLabel && <span className="text-xs text-[var(--dim)]">{p.expiryLabel}</span>}
+        {p.children}
       </div>
-      {p.children}
+      <div aria-hidden className="ticket-perforation"><span className="ticket-notch ticket-notch--left" /><span className="ticket-dashes" /><span className="ticket-notch ticket-notch--right" /></div>
+      <div className="ticket-stub">
+        <span className={`ticket-code ${p.code ? "" : "ticket-code--none"}`}>
+          <span className="ticket-code-label">Promo code</span>
+          <span className="ticket-code-value">{p.code || "No code needed"}</span>
+        </span>
+      </div>
     </article>
   );
 }

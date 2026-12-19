@@ -1700,6 +1700,66 @@ feature("RealPersonFixes");
 }
 
 
+
+/* ===== Offer ticket redesign + caveat fixes ===== */
+feature("OfferTicket");
+{
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const brand = readFileSync(join(root, "src/components/Brand.tsx"), "utf8");
+  const offers = readFileSync(join(root, "src/components/Offers.tsx"), "utf8");
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const layer = css.slice(css.indexOf("OFFER TICKET layer"));
+  check("ticket structure: band/hero/perforation/stub/stamp in catalogue+personal+featured",
+    (app.match(/offer-ticket/g) ?? []).length >= 2 && brand.includes("offer-ticket--featured")
+    && app.includes("TicketPerforation") && brand.includes("ticket-perforation")
+    && app.includes("ticket-stamp") && app.includes("ticket-countdown")
+    && app.includes("ticket-matched") && app.includes("TicketMeta"));
+  check("ticket code stub copy + no-code state, actions preserved",
+    app.includes("ticket-code") && app.includes("No code needed")
+    && app.includes("saveCatalogueOffer") && app.includes("markOfferUsed")
+    && app.includes("openReport") && offers.includes("code={o.code"));
+  check("ticket CSS: brand band, dashed perforation, notches, grid, stamp, hover, reduced motion",
+    layer.includes("--ticket-brand") && layer.includes("border-top: 2px dashed")
+    && layer.includes(".ticket-notch") && layer.includes("grid-template-columns: 1fr 1fr")
+    && layer.includes(".ticket-stamp") && layer.includes("rotate(6deg)")
+    && layer.includes(".offer-ticket:hover") && layer.includes("prefers-reduced-motion")
+    && layer.includes("@media (max-width: 420px)"));
+  check("ticket both themes + mobile no squeeze",
+    layer.includes('[data-theme="light"] .offer-ticket')
+    && layer.includes("min-width: 0") && layer.includes("overflow-wrap: break-word"));
+  // Caveat: identical offer must not score only 55%.
+  const ident = oi.extractOfferFromText(
+    "HDFC Bank credit cards: 10% off up to Rs 500 on Amazon, min spend Rs 2000, valid till 31 Dec 2027", { today: TODAY }).offer;
+  const identDup = oi.findDuplicates(ident, [{
+    id: "same", merchant: "Amazon", title: "Amazon HDFC discount offer", issuer: "HDFC Bank",
+    code: "", validTill: "2027-12-31", discountValue: 10, minSpend: 2000, maxBenefit: 500,
+  }]);
+  check("duplicate identical core >=90% despite different title/no code",
+    identDup.length === 1 && identDup[0].score >= 0.9, JSON.stringify(identDup));
+  const changedDup = oi.findDuplicates(ident, [{
+    id: "changed", merchant: "Amazon", title: "Amazon HDFC discount offer", issuer: "HDFC Bank",
+    code: "", validTill: "2027-12-31", discountValue: 15, minSpend: 2000, maxBenefit: 500,
+  }]);
+  check("duplicate changed benefit stays similar, not identical floor",
+    changedDup.length === 1 && changedDup[0].score < 0.9
+    && changedDup[0].diffs.some((d) => d.startsWith("benefit")), JSON.stringify(changedDup));
+  // Caveat: Signature Legend named in any position -> eligible variant.
+  const sigForms = [
+    "IndusInd Bank Signature Legend Credit Card: 10% off on Amazon, valid till 31 Dec 2027.",
+    "Signature Legend Credit Card offer: 10% off on Amazon with IndusInd Bank, valid till 31 Dec 2027.",
+    "Offer for IndusInd Bank Signature Legend cardholders: 10% off on Amazon, valid till 31 Dec 2027.",
+    "IndusInd Bank offer for Signature Legend Credit Card: 10% off on Amazon, valid till 31 Dec 2027.",
+    "IndusInd Signature Legend: 10% off on Amazon, valid till 31 Dec 2027.",
+  ].map((t) => oi.extractOfferFromText(t, { today: TODAY }).offer);
+  check("Signature Legend eligible + credit in all named forms",
+    sigForms.every((o) => o.eligibleCards === "IndusInd Bank Signature Legend" && o.cardType === "credit"),
+    JSON.stringify(sigForms.map((o) => [o.eligibleCards, o.cardType])));
+  check("header opaque + title scroll clearance (no white curve over Profile/AI title)",
+    layer.includes(".sticky-appbar") && layer.includes("background: var(--bg)")
+    && layer.includes("backdrop-filter: none")
+    && layer.includes("scroll-margin-top: calc(5.5rem"));
+}
+
 /* ================= Summary ================= */
 let totalPass = 0, totalFail = 0;
 console.log("\nQA suite results by feature:");

@@ -381,15 +381,35 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
       "amazon pay": "credit", "flipkart": "credit", "magnus": "credit",
       "neo": "credit", "cashback": "credit", "millennia debit": "debit",
       "women advantage": "debit", "priority debit": "debit",
+      "signature legend": "credit", "legend": "credit", "tiger": "credit",
+      "platinum aura edge": "credit", "pioneer heritage": "credit",
+      "iconia": "credit", "celesta": "credit", "nexxt": "credit",
+      "platinum plus debit": "debit", "sapphiro": "credit", "emeralde": "credit",
+      "atlas": "credit", "magnus burgundy": "credit", "select": "credit",
+      "simplyclick": "credit", "simplysave": "credit", "prime": "credit",
     };
     const alias = o.bank.replace(/\s+Bank$/i, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const cap = "[A-Z][A-Za-z0-9+]*(?:\\s+(?:[A-Z][A-Za-z0-9+]*|\\+)){0,3}?";
     const named = text.match(new RegExp(
-      `\\b(?:${alias}(?:\\s+Bank)?)\\s+([A-Z][A-Za-z0-9+]*(?:\\s+(?:[A-Z][A-Za-z0-9+]*|\\+)){0,3}?)\\s*(?:(credit|debit)\\s+)?cards?\\b`, "i"))
+      `\\b(?:${alias}(?:\\s+Bank)?)\\s+(${cap})\\s*(?:(credit|debit)\\s+)?cards?\\b`, "i"))
+      // "Offer for IndusInd Bank Signature Legend cardholders: …"
+      ?? text.match(new RegExp(
+        `\\b(?:${alias}(?:\\s+Bank)?)\\s+(${cap})\\s+cardholders?\\b`, "i"))
+      // "IndusInd Bank offer for Signature Legend Credit Card: …"
+      ?? text.match(new RegExp(
+        `\\b(?:${alias}(?:\\s+Bank)?)\\b[^.]{0,24}?\\bfor\\s+(?:the\\s+)?(${cap})\\s+(credit|debit)\\s+cards?\\b`, "i"))
+      // Variant named before the bank: "Signature Legend Credit Card
+      // offer: … with IndusInd Bank" — bank is known from the text, the
+      // capitalised variant directly precedes credit/debit card.
+      ?? text.match(new RegExp(
+        `(?:^|[.:;]\\s*)(${cap})\\s+(credit|debit)\\s+cards?\\b`, "i"))
       ?? text.match(new RegExp(
         `^\\s*(?:${alias}(?:\\s+Bank)?)\\s+([A-Z][A-Za-z0-9+]*(?:\\s+[A-Z][A-Za-z0-9+]*){0,3}?)\\s*[:\\-–]`, "im"));
-    const variant = named?.[1]?.trim().replace(/\s+/g, " ");
+    const variant = named?.[1]?.trim().replace(/\s+/g, " ")
+      .replace(/^(?:offer|offers)\s+for\s+/i, "");
     if (variant && !/^(bank|credit|debit|cards?|offer|offers)$/i.test(variant)
-      && !/\b(credit|debit)\b/i.test(variant)) {
+      && !/\b(credit|debit)\b/i.test(variant)
+      && variant.split(" ").every((w) => /^[A-Z0-9+]/.test(w))) {
       set("eligibleCards", `${o.bank} ${variant}`, 0.78);
       const stated = (named as RegExpMatchArray)[2]?.toLowerCase();
       const known = KNOWN_VARIANTS[variant.toLowerCase()];
@@ -446,6 +466,7 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
 export interface CatalogueLike {
   id: string; merchant: string; title: string; issuer: string; code?: string;
   validTill?: string | null; sourceUrl?: string; discountValue?: number;
+  minSpend?: number | null; maxBenefit?: number | null; eligibleCards?: string;
 }
 export interface DuplicateMatch { id: string; title: string; score: number; diffs: string[]; source?: "catalogue" | "personal" }
 const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -457,34 +478,65 @@ const merchantMatchOf = (a: string, b: string): boolean => {
 };
 export function findDuplicates(o: ExtractedOffer, catalogue: CatalogueLike[]): DuplicateMatch[] {
   const out: DuplicateMatch[] = [];
+  const bankKey = (s: string | null | undefined) => norm(s).replace(/bank$/, "");
   for (const c of catalogue) {
     let score = 0; const diffs: string[] = [];
-    if (o.sourceUrl && c.sourceUrl && o.sourceUrl === c.sourceUrl) score += 0.45;
-    if (o.merchant && merchantMatchOf(o.merchant, c.merchant)) score += 0.2; else if (o.merchant) diffs.push(`merchant ${o.merchant} vs ${c.merchant}`);
-    if (o.bank && norm(c.issuer).includes(norm(o.bank).slice(0, 6))) score += 0.15;
-    if (o.promoCode && c.code && o.promoCode.toUpperCase() === c.code.toUpperCase()) score += 0.3;
-    if (o.endDate && c.validTill) { if (o.endDate === c.validTill) score += 0.1; else diffs.push(`validity ${o.endDate} vs existing ${c.validTill}`); }
+    const merchantMatch = !!o.merchant && merchantMatchOf(o.merchant, c.merchant);
+    const codeMatch = !!o.promoCode && !!c.code && o.promoCode.toUpperCase() === c.code.toUpperCase();
+    const sourceMatch = !!o.sourceUrl && !!c.sourceUrl && o.sourceUrl === c.sourceUrl;
+    const bankMatch = !!o.bank && !!c.issuer
+      && (bankKey(c.issuer).includes(bankKey(o.bank)) || bankKey(o.bank).includes(bankKey(c.issuer)));
+    const validityMatch = !!o.endDate && !!c.validTill && o.endDate === c.validTill;
+    const val = o.cashbackPercent ?? o.discountPercent ?? o.cashbackAmount ?? o.discountFlat;
+    const benefitMatch = val !== null && c.discountValue !== undefined && val === c.discountValue;
+    const capMatch = o.maxDiscount !== null && c.maxBenefit != null && o.maxDiscount === c.maxBenefit;
+    const minMatch = o.minSpend !== null && c.minSpend != null && o.minSpend === c.minSpend;
+    const eligMatch = !!o.eligibleCards && !!c.eligibleCards
+      && (norm(c.eligibleCards).includes(norm(o.eligibleCards).replace(/bank/g, ""))
+        || norm(o.eligibleCards).includes(bankKey(c.issuer)));
+    if (sourceMatch) score += 0.45;
+    if (merchantMatch) score += 0.2; else if (o.merchant) diffs.push(`merchant ${o.merchant} vs ${c.merchant}`);
+    if (bankMatch) score += 0.15;
+    if (codeMatch) score += 0.3;
+    else if (o.promoCode && c.code) diffs.push(`code ${o.promoCode} vs existing ${c.code}`);
+    if (o.endDate && c.validTill) { if (validityMatch) score += 0.1; else diffs.push(`validity ${o.endDate} vs existing ${c.validTill}`); }
     if (o.title && c.title) {
-      if (norm(o.title).slice(0, 24) === norm(c.title).slice(0, 24)) score += 0.2;
+      if (norm(o.title) === norm(c.title)) score += 0.25;
+      else if (norm(o.title).slice(0, 24) === norm(c.title).slice(0, 24)) score += 0.2;
       else {
         const words = (t: string) => new Set(t.toLowerCase().split(/[^a-z0-9%]+/)
           .filter((w) => w.length > 2 && !["the", "with", "off", "offer", "bank", "card", "cards"].includes(w)));
         const a = words(o.title), b = words(c.title);
         const shared = [...a].filter((w) => b.has(w)).length;
-        if (a.size && shared / a.size >= 0.5) score += 0.15;
+        const jaccard = a.size + b.size - shared > 0 ? shared / (a.size + b.size - shared) : 0;
+        if (jaccard >= 0.5) score += 0.2;
+        else if (a.size && shared / a.size >= 0.5) score += 0.15;
       }
     }
-    const val = o.cashbackPercent ?? o.discountPercent ?? o.cashbackAmount ?? o.discountFlat;
     if (val !== null && c.discountValue !== undefined) {
-      if (val === c.discountValue) score += 0.1;
+      if (benefitMatch) score += 0.1;
       else diffs.push(`benefit ${val} vs existing ${c.discountValue}`);
     }
+    if (capMatch) score += 0.05;
+    else if (o.maxDiscount !== null && c.maxBenefit != null) diffs.push(`cap ${o.maxDiscount} vs existing ${c.maxBenefit}`);
+    if (minMatch) score += 0.05;
+    else if (o.minSpend !== null && c.minSpend != null) diffs.push(`min spend ${o.minSpend} vs existing ${c.minSpend}`);
+    if (eligMatch) score += 0.05;
+    // Identical-core floor: merchant + bank + benefit + validity all equal
+    // is the same offer even when titles are worded differently and no
+    // code/source is present (was only 55%). Any core difference (benefit,
+    // validity, code, cap, min-spend) blocks the floor, so a changed-terms
+    // update still scores as merely similar.
+    const coreDiff = diffs.some((d) => /^(benefit|validity|code|cap|min spend)/.test(d));
+    if (merchantMatch && bankMatch && benefitMatch && validityMatch && !coreDiff)
+      score = Math.max(score, codeMatch || sourceMatch ? 0.97 : 0.92);
+    else if (merchantMatch && bankMatch && benefitMatch && (codeMatch || sourceMatch) && !coreDiff)
+      score = Math.max(score, 0.95);
+    else if (sourceMatch && merchantMatch) score = Math.max(score, 0.9);
+    score = Math.min(1, score);
     // Anchor rule: a duplicate warning needs a merchant, promo-code or
     // source-URL match. Bank/title/benefit/date similarity alone must never
     // warn across different merchants.
-    const merchantMatch = !!o.merchant && merchantMatchOf(o.merchant, c.merchant);
-    const codeMatch = !!o.promoCode && !!c.code && o.promoCode.toUpperCase() === c.code.toUpperCase();
-    const sourceMatch = !!o.sourceUrl && !!c.sourceUrl && o.sourceUrl === c.sourceUrl;
     const crossMerchant = !!o.merchant && !!c.merchant && !merchantMatch && !codeMatch && !sourceMatch;
     if (!crossMerchant && (merchantMatch || codeMatch || sourceMatch) && score >= 0.45)
       out.push({ id: c.id, title: c.title, score: Math.round(score * 100) / 100, diffs, source: "catalogue" });

@@ -2,7 +2,7 @@
 import { BrandOfferCard } from "./Brand";
 import { Empty, SwipeRow, btnGhost, btnPrimary, cardCls, chipCls, inputCls, labelCls } from "./ui";
 import { latestCatalogueVerifiedOn } from "../data/catalogue";
-import { CATEGORIES, fmtDate, todayISO } from "../lib/format";
+import { CATEGORIES, fmtDate, money, todayISO } from "../lib/format";
 import { daysLeft } from "../lib/logic";
 import { filterCatalogueOffers, merchantFilterOptions } from "../lib/offerFilters";
 import { BadgeCheck, CalendarDays, ChevronLeft, ChevronRight, Pin, Plus, Search, Sparkles, Ticket } from "lucide-react";
@@ -175,8 +175,12 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
             <BrandOfferCard key={`feat-${o.id}`} className="w-[280px] shrink-0 snap-start"
               merchant={o.merchant} headline={o.title}
               discountLabel={offerValue(o as unknown as D)}
-              bank={o.issuer}
-              expiryLabel={o.validTill ? `Till ${fmtDate(o.validTill)}` : "No end date stated"}
+              bank={o.issuer} code={o.code || undefined}
+              eligibleLabel={o.eligibleCards}
+              minSpendLabel={o.minSpend != null ? money(o.minSpend, ctx.cur) : "Not stated"}
+              maxBenefitLabel={o.maxBenefit != null ? money(o.maxBenefit, ctx.cur) : "Not stated"}
+              channelLabel={o.channel === "offline" || o.offlineOnly ? "Offline" : o.channel === "online" || o.onlineOnly ? "Online" : "Online / offline"}
+              expiryLabel={o.validTill ? `${daysLeft(o.validTill)}d left · till ${fmtDate(o.validTill)}` : "No end date stated"}
               verificationLabel={o.verified ? ctx.t("verified") : ctx.t("notVerified")}
               verified={o.verified} brands={ctx.brands} />
           ))}

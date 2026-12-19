@@ -217,6 +217,8 @@ export function findPersonalSaveDuplicates(
       validTill: p.offer.endDate, sourceUrl: p.offer.sourceUrl ?? undefined,
       discountValue: p.offer.cashbackPercent ?? p.offer.discountPercent
         ?? p.offer.cashbackAmount ?? p.offer.discountFlat ?? undefined,
+      minSpend: p.offer.minSpend, maxBenefit: p.offer.maxDiscount,
+      eligibleCards: p.offer.eligibleCards ?? undefined,
     }));
   return [
     ...findDuplicates(draft, catalogue),

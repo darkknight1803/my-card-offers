@@ -980,6 +980,28 @@ export function offerValue(d: D): string {
   }
 }
 
+/* Premium ticket/coupon offer cards: merchant brand band, discount hero,
+   perforation, tear-off code stub. Presentation only — data/actions below
+   are the existing offer logic, unchanged. */
+export function ticketBrandStyle(merchant: string, brands?: BrandEntry[]): CSSProperties {
+  const b = matchBrand(merchant, { kind: "merchant", brands });
+  return {
+    ["--ticket-brand" as string]: b?.brandColour ?? "#3d3a33",
+    ["--ticket-brand-2" as string]: b?.secondaryColour ?? "#171717",
+  } as CSSProperties;
+}
+export function TicketPerforation() {
+  return <div aria-hidden className="ticket-perforation"><span className="ticket-notch ticket-notch--left" /><span className="ticket-dashes" /><span className="ticket-notch ticket-notch--right" /></div>;
+}
+export function TicketMeta({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="ticket-meta">
+      <span className="ticket-meta-label">{label}</span>
+      <span className="ticket-meta-value">{value}</span>
+    </div>
+  );
+}
+
 export function OfferCard({ rec, ctx, selectable, selected, onSelect, index = 0 }: {
   rec: Rec; ctx: AppCtx; selectable?: boolean; selected?: boolean; onSelect?: () => void; index?: number;
 }) {
@@ -988,93 +1010,108 @@ export function OfferCard({ rec, ctx, selectable, selected, onSelect, index = 0 
   const used = d.status === "used";
   const expired = d.status === "expired" || (!!d.expiry && daysLeft(d.expiry) < 0);
   const notStarted = d.startDate && daysLeft(d.startDate) > 0;
+  const linkedCards = ((d.cardIds ?? []) as string[])
+    .map((id) => ctx.cards.find((x) => x.id === id)).filter(Boolean);
   return (
-    <article style={stagger(index)} className={`${cardCls} anim-stagger hover-lift p-4 ${used || expired ? "opacity-70" : ""}`}>
-      <div className="flex gap-3">
+    <article style={{ ...stagger(index), ...ticketBrandStyle(String(d.merchant), ctx.brands) }}
+      className={`offer-ticket anim-stagger hover-lift ${used || expired ? "offer-ticket--expired" : ""}`}>
+      <div className="ticket-band">
         {selectable && (
-          <input type="checkbox" aria-label={`Select ${d.merchant} offer`} checked={!!selected} onChange={onSelect} className="mt-2 h-5 w-5 accent-[var(--accent)]" />
+          <input type="checkbox" aria-label={`Select ${d.merchant} offer`} checked={!!selected} onChange={onSelect} className="h-5 w-5 shrink-0 accent-[var(--accent)]" />
         )}
         <BrandSticker name={String(d.merchant)} kind="merchant" brands={ctx.brands} size="lg" />
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="font-display text-base font-semibold text-[var(--text)]">{d.merchant}</h3>
-            <button type="button" aria-label={d.favorite ? `Unpin ${d.merchant}` : `Pin ${d.merchant}`}
-              onClick={() => ctx.save("offer", rec.id, { ...d, favorite: !d.favorite })}
-              className={d.favorite ? "text-[var(--warn)]" : "text-[var(--dim)]"}>
-              <Pin size={18} fill={d.favorite ? "currentColor" : "none"} />
-            </button>
-          </div>
-          <p className="mt-0.5 text-[15px] font-semibold leading-snug text-[var(--text)]">{d.title}</p>
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <span className="brand-discount-badge">{offerValue(d)}</span>
-            <span className={`${chipCls} ${badge.cls}`}>{used ? "Used" : notStarted ? `Starts ${fmtDate(d.startDate)}` : badge.label}</span>
-            <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>{d.category}</span>
-            {d.emiOnly && <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>EMI only</span>}
-            {d.snoozedUntil && daysLeft(d.snoozedUntil) > 0 && <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>Snoozed</span>}
-          </div>
-          {(d.cardIds ?? []).length > 0 && (
-            <span className="mt-2 flex flex-wrap gap-2">
-              {(d.cardIds as string[]).map((id) => {
-                const lc = ctx.cards.find((x) => x.id === id);
-                return lc ? (
-                  <CardVisual key={id} design={designForUserCard(lc.data)} bank={lc.data.bank} name={lc.data.name}
-                    network={lc.data.network} type={lc.data.type} last4={lc.data.last4}
-                    hideDetails={!!ctx.settings.hideCardDetails} size="sm" tilt={false} style={{ width: 96 }} />
-                ) : null;
-              })}
+          <h3 className="ticket-merchant">{d.merchant}</h3>
+          <p className="ticket-band-sub">{d.category}{d.bank ? ` · ${d.bank}` : ""}</p>
+        </div>
+        <span className={`ticket-countdown ${badge.cls}`}>{used ? "Used" : notStarted ? `Starts ${fmtDate(d.startDate)}` : badge.label}</span>
+        <button type="button" aria-label={d.favorite ? `Unpin ${d.merchant}` : `Pin ${d.merchant}`}
+          onClick={() => ctx.save("offer", rec.id, { ...d, favorite: !d.favorite })}
+          className={`ticket-pin ${d.favorite ? "text-[var(--warn)]" : ""}`}>
+          <Pin size={18} fill={d.favorite ? "currentColor" : "none"} />
+        </button>
+      </div>
+      <div className="ticket-body">
+        <div className="ticket-hero">
+          <p className="ticket-discount">{offerValue(d)}</p>
+          <p className="ticket-title">{d.title}</p>
+          {d.source === "Verified catalogue" && !expired && (
+            <span className="ticket-stamp" aria-label={`${ctx.t("verified")} ${fmtDate(d.lastVerified)}`}><BadgeCheck size={14} /> {ctx.t("verified")}</span>
+          )}
+        </div>
+        <div className="ticket-identity">
+          {d.bank && <BankLogo name={String(d.bank)} brands={ctx.brands} size="sm" />}
+          {d.emiOnly && <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>EMI only</span>}
+          {d.snoozedUntil && daysLeft(d.snoozedUntil) > 0 && <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>Snoozed</span>}
+          {linkedCards.length > 0 && (
+            <span className="ticket-matched">
+              <CardVisual design={designForUserCard(linkedCards[0]!.data)} bank={linkedCards[0]!.data.bank}
+                name={linkedCards[0]!.data.name} network={linkedCards[0]!.data.network} type={linkedCards[0]!.data.type}
+                last4={linkedCards[0]!.data.last4} hideDetails={!!ctx.settings.hideCardDetails}
+                size="sm" tilt={false} style={{ width: 72 }} />
+              <span className="ticket-matched-label">{(d.cardIds ?? []).map((id: string) => ctx.cardName(id)).join(" · ")}</span>
             </span>
           )}
-          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-[var(--dim)]">
-            {d.bank && <BankLogo name={String(d.bank)} brands={ctx.brands} size="sm" />}
-            <span>{(d.cardIds ?? []).map((id: string) => ctx.cardName(id)).join(" · ") || d.bank || "Any card"}</span>
-            {d.minSpend > 0 && <span className={`${chipCls} bg-[var(--surface2)]`}>Min spend {money(d.minSpend, ctx.cur)}</span>}
-            {d.maxBenefit > 0 && <span className={`${chipCls} bg-[var(--surface2)]`}>Max discount {money(d.maxBenefit, ctx.cur)}</span>}
-          </div>
-          {(d.notes || d.exclusions) && (
-            <ExpandableTerms ctx={ctx} text={String(d.notes || d.exclusions || "")}
-              extra={<>
-                {d.exclusions && d.notes ? <p>Exclusions: {d.exclusions}</p> : null}
-                <p>Last verified: {d.lastVerified ? fmtDate(d.lastVerified) : "Not verified"}</p>
-              </>} />
+        </div>
+        <div className="ticket-grid">
+          <TicketMeta label="Eligible" value={(d.cardIds ?? []).map((id: string) => ctx.cardName(id)).join(" · ") || d.bank || "Any card"} />
+          <TicketMeta label="Min spend" value={d.minSpend > 0 ? money(d.minSpend, ctx.cur) : "Not stated"} />
+          <TicketMeta label="Max discount" value={d.maxBenefit > 0 ? money(d.maxBenefit, ctx.cur) : "Not stated"} />
+          <TicketMeta label="Channel" value={d.channel ? String(d.channel) : "Not stated"} />
+        </div>
+        {(d.notes || d.exclusions) && (
+          <ExpandableTerms ctx={ctx} text={String(d.notes || d.exclusions || "")}
+            extra={<>
+              {d.exclusions && d.notes ? <p>Exclusions: {d.exclusions}</p> : null}
+              <p>Last verified: {d.lastVerified ? fmtDate(d.lastVerified) : "Not verified"}</p>
+            </>} />
+        )}
+        {(d.tags ?? []).length > 0 && <p className="mt-1 text-xs text-[var(--accent)]">{(d.tags as string[]).map((x) => `#${x}`).join(" ")}</p>}
+      </div>
+      <TicketPerforation />
+      <div className="ticket-stub">
+        {d.code ? (
+          <CopyButton text={d.code} toast={ctx.toast} label={`Copy ${d.merchant} code`} toastLabel="Code copied"
+            className="ticket-code">
+            <span className="ticket-code-label">Promo code</span>
+            <span className="ticket-code-value">{d.code} <Copy size={14} /></span>
+          </CopyButton>
+        ) : (
+          <span className="ticket-code ticket-code--none">
+            <span className="ticket-code-label">Promo code</span>
+            <span className="ticket-code-value">No code needed</span>
+          </span>
+        )}
+        <div className="ticket-actions">
+          {!used && !expired && !notStarted && (
+            <button type="button" className={btnGhost} onClick={() => ctx.markOfferUsed(rec)}><Check size={16} /> Log use</button>
           )}
-          {(d.tags ?? []).length > 0 && <p className="mt-1 text-xs text-[var(--accent)]">{(d.tags as string[]).map((x) => `#${x}`).join(" ")}</p>}
+          {d.sourceUrl && (
+            <a href={d.sourceUrl} target="_blank" rel="noreferrer" className={btnGhost}>
+              <ExternalLink size={16} /> Official terms
+            </a>
+          )}
+          <button type="button" className={btnGhost} aria-label={`Share ${d.merchant} offer`}
+            onClick={() => void shareOffer({ merchant: d.merchant, title: d.title, code: d.code, expiry: d.expiry, sourceUrl: d.sourceUrl }, ctx.toast)}>
+            <Share2 size={16} /> Share
+          </button>
+          <button type="button" className={btnGhost} aria-label={`Edit ${d.merchant} offer`} onClick={() => ctx.openForm("offer", rec)}><Pencil size={16} /></button>
+          <button type="button" className={btnGhost} aria-label={`Snooze reminders for ${d.merchant}`}
+            onClick={() => { ctx.save("offer", rec.id, { ...d, snoozedUntil: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10) }); ctx.toast("Reminders snoozed for 3 days"); }}>
+            <AlarmClock size={16} />
+          </button>
+          <button type="button" className={btnGhost} aria-label={`Stop reminders for ${d.merchant}`}
+            onClick={() => { ctx.save("offer", rec.id, { ...d, remindOff: true }); ctx.toast("Won't remind again for this offer"); }}>
+            <BellOff size={16} />
+          </button>
+          <button type="button" className={btnGhost} aria-label={`Delete ${d.merchant} offer`} onClick={() => ctx.remove(rec)}><Trash2 size={16} /></button>
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3">
+      <div className="ticket-foot">
         {d.source === "Verified catalogue"
           ? <span className={`${chipCls} bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30`}><BadgeCheck size={14} /> {ctx.t("verified")} {fmtDate(d.lastVerified)}</span>
           : <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>{ctx.t("notVerified")} · added by you</span>}
-        {d.sourceUrl && <span className="text-xs text-[var(--dim)]">Official source linked below</span>}
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        {d.code && (
-          <CopyButton text={d.code} toast={ctx.toast} label={`Copy ${d.merchant} code`} toastLabel="Code copied"
-            className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-[var(--accent)] px-3 py-1.5 font-mono text-sm font-bold text-[var(--accent)]">
-            {d.code} <Copy size={14} />
-          </CopyButton>
-        )}
-        {!used && !expired && !notStarted && (
-          <button type="button" className={btnGhost} onClick={() => ctx.markOfferUsed(rec)}><Check size={16} /> Log use</button>
-        )}
-        {d.sourceUrl && (
-          <a href={d.sourceUrl} target="_blank" rel="noreferrer" className={btnGhost}>
-            <ExternalLink size={16} /> Official terms
-          </a>
-        )}
-        <button type="button" className={btnGhost} aria-label={`Share ${d.merchant} offer`}
-          onClick={() => void shareOffer({ merchant: d.merchant, title: d.title, code: d.code, expiry: d.expiry, sourceUrl: d.sourceUrl }, ctx.toast)}>
-          <Share2 size={16} /> Share
-        </button>
-        <button type="button" className={btnGhost} aria-label={`Edit ${d.merchant} offer`} onClick={() => ctx.openForm("offer", rec)}><Pencil size={16} /></button>
-        <button type="button" className={btnGhost} aria-label={`Snooze reminders for ${d.merchant}`}
-          onClick={() => { ctx.save("offer", rec.id, { ...d, snoozedUntil: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10) }); ctx.toast("Reminders snoozed for 3 days"); }}>
-          <AlarmClock size={16} />
-        </button>
-        <button type="button" className={btnGhost} aria-label={`Stop reminders for ${d.merchant}`}
-          onClick={() => { ctx.save("offer", rec.id, { ...d, remindOff: true }); ctx.toast("Won't remind again for this offer"); }}>
-          <BellOff size={16} />
-        </button>
-        <button type="button" className={btnGhost} aria-label={`Delete ${d.merchant} offer`} onClick={() => ctx.remove(rec)}><Trash2 size={16} /></button>
+        {d.sourceUrl && <span>Official source linked above</span>}
       </div>
     </article>
   );
@@ -1085,81 +1122,89 @@ export function CatalogueCard({ offer, ctx, index = 0 }: { offer: CatalogueOffer
   const live = isCatalogueLive(offer);
   const matching = ctx.cards.filter((c) => cardIsActive(c) && catalogueMatchesCard(offer, c.data));
   const alreadySaved = ctx.offers.some((o) => o.data.catalogueId === offer.id && o.data.status !== "used");
+  const channel = offer.channel === "offline" || offer.offlineOnly ? "Offline" : offer.channel === "online" || offer.onlineOnly ? "Online" : "Online / offline";
   return (
-    <article style={stagger(index)} className={`ref-panel m-panel anim-stagger p-4 ${live ? "" : "opacity-60"}`}>
-      <div className="flex gap-3">
+    <article style={{ ...stagger(index), ...ticketBrandStyle(offer.merchant, ctx.brands) }}
+      className={`offer-ticket anim-stagger hover-lift ${live ? "" : "offer-ticket--expired"}`}>
+      <div className="ticket-band">
         <BrandSticker name={offer.merchant} kind="merchant" brands={ctx.brands} size="lg" />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-bold tracking-tight text-[var(--text)]">{offer.merchant}</h3>
-            <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>{offer.category}</span>
-          </div>
-          <p className="mt-0.5 text-[15px] font-semibold leading-snug text-[var(--text)]">{offer.title}</p>
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <span className="brand-discount-badge">{offerValue(offer as unknown as D)}</span>
-            <span className={`${chipCls} ${badge.cls}`}>{live ? badge.label : "Expired"}</span>
-            {matchBrand(offer.issuer, { kind: "network", brands: ctx.brands })
-              ? <NetworkLogo name={offer.issuer} brands={ctx.brands} size="sm" />
-              : <BankLogo name={offer.issuer} brands={ctx.brands} size="sm" />}
-            {offer.emiOnly && <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>EMI only</span>}
-            {matching.length > 0 && (
-              <span className="flex items-center gap-2">
-                <CardVisual design={designForUserCard(matching[0]!.data)} bank={matching[0]!.data.bank}
-                  name={matching[0]!.data.name} network={matching[0]!.data.network} type={matching[0]!.data.type}
-                  last4={matching[0]!.data.last4} hideDetails={!!ctx.settings.hideCardDetails}
-                  size="sm" tilt={false} style={{ width: 76 }} />
-              <span className={`${chipCls} anim-chip bg-[var(--accent)]/15 text-[var(--accent)] ring-1 ring-inset ring-[var(--border-strong)]/40`}>
-                Matches your {matching.map((c) => `${c.data.bank} ${c.data.name}`).join(", ")}
-              </span>
-              </span>
-            )}
-          </div>
-          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-[var(--dim)]">
-            <span>Eligible: {offer.eligibleCards}</span>
-            <span className={`${chipCls} bg-[var(--surface2)]`}>{offer.minSpend != null ? `Min spend ${money(offer.minSpend, ctx.cur)}` : "Min spend not stated"}</span>
-            <span className={`${chipCls} bg-[var(--surface2)]`}>{offer.maxBenefit != null ? `Max discount ${money(offer.maxBenefit, ctx.cur)}` : "Max discount not stated"}</span>
-            <span className={`${chipCls} bg-[var(--surface2)]`}>{offer.channel === "offline" || offer.offlineOnly ? "Offline" : offer.channel === "online" || offer.onlineOnly ? "Online" : "Online / offline"}</span>
-            <span className={`${chipCls} bg-[var(--surface2)]`}>{offer.scope === "card" ? "Specific card" : offer.scope === "network" ? "Network-wide" : "Bank-wide"}</span>
-          </div>
-          <ExpandableTerms ctx={ctx} text={offer.terms}
-            extra={<>
-              {offer.validFrom && <p>Valid from {fmtDate(offer.validFrom)}{offer.validTill ? ` till ${fmtDate(offer.validTill)}` : ""}.</p>}
-              {!offer.validTill && <p>No end date stated on source.</p>}
-              {offer.timing && <p>Channel / timing: {offer.timing}</p>}
-              <p>Last verified: {offer.lastVerified ? fmtDate(offer.lastVerified) : "Not stated"} · Source:{" "}
-                {offer.sourceUrl
-                  ? <a href={offer.sourceUrl} target="_blank" rel="noreferrer" className="font-semibold text-[var(--accent)]">Official page</a>
-                  : "Not stated"}</p>
-            </>} />
+          <h3 className="ticket-merchant">{offer.merchant}</h3>
+          <p className="ticket-band-sub">{offer.category} · {offer.issuer}</p>
+        </div>
+        <span className={`ticket-countdown ${badge.cls}`}>{live ? badge.label : "Expired"}</span>
+      </div>
+      <div className="ticket-body">
+        <div className="ticket-hero">
+          <p className="ticket-discount">{offerValue(offer as unknown as D)}</p>
+          <p className="ticket-title">{offer.title}</p>
+          {offer.verified && live && <span className="ticket-stamp" aria-label={`${ctx.t("verified")} ${fmtDate(offer.lastVerified)}`}><BadgeCheck size={14} /> {ctx.t("verified")}</span>}
+        </div>
+        <div className="ticket-identity">
+          {matchBrand(offer.issuer, { kind: "network", brands: ctx.brands })
+            ? <NetworkLogo name={offer.issuer} brands={ctx.brands} size="sm" />
+            : <BankLogo name={offer.issuer} brands={ctx.brands} size="sm" />}
+          {offer.emiOnly && <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>EMI only</span>}
+          {matching.length > 0 && (
+            <span className="ticket-matched">
+              <CardVisual design={designForUserCard(matching[0]!.data)} bank={matching[0]!.data.bank}
+                name={matching[0]!.data.name} network={matching[0]!.data.network} type={matching[0]!.data.type}
+                last4={matching[0]!.data.last4} hideDetails={!!ctx.settings.hideCardDetails}
+                size="sm" tilt={false} style={{ width: 72 }} />
+              <span className="ticket-matched-label">Matches your {matching.map((c) => `${c.data.bank} ${c.data.name}`).join(", ")}</span>
+            </span>
+          )}
+        </div>
+        <div className="ticket-grid">
+          <TicketMeta label="Eligible" value={offer.eligibleCards} />
+          <TicketMeta label="Min spend" value={offer.minSpend != null ? money(offer.minSpend, ctx.cur) : "Not stated"} />
+          <TicketMeta label="Max discount" value={offer.maxBenefit != null ? money(offer.maxBenefit, ctx.cur) : "Not stated"} />
+          <TicketMeta label="Channel" value={`${channel} · ${offer.scope === "card" ? "Specific card" : offer.scope === "network" ? "Network-wide" : "Bank-wide"}`} />
+        </div>
+        <ExpandableTerms ctx={ctx} text={offer.terms}
+          extra={<>
+            {offer.validFrom && <p>Valid from {fmtDate(offer.validFrom)}{offer.validTill ? ` till ${fmtDate(offer.validTill)}` : ""}.</p>}
+            {!offer.validTill && <p>No end date stated on source.</p>}
+            {offer.timing && <p>Channel / timing: {offer.timing}</p>}
+            <p>Last verified: {offer.lastVerified ? fmtDate(offer.lastVerified) : "Not stated"} · Source:{" "}
+              {offer.sourceUrl
+                ? <a href={offer.sourceUrl} target="_blank" rel="noreferrer" className="font-semibold text-[var(--accent)]">Official page</a>
+                : "Not stated"}</p>
+          </>} />
+      </div>
+      <TicketPerforation />
+      <div className="ticket-stub">
+        {offer.code ? (
+          <CopyButton text={offer.code} toast={ctx.toast} label={`Copy ${offer.merchant} code`} toastLabel="Code copied"
+            className="ticket-code">
+            <span className="ticket-code-label">Promo code</span>
+            <span className="ticket-code-value">{offer.code} <Copy size={14} /></span>
+          </CopyButton>
+        ) : (
+          <span className="ticket-code ticket-code--none">
+            <span className="ticket-code-label">Promo code</span>
+            <span className="ticket-code-value">No code needed</span>
+          </span>
+        )}
+        <div className="ticket-actions">
+          <a href={offer.sourceUrl} target="_blank" rel="noreferrer" className={btnGhost}>
+            <ExternalLink size={16} /> {ctx.t("officialPage")}
+          </a>
+          <button type="button" className={btnGhost} aria-label={`Share ${offer.merchant} offer`}
+            onClick={() => void shareOffer(offer, ctx.toast)}><Share2 size={16} /> Share</button>
+          <button type="button" className={btnGhost} onClick={() => ctx.openReport(offer)}>{ctx.t("reportWrong")}</button>
+          {live && (
+            <button type="button" className={alreadySaved ? btnGhost : btnPrimary} disabled={alreadySaved}
+              onClick={() => ctx.saveCatalogueOffer(offer)}>
+              {alreadySaved ? <><Check size={16} /> {ctx.t("saved")}</> : <><Plus size={16} /> {ctx.t("saveToMyOffers")}</>}
+            </button>
+          )}
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3">
+      <div className="ticket-foot">
         <VerificationBadge offer={offer} ctx={ctx} />
-        <span className="text-xs text-[var(--dim)]">
-          {offer.verified ? `Last verified on ${fmtDate(offer.lastVerified)}.` : "Not yet verified — treat with caution."}
-        </span>
+        <span>{offer.verified ? `Last verified on ${fmtDate(offer.lastVerified)}.` : "Not yet verified — treat with caution."} Offers can change — re-check the official page before paying.</span>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        {offer.code && (
-          <CopyButton text={offer.code} toast={ctx.toast} label={`Copy ${offer.merchant} code`} toastLabel="Code copied"
-            className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-[var(--accent)] px-3 py-1.5 font-mono text-sm font-bold text-[var(--accent)]">
-            {offer.code} <Copy size={14} />
-          </CopyButton>
-        )}
-        <a href={offer.sourceUrl} target="_blank" rel="noreferrer" className={btnGhost}>
-          <ExternalLink size={16} /> {ctx.t("officialPage")}
-        </a>
-        <button type="button" className={btnGhost} aria-label={`Share ${offer.merchant} offer`}
-          onClick={() => void shareOffer(offer, ctx.toast)}><Share2 size={16} /> Share</button>
-        <button type="button" className={btnGhost} onClick={() => ctx.openReport(offer)}>{ctx.t("reportWrong")}</button>
-        {live && (
-          <button type="button" className={alreadySaved ? btnGhost : btnPrimary} disabled={alreadySaved}
-            onClick={() => ctx.saveCatalogueOffer(offer)}>
-            {alreadySaved ? <><Check size={16} /> {ctx.t("saved")}</> : <><Plus size={16} /> {ctx.t("saveToMyOffers")}</>}
-          </button>
-        )}
-      </div>
-      <p className="mt-2 text-[11px] text-[var(--dim)]">Offers can change — re-check the official page before paying.</p>
     </article>
   );
 }

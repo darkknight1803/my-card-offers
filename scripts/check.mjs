@@ -1183,11 +1183,12 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
   check("polish: expandable terms with Show More/Less i18n",
     appSrc.includes("function ExpandableTerms") && appSrc.includes('ctx.t("showMore")')
     && appSrc.includes('showMore: "Show more"') && appSrc.includes('showLess: "कम दिखाएं"'));
-  check("polish: offer hierarchy (gold badge + details chips + bottom verification)",
-    (appSrc.match(/brand-discount-badge/g) ?? []).length >= 3
-    && appSrc.includes("Max discount ${money(offer.maxBenefit")
-    && appSrc.includes("Min spend ${money(offer.minSpend")
-    && appSrc.includes("Max discount not stated")
+  check("polish: offer ticket hierarchy (brand band + discount hero + grid + stub + verification)",
+    (appSrc.match(/offer-ticket/g) ?? []).length >= 2
+    && appSrc.includes("ticket-band") && appSrc.includes("ticket-discount")
+    && appSrc.includes("TicketPerforation") && appSrc.includes("ticket-code")
+    && appSrc.includes('label="Max discount"') && appSrc.includes('label="Min spend"')
+    && appSrc.includes("Not stated")
     && !appSrc.includes("<dt className=\"font-semibold\">Exclusions / terms</dt>"));
   check("polish: EMI wider layout + animated result summary",
     appSrc.includes("lg:grid-cols-5") && appSrc.includes("lg:col-span-3")
