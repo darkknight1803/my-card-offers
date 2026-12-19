@@ -1222,6 +1222,64 @@ feature("PremiumAnimations");
     !readFileSync(join(root, "package.json"), "utf8").match(/framer|gsap|animejs|lottie/i));
 }
 
+/* ===== Light premium elevation (grey page, white cards) ===== */
+feature("LightPremium");
+{
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const layer = css.slice(css.indexOf("LIGHT PREMIUM ELEVATION layer"));
+  check("light layer is final + light-scoped only (dark untouched)",
+    css.indexOf("LIGHT PREMIUM ELEVATION layer") > css.indexOf("PREMIUM ANIMATION layer")
+    && !/\[data-theme="dark"\]/.test(layer)
+    && layer.includes('[data-theme="light"]'));
+  check("grey page tokens, not white-on-white",
+    layer.includes("--bg: #F4F4F2") && layer.includes("--bg-deep: #EFEFEC")
+    && layer.includes('body:has([data-theme="light"]) { background: #EFEFEC; }')
+    && layer.includes("linear-gradient(180deg, #F7F7F4 0%, #EFEFEC 340px, #F4F4F2 720px)"));
+  check("white cards: #FFFFFF + #E3E1DA border + layered shadows",
+    layer.includes("--surface: #FFFFFF") && layer.includes("--border: #E3E1DA")
+    && layer.includes('[data-theme="light"] .panel, [data-theme="light"] .glass-card')
+    && layer.includes("background: #FFFFFF; border: 1px solid #E3E1DA")
+    && layer.includes("box-shadow: var(--shadow-card)"));
+  check("layered soft shadow scale sm/md/lg/hover",
+    layer.includes("--shadow-sm: 0 1px 2px rgba(20,20,18,.05)")
+    && layer.includes("--shadow-md: 0 1px 2px") && layer.includes("0 16px 32px -16px")
+    && layer.includes("--shadow-lg: 0 2px 4px") && layer.includes("0 32px 56px -24px")
+    && layer.includes("--shadow-hover:") && layer.includes("box-shadow: var(--shadow-hover)"));
+  check("grey inset wells + medallions + skeleton",
+    layer.includes("--surface2: #ECECE8") && layer.includes("--surface-3: #E2E2DC")
+    && layer.includes('[data-theme="light"] .stitch-row')
+    && layer.includes("box-shadow: inset 0 1px 2px rgba(20,20,18,.05)")
+    && layer.includes('[data-theme="light"] .ref-medallion'));
+  check("black primary buttons + white secondary/chips/fields",
+    layer.includes('[data-theme="light"] .btn-primary')
+    && layer.includes("background: #080909 !important; color: #FFFFFF !important")
+    && layer.includes('[data-theme="light"] .btn-secondary')
+    && layer.includes('[data-theme="light"] .field')
+    && layer.includes("border: 1px solid #C9C6BC"));
+  check("contrast bands: black hero/AI/nav, frosted appbar, white sheets",
+    layer.includes('[data-theme="light"] .ai-entry-home')
+    && layer.includes("linear-gradient(120deg, #222525 0%, #080909 72%)")
+    && layer.includes('[data-theme="light"] .sticky-appbar')
+    && layer.includes("rgba(255,255,255,.86)")
+    && layer.includes('[data-theme="light"] .anim-sheet')
+    && layer.includes('[data-theme="light"] .table-pro th { background: #ECECE8'));
+  const lum = (hex) => {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const pairs = [
+    ["ink on grey page", "#080909", "#F4F4F2"], ["ink on deep grey", "#080909", "#EFEFEC"],
+    ["ink on white card", "#080909", "#FFFFFF"], ["dim on grey page", "#55534D", "#F4F4F2"],
+    ["dim on white card", "#55534D", "#FFFFFF"], ["dim on inset well", "#55534D", "#ECECE8"],
+    ["white on black button/band", "#FFFFFF", "#080909"],
+  ];
+  for (const [name, fg, bg] of pairs) {
+    check(`light AA contrast: ${name} (${ratio(fg, bg).toFixed(2)}:1)`, ratio(fg, bg) >= 4.5);
+  }
+}
+
 /* ================= Summary ================= */
 let totalPass = 0, totalFail = 0;
 console.log("\nQA suite results by feature:");
