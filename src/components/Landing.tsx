@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AlarmClock, BadgeCheck, Calculator, Coins, Gift, Languages, Lock,
-  ShieldCheck, Smartphone, Sparkles, Ticket, Trash2, Wallet,
+  ShieldCheck, Smartphone, Sparkles, Ticket, Wallet,
 } from "lucide-react";
 import type { CatalogueOffer } from "../data/catalogue";
 import { CARD_CATALOG } from "../data/cardCatalog";
@@ -75,7 +75,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
   const heroTickets = useMemo(() => offersForIssuer(offers, activeBank), [offers, activeBank]);
   const [filter, setFilter] = useState("All");
   const [bestCat, setBestCat] = useState("Any");
-  const [bestAmt, setBestAmt] = useState(4999);
+  const [bestAmt, setBestAmt] = useState(5000);
   const demo = useMemo(
     () => bestCardDemo(offers, bestCat, bestAmt, userCards),
     [offers, bestCat, bestAmt, userCards],
@@ -413,7 +413,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                   <span className="shrink-0 text-right">
                     {row.eligible ? (
                       <span className="font-display text-xl font-semibold tabular-nums text-[var(--accent)]">
-                        {t("save")} {inr(row.saving)}{row.estimated ? "*" : ""}
+                        {t("save")}{row.estimated ? ` ${t("upTo")}` : ""} {inr(row.saving)}{row.estimated ? "*" : ""}
                       </span>
                     ) : (
                       <span className="text-[13px] font-medium tabular-nums text-[var(--dim)]">
@@ -424,6 +424,9 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                 </li>
               ))}
             </ul>
+            {demo.rows.some((r) => r.estimated) && (
+              <p className="mt-3 text-[12px] leading-relaxed text-[var(--dim)]">* {t("bestNote")}</p>
+            )}
             <button type="button" onClick={() => onAction("add")}
               className="btn-glow mt-5 inline-flex min-h-12 items-center rounded-full px-7 text-[15px] font-bold">
               {t("heroCta")}
@@ -551,9 +554,6 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
               </p>
             ))}
           </div>
-          <p className="relative mt-6 flex items-center justify-center gap-2 text-[13px] text-white/60">
-            <Trash2 size={14} /> {t("privacy3")}
-          </p>
         </section>
       </Reveal>
 

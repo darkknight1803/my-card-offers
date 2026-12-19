@@ -22,7 +22,7 @@ const ChartFallback = () => <div className="skeleton h-[200px] rounded-2xl" aria
 // and never download it; new/guest visitors get it as the entry screen.
 const Landing = lazy(() => import("./components/Landing"));
 import type { LandingAction } from "./components/Landing";
-import { shouldShowLanding } from "./lib/landing";
+import { canonicalIssuers, shouldShowLanding } from "./lib/landing";
 import {
   AlarmClock, ArrowLeftRight, BadgeCheck, Bell, BellOff, Calculator, CalendarDays, Camera, Coins,
   Check, ChevronLeft, ChevronRight, Copy, CreditCard, Download, ExternalLink,
@@ -1855,7 +1855,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
           <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><Sparkles size={18} className="text-[var(--accent)]" /> {ctx.t("unlockBenefits")}</h2>
           <p className="mt-1 text-sm text-[var(--dim)]">
             {ctx.t("unlockDesc")}{" "}
-            {!ctx.catalogueLoading && <>{liveCatalogue.length} live verified offers from {new Set(ctx.allCatalogue.map((o) => o.issuer)).size} banks & networks — checked on official pages on {fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue))}. Last 4 digits only.</>}
+            {!ctx.catalogueLoading && <>{liveCatalogue.length} live verified offers from {canonicalIssuers(liveCatalogue.map((o) => o.issuer)).length} banks & networks — checked on official pages on {fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue))}. Last 4 digits only.</>}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> {ctx.t("addMyCard")}</button>

@@ -32,8 +32,18 @@ export interface LandingGateInput {
  * - Returning users (onboarded + session, or cloud signed in) go straight
  *   into the app — never trapped on the landing page.
  */
+/** App section hashes: a guest deep-link (#offers, #finder, …) must land
+ *  on that section's gate/app, never the marketing hero. Hash is kept, so
+ *  after guest/auth onboarding the requested section opens. */
+export const APP_ROUTE_HASHES = new Set([
+  "home", "dashboard", "cards", "offers", "saved-offers", "wallet",
+  "gift-cards", "coupons", "vouchers", "wallet-history", "tools",
+  "finder", "emi", "points", "rewards", "analytics", "transactions",
+  "profile", "settings", "help", "admin",
+]);
 export function shouldShowLanding(g: LandingGateInput): boolean {
   if (g.dismissed) return false;
+  if (APP_ROUTE_HASHES.has(g.hash.replace(/^#/, "").toLowerCase())) return false;
   if (g.hash === "#landing") return true;
   if (g.cloud) return false;
   return !(g.onboarded && g.loggedIn);
@@ -47,6 +57,27 @@ export interface LandingStats {
   categories: string[];
 }
 
+const CANON_ISSUER: Record<string, string> = {
+  hsbc: "HSBC", "hsbc india": "HSBC", "hsbc bank": "HSBC",
+  "yes bank": "YES Bank", yes: "YES Bank",
+  "american express india": "American Express",
+  "standard chartered india": "Standard Chartered",
+  "dbs bank india": "DBS Bank",
+};
+/** Canonical issuer names exactly as the Offers bank filter lists them:
+ *  multi-bank "A / B" issuers split, variants merged, "All banks" dropped.
+ *  Homepage counts use this so "N banks & networks" matches the filter. */
+export function canonicalIssuers(issuers: string[]): string[] {
+  const norm = (v: string) => v.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const byNorm = new Map<string, string>();
+  for (const i of issuers) for (const part of String(i).split("/")) {
+    const raw = part.trim();
+    const name = CANON_ISSUER[norm(raw)] ?? raw;
+    if (name && norm(name) !== "all banks" && !byNorm.has(norm(name))) byNorm.set(norm(name), name);
+  }
+  return [...byNorm.values()].sort((a, b) => a.localeCompare(b));
+}
+
 /** Live counts from the catalogue — the only numbers the landing shows. */
 export function landingStats(
   offers: CatalogueOffer[], today = localTodayISO(),
@@ -55,7 +86,7 @@ export function landingStats(
   const verifiedDates = live.map((o) => o.lastVerified).filter(Boolean).sort();
   return {
     liveOffers: live.length,
-    issuers: new Set(live.map((o) => o.issuer)).size,
+    issuers: canonicalIssuers(live.map((o) => o.issuer)).length,
     lastVerified: verifiedDates.length ? verifiedDates[verifiedDates.length - 1]! : null,
     categories: [...new Set(live.map((o) => o.category))].sort(),
   };
@@ -95,6 +126,13 @@ export function offersForIssuer(
 ): CatalogueOffer[] {
   return tickerOffers(offers.filter((o) => o.issuer === issuer), today, limit);
 }
+
+/** Up-to offers and flat offers with no stated minimum spend are
+ *  conditional — the demo must label them estimated/up-to, never a
+ *  guaranteed full saving. */
+const demoEstimated = (o: CatalogueOffer, base: boolean): boolean =>
+  base || !!o.upTo
+  || ((o.discountType === "flat" || o.discountType === "cashbackFlat") && !o.minSpend);
 
 export interface DemoCard { bank: string; name: string; network?: string; last4?: string }
 export interface DemoRow {
@@ -139,7 +177,7 @@ export function bestCardDemo(
         const row: DemoRow = {
           label: `${card.bank} ${card.name}${card.last4 ? ` ••${card.last4}` : ""}`,
           merchant: offer.merchant, saving: b.value, eligible: b.eligible,
-          shortfall: b.shortfall, estimated: b.estimated, offer,
+          shortfall: b.shortfall, estimated: demoEstimated(offer, b.estimated), offer,
         };
         if (!best || row.saving > best.saving) best = row;
       }
@@ -152,8 +190,12 @@ export function bestCardDemo(
     const b = offerBenefit(offer, amount);
     return {
       label: offer.issuer, merchant: offer.merchant, saving: b.value,
-      eligible: b.eligible, shortfall: b.shortfall, estimated: b.estimated, offer,
+      eligible: b.eligible, shortfall: b.shortfall,
+      estimated: demoEstimated(offer, b.estimated), offer,
     } satisfies DemoRow;
-  }).filter((r) => r.saving > 0 || r.shortfall > 0);
+  }).filter((r) => (r.saving > 0 || r.shortfall > 0)
+    // Example honesty: a product-specific flat offer worth the whole
+    // basket ("Save ₹4,999" on ₹4,999) is not a realistic example saving.
+    && r.saving < amount);
   return { example: true, rows: rank(rows) };
 }

@@ -432,6 +432,10 @@ check("bank-wide SBI offer applies to SBI Card credit",
     gate({ onboarded: false, loggedIn: false, cloud: true, hash: "", dismissed: false }) === false);
   check("landing: #landing revisits for returning user",
     gate({ onboarded: true, loggedIn: true, cloud: false, hash: "#landing", dismissed: false }) === true);
+  check("landing: guest deep-link #offers/#finder skips marketing hero",
+    gate({ onboarded: false, loggedIn: false, cloud: false, hash: "#offers", dismissed: false }) === false
+    && gate({ onboarded: false, loggedIn: false, cloud: false, hash: "#finder", dismissed: false }) === false
+    && gate({ onboarded: false, loggedIn: false, cloud: false, hash: "#cards", dismissed: false }) === false);
   check("landing: dismissed stays dismissed",
     gate({ onboarded: false, loggedIn: false, cloud: false, hash: "#landing", dismissed: true }) === false);
 
@@ -439,7 +443,8 @@ check("bank-wide SBI offer applies to SBI Card credit",
   const liveOn18 = cat.CATALOGUE.filter((o) => cat.isCatalogueLive(o, "2026-12-18"));
   check("landing stats computed from live catalogue",
     stats.liveOffers === liveOn18.length
-    && stats.issuers === new Set(liveOn18.map((o) => o.issuer)).size
+    && stats.issuers === landing.canonicalIssuers(liveOn18.map((o) => o.issuer)).length
+    && stats.issuers < new Set(liveOn18.map((o) => o.issuer)).size
     && stats.lastVerified === "2026-12-19" && stats.categories.length >= 3);
   check("landing stats shrink as offers expire",
     landing.landingStats(cat.CATALOGUE, "2027-06-01").liveOffers < stats.liveOffers);
@@ -455,7 +460,10 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("hero bank chips all have live offers",
     chips.length >= 3 && chips.every((c) => landing.offersForIssuer(cat.CATALOGUE, c, "2026-12-18").length > 0));
 
-  const demo = landing.bestCardDemo(cat.CATALOGUE, "Shopping", 4999, [], "2026-12-18");
+  const demo = landing.bestCardDemo(cat.CATALOGUE, "Shopping", 5000, [], "2026-12-18");
+  check("best-card demo: no full-basket saving, up-to/flat-no-min flagged estimated",
+    demo.rows.every((r) => r.saving < 5000)
+    && demo.rows.every((r) => !(r.offer.upTo || ((r.offer.discountType === "flat" || r.offer.discountType === "cashbackFlat") && !r.offer.minSpend)) || r.estimated));
   check("best-card demo is labelled example without user cards",
     demo.example === true && demo.rows.length > 0 && demo.rows[0].saving >= demo.rows[demo.rows.length - 1].saving);
   const real = landing.bestCardDemo(cat.CATALOGUE, "Shopping", 4999,
@@ -480,6 +488,9 @@ check("bank-wide SBI offer applies to SBI Card credit",
     && /\.lp-nav \{[^}]*background: var\(--surface\)/.test(cssSrc)
     && cssSrc.includes(".lp-root { padding-left: 1rem"));
   const appSrc = readFileSync(join(root, "src/App.tsx"), "utf8");
+  check("landing privacy line not duplicated + demo amount on slider step",
+    (landingSrc.match(/privacy3/g) ?? []).length === 1
+    && landingSrc.includes("useState(5000)") && landingSrc.includes('t("upTo")'));
   check("app gates landing via shouldShowLanding + lazy chunk",
     appSrc.includes("shouldShowLanding") && appSrc.includes('lazy(() => import("./components/Landing"))'));
 }

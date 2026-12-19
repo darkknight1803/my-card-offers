@@ -574,6 +574,14 @@ feature("CoreQA");
       !!o && !filters.filterCatalogueOffers([o], { cardType: "Debit" }, [], TODAY).length
       && filters.filterCatalogueOffers([o], { cardType: "Credit" }, [], TODAY).length === 1);
   }
+  // Federal Blinkit: official T&C (federal.bank.in/blinkit-celesta_imperio-offer-tnc-2026,
+  // re-verified 2026-12-19) — "Celesta and Imperio Credit Cards and Debit Cards",
+  // min order ₹999 (Debit & Credit), max ₹150. Debit eligibility is correct.
+  const fed = CATALOGUE.find((x) => x.id === "federal-blinkit-feb27");
+  check("federal blinkit: Credit+Debit per official source, debit filter includes it",
+    !!fed && eq(catH.offerCardTypes(fed), ["Credit", "Debit"])
+    && filters.filterCatalogueOffers([fed], { cardType: "Debit" }, [], TODAY).length === 1
+    && fed.minSpend === 999 && fed.maxBenefit === 150);
   check("parser: Charge Cards are Credit-side, never Debit",
     eq(types("American Express Platinum Charge Cards"), ["Credit"]));
   const debitExcludedInTerms = (o) => {
