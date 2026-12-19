@@ -1372,7 +1372,7 @@ feature("IconTabAudit");
     app.includes('window.addEventListener("keydown", onKey, true)')
     && app.includes("inputRef.current?.focus()"));
   check("narrow bottom nav/FAB safe-area + content padding clears both",
-    app.includes("pb-[calc(12rem+env(safe-area-inset-bottom))]")
+    app.includes("pb-[calc(13.5rem+env(safe-area-inset-bottom))]")
     && app.includes("bottom-[calc(8rem+env(safe-area-inset-bottom))]")
     && app.includes("bottom-[calc(0.75rem+env(safe-area-inset-bottom))]")
     && layer.includes(".glass-nav button { min-width: 0"));
@@ -1491,6 +1491,38 @@ feature("EndToEnd");
   check("honest: device admin labelled local, email/SMS setting-only, coming-soon labelled",
     app.includes("Device admin (local)") && app.includes("Email reminders (setting only)")
     && app.includes("Coming soon — honestly"));
+}
+
+/* ===== Mobile layout fix (Krish iPhone screenshots) ===== */
+feature("MobileLayout");
+{
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const layer = css.slice(css.indexOf("MOBILE LAYOUT FIX layer"));
+  check("hidden utility beats .btn display (AI CTA root cause)",
+    layer.includes(".btn.hidden") && layer.includes("display: none !important"));
+  check("AI card stacks: wrap + copy min-w-0 + CTA full-width row mobile",
+    app.includes("ai-entry-home") && app.includes("flex-wrap") && app.includes("ai-entry-copy min-w-0 flex-1")
+    && layer.includes(".ai-entry-cta { order: 3; flex: 1 1 100%"));
+  check("AI title/sub never word-per-line (normal break, no hyphens)",
+    layer.includes(".ai-entry-title, .ai-entry-sub") && layer.includes("word-break: normal"));
+  check("quick tools compact 3col mobile, tiles never stretch",
+    app.includes("quick-tools-grid grid grid-cols-3") && app.includes("quick-tool-tile")
+    && layer.includes("grid-auto-rows: min-content") && layer.includes(".quick-tool-tile { height: auto"));
+  check("expiry/explore stack mobile, explore full-width not oval",
+    app.includes("expiry-tools-row flex flex-col") && app.includes("explore-tools-btn")
+    && layer.includes(".explore-tools-btn { width: 100%"));
+  check("intelligence full-width snap card, no overflow",
+    app.includes("intelligence-rail") && app.includes("intelligence-card") && app.includes("snap-mandatory")
+    && layer.includes("flex-basis: calc(100vw - 2rem)"));
+  check("header compact: brand text hidden mobile, priority icons stay",
+    app.includes("mobile-appbar") && layer.includes(".mobile-brand { display: none; }")
+    && app.includes('aria-label={ctx.t("searchEverything")}'));
+  check("FAB + bottom padding clear nav and content",
+    app.includes("quick-add-fab") && app.includes("pb-[calc(13.5rem+env(safe-area-inset-bottom))]")
+    && layer.includes(".quick-add-fab { width: 3.25rem"));
+  check("flex-squeeze guard app-wide (flex-1 min-w-0)",
+    layer.includes("main .flex > .flex-1 { min-width: 0; }"));
 }
 
 /* ================= Summary ================= */

@@ -2812,3 +2812,65 @@ body:has([data-theme="light"]) { background: #EFEFEC; }
 [data-theme="light"] .oa-section-tab-active:hover { background: #080909 !important; color: #FFFFFF !important; border-color: #080909 !important; }
 [data-theme="dark"] .tools-tab-active, [data-theme="dark"] .tools-tab-active:hover { background: #FAFAF8 !important; color: #080909 !important; }
 [data-theme="light"] .tools-tab-active, [data-theme="light"] .tools-tab-active:hover { background: #080909 !important; color: #FFFFFF !important; }
+
+/* ==========================================================================
+   MOBILE LAYOUT FIX layer (2026-12-19) — Krish iPhone screenshots.
+   Root cause of AI squeeze: unlayered .btn{display:inline-flex} beat
+   Tailwind's layered `hidden`, so the desktop CTA rendered on mobile and
+   crushed the copy column word-per-line. Final layer wins the cascade.
+   ========================================================================== */
+/* Hidden utilities must win over component display styles. */
+.btn.hidden, button.hidden, a.hidden, span.hidden { display: none !important; }
+@media (min-width: 640px) {
+  .btn.sm\:inline-flex, span.sm\:inline-flex { display: inline-flex !important; }
+}
+/* AI entry card: icon+copy row, CTA full-width row on mobile. */
+.ai-entry-home { min-width: 0; }
+.ai-entry-copy { min-width: 0; flex: 1 1 12rem; }
+.ai-entry-title, .ai-entry-sub { overflow-wrap: break-word; word-break: normal; hyphens: none; }
+.ai-entry-arrow { display: none; }
+@media (max-width: 639px) {
+  .ai-entry-home { gap: .875rem; padding: 1.125rem; }
+  .ai-entry-cta { order: 3; flex: 1 1 100%; width: 100%; justify-content: center; }
+}
+@media (min-width: 640px) {
+  .ai-entry-cta { display: inline-flex !important; }
+}
+/* Quick tools: compact tiles, never stretched into huge empty boxes. */
+.quick-tools { align-self: start; }
+.quick-tools-grid { align-content: start; grid-auto-rows: min-content; }
+.quick-tool-tile { height: auto; align-self: start; overflow-wrap: break-word; }
+.quick-tool-icon { flex-shrink: 0; }
+@media (max-width: 639px) {
+  .quick-tool-tile { padding-block: .625rem; gap: .375rem; }
+}
+/* Expiry + explore: stack on mobile, no oval overlap. */
+@media (max-width: 639px) {
+  .expiry-tools-row { flex-direction: column; }
+  .ref-expiring { width: 100%; }
+  .explore-tools-btn { width: 100%; border-radius: 1rem; }
+}
+/* Card Intelligence: one full-width snap card, no page overflow. */
+.intelligence-rail { scroll-padding-inline: 1rem; overscroll-behavior-x: contain; }
+@media (max-width: 639px) {
+  .intelligence-card { flex-basis: calc(100vw - 2rem); max-width: calc(100vw - 2rem); }
+}
+/* Header: brand text yields; priority icons (search/bell/theme) stay. */
+@media (max-width: 639px) {
+  .mobile-brand { display: none; }
+  .mobile-appbar { gap: .375rem; }
+  .mobile-appbar > button { min-width: 44px; }
+}
+/* FAB clears bottom nav; content padding (13.5rem) clears both. */
+.quick-add-fab { max-width: 3.5rem; max-height: 3.5rem; }
+@media (max-width: 639px) {
+  .quick-add-fab { width: 3.25rem; height: 3.25rem; }
+}
+/* App-wide flex-squeeze guard: text columns may shrink, words don't split. */
+main .flex > .flex-1 { min-width: 0; }
+main p, main h1, main h2, main h3 { overflow-wrap: break-word; word-break: normal; }
+.summary-tile { min-width: 0; }
+@media (max-width: 380px) {
+  .summary-tile { padding: .75rem; gap: .5rem; }
+  .summary-tile .ref-medallion { width: 38px; height: 38px; }
+}

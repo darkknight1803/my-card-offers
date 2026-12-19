@@ -467,7 +467,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
 
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <label className="sr-only" htmlFor="oa-url">Offer webpage URL</label>
-          <input id="oa-url" className={`${inputCls} flex-1`} placeholder={t.urlPh} value={url}
+          <input id="oa-url" className={`${inputCls} min-w-0 flex-1`} placeholder={t.urlPh} value={url}
             onChange={(e) => setUrl(e.target.value)} inputMode="url" />
           <button type="button" className={btnPrimary} disabled={!!busy} onClick={() => void fromUrl()}>
             <Link2 size={16} /> {t.extract}
@@ -482,7 +482,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
         </button>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <label className="sr-only" htmlFor="oa-ask">{t.ask}</label>
-          <input id="oa-ask" className={`${inputCls} flex-1`} placeholder={t.ask} value={question}
+          <input id="oa-ask" className={`${inputCls} min-w-0 flex-1`} placeholder={t.ask} value={question}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") askQuestion(); }} />
           <button type="button" className={btnGhost} onClick={askQuestion}>
@@ -615,7 +615,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
                     {x.infoRequest ? ` · Info requested: ${x.infoRequest}` : ""}</p>
                   {x.status === "needs-more-info" && (
                     <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-                      <input className={`${inputCls} flex-1`} placeholder="Your response to the moderator…"
+                      <input className={`${inputCls} min-w-0 flex-1`} placeholder="Your response to the moderator…"
                         value={infoDraft[x.id] ?? ""} onChange={(e) => setInfoDraft({ ...infoDraft, [x.id]: e.target.value })}
                         aria-label="Response to moderator" />
                       <button type="button" className={btnPrimary} onClick={() => applySubmitter(x, "respond-info")}>Send response</button>
@@ -743,7 +743,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
         {showHistory && (
           <div className="mt-3">
             <div className="flex flex-col gap-2 sm:flex-row">
-              <label className="relative flex-1">
+              <label className="relative min-w-0 flex-1">
                 <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--dim)]" />
                 <input className={`${inputCls} w-full pl-9`} placeholder="Search imports…" value={histQ} onChange={(e) => setHistQ(e.target.value)} aria-label="Search import history" />
               </label>

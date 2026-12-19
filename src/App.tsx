@@ -688,7 +688,7 @@ export function StarterCardsButton({ ctx, className }: { ctx: AppCtx; className?
                 {missing.map((s) => (
                   <li key={`${s.bank}-${s.name}`} className="flex items-center gap-3 rounded-2xl bg-[var(--surface2)] px-4 py-3">
                     <CreditCard size={18} className="shrink-0 text-[var(--accent)]" />
-                    <span className="flex-1 text-sm font-medium text-[var(--text)]">{s.bank} {s.name}</span>
+                    <span className="min-w-0 flex-1 text-sm font-medium text-[var(--text)]">{s.bank} {s.name}</span>
                     <span className="text-xs text-[var(--dim)]">{s.type} · {s.network}</span>
                   </li>
                 ))}
@@ -1595,10 +1595,10 @@ function CardIntelligence({ ctx }: { ctx: AppCtx }) {
             action={<button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> {ctx.t("addCard")}</button>} />
         </div>
       ) : (
-        <div className="swipe-rail no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
+        <div className="intelligence-rail swipe-rail no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
           {insights.map((ins, i) => (
             <article key={ins.id} style={stagger(i)} onPointerMove={spotlightMove}
-              className="ref-panel spotlight anim-stagger flex w-[82%] shrink-0 flex-col p-4 sm:w-[52%] lg:w-auto">
+              className="intelligence-card ref-panel spotlight anim-stagger flex w-full min-w-0 shrink-0 snap-center flex-col p-4 sm:w-[52%] lg:w-auto">
               {ins.brandName && (
                 <span className="mb-2.5"><BrandSticker name={ins.brandName} brands={ctx.brands} size="md" /></span>
               )}
@@ -1693,7 +1693,7 @@ function CommandCentre({ ctx }: { ctx: AppCtx }) {
             const hidden = prefs.widgets.hidden.includes(id);
             return (
               <li key={id} className="flex min-h-11 items-center gap-2 py-2">
-                <span className={`flex-1 font-medium ${hidden ? "text-[var(--dim)] line-through" : "text-[var(--text)]"}`}>
+                <span className={`min-w-0 flex-1 font-medium ${hidden ? "text-[var(--dim)] line-through" : "text-[var(--text)]"}`}>
                   {widgets[id].label}
                 </span>
                 <button type="button" aria-label={`Move ${widgets[id].label} up`} disabled={i === 0}
@@ -1895,14 +1895,14 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
       {/* My Card AI entry — prominent on Home (discoverability fix) */}
       <button type="button" onClick={() => ctx.goView("offerAssistant")}
         aria-label={ctx.t("aiAssistantOpen")}
-        className="ai-entry-home ref-panel ref-tile anim-rise flex min-h-11 w-full items-center gap-4 p-5 text-left">
+        className="ai-entry-home ref-panel ref-tile anim-rise flex min-h-11 w-full flex-wrap items-center gap-4 p-5 text-left">
         <span className="ref-medallion shrink-0" style={{ width: 52, height: 52 }}><Sparkles size={24} /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-lg font-bold text-[var(--text)]">{ctx.t("offerAssistant")} · {ctx.t("aiAddOffer")}</span>
-          <span className="mt-0.5 block text-sm leading-relaxed text-[var(--dim)]">{ctx.t("aiAssistantSub")}</span>
+        <span className="ai-entry-copy min-w-0 flex-1">
+          <span className="ai-entry-title block text-lg font-bold text-[var(--text)]">{ctx.t("offerAssistant")} · {ctx.t("aiAddOffer")}</span>
+          <span className="ai-entry-sub mt-0.5 block text-sm leading-relaxed text-[var(--dim)]">{ctx.t("aiAssistantSub")}</span>
         </span>
-        <span className={`${btnPrimary} pointer-events-none hidden min-h-11 shrink-0 px-5 sm:inline-flex`}>{ctx.t("aiAssistantOpen")} <ArrowRight size={16} /></span>
-        <ArrowRight size={20} className="shrink-0 text-[var(--accent)] sm:hidden" aria-hidden />
+        <span className={`${btnPrimary} ai-entry-cta pointer-events-none min-h-11 shrink-0 px-5`}>{ctx.t("aiAssistantOpen")} <ArrowRight size={16} /></span>
+        <ArrowRight size={20} className="ai-entry-arrow shrink-0 text-[var(--accent)]" aria-hidden />
       </button>
 
       {ctx.cards.length === 0 && (
@@ -1924,7 +1924,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
       <section aria-label="Summary" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {tiles.map((tile, i) => (
           <button key={tile.label} type="button" onClick={tile.go} style={stagger(i)}
-            className="ref-panel ref-tile anim-stagger flex min-h-11 items-center gap-3.5 p-4 text-left">
+            className="summary-tile ref-panel ref-tile anim-stagger flex min-h-11 min-w-0 items-center gap-3 p-4 text-left">
             <span className="ref-medallion">{tile.icon}</span>
             <span className="min-w-0">
               <span className="block truncate text-[13px] font-medium text-[var(--dim)]">{tile.label}</span>
@@ -2097,32 +2097,32 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
             )}
         </section>
 
-        <section aria-label={ctx.t("quickTools")} className="ref-panel panel-pad">
+        <section aria-label={ctx.t("quickTools")} className="quick-tools ref-panel panel-pad">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-lg font-bold text-[var(--text)]">{ctx.t("quickTools")}</h2>
           </div>
-          <div className="grid grid-cols-4 gap-2 xl:grid-cols-2 2xl:grid-cols-4">
+          <div className="quick-tools-grid grid grid-cols-3 gap-2 sm:grid-cols-5 xl:grid-cols-2 2xl:grid-cols-4">
             {([
               ["finder", ctx.t("bestCardFinder"), <Search key="i" size={20} />, "var(--text)"],
               ["emi", ctx.t("emiCalculator"), <Calculator key="i" size={20} />, "var(--text)"],
               ["points", ctx.t("rewardPointsCalc"), <Coins key="i" size={20} />, "var(--accent)"],
             ] as [NavTarget, string, ReactNode, string][]).map(([target, label, icon, color]) => (
               <button key={target} type="button" onClick={() => ctx.goView(target)}
-                className="flex min-h-11 flex-col items-center gap-2 rounded-2xl px-1 py-3 text-center transition hover:bg-[var(--surface2)]">
-                <span className="flex h-14 w-14 items-center justify-center rounded-full"
+                className="quick-tool-tile flex min-h-11 min-w-0 flex-col items-center gap-2 rounded-2xl px-1 py-3 text-center transition hover:bg-[var(--surface2)]">
+                <span className="quick-tool-icon flex h-12 w-12 items-center justify-center rounded-full sm:h-14 sm:w-14"
                   style={{ color, background: "var(--surface2)", boxShadow: "inset 0 0 0 1px var(--border)" }}>{icon}</span>
                 <span className="text-xs font-semibold leading-tight text-[var(--text)]">{label}</span>
               </button>
             ))}
             <button type="button" onClick={() => ctx.openForm("wallet")}
-              className="flex min-h-11 flex-col items-center gap-2 rounded-2xl px-1 py-3 text-center transition hover:bg-[var(--surface2)]">
-              <span className="flex h-14 w-14 items-center justify-center rounded-full"
+              className="quick-tool-tile flex min-h-11 min-w-0 flex-col items-center gap-2 rounded-2xl px-1 py-3 text-center transition hover:bg-[var(--surface2)]">
+              <span className="quick-tool-icon flex h-12 w-12 items-center justify-center rounded-full sm:h-14 sm:w-14"
                 style={{ color: "var(--text)", background: "var(--surface2)", boxShadow: "inset 0 0 0 1px var(--border)" }}><Gift size={20} /></span>
               <span className="text-xs font-semibold leading-tight text-[var(--text)]">{ctx.t("addGiftCardTool")}</span>
             </button>
             <button type="button" onClick={() => ctx.goView("offerAssistant")} aria-label={ctx.t("aiAssistantOpen")}
-              className="ai-entry-quicktools flex min-h-11 flex-col items-center gap-2 rounded-2xl px-1 py-3 text-center transition hover:bg-[var(--surface2)]">
-              <span className="flex h-14 w-14 items-center justify-center rounded-full"
+              className="ai-entry-quicktools quick-tool-tile flex min-h-11 min-w-0 flex-col items-center gap-2 rounded-2xl px-1 py-3 text-center transition hover:bg-[var(--surface2)]">
+              <span className="quick-tool-icon flex h-12 w-12 items-center justify-center rounded-full sm:h-14 sm:w-14"
                 style={{ color: "var(--accent)", background: "var(--surface2)", boxShadow: "inset 0 0 0 1px var(--border)" }}><Sparkles size={20} /></span>
               <span className="text-xs font-semibold leading-tight text-[var(--text)]">{ctx.t("aiAddOffer")}</span>
             </button>
@@ -2131,10 +2131,10 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
       </div>
 
       {/* Expiring strip + honest free-plan pill (no fake premium) */}
-      <div className="flex flex-wrap items-stretch gap-3">
-        <section aria-label={ctx.t("expiringSoon")} className="ref-expiring flex min-h-11 flex-1 items-center gap-2.5 px-5 py-3">
+      <div className="expiry-tools-row flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap">
+        <section aria-label={ctx.t("expiringSoon")} className="ref-expiring flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-2.5 px-5 py-3">
           <Zap size={18} className="shrink-0 text-[var(--accent)]" />
-          <p className="flex-1 text-sm font-medium text-[var(--text)]">
+          <p className="min-w-0 flex-1 basis-48 text-sm font-medium text-[var(--text)]">
             {expCounts.total > 0
               ? ctx.t("expiringSoonStrip").replace("{text}", expText)
               : ctx.t("expiringAllClear")}
@@ -2145,7 +2145,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
           </button>
         </section>
         <button type="button" onClick={() => ctx.goView("finder")}
-          className="flex min-h-11 items-center gap-2.5 rounded-full border border-[var(--border-strong)]/55 px-6 py-3 text-sm font-bold text-[var(--text)] transition hover:border-[var(--border-strong)]"
+          className="explore-tools-btn flex min-h-11 shrink-0 items-center justify-center gap-2.5 rounded-2xl border border-[var(--border-strong)]/55 px-6 py-3 text-sm font-bold text-[var(--text)] transition hover:border-[var(--border-strong)] sm:rounded-full"
           >
           <Crown size={18} className="text-[var(--accent)]" /> {ctx.t("exploreMoneyTools")} <ArrowRight size={16} />
         </button>
@@ -2311,7 +2311,7 @@ function Notifications({ ctx, onClose }: { ctx: AppCtx; onClose: () => void }) {
             <button key={n.id} type="button" className="flex w-full gap-3 py-3 text-left"
               onClick={() => { markRead([n.id]); ctx.go(n.tab); onClose(); }}>
               <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${read ? "bg-[var(--border)]" : "bg-[var(--accent)]"}`} />
-              <span className="flex-1">
+              <span className="min-w-0 flex-1">
                 <span className={`block ${read ? "text-[var(--dim)]" : "font-bold text-[var(--text)]"}`}>{n.title}</span>
                 <span className="block text-sm text-[var(--dim)]">{n.body}</span>
                 <span className="block text-xs text-[var(--dim)]">{fmtDate(n.date)}</span>
@@ -3717,8 +3717,8 @@ export function App() {
             </button>
           </aside>
 
-          <main className="min-w-0 flex-1 px-4 pb-[calc(12rem+env(safe-area-inset-bottom))] pt-4 lg:px-8 lg:pb-10">
-            <div className="sticky-appbar -mx-4 mb-4 flex items-center gap-2 px-4 py-2.5 lg:hidden">
+          <main className="min-w-0 flex-1 px-4 pb-[calc(13.5rem+env(safe-area-inset-bottom))] pt-4 lg:px-8 lg:pb-10">
+            <div className="mobile-appbar sticky-appbar -mx-4 mb-4 flex items-center gap-1.5 px-4 py-2.5 lg:hidden">
               <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-xl"
                 style={{ background: "var(--text)", color: "var(--bg)" }}>
                 <CreditCard size={18} />
@@ -3726,7 +3726,7 @@ export function App() {
               <span className="mobile-brand min-w-0 flex-1 truncate font-bold text-[var(--text)]">My Card Offers</span>
               <button type="button" aria-label={settings.language === "hi" ? "Switch to English" : "हिंदी में बदलें"}
                 onClick={() => ctx.patchSettings({ language: settings.language === "hi" ? "en" : "hi" })}
-                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[11px] font-bold text-[var(--text)]">
+                className="appbar-lang flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[11px] font-bold text-[var(--text)]">
                 {settings.language === "hi" ? "हिं" : "EN"}
               </button>
               <button type="button" aria-label={settings.theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
@@ -3962,7 +3962,7 @@ export function App() {
       {settings.onboarded && session.loggedIn && !locked && !showLanding && (
         <>
           <button type="button" aria-label="Quick add" onClick={() => setQuickAdd(true)}
-            className="btn-glow anim-fab group fixed bottom-[calc(8rem+env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 flex h-14 w-14 items-center justify-center rounded-full transition lg:hidden"
+            className="quick-add-fab btn-glow anim-fab group fixed bottom-[calc(8rem+env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 flex h-14 w-14 items-center justify-center rounded-full transition lg:hidden"
             onClickCapture={() => keyActionFeedback("open")}>
             <Plus size={24} className="transition-transform duration-300 group-hover:rotate-90 group-active:rotate-45" />
           </button>
@@ -4058,7 +4058,7 @@ export function App() {
 
       {toastState && (
         <div role="status" className="toast anim-toast fixed bottom-safe-offset-24 left-1/2 z-[70] flex w-[calc(100%-2rem)] max-w-md items-center gap-3 lg:bottom-6">
-          <span className="flex-1 text-sm">{toastState.msg}</span>
+          <span className="min-w-0 flex-1 text-sm">{toastState.msg}</span>
           {toastState.undoId && (
             <button type="button" className="font-bold text-[var(--accent2)]" onClick={() => { ctx.restore(toastState.undoId!); setToastState(null); }}>Undo</button>
           )}

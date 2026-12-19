@@ -113,7 +113,7 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
     <div className="space-y-5">
       <header className="flex items-center gap-4">
         <Avatar name={s.user?.name || "U"} size={60} />
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <h1 className="page-title">{s.user?.name || "Your wallet"}</h1>
           <p className="text-sm text-[var(--dim)]">{ctx.cloud ? "Synced to your private Supabase account · no bank login" : "Stored only on this device · no bank login"}</p>
         </div>
@@ -154,7 +154,7 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
             <button key={target} type="button" onClick={() => ctx.goView(target)}
               className="flex min-h-11 w-full items-center gap-3 py-2.5 text-left font-medium text-[var(--text)]">
               <span className="text-[var(--accent)]">{icon}</span>
-              <span className="flex-1">{label}</span>
+              <span className="min-w-0 flex-1">{label}</span>
               <ChevronRight size={18} className="text-[var(--dim)]" aria-hidden />
             </button>
           ))}
@@ -162,7 +162,7 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
             <button type="button" onClick={() => ctx.goView("admin")}
               className="flex min-h-11 w-full items-center gap-3 py-2.5 text-left font-medium text-[var(--text)]">
               <span className="text-[var(--accent)]"><ShieldCheck size={18} /></span>
-              <span className="flex-1">{ctx.t("admin")}</span>
+              <span className="min-w-0 flex-1">{ctx.t("admin")}</span>
               <ChevronRight size={18} className="text-[var(--dim)]" aria-hidden />
             </button>
           )}
