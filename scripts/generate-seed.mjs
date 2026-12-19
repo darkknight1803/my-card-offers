@@ -1,5 +1,6 @@
 // Generates supabase/seed.sql from the bundled catalogue data
-// (src/data/catalogue.ts + src/data/cardCatalog.ts) so the Supabase
+// (src/data/catalogueData.ts + src/data/cardCatalog.ts; types/helpers in
+// src/data/catalogue.ts) so the Supabase
 // card_catalog / offers tables can be seeded with exactly what the app
 // ships — no hand-copied rows, no invented offers, no user data, no PINs.
 //
@@ -16,17 +17,21 @@ import ts from "typescript";
 
 const root = new URL("..", import.meta.url).pathname;
 const tmp = mkdtempSync(join(tmpdir(), "mco-seed-"));
-function transpile(rel, out) {
-  const src = readFileSync(join(root, rel), "utf8");
+function transpile(rel, out, rewrite) {
+  let src = readFileSync(join(root, rel), "utf8");
+  if (rewrite) src = rewrite(src);
   const { outputText } = ts.transpileModule(src, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   });
   writeFileSync(join(tmp, out), outputText);
 }
 transpile("src/data/catalogue.ts", "catalogue.mjs");
+transpile("src/data/catalogueData.ts", "catalogueData.mjs",
+  (src) => src.replace("./catalogue", "./catalogue.mjs"));
 transpile("src/data/cardCatalog.ts", "cardCatalog.mjs");
 
-const { CATALOGUE, localTodayISO } = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
+const { localTodayISO } = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
+const { CATALOGUE } = await import(pathToFileURL(join(tmp, "catalogueData.mjs")).href);
 const { CARD_CATALOG } = await import(pathToFileURL(join(tmp, "cardCatalog.mjs")).href);
 
 // --- SQL literal helpers ---------------------------------------------------
@@ -91,7 +96,7 @@ const sql = `-- ================================================================
 -- My Card Offers — catalogue seed (GENERATED, do not edit by hand)
 -- ----------------------------------------------------------------------------
 -- Generated ${today} by scripts/generate-seed.mjs from
--- src/data/catalogue.ts (${CATALOGUE.length} verified offers) and
+-- src/data/catalogueData.ts (${CATALOGUE.length} verified offers) and
 -- src/data/cardCatalog.ts (${CARD_CATALOG.length} catalog cards).
 -- Regenerate after catalogue changes:  node scripts/generate-seed.mjs
 --

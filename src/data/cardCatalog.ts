@@ -49,6 +49,7 @@ const ALIASES: Record<string, string[]> = {
   "Slice": ["slice"],
   "Uni": ["uni", "uni cards", "uni pay"],
   "Kiwi": ["kiwi"],
+  "Suryoday Small Finance Bank": ["suryoday"],
 };
 
 export interface CatalogCard {
@@ -62,6 +63,14 @@ export interface CatalogCard {
   annualFee: number | null;
   /** True for generic debit-tier pick-list placeholders. */
   placeholder?: boolean;
+  /** Official issuer source when the card was research-verified (2026-12-19
+   *  Card Researcher sweep). Absent = pick-list name only, unverified. */
+  sourceUrl?: string;
+  joiningFee?: number | null;
+  /** discontinued/closed-to-new only with official evidence; holders keep
+   *  the card in their wallet, it is simply labelled. */
+  status?: "active" | "discontinued" | "closed-to-new";
+  lastVerified?: string;
 }
 
 const GRADIENTS: Record<string, [string, string]> = {
@@ -90,6 +99,19 @@ const KEYWORDS: Record<string, string[]> = {
   "HSBC": ["hsbc"], "IDBI Bank": ["idbi"], "Indian Bank": ["indian bank"],
   "American Express": ["amex", "american express"],
   "CSB Bank": ["csb", "jupiter"], "Slice": ["slice"], "Uni": ["uni"], "Kiwi": ["kiwi"],
+  "Suryoday Small Finance Bank": ["suryoday"],
+  "Unity Small Finance Bank": ["unity", "bharatpe"],
+  "Equitas Small Finance Bank": ["equitas"],
+  "ESAF Small Finance Bank": ["esaf"],
+  "Utkarsh Small Finance Bank": ["utkarsh"],
+  "Ujjivan Small Finance Bank": ["ujjivan"],
+  "Jana Small Finance Bank": ["jana"],
+  "Capital Small Finance Bank": ["capital small"],
+  "Shivalik Small Finance Bank": ["shivalik"],
+  "Karur Vysya Bank": ["kvb", "karur vysya"],
+  "Bandhan Bank": ["bandhan"],
+  "DCB Bank": ["dcb"],
+  "Telangana State Co-operative Apex Bank": ["tgcab", "telangana apex"],
 };
 
 export const CATALOG_BANKS: CatalogBank[] = [
@@ -119,6 +141,19 @@ export const CATALOG_BANKS: CatalogBank[] = [
   { name: "Slice", brand: BRANDS["Slice"] ?? "Slice", keywords: KEYWORDS["Slice"] ?? [], aliases: ALIASES["Slice"] ?? [], gradient: GRADIENTS["Slice"] ?? ["#1e1b4b", "#6d28d9"] },
   { name: "Uni", brand: BRANDS["Uni"] ?? "Uni", keywords: KEYWORDS["Uni"] ?? [], aliases: ALIASES["Uni"] ?? [], gradient: GRADIENTS["Uni"] ?? ["#1e1b4b", "#6d28d9"] },
   { name: "Kiwi", brand: BRANDS["Kiwi"] ?? "Kiwi", keywords: KEYWORDS["Kiwi"] ?? [], aliases: ALIASES["Kiwi"] ?? [], gradient: GRADIENTS["Kiwi"] ?? ["#1e1b4b", "#6d28d9"] },
+  { name: "Suryoday Small Finance Bank", brand: BRANDS["Suryoday Small Finance Bank"] ?? "Suryoday Small Finance Bank", keywords: KEYWORDS["Suryoday Small Finance Bank"] ?? [], aliases: ALIASES["Suryoday Small Finance Bank"] ?? [], gradient: GRADIENTS["Suryoday Small Finance Bank"] ?? ["#1e1b4b", "#6d28d9"] },
+  { name: "Unity Small Finance Bank", brand: BRANDS["Unity Small Finance Bank"] ?? "Unity Small Finance Bank", keywords: KEYWORDS["Unity Small Finance Bank"] ?? [], aliases: ALIASES["Unity Small Finance Bank"] ?? [], gradient: GRADIENTS["Unity Small Finance Bank"] ?? ["#1e1b4b", "#6d28d9"] },
+  { name: "Equitas Small Finance Bank", brand: BRANDS["Equitas Small Finance Bank"] ?? "Equitas Small Finance Bank", keywords: KEYWORDS["Equitas Small Finance Bank"] ?? [], aliases: ALIASES["Equitas Small Finance Bank"] ?? [], gradient: GRADIENTS["Equitas Small Finance Bank"] ?? ["#1e1b4b", "#6d28d9"] },
+  { name: "ESAF Small Finance Bank", brand: BRANDS["ESAF Small Finance Bank"] ?? "ESAF Small Finance Bank", keywords: KEYWORDS["ESAF Small Finance Bank"] ?? [], aliases: ALIASES["ESAF Small Finance Bank"] ?? [], gradient: GRADIENTS["ESAF Small Finance Bank"] ?? ["#1e1b4b", "#6d28d9"] },
+  { name: "Utkarsh Small Finance Bank", brand: BRANDS["Utkarsh Small Finance Bank"] ?? "Utkarsh Small Finance Bank", keywords: KEYWORDS["Utkarsh Small Finance Bank"] ?? [], aliases: ALIASES["Utkarsh Small Finance Bank"] ?? [], gradient: GRADIENTS["Utkarsh Small Finance Bank"] ?? ["#1e1b4b", "#6d28d9"] },
+  { name: "Ujjivan Small Finance Bank", brand: BRANDS["Ujjivan Small Finance Bank"] ?? "Ujjivan Small Finance Bank", keywords: KEYWORDS["Ujjivan Small Finance Bank"] ?? [], aliases: ALIASES["Ujjivan Small Finance Bank"] ?? [], gradient: GRADIENTS["Ujjivan Small Finance Bank"] ?? ["#1e1b4b", "#6d28d9"] },
+  { name: "Jana Small Finance Bank", brand: BRANDS["Jana Small Finance Bank"] ?? "Jana Small Finance Bank", keywords: KEYWORDS["Jana Small Finance Bank"] ?? [], aliases: ALIASES["Jana Small Finance Bank"] ?? [], gradient: GRADIENTS["Jana Small Finance Bank"] ?? ["#1e1b4b", "#6d28d9"] },
+  { name: "Capital Small Finance Bank", brand: BRANDS["Capital Small Finance Bank"] ?? "Capital Small Finance Bank", keywords: KEYWORDS["Capital Small Finance Bank"] ?? [], aliases: ALIASES["Capital Small Finance Bank"] ?? [], gradient: GRADIENTS["Capital Small Finance Bank"] ?? ["#1e1b4b", "#6d28d9"] },
+  { name: "Shivalik Small Finance Bank", brand: BRANDS["Shivalik Small Finance Bank"] ?? "Shivalik Small Finance Bank", keywords: KEYWORDS["Shivalik Small Finance Bank"] ?? [], aliases: ALIASES["Shivalik Small Finance Bank"] ?? [], gradient: GRADIENTS["Shivalik Small Finance Bank"] ?? ["#1e1b4b", "#6d28d9"] },
+  { name: "Karur Vysya Bank", brand: BRANDS["Karur Vysya Bank"] ?? "Karur Vysya Bank", keywords: KEYWORDS["Karur Vysya Bank"] ?? [], aliases: ALIASES["Karur Vysya Bank"] ?? [], gradient: GRADIENTS["Karur Vysya Bank"] ?? ["#1e1b4b", "#6d28d9"] },
+  { name: "Bandhan Bank", brand: BRANDS["Bandhan Bank"] ?? "Bandhan Bank", keywords: KEYWORDS["Bandhan Bank"] ?? [], aliases: ALIASES["Bandhan Bank"] ?? [], gradient: GRADIENTS["Bandhan Bank"] ?? ["#1e1b4b", "#6d28d9"] },
+  { name: "DCB Bank", brand: BRANDS["DCB Bank"] ?? "DCB Bank", keywords: KEYWORDS["DCB Bank"] ?? [], aliases: ALIASES["DCB Bank"] ?? [], gradient: GRADIENTS["DCB Bank"] ?? ["#1e1b4b", "#6d28d9"] },
+  { name: "Telangana State Co-operative Apex Bank", brand: BRANDS["Telangana State Co-operative Apex Bank"] ?? "Telangana State Co-operative Apex Bank", keywords: KEYWORDS["Telangana State Co-operative Apex Bank"] ?? [], aliases: ALIASES["Telangana State Co-operative Apex Bank"] ?? [], gradient: GRADIENTS["Telangana State Co-operative Apex Bank"] ?? ["#1e1b4b", "#6d28d9"] },
 ];
 
 const c = (
@@ -128,6 +163,15 @@ const c = (
   id: `${bank}-${name}`.toLowerCase().replace(/\+/g, "-plus").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
   bank, name, type, networks, tier, rewardType, annualFee: null,
   ...(placeholder ? { placeholder: true } : {}),
+});
+
+const rc = (
+  bank: string, name: string, type: "Credit" | "Debit", networks: string[],
+  tier: string, sourceUrl: string,
+  extra: Partial<CatalogCard> = {},
+): CatalogCard => ({
+  ...c(bank, name, type, networks, tier, "Reward points (not verified)"),
+  sourceUrl, lastVerified: "2026-12-19", status: "active", ...extra,
 });
 
 export const CARD_CATALOG: CatalogCard[] = [
@@ -219,7 +263,7 @@ export const CARD_CATALOG: CatalogCard[] = [
   c("Axis Bank", "Pride Platinum", "Credit", ["Visa"], "Mid", "Reward points"),
   c("Kotak Mahindra Bank", "White Reserve", "Credit", ["Visa"], "Super Premium", "Reward points"),
   c("Kotak Mahindra Bank", "Royale Signature", "Credit", ["Visa"], "Premium", "Reward points"),
-  c("Kotak Mahindra Bank", "Mojo Platinum", "Credit", ["Visa"], "Mid", "Reward points"),
+  rc("Kotak Mahindra Bank", "Mojo Platinum", "Credit", ["Visa"], "Mid", "https://www.kotak.bank.in/en/personal-banking/cards/credit-cards/mojo-platinum-credit-card/value-chart.html", { status: "discontinued" }),
   c("Kotak Mahindra Bank", "811 #DreamDifferent", "Credit", ["Visa"], "Entry", "Reward points"),
   c("Kotak Mahindra Bank", "IndiGo Kotak 6E Rewards", "Credit", ["Visa"], "Co-brand", "Travel points"),
   c("Kotak Mahindra Bank", "PVR Kotak Platinum", "Credit", ["Visa"], "Co-brand", "Reward points"),
@@ -293,6 +337,57 @@ export const CARD_CATALOG: CatalogCard[] = [
   c("IndusInd Bank", "Platinum Plus Debit", "Debit", ["Visa", "Mastercard", "RuPay"], "Mid", "Reward points (not verified)"),
   c("HDFC Bank", "Millennia Debit", "Debit", ["Visa", "Mastercard", "RuPay"], "Mid", "Reward points (not verified)"),
   c("HDFC Bank", "Women Advantage Debit", "Debit", ["Visa", "Mastercard", "RuPay"], "Entry", "Reward points (not verified)"),
+
+  // Card Researcher sweep 2026-12-19: verified on official issuer pages /
+  // press releases / exchange filings (sourceUrl per card). Fees only where
+  // the official source stated them; benefits NOT verified (generic label).
+  rc("Suryoday Small Finance Bank", "RuPay Platinum Secured", "Credit", ["RuPay"], "Entry", "https://suryoday.bank.in/press-release/ssfb-launches-secured-credit-card-backed-by-fixed-deposits/", { joiningFee: 0, annualFee: 0 }),
+  rc("Suryoday Small Finance Bank", "RuPay Select Secured", "Credit", ["RuPay"], "Premium", "https://suryoday.bank.in/press-release/ssfb-launches-secured-credit-card-backed-by-fixed-deposits/", { joiningFee: 0, annualFee: 0 }),
+  rc("Unity Small Finance Bank", "BharatPe", "Credit", ["RuPay"], "Co-brand", "https://unity.bank.in/personal-banking/cards/credit-card/usfb-bharatpe-credit-card", { joiningFee: 0, annualFee: 0 }),
+  rc("AU Small Finance Bank", "KOSMO", "Credit", ["RuPay"], "Co-brand", "https://www.au.bank.in/bn/pdfs/press-release/2025/au-small-finance-bank-partners-with-kiwi-for-credit-on-upi-launches-au-kosmo-credit-card---18th-september-2025.pdf", { annualFee: 0 }),
+  rc("AU Small Finance Bank", "CA Metal", "Credit", [], "Premium", "https://www.au.bank.in/pdfs/press-release/2025/au-small-finance-bank-launches-exclusive-banking-program-for-chartered-accountants-in-partnership-with-icai---2nd-december-2025.pdf", { joiningFee: 0, annualFee: 0 }),
+  rc("AU Small Finance Bank", "Paytm AU", "Credit", ["RuPay"], "Co-brand", "https://www.au.bank.in/gu/pdfs/press-release/2026/Press-Release_AU-Small-inance-Bank-and-Paytm-partner-to-launch-Indias-first-Family-Lounge-Access-RuPay-Credit-Card.pdf", { joiningFee: 0, annualFee: 0 }),
+  rc("AU Small Finance Bank", "Zaggle Retail", "Credit", ["Visa", "RuPay"], "Co-brand", "https://www.au.bank.in/bn/pdfs/press-release/2026/Press-Release-AU--Bank-and-zaggle-Launch-Co-Branded-Credit-Car-9th-July-2026.pdf"),
+  rc("AU Small Finance Bank", "CheQ AU", "Credit", ["Visa", "RuPay"], "Co-brand", "https://www.au.bank.in/bn/pdfs/press-release/2026/Press-Release-CheQ-and-AU-Small-Finance-Bank-launch-Indias-First-Co-branded-LED-Credit-Card.pdf", { annualFee: 499 }),
+  rc("Equitas Small Finance Bank", "Tiga", "Credit", [], "Entry", "https://credithub.equitas.bank.in/CreditHub/Onboarding/Process"),
+  rc("Equitas Small Finance Bank", "Selfe", "Credit", [], "Mid", "https://credithub.equitas.bank.in/CreditHub/Onboarding/Process", { joiningFee: 0, annualFee: 1000 }),
+  rc("Equitas Small Finance Bank", "PowerMiles", "Credit", [], "Premium", "https://credithub.equitas.bank.in/CreditHub/Onboarding/Process", { joiningFee: 5000, annualFee: 5000 }),
+  rc("ESAF Small Finance Bank", "INORI RuPay Platinum", "Credit", ["RuPay"], "Mid", "https://nsearchives.nseindia.com/corporate/ESAFSFB_28082024192125_SEIntimationLaunchofCreditCard.pdf"),
+  rc("Utkarsh Small Finance Bank", "Wish", "Credit", [], "Entry", "https://www.utkarsh.bank.in/personal/cards/credit-card/wish-credit-card", { joiningFee: 0, annualFee: 0 }),
+  rc("Utkarsh Small Finance Bank", "SmartGen", "Credit", [], "Entry", "https://www.utkarsh.bank.in/personal/cards/credit-card/smartgen", { joiningFee: 0, annualFee: 199 }),
+  rc("Ujjivan Small Finance Bank", "International RuPay Select Debit", "Debit", ["RuPay"], "Premium", "https://www.ujjivansfb.bank.in/press-release/Launches-International-RuPay-Select-Debit-Card-jul-03-2025"),
+  rc("Jana Small Finance Bank", "RuPay Select Debit", "Debit", ["RuPay"], "Premium", "https://www.jana.bank.in/debit-cards/rupay-debit-card/"),
+  rc("Capital Small Finance Bank", "Classic Debit", "Debit", ["RuPay"], "Entry", "https://www.capital.bank.in/assets/downloads/Capital_Bank_Classic_Debit_Card_User_Guide.pdf", { annualFee: 149 }),
+  rc("Shivalik Small Finance Bank", "RuPay Platinum Debit", "Debit", ["RuPay"], "Mid", "https://shivalik.bank.in/service/debit-cards"),
+  rc("Karur Vysya Bank", "Oura", "Credit", ["Visa"], "Mid", "https://www.kvb.bank.in/personal/cards/kvb-credit-cards/kvb-credit-card/"),
+  rc("Karur Vysya Bank", "Samara", "Credit", ["Visa"], "Premium", "https://www.kvb.bank.in/personal/cards/kvb-credit-cards/kvb-credit-card/"),
+  rc("Karur Vysya Bank", "Alturas", "Credit", ["Visa"], "Super Premium", "https://www.kvb.bank.in/personal/cards/kvb-credit-cards/kvb-credit-card/"),
+  rc("Karur Vysya Bank", "Eternis", "Credit", ["Visa"], "Super Premium", "https://www.kvb.bank.in/personal/cards/kvb-credit-cards/kvb-credit-card/"),
+  rc("DCB Bank", "PayLess Select", "Credit", ["RuPay"], "Mid", "https://www.dcb.bank.in/personal/cards/secured-card/dcb-payless-select-card", { joiningFee: 0 }),
+  rc("DCB Bank", "PayLess Platinum", "Credit", ["RuPay"], "Mid", "https://www.dcb.bank.in/blog-details/smart-spending-with-a-secured-credit-card"),
+  rc("Yes Bank", "novio", "Credit", [], "Entry", "https://www.yes.bank.in/personal-banking/yes-individual/cards/credit-cards/novio-credit-card", { joiningFee: 0, annualFee: 0 }),
+  rc("Telangana State Co-operative Apex Bank", "RuPay Select Debit", "Debit", ["RuPay"], "Premium", "https://tgcab.bank.in/news-and-events/rupay-select-debit-card-launch-at-tgcab"),
+  rc("Bank of Baroda", "bob Bhoomi RuPay Select Debit", "Debit", ["RuPay"], "Premium", "https://bankofbaroda.bank.in/digital-products/cards/debit-cards/rupay-select-debit-card", { joiningFee: 500, annualFee: 500 }),
+  rc("Axis Bank", "Google Pay Flex", "Credit", ["RuPay"], "Co-brand", "https://www.axis.bank.in/docs/default-source/press-releases/google-pay-17-12-25.pdf"),
+  rc("Axis Bank", "super.money RuPay", "Credit", ["RuPay"], "Co-brand", "https://www.axis.bank.in/about-us/press-releases/axis-bank-super-money-launch-rupay-powered-cashback-credit-card"),
+  rc("Axis Bank", "Scapia Axis", "Credit", ["Mastercard", "RuPay"], "Co-brand", "https://www.axis.bank.in/docs/default-source/press-releases/axis-bank-and-scapia-launch-03-09-2026.pdf", { joiningFee: 0, annualFee: 0 }),
+  rc("Axis Bank", "IndiGo Axis", "Credit", ["RuPay", "Visa"], "Co-brand", "https://www.axis.bank.in/about-us/press-releases/unlock-more-with-every-swipe-axis-bank-and-indigo-unveil-co-branded-credit-cards-to-redefine-travel-and-lifestyle-experiences"),
+  rc("Axis Bank", "IndiGo Axis Premium", "Credit", ["RuPay", "Visa"], "Premium", "https://www.axis.bank.in/about-us/press-releases/unlock-more-with-every-swipe-axis-bank-and-indigo-unveil-co-branded-credit-cards-to-redefine-travel-and-lifestyle-experiences"),
+  rc("IndusInd Bank", "CRED RuPay", "Credit", ["RuPay"], "Co-brand", "https://www.indusind.bank.in/in/en/about-us/mediabrand/FY/2025-2026/September/launch-of-cred-indusInd-bank-rupay-credit-card.html", { joiningFee: 0 }),
+  rc("IDFC FIRST Bank", "IndiGo IDFC FIRST", "Credit", ["Mastercard", "RuPay"], "Co-brand", "https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/pdf/news-media/press-release/Press-Release-IDFC-FIRST-18-Aug-2025.pdf", { joiningFee: 4999 }),
+  rc("IDFC FIRST Bank", "FIRST EA₹N", "Credit", ["RuPay"], "Entry", "https://www.idfcfirst.bank.in/content/dam/IDFCFirstBank/PDF/MITC-Document-Customer.pdf", { joiningFee: 499, annualFee: 499 }),
+  rc("Indian Bank", "Indian Bank One", "Credit", ["Visa", "RuPay"], "Co-brand", "https://indianbank.bank.in/documents/d/guest/indian-bank-launches-the-indian-bank-one-co-branded-credit-card-a-tech-enabled-credit-card-powered-by-visa-and-rupay"),
+  rc("Federal Bank", "Fed StarBiz", "Credit", ["RuPay", "Visa"], "Business", "https://www.federal.bank.in/documents/10180/1124395406/Federal%20Bank%20in%20collaboration%20with%20NPCI%20and%20Visa%20Launches%20Fed%20StarBiz%20-%20Credit%20Card%20Linked%20to%20ODCC%20Accounts"),
+  rc("Punjab National Bank", "PNB Zaggle Twin", "Credit", ["Visa", "RuPay"], "Co-brand", "https://pnb.bank.in/downloadprocess.aspx?fid=0AQ4aFMwvPKYGqoppwmBwQ=="),
+  rc("SBI Card", "IndiGo SBI Card", "Credit", ["Mastercard", "RuPay"], "Co-brand", "https://nsearchives.nseindia.com/corporate/SBICARDS_25092025123444_SEFilingPressRelease.pdf", { joiningFee: 1499, annualFee: 1499 }),
+  rc("SBI Card", "IndiGo SBI Card ELITE", "Credit", ["Mastercard", "RuPay"], "Premium", "https://nsearchives.nseindia.com/corporate/SBICARDS_25092025123444_SEFilingPressRelease.pdf", { joiningFee: 4999, annualFee: 4999 }),
+  rc("SBI Card", "Flipkart SBI Card", "Credit", [], "Co-brand", "https://www.sbicard.com/sbi-card-en/assets/docs/pdf/who-we-are/notices/SBICards-Earnings-Call-Transcript-Q2-FY26.pdf"),
+  // Discontinued / closed to new sourcing — official evidence; existing
+  // holders may still hold these, so they stay pickable but labelled.
+  rc("Axis Bank", "Vistara", "Credit", [], "Mid", "https://www.axis.bank.in/cards/credit-card/axis-bank-vistara-credit-card", { status: "discontinued" }),
+  rc("Axis Bank", "Vistara Signature", "Credit", [], "Premium", "https://www.axis.bank.in/cards/credit-card/axis-bank-vistara-signature-credit-card", { status: "discontinued" }),
+  rc("Axis Bank", "Vistara Infinite", "Credit", [], "Super Premium", "https://www.axis.bank.in/cards/credit-card/axis-bank-vistara-infinite-credit-card", { status: "discontinued" }),
+  rc("Kotak Mahindra Bank", "Fortune Gold", "Credit", [], "Mid", "https://www.kotak.bank.in/en/personal-banking/cards/credit-cards/mojo-platinum-credit-card/value-chart.html", { status: "discontinued" }),
   // Generic debit tiers per bank — pick-list placeholders, not verified products.
   c("HDFC Bank", "Classic Debit", "Debit", ["Visa", "Mastercard", "RuPay"], "Entry", "Reward points", true),
   c("HDFC Bank", "Platinum Debit", "Debit", ["Visa", "Mastercard", "RuPay"], "Mid", "Reward points", true),

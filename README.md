@@ -76,7 +76,7 @@ the catalog, or add a custom card — matching offers appear immediately.
   counts); returning/cloud users go straight into the app.
 - **Card catalog** (`src/data/cardCatalog.ts`) — seed supplied by Krish:
   **26 banks/issuers** (incl. SBI Card, American Express and fintech
-  issuers CSB Bank / Slice / Uni / Kiwi), **214 cards** = **151 named
+  issuers CSB Bank / Slice / Uni / Kiwi), **259 cards** = **190 named
   credit cards** + 63 debit cards (60 generic debit-tier placeholders + 3 named debit cards) (Classic /
   Platinum / Signature-Premium per bank, labelled as placeholders, not
   verified products), with search aliases (“state bank”, “amex”, …).
@@ -192,7 +192,7 @@ two public env vars and it gains real accounts + sync — no code change.
    `update public.profiles set role = 'admin' where email = 'you@example.com';`
    Admin offers/catalog cards you save then publish to everyone; reports
    and suggestions from signed-in users land in your review queue.
-7. Catalogue seeding: the bundled 114 verified offers keep working as the
+7. Catalogue seeding: the bundled 202 verified offers keep working as the
    fallback. To serve them from Supabase, run the idempotent
    `supabase/seed.sql` in the SQL Editor (safe to re-run for updates) or
    publish via the Admin panel; when the tables are non-empty the app
@@ -249,7 +249,7 @@ my-card-offers/
 │  ├─ components/Landing.tsx   landing page (lazy) + landingStrings.ts
 │  ├─ components/CardVisual.tsx code-rendered card design system
 │  ├─ data/catalogue.ts        verified real offers (source-linked)
-│  ├─ data/cardCatalog.ts      bank/card pick-list seed (26 issuers, 214 cards)
+│  ├─ data/cardCatalog.ts      bank/card pick-list seed (39 issuers, 259 cards)
 │  ├─ data/cardDesigns.ts      per-card design configs
 │  ├─ data/sampleData.ts       labelled demo wallet (no fake offers)
 │  ├─ lib/logic.ts             benefit/EMI/points maths, reminders, PIN

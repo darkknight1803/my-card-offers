@@ -5,15 +5,14 @@
 //    src/services/api.ts. When Supabase is configured via .env and you sign
 //    in, it also syncs to your private Supabase rows (RLS isolation).
 //    No bank login, no OTP, ever.
-//  * Real offers come from the curated catalogue in src/data/catalogue.ts —
+//  * Real offers come from the curated catalogue in src/data/catalogueData.ts
+//    (lazily loaded chunk; types/helpers in src/data/catalogue.ts) —
 //    each verified on an official bank/network/merchant page, with source
 //    link + verification date. Expired offers are hidden by date logic.
 //  * Cards store last-4 digits only. Never a full number, CVV or card PIN.
 
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import JsBarcode from "jsbarcode";
-import encodeQR from "@paulmillr/qr";
 // Charts are lazy-loaded so recharts stays out of the initial bundle.
 const MonthlyLine = lazy(() => import("./components/Charts").then((m) => ({ default: m.MonthlyLine })));
 const CategoryPie = lazy(() => import("./components/Charts").then((m) => ({ default: m.CategoryPie })));
@@ -42,7 +41,7 @@ import {
 import type { User as CloudUser } from "@supabase/supabase-js";
 import { CARD_CATALOG, CATALOG_BANKS, CATALOG_BRANDS, STARTER_CARDS, brandOf, searchCatalog, type CatalogCard } from "./data/cardCatalog";
 import {
-  CATALOGUE, catalogueMatchesCard, latestCatalogueVerifiedOn, isCatalogueLive, offerVerificationStatus,
+  catalogueMatchesCard, latestCatalogueVerifiedOn, isCatalogueLive, offerVerificationStatus,
   type CatalogueOffer, type VerificationStatus,
 } from "./data/catalogue";
 import {
@@ -52,7 +51,8 @@ import {
 import { buildInsights } from "./lib/insights";
 import { filterCatalogueOffers, merchantFilterOptions } from "./lib/offerFilters";
 import {
-  RESEARCH_CAPABILITIES, SOURCE_DIRECTORY, candidateToAdminOffer, emptyResearchState,
+  RESEARCH_CAPABILITIES, SOURCE_DIRECTORY, budgetSnapshot, candidateToAdminOffer,
+  coverageMap, emptyResearchState, generateResearchQueue, improvementBacklog,
   nextRunISO, normaliseCandidate, normaliseResearchState, qualityAudit, researchStats,
   transition, validateCandidate, type OfferCandidate, type ResearchJob, type ResearchState,
 } from "./lib/research";
@@ -74,12 +74,20 @@ import {
   type CardDesignConfig, type CardLayout, type CardTexture,
 } from "./data/cardDesigns";
 import { deleteCardPhoto, loadCardPhoto, saveCardPhoto } from "./lib/cardPhoto";
-import { downloadCardPng, shareCardPng } from "./lib/cardExport";
 import {
   buildReminders, daysLeft, emiCost, groupByExpiryMonth, hashPin, localTodayISO,
   offerBenefit, pointsNeededFor, pointsValue, shareOfferText, verifyPin,
   type ReminderItem,
 } from "./lib/logic";
+import {
+  CATEGORIES, CAT_COLORS, expiryBadge, fmtDate, hashColor, money, todayISO, uid,
+} from "./lib/format";
+import {
+  Avatar, btnDanger, btnGhost, btnPrimary, cardCls, chipCls, CountUp, Empty, Field,
+  inputCls, Kinetic, labelCls, Marquee, prefersReducedMotion, Progress, Reveal, Row,
+  SegTabs, Sheet, spotlightMove, stagger, SwipeRow, Toggle,
+} from "./components/ui";
+import { Codes } from "./components/Codes";
 
 /* ------------------------------------------------------------------ types */
 type D = Record<string, any>;
@@ -94,34 +102,6 @@ type NavTarget =
 type WalletView = "gift" | "coupon" | "history";
 type ToolsView = "finder" | "emi" | "points";
 
-/* ---------------------------------------------------------------- helpers */
-const uid = (p: string) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-const todayISO = () => localTodayISO();
-function fmtDate(iso?: string | null): string {
-  if (!iso) return "not stated";
-  return new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-}
-const CUR: Record<string, string> = { INR: "₹", USD: "$", EUR: "€", GBP: "£" };
-function money(n: number, cur = "INR", hide = false): string {
-  if (hide) return `${CUR[cur] ?? "₹"} ••••`;
-  return `${CUR[cur] ?? "₹"}${Math.round(n).toLocaleString("en-IN")}`;
-}
-function expiryBadge(iso?: string | null): { label: string; cls: string } {
-  if (!iso) return { label: "No end date stated", cls: "bg-[var(--surface2)] text-[var(--dim)]" };
-  const d = daysLeft(iso);
-  if (d < 0) return { label: `Expired ${-d}d ago`, cls: "bg-red-500/15 text-[var(--bad)]" };
-  if (d === 0) return { label: "Expires today", cls: "bg-red-500/15 text-[var(--bad)]" };
-  if (d <= 3) return { label: `${d}d left`, cls: "bg-red-500/15 text-[var(--bad)]" };
-  if (d <= 7) return { label: `${d}d left`, cls: "bg-amber-500/15 text-[var(--warn)]" };
-  return { label: `${d}d left`, cls: "bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/30" };
-}
-const CATEGORIES = ["Food", "Shopping", "Fashion", "Travel", "Groceries", "Entertainment", "Electronics", "Home", "Fuel", "Health", "Bills", "Other"];
-const CAT_COLORS = ["#d4af37", "#8a7a52", "#3d3a33", "#b08d2e", "#6e675a", "#e9d8a6", "#57534a", "#9a7b24"];
-function hashColor(s: string): string {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  return CAT_COLORS[h % CAT_COLORS.length] ?? "#d4af37";
-}
 const STR: Record<string, Record<string, string>> = {
   en: {
     home: "Home", cards: "Cards", offers: "Offers", wallet: "Wallet", profile: "Profile",
@@ -370,253 +350,6 @@ const STR: Record<string, Record<string, string>> = {
     showExpired: "समाप्त दिखाएं",
   },
 };
-const cardCls = "panel";
-const btnPrimary = "btn btn-primary";
-const btnDanger = "btn btn-danger";
-const btnGhost = "btn btn-secondary";
-const inputCls = "field";
-const labelCls = "field-label";
-const chipCls = "chip";
-/* Motion helpers: stagger index custom property (delay capped in CSS),
-   count-up numerals that always land on the exact real value, and a
-   scroll-reveal wrapper that never hides content without JS/observer. */
-const stagger = (i: number): CSSProperties => ({ "--i": i } as CSSProperties);
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-function CountUp({ value, format }: { value: number; format: (n: number) => string }) {
-  const [display, setDisplay] = useState(0);
-  const [inView, setInView] = useState(false);
-  const hostRef = useRef<HTMLSpanElement>(null);
-  const prev = useRef(0);
-  useEffect(() => {
-    const el = hostRef.current;
-    if (!el || !("IntersectionObserver" in window) || prefersReducedMotion()) { setInView(true); return; }
-    const ob = new IntersectionObserver((es) => {
-      if (es.some((e) => e.isIntersecting)) { setInView(true); ob.disconnect(); }
-    }, { threshold: 0.35 });
-    ob.observe(el);
-    return () => ob.disconnect();
-  }, []);
-  useEffect(() => {
-    if (!inView) return;
-    const from = prev.current;
-    prev.current = value;
-    if (from === value || prefersReducedMotion()) { setDisplay(value); return; }
-    let raf = 0;
-    const t0 = performance.now();
-    const tick = (t: number) => {
-      const p = Math.min(1, (t - t0) / 750);
-      const eased = 1 - Math.pow(2, -10 * p);
-      setDisplay(p >= 1 ? value : from + (value - from) * eased);
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value, inView]);
-  return (
-    <span ref={hostRef} role="img" aria-label={format(value)} className="tabular-nums">
-      <span aria-hidden>{format(display)}</span>
-    </span>
-  );
-}
-function Reveal({ children, className }: { children: ReactNode; className?: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState<"idle" | "armed" | "in">("idle");
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (!("IntersectionObserver" in window) || prefersReducedMotion()) { setState("in"); return; }
-    if (el.getBoundingClientRect().top < window.innerHeight * 0.92) { setState("in"); return; }
-    setState("armed");
-    const ob = new IntersectionObserver(
-      (es) => { if (es.some((e) => e.isIntersecting)) { setState("in"); ob.disconnect(); } },
-      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" },
-    );
-    ob.observe(el);
-    return () => ob.disconnect();
-  }, []);
-  return (
-    <div ref={ref} className={`${state === "armed" ? "reveal-init" : state === "in" ? "reveal-init reveal-in" : ""} ${className ?? ""}`}>
-      {children}
-    </div>
-  );
-}
-/** Segmented control with a sliding indicator pill. */
-function SegTabs<T extends string>({ options, value, onChange, label }: {
-  options: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void; label: string;
-}) {
-  const idx = Math.max(0, options.findIndex(([k]) => k === value));
-  return (
-    <div className="relative flex rounded-full bg-[var(--surface2)] p-1" role="tablist" aria-label={label}>
-      <span aria-hidden className="seg-indicator absolute inset-y-1 left-1 rounded-full bg-[var(--surface)] shadow"
-        style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${idx * 100}%)` }} />
-      {options.map(([key, text]) => (
-        <button key={key} type="button" role="tab" aria-selected={value === key} onClick={() => onChange(key)}
-          className={`relative z-10 flex-1 rounded-full py-2.5 text-sm font-semibold transition-colors duration-300 ${value === key ? "text-[var(--text)]" : "text-[var(--dim)]"}`}>
-          {text}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/* -------------------------------------------------------- small components */
-function Avatar({ name, size = 44 }: { name: string; size?: number }) {
-  const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
-  return (
-    <span aria-hidden className="font-display flex shrink-0 items-center justify-center rounded-xl font-semibold text-[#f7f3e9] ring-1 ring-inset ring-[rgba(212,175,55,.45)]"
-      style={{ width: size, height: size, background: `linear-gradient(135deg, ${hashColor(name)}, ${hashColor(name + "x")})`, fontSize: size * 0.36 }}>
-      {initials}
-    </span>
-  );
-}
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
-      className={`toggle-track relative h-7 w-12 shrink-0 rounded-full ${checked ? "bg-[var(--gold)]" : "bg-[var(--border)]"}`}>
-      <span className={`toggle-knob absolute top-0.5 h-6 w-6 rounded-full shadow ${checked ? "left-[22px] bg-[#0a0a0a]" : "left-0.5 bg-[var(--surface)]"}`} />
-    </button>
-  );
-}
-function Row({ title, sub, right, onClick, leading }: { title: string; sub?: string; right?: ReactNode; onClick?: () => void; leading?: ReactNode }) {
-  const inner = (
-    <>
-      {leading}
-      <span className="min-w-0 flex-1 text-left">
-        <span className="block truncate font-medium text-[var(--text)]">{title}</span>
-        {sub && <span className="block truncate text-sm text-[var(--dim)]">{sub}</span>}
-      </span>
-      {right}
-    </>
-  );
-  return onClick
-    ? <button type="button" onClick={onClick} className="flex w-full items-center gap-3 py-3 text-left">{inner}</button>
-    : <div className="flex items-center gap-3 py-3">{inner}</div>;
-}
-function Sheet({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const restoreRef = useRef<Element | null>(null);
-  useEffect(() => {
-    restoreRef.current = document.activeElement;
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      if (restoreRef.current instanceof HTMLElement) restoreRef.current.focus();
-    };
-  }, [onClose]);
-  return (
-    <div className="anim-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center" role="dialog" aria-modal="true" aria-label={title}
-      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`anim-sheet max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border-t border-[var(--border)] bg-[var(--bg)] p-5 pb-safe shadow-2xl sm:rounded-2xl sm:border ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"}`}>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-display text-xl font-semibold text-[var(--text)]">{title}</h2>
-          <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="rounded-full bg-[var(--surface2)] p-2 text-[var(--text)]"><X size={18} /></button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="block"><span className={labelCls}>{label}</span>{children}</label>;
-}
-/* Kinetic headline: each word rises out of a clip mask (award-site hero
-   pattern, adapted). Screen readers get the plain title via aria-label. */
-function Kinetic({ text, className }: { text: string; className?: string }) {
-  return (
-    <span className={`kinetic text-balance ${className ?? ""}`} role="text" aria-label={text}>
-      {text.split(" ").map((w, i) => (
-        <span key={i} aria-hidden className="kw"><span style={{ "--i": i } as CSSProperties}>{w}{i < text.split(" ").length - 1 ? "\u00a0" : ""}</span></span>
-      ))}
-    </span>
-  );
-}
-/* Bank/merchant marquee — social-proof ticker from the inspiration
-   galleries, kept to onboarding/auth so daily screens stay calm. */
-const MARQUEE_NAMES = ["HDFC Bank", "SBI Card", "ICICI Bank", "Axis Bank", "Kotak", "Amex", "RuPay", "Amazon", "Flipkart", "Swiggy", "Zomato", "BookMyShow", "Myntra", "BigBasket", "Blinkit", "Zepto"];
-function Marquee() {
-  const row = [...MARQUEE_NAMES, ...MARQUEE_NAMES];
-  return (
-    <div className="marquee mt-7 w-full" aria-hidden>
-      <div className="marquee-track">
-        {row.map((n, i) => <span key={i} className="marquee-item">{n}</span>)}
-      </div>
-    </div>
-  );
-}
-function Empty({ icon, title, sub, action }: { icon: ReactNode; title: string; sub: string; action?: ReactNode }) {
-  return (
-    <div className="anim-rise empty-pool spotlight flex flex-col items-center gap-2 px-6 py-12 text-center"
-      onPointerMove={spotlightMove}>
-      <span className="empty-rings anim-pop empty-halo mt-4 rounded-full border border-[var(--gold)]/60 p-4 text-[var(--accent)]">
-        {icon}
-        <svg aria-hidden viewBox="0 0 100 24" className="pointer-events-none absolute -bottom-7 left-1/2 w-24 -translate-x-1/2">
-          <path d="M4 22 C 34 2, 66 2, 96 22" fill="none" stroke="var(--gold)" strokeWidth="1.2" opacity=".55" />
-        </svg>
-      </span>
-      <p className="font-display mt-5 text-lg font-semibold text-[var(--text)]">{title}</p>
-      <p className="max-w-xs text-sm text-[var(--dim)]">{sub}</p>
-      {action}
-    </div>
-  );
-}
-function Progress({ value, max, color = "var(--accent)" }: { value: number; max: number; color?: string }) {
-  const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
-  return (
-    <div className="h-2 overflow-hidden rounded-full bg-[var(--surface2)]" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
-      <div className="progress-fill h-full w-full rounded-full" style={{ transform: `scaleX(${pct / 100})`, background: color }} />
-    </div>
-  );
-}
-function SwipeRow({ onSwipeRight, onSwipeLeft, children }: { onSwipeRight?: () => void; onSwipeLeft?: () => void; children: ReactNode }) {
-  const [dx, setDx] = useState(0);
-  const start = useRef<number | null>(null);
-  return (
-    <div className="relative overflow-hidden rounded-[var(--radius)]">
-      <div className="absolute inset-0 flex items-center justify-between px-4 text-white">
-        <span className="rounded-full bg-[var(--warn)] p-2"><Star size={16} /></span>
-        <span className="rounded-full bg-[var(--bad)] p-2"><Trash2 size={16} /></span>
-      </div>
-      <div style={{ transform: `translateX(${dx}px)` }} className="relative touch-pan-y transition-transform duration-150"
-        onTouchStart={(e) => { start.current = e.touches[0]?.clientX ?? null; }}
-        onTouchMove={(e) => { if (start.current != null) setDx(Math.max(-110, Math.min(110, (e.touches[0]?.clientX ?? start.current) - start.current))); }}
-        onTouchEnd={() => {
-          if (dx > 80) onSwipeRight?.();
-          if (dx < -80) onSwipeLeft?.();
-          setDx(0); start.current = null;
-        }}>{children}</div>
-    </div>
-  );
-}
-/** Real Code128 barcode (JsBarcode) + QR code for show-at-checkout. */
-function Codes({ code }: { code: string }) {
-  const svgRef = useRef<SVGSVGElement>(null);
-  useEffect(() => {
-    if (svgRef.current && code) {
-      try { JsBarcode(svgRef.current, code, { format: "CODE128", height: 90, width: 2.4, displayValue: false, margin: 8 }); } catch { /* text below still shows */ }
-    }
-  }, [code]);
-  const qr = useMemo(() => {
-    try {
-      const raw = encodeQR(code || " ", "raw") as unknown as boolean[][];
-      const n = raw.length;
-      const rects: ReactNode[] = [];
-      raw.forEach((row, y) => row.forEach((cell, x) => {
-        if (cell) rects.push(<rect key={`${x}-${y}`} x={x} y={y} width={1.02} height={1.02} fill="#111" />);
-      }));
-      return <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} className="h-52 w-52" role="img" aria-label={`QR code for ${code}`}><rect x={-2} y={-2} width={n + 4} height={n + 4} fill="#fff" />{rects}</svg>;
-    } catch { return null; }
-  }, [code]);
-  return (
-    <div className="flex flex-col items-center gap-5">
-      {qr}
-      <svg ref={svgRef} className="max-w-full" role="img" aria-label={`Barcode for ${code}`} />
-      <p className="break-all text-center font-mono text-xl font-bold tracking-widest text-neutral-900">{code}</p>
-    </div>
-  );
-}
 
 /* ------------------------------------------------------------ app context */
 interface AppCtx {
@@ -633,6 +366,9 @@ interface AppCtx {
   account: { id: string; email: string; name: string } | null;
   cloud: { configured: boolean; email: string; role: "user" | "admin"; syncing: boolean; pending: number } | null;
   catalogueSource: "supabase" | "bundled";
+  /** True until the bundled catalogue chunk (or remote offers) arrives;
+   *  counts/empty states must not claim "0 offers" while this is set. */
+  catalogueLoading: boolean;
   remoteCatalogCards: CatalogCard[];
   openReport: (offer: CatalogueOffer) => void;
   openLanding: () => void;
@@ -664,13 +400,6 @@ const copyText = async (text: string, toast: (m: string) => void, label = "Copie
     keyActionFeedback("copy"); // sound/haptics only if user enabled them
     toast(`${label}: ${text}`);
   } catch { toast(text); }
-};
-/** Cursor-light tracking for .spotlight panels (CSS var --mx/--my). */
-const spotlightMove = (e: React.PointerEvent<HTMLElement>) => {
-  const el = e.currentTarget;
-  const r = el.getBoundingClientRect();
-  el.style.setProperty("--mx", `${((e.clientX - r.left) / Math.max(1, r.width)) * 100}%`);
-  el.style.setProperty("--my", `${((e.clientY - r.top) / Math.max(1, r.height)) * 100}%`);
 };
 /** Subtle magnetic pull on desktop (fine pointer, motion allowed). */
 function Magnetic({ children, className }: { children: ReactNode; className?: string }) {
@@ -1854,8 +1583,10 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
     { label: ctx.t("myCards"), num: activeCardCount, fmt: (n) => String(Math.round(n)),
       sub: activeCardCount > 0 ? ctx.t("activeCardsSub") : ctx.t("addCardSub"),
       icon: <CreditCard size={24} />, go: () => ctx.goView("cards") },
-    { label: ctx.t("activeOffers"), num: activeOffersCount, fmt: (n) => String(Math.round(n)),
-      sub: activeOffersCount > 0 ? ctx.t("greatDealsSub") : ctx.t("matchOffersSub"),
+    { label: ctx.t("activeOffers"), num: activeOffersCount,
+      fmt: (n) => (ctx.catalogueLoading ? "…" : String(Math.round(n))),
+      sub: ctx.catalogueLoading ? "Loading verified offers…"
+        : activeOffersCount > 0 ? ctx.t("greatDealsSub") : ctx.t("matchOffersSub"),
       icon: <Gift size={24} />, go: () => ctx.goView("allOffers") },
     { label: ctx.t("giftBalance"), num: giftBalance, fmt: (n) => money(n, ctx.cur, ctx.hideBal),
       sub: giftCardsActive.length > 0 ? ctx.t("acrossCardsSub").replace("{n}", String(giftCardsActive.length)) : ctx.t("addGiftSub"),
@@ -1989,8 +1720,10 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
         <section className={`${cardCls} panel-pad`} aria-label="Get started">
           <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><Sparkles size={18} className="text-[var(--accent)]" /> Start with your real cards</h2>
           <p className="mt-1 text-sm text-[var(--dim)]">
-            Add a card (last 4 digits only) and we'll match it against {liveCatalogue.length} live verified offers
-            from {new Set(ctx.allCatalogue.map((o) => o.issuer)).size} banks & networks — checked on official pages on {fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue))}.
+            {ctx.catalogueLoading
+              ? "Add a card (last 4 digits only) and we'll match it against live verified offers checked on official pages."
+              : <>Add a card (last 4 digits only) and we'll match it against {liveCatalogue.length} live verified offers
+                from {new Set(ctx.allCatalogue.map((o) => o.issuer)).size} banks & networks — checked on official pages on {fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue))}.</>}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> Add my card</button>
@@ -2127,6 +1860,8 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
                 {recommended.issuer} · Last verified {fmtDate(recommended.lastVerified)} · re-check official page before paying.
               </p>
             </div>
+          ) : ctx.catalogueLoading ? (
+            <div className="skeleton relative h-28 rounded-2xl" aria-label="Loading verified offers" />
           ) : (
             <p className="relative py-6 text-sm text-[var(--dim)]">{ctx.t("noRecommended")}</p>
           )}
@@ -2145,7 +1880,9 @@ function Dashboard({ ctx, openSearch, openNotifications }: { ctx: AppCtx; openSe
             </button>
           </div>
           {bestDeals.length === 0
-            ? <p className="ref-panel panel-pad text-sm text-[var(--dim)]">{ctx.t("noRecommended")}</p>
+            ? ctx.catalogueLoading
+              ? <div className="skeleton h-36 rounded-[var(--radius)]" aria-label="Loading verified offers" />
+              : <p className="ref-panel panel-pad text-sm text-[var(--dim)]">{ctx.t("noRecommended")}</p>
             : (
               <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 xl:mx-0 xl:grid xl:grid-cols-3 xl:overflow-visible xl:px-0">
                 {bestDeals.map((o, i) => (
@@ -3584,11 +3321,12 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
             }}><Trash2 size={16} /> {ctx.t("removePhoto")}</button>
           )}
           <button type="button" className={btnGhost} onClick={async () => {
-            try { await downloadCardPng(exportInput); ctx.toast("Card image downloaded (digits masked)"); }
+            try { const { downloadCardPng } = await import("./lib/cardExport"); await downloadCardPng(exportInput); ctx.toast("Card image downloaded (digits masked)"); }
             catch { ctx.toast("PNG export failed"); }
           }}><Download size={16} /> {ctx.t("exportPng")}</button>
           <button type="button" className={btnGhost} onClick={async () => {
             try {
+              const { shareCardPng } = await import("./lib/cardExport");
               const how = await shareCardPng(exportInput);
               ctx.toast(how === "shared" ? "Card image shared (digits masked)" : "Card image downloaded (digits masked)");
             } catch { /* user cancelled share */ }
@@ -3781,7 +3519,7 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
       </header>
 
       <div className="flex rounded-full bg-[var(--surface2)] p-1" role="tablist" aria-label="Offer sections">
-        {([["discover", `${ctx.t("verifiedOffers")} (${ctx.allCatalogue.filter((o) => isCatalogueLive(o)).length} live)`], ["mine", `${ctx.t("myOffers")} (${ctx.offers.length})`]] as const).map(([key, label]) => (
+        {([["discover", ctx.catalogueLoading ? `${ctx.t("verifiedOffers")} (…)` : `${ctx.t("verifiedOffers")} (${ctx.allCatalogue.filter((o) => isCatalogueLive(o)).length} live)`], ["mine", `${ctx.t("myOffers")} (${ctx.offers.length})`]] as const).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
             className={`flex-1 rounded-full py-2.5 text-sm font-semibold transition ${tab === key ? "bg-[var(--surface)] text-[var(--text)] shadow" : "text-[var(--dim)]"}`}>
             {label}
@@ -3792,9 +3530,11 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
       {tab === "discover" && (
         <p className="rounded-2xl bg-[var(--surface2)] px-4 py-3 text-sm text-[var(--text)]">
           <BadgeCheck size={16} className="mr-1 inline text-[var(--good)]" />
-          {ctx.catalogueSource === "supabase"
-            ? ctx.t("offersBannerSupabase")
-            : ctx.t("offersBannerVerified").replace("{date}", fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue)))}{" "}
+          {ctx.catalogueLoading
+            ? "Loading verified offers…"
+            : ctx.catalogueSource === "supabase"
+              ? ctx.t("offersBannerSupabase")
+              : ctx.t("offersBannerVerified").replace("{date}", fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue)))}{" "}
           {ctx.t("offersBannerCurated")}{" "}
           {showExpired ? ctx.t("expiredShownNote") : ctx.t("expiredHiddenNote")}
         </p>
@@ -3890,7 +3630,11 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
             </label>
             <button type="button" className={btnGhost} onClick={ctx.openSuggest}><Plus size={16} /> {ctx.t("suggestOffer")}</button>
           </div>
-          {discover.length === 0
+          {ctx.catalogueLoading
+            ? <div className="grid gap-3 lg:grid-cols-2" aria-label="Loading verified offers">
+                {[1, 2, 3, 4].map((i) => <div key={i} className="skeleton h-36 rounded-[var(--radius)]" />)}
+              </div>
+            : discover.length === 0
             ? <Empty icon={<Ticket size={24} />} title="No verified offers match" sub={matchesOnly && ctx.cards.length === 0
                 ? "Add your card first so offers can match its bank/network."
                 : "Try clearing a filter — or check back after the catalogue is re-verified."}
@@ -5527,6 +5271,17 @@ export function App() {
   const [cloudSyncing, setCloudSyncing] = useState(false);
   const [remoteOffers, setRemoteOffers] = useState<CatalogueOffer[] | null>(null);
   const [remoteCards, setRemoteCards] = useState<CatalogCard[]>([]);
+  // Bundled verified catalogue: lazy data chunk, fetched on mount after
+  // the shell/intro/landing gating has painted. Remote Supabase offers
+  // still take precedence once they arrive (see ctx.allCatalogue).
+  const [bundledOffers, setBundledOffers] = useState<CatalogueOffer[] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void import("./data/catalogueData")
+      .then((m) => { if (!cancelled) setBundledOffers(m.CATALOGUE); })
+      .catch(() => { if (!cancelled) setBundledOffers([]); });
+    return () => { cancelled = true; };
+  }, []);
   const [migration, setMigration] = useState<{ userId: string; label: string; count: number }[] | null>(null);
   const cloudRef = useRef<{ user: CloudUser | null; role: "user" | "admin" }>({ user: null, role: "user" });
   const syncedUid = useRef("");
@@ -5621,7 +5376,7 @@ export function App() {
     wishlist: byKind("wishlist"),
     trash, reminders,
     allCatalogue: [
-      ...(remoteOffers ?? CATALOGUE),
+      ...(remoteOffers ?? bundledOffers ?? []),
       ...byKind("adminOffer").filter((r) => r.data.status !== "archived"
         && !(remoteOffers ?? []).some((o) => o.id === r.id)).map(adminOfferToCatalogue),
     ],
@@ -5635,6 +5390,7 @@ export function App() {
       syncing: cloudSyncing, pending: pendingSyncCount(cloudUser.id),
     } : null,
     catalogueSource: remoteOffers ? "supabase" : "bundled",
+    catalogueLoading: !remoteOffers && bundledOffers === null,
     remoteCatalogCards: remoteCards,
     openReport: (offer) => setReportOffer(offer),
     openLanding: () => {
@@ -5924,6 +5680,11 @@ export function App() {
     onboarded: !!settings.onboarded, loggedIn: !!session.loggedIn,
     cloud: !!cloudUser, hash, dismissed: landingDismissed,
   }) && !locked;
+  // Warm the lazy Landing chunk while the catalogue chunk loads, so the
+  // two never waterfall; the skeleton below covers both.
+  useEffect(() => {
+    if (showLanding) void import("./components/Landing");
+  }, [showLanding]);
   const dismissLanding = () => {
     setLandingDismissed(true);
     if (window.location.hash === "#landing") {
@@ -6049,6 +5810,12 @@ export function App() {
 
       {showLanding ? (
         <main>
+          {ctx.catalogueLoading ? (
+            <div className="mx-auto max-w-3xl space-y-4 px-4 pt-16" aria-label="Loading">
+              <div className="skeleton mx-auto h-14 w-72 rounded-2xl" />
+              <div className="skeleton mx-auto h-52 max-w-xl rounded-2xl" />
+            </div>
+          ) : (
           <Suspense fallback={<div className="mx-auto max-w-3xl space-y-4 px-4 pt-16" aria-label="Loading">
             <div className="skeleton mx-auto h-14 w-72 rounded-2xl" />
             <div className="skeleton mx-auto h-52 max-w-xl rounded-2xl" />
@@ -6064,6 +5831,7 @@ export function App() {
               }))}
             />
           </Suspense>
+          )}
         </main>
       ) : (!settings.onboarded || !session.loggedIn) && !cloudUser ? (
         <main className="mx-auto max-w-3xl px-4 pb-10">
@@ -6573,6 +6341,7 @@ function AddCardForm({ ctx, onClose, onAdded }: {
                 <span className="block text-xs text-[var(--dim)]">
                   {card.type} · {card.networks.join(" / ")} · {card.tier} · {card.rewardType}
                   {card.placeholder ? " · generic tier (pick-list placeholder)" : ""}
+                  {card.status === "discontinued" ? " · discontinued (existing holders only)" : card.status === "closed-to-new" ? " · closed to new applications" : ""}
                   {` · Annual fee ${card.annualFee == null ? "—" : money(card.annualFee, ctx.cur)}`}
                 </span>
               </span>
@@ -7183,6 +6952,67 @@ function AdminResearchCentre({ ctx }: { ctx: AppCtx }) {
           </div>
         ))}
       </div>
+      {(() => {
+        const cov = coverageMap(ctx.allCatalogue, todayISO());
+        const autoQueue = generateResearchQueue(ctx.allCatalogue, todayISO(), { limit: 10, existing: state.jobs });
+        const backlog = improvementBacklog(ctx.allCatalogue, todayISO());
+        const budget = budgetSnapshot(state, todayISO());
+        const history = state.history ?? [];
+        return (<>
+          <h4 className="mt-4 font-semibold text-[var(--text)]">Priority queue (auto-generated from coverage gaps)</h4>
+          <p className="text-xs text-[var(--dim)]">Scored by source importance, expiry proximity, popularity, coverage gap, missing data, value and staleness. Queueing is local until the Edge Function is deployed — server execution is not claimed.</p>
+          <div className="divide-y divide-[var(--border)]">
+            {autoQueue.map((j) => (
+              <Row key={j.id} title={`${j.score} · ${j.band} — ${j.kind}: ${j.target || "all"}`}
+                sub={j.note}
+                right={<button type="button" className={btnGhost} onClick={() => queue(j.kind, j.target, j.note)}>{ctx.t("researchQueue")}</button>} />
+            ))}
+            {autoQueue.length === 0 && <p className="py-2 text-sm text-[var(--dim)]">No gaps above threshold.</p>}
+          </div>
+          <h4 className="mt-4 font-semibold text-[var(--text)]">Coverage map</h4>
+          <p className="text-xs text-[var(--dim)]">
+            Zero-coverage sources ({cov.zeroCoverageSources.length}): {cov.zeroCoverageSources.join(", ") || "none"}
+            {" · "}Thin categories: {cov.thinCategories.join(", ") || "none"}
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-3">
+            {([["Banks / networks", cov.banks], ["Merchants", cov.merchants], ["Categories", cov.categories]] as const).map(([label, rows]) => (
+              <div key={label} className="rounded-xl border border-[var(--border)] p-3">
+                <div className="text-xs font-semibold uppercase tracking-wide text-[var(--dim)]">{label}</div>
+                {rows.slice(0, 6).map((r) => (
+                  <div key={r.name} className="flex justify-between py-0.5 text-xs">
+                    <span className="text-[var(--text)]">{r.name}</span>
+                    <span className={`tabular-nums ${r.gap ? "text-[var(--bad,#e11d48)]" : "text-[var(--dim)]"}`}>{r.live} live</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+          <h4 className="mt-4 font-semibold text-[var(--text)]">Quality backlog (ranked)</h4>
+          <div className="divide-y divide-[var(--border)]">
+            {backlog.map((b) => (
+              <Row key={b.title} title={`${b.severity} — ${b.title} (${b.count})`} sub={`${b.impact}. ${b.action}`} />
+            ))}
+            {backlog.length === 0 && <p className="py-2 text-sm text-[var(--dim)]">No backlog items.</p>}
+          </div>
+          <h4 className="mt-4 font-semibold text-[var(--text)]">Budget &amp; usage</h4>
+          <p className="text-xs text-[var(--dim)]">
+            Searches today (local runs): {budget.searchesUsedToday} · per-cycle cap {budget.maxSearchesPerCycle}
+            {" · "}per-domain/hour {budget.perDomainPerHour} · cycle cap {budget.maxCycleMinutes} min
+            {" · "}runs today {budget.runsToday} · failed runs {budget.failedRuns}
+            {" · "}{budget.paused ? "paused" : "active"}. Server usage appears here only after the
+            Edge Function is deployed and research_runs rows exist.
+          </p>
+          <h4 className="mt-4 font-semibold text-[var(--text)]">Change history ({history.length})</h4>
+          {history.length === 0 && <p className="py-2 text-sm text-[var(--dim)]">No versioned changes recorded yet — material changes will appear here with field-level diffs and review flags.</p>}
+          <div className="divide-y divide-[var(--border)]">
+            {history.slice(0, 10).map((h, i) => (
+              <Row key={`${h.offerId}-${h.version}-${i}`}
+                title={`${h.offerId} v${h.version} — ${h.summary}`}
+                sub={`${new Date(h.changedAt).toLocaleString("en-IN")} · ${h.actor}${h.requiresReview ? " · REQUIRES REVIEW" : ""} · ${h.changes.map((c) => `${c.field}: ${String(c.from)} → ${String(c.to)}`).join("; ")}`} />
+            ))}
+          </div>
+        </>);
+      })()}
       <h4 className="mt-4 font-semibold text-[var(--text)]">{ctx.t("researchHistory")}</h4>
       {state.runs.length === 0 && <p className="py-2 text-sm text-[var(--dim)]">No research runs recorded yet.</p>}
       <div className="divide-y divide-[var(--border)]">

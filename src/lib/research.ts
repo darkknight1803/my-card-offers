@@ -452,6 +452,8 @@ export interface ResearchState {
   banksResearched: string[];
   merchantsResearched: string[];
   lastRunAt: string | null;
+  /** Versioned change records (detectOfferChanges output). */
+  history?: OfferVersionRecord[];
   schedule: ResearchSchedule;
   budget: BudgetConfig;
 }
@@ -462,7 +464,7 @@ export function emptyResearchState(): ResearchState {
   return {
     paused: false, candidates: [], jobs: [], runs: [],
     duplicatesPrevented: 0, banksResearched: [], merchantsResearched: [],
-    lastRunAt: null, schedule: { ...DEFAULT_SCHEDULE }, budget: { ...DEFAULT_BUDGET },
+    lastRunAt: null, history: [], schedule: { ...DEFAULT_SCHEDULE }, budget: { ...DEFAULT_BUDGET },
   };
 }
 export function normaliseResearchState(raw: unknown): ResearchState {
@@ -478,6 +480,7 @@ export function normaliseResearchState(raw: unknown): ResearchState {
     banksResearched: Array.isArray(r.banksResearched) ? r.banksResearched : [],
     merchantsResearched: Array.isArray(r.merchantsResearched) ? r.merchantsResearched : [],
     lastRunAt: r.lastRunAt ?? null,
+    history: Array.isArray(r.history) ? r.history.slice(0, 100) : [],
     schedule: { ...DEFAULT_SCHEDULE, ...(r.schedule ?? {}) },
     budget: { ...DEFAULT_BUDGET, ...(r.budget ?? {}) },
   };
@@ -611,5 +614,360 @@ export function runPipelineFixture(
     discovered: inputs.length, verified, inserted, rejected,
     duplicatesPrevented, heldForReview,
     displayable: store.filter((o) => o.verified && (!o.validTill || o.validTill >= today)),
+  };
+}
+
+/* ============================================ ULTIMATE SYSTEM UPGRADES == */
+/* Priority scoring, coverage-gap queue generation, structured change
+ * detection with version history, and the detailed Quality Inspector.
+ * All deterministic; AI may propose, this code decides ordering and
+ * whether a change is safe to auto-apply. */
+
+const clamp01 = (n: number) => Math.min(1, Math.max(0, Number.isFinite(n) ? n : 0));
+const daysBetween = (a: string, b: string) =>
+  Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+
+/** Weights sum to 1. Expiry + staleness dominate: a wrong live offer is
+ *  worse than a missing one. */
+export const PRIORITY_WEIGHTS = {
+  sourceImportance: 0.16, expiryProximity: 0.20, popularity: 0.12,
+  coverageGap: 0.16, missingData: 0.12, potentialValue: 0.10,
+  staleness: 0.10, failureHistory: 0.04,
+} as const;
+
+export interface PriorityInputs {
+  /** 1 = top source … 3 = long tail (SOURCE_DIRECTORY priority). */
+  sourcePriority?: 1 | 2 | 3;
+  /** Days until expiry; null = no end date stated / not applicable. */
+  daysToExpiry?: number | null;
+  /** 0..1 merchant/category popularity (admin/researcher supplied). */
+  popularity?: number;
+  /** Live offers already covering this bank/merchant/category. */
+  existingCoverage?: number;
+  /** Count of unknown fields (min/max/expiry/eligibility…). */
+  missingFields?: number;
+  /** Max benefit ₹ when stated; null = unknown. */
+  maxBenefit?: number | null;
+  discountValue?: number;
+  /** Days since last successful check/verification. */
+  daysSinceCheck?: number | null;
+  /** Consecutive verification failures for this source/target. */
+  consecutiveFailures?: number;
+}
+export interface PriorityScore { score: number; band: "critical" | "high" | "normal" | "low"; reasons: string[] }
+
+export function scoreResearchTarget(i: PriorityInputs): PriorityScore {
+  const reasons: string[] = [];
+  const source = i.sourcePriority === 1 ? 1 : i.sourcePriority === 2 ? 0.6 : 0.3;
+  if (i.sourcePriority === 1) reasons.push("priority-1 source");
+  let expiry = 0.25; // no end date stated still needs periodic recheck
+  if (i.daysToExpiry !== null && i.daysToExpiry !== undefined) {
+    if (i.daysToExpiry < 0) { expiry = 1; reasons.push("already expired — sweep now"); }
+    else if (i.daysToExpiry <= 3) { expiry = 0.95; reasons.push(`expires in ${i.daysToExpiry}d`); }
+    else if (i.daysToExpiry <= 7) { expiry = 0.8; reasons.push(`expires in ${i.daysToExpiry}d`); }
+    else if (i.daysToExpiry <= 30) expiry = 0.5;
+    else expiry = 0.2;
+  }
+  const popularity = clamp01(i.popularity ?? 0.4);
+  const coverage = i.existingCoverage ?? 0;
+  const gap = coverage === 0 ? 1 : coverage <= 2 ? 0.75 : coverage <= 5 ? 0.45 : coverage <= 10 ? 0.2 : 0.05;
+  if (coverage === 0) reasons.push("zero coverage");
+  else if (coverage <= 2) reasons.push(`thin coverage (${coverage})`);
+  const missing = clamp01((i.missingFields ?? 0) / 4);
+  if ((i.missingFields ?? 0) >= 2) reasons.push(`${i.missingFields} fields not stated`);
+  const value = i.maxBenefit != null
+    ? clamp01(Math.log10(Math.max(10, i.maxBenefit)) / 4)
+    : clamp01((i.discountValue ?? 0) / 50);
+  if ((i.maxBenefit ?? 0) >= 2000) reasons.push(`high value (up to ₹${i.maxBenefit})`);
+  const staleDays = i.daysSinceCheck ?? null;
+  const staleness = staleDays === null ? 0.7 : clamp01(staleDays / 30);
+  if (staleDays === null) reasons.push("never checked");
+  else if (staleDays >= 14) reasons.push(`not checked for ${staleDays}d`);
+  const failures = clamp01((i.consecutiveFailures ?? 0) / 3);
+  const w = PRIORITY_WEIGHTS;
+  const raw = source * w.sourceImportance + expiry * w.expiryProximity
+    + popularity * w.popularity + gap * w.coverageGap + missing * w.missingData
+    + value * w.potentialValue + staleness * w.staleness + failures * w.failureHistory;
+  const score = Math.round(raw * 1000) / 10; // 0..100, 1dp
+  return {
+    score, reasons,
+    band: score >= 70 ? "critical" : score >= 50 ? "high" : score >= 32 ? "normal" : "low",
+  };
+}
+
+/** Score a live catalogue offer for reverification urgency. */
+export function scoreOfferReverify(o: CatalogueOffer, today: string, coverage = 0): PriorityScore {
+  const missing = [o.minSpend === null, o.maxBenefit === null && o.discountType !== "bogo",
+    !o.validTill, !o.code && /code/i.test(o.terms)].filter(Boolean).length;
+  return scoreResearchTarget({
+    daysToExpiry: o.validTill ? daysBetween(today, o.validTill) : null,
+    existingCoverage: coverage, missingFields: missing,
+    maxBenefit: o.maxBenefit, discountValue: o.discountValue,
+    daysSinceCheck: o.lastVerified ? Math.max(0, daysBetween(o.lastVerified, today)) : null,
+  });
+}
+
+/* --------------------------------------------------------- coverage map */
+export interface CoverageRow { name: string; kind: string; live: number; total: number; gap: boolean }
+export interface CoverageMap {
+  banks: CoverageRow[]; merchants: CoverageRow[]; categories: CoverageRow[];
+  zeroCoverageSources: string[]; thinCategories: string[];
+}
+export function coverageMap(
+  offers: CatalogueOffer[], today: string, sources: ResearchSource[] = SOURCE_DIRECTORY,
+): CoverageMap {
+  const live = offers.filter((o) => !o.validTill || o.validTill >= today);
+  const count = (list: CatalogueOffer[], pred: (o: CatalogueOffer) => boolean) => list.filter(pred).length;
+  const rows = (kind: string): CoverageRow[] => sources.filter((s) => s.kind === kind).map((s) => {
+    const ALIAS: Record<string, string[]> = {
+      "State Bank of India": ["sbi", "state bank"], "Bank of Baroda": ["bobcard", "bank of baroda"],
+      "American Express India": ["american express"], "HSBC India": ["hsbc"],
+      "Standard Chartered India": ["standard chartered"], "Yes Bank": ["yes bank"],
+      "OneCard": ["onecard"],
+    };
+    const needles = ALIAS[s.name] ?? [norm(s.name).replace(/ bank$/, "")];
+    const match = (o: CatalogueOffer) => {
+      const hay = norm(kind === "merchant" || kind === "platform" ? o.merchant : o.issuer);
+      return needles.some((n) => hay === n || hay.split(" ").join(" ").includes(n));
+    };
+    const l = count(live, match);
+    return { name: s.name, kind, live: l, total: count(offers, match), gap: l === 0 };
+  }).sort((a, b) => a.live - b.live || a.name.localeCompare(b.name));
+  const cats = new Map<string, { live: number; total: number }>();
+  for (const o of offers) {
+    const r = cats.get(o.category) ?? { live: 0, total: 0 };
+    r.total++; if (!o.validTill || o.validTill >= today) r.live++;
+    cats.set(o.category, r);
+  }
+  const categories = [...cats.entries()]
+    .map(([name, r]) => ({ name, kind: "category", live: r.live, total: r.total, gap: r.live <= 2 }))
+    .sort((a, b) => a.live - b.live);
+  const banks = [...rows("bank"), ...rows("network")].sort((a, b) => a.live - b.live || a.name.localeCompare(b.name)), merchants = [...rows("merchant"), ...rows("platform")]
+    .sort((a, b) => a.live - b.live || a.name.localeCompare(b.name));
+  return {
+    banks, merchants, categories,
+    zeroCoverageSources: [...banks, ...merchants].filter((r) => r.gap).map((r) => r.name),
+    thinCategories: categories.filter((c) => c.gap).map((c) => c.name),
+  };
+}
+
+/* ------------------------------------------- auto-generated research queue */
+export interface PrioritisedJob extends ResearchJob { score: number; band: PriorityScore["band"]; reasons: string[] }
+/** Build the next research queue from coverage gaps + expiring offers,
+ *  highest priority first. Targets already queued/running are skipped so
+ *  cycles never duplicate work. Pure: caller persists. */
+export function generateResearchQueue(
+  offers: CatalogueOffer[], today: string,
+  opts: { limit?: number; existing?: ResearchJob[]; sources?: ResearchSource[]; nowISO?: string } = {},
+): PrioritisedJob[] {
+  const sources = opts.sources ?? SOURCE_DIRECTORY;
+  const queued = new Set((opts.existing ?? [])
+    .filter((j) => j.status === "queued" || j.status === "running")
+    .map((j) => `${j.kind}|${norm(j.target)}`));
+  const cov = coverageMap(offers, today, sources);
+  const out: PrioritisedJob[] = [];
+  const nowISO = opts.nowISO ?? `${today}T00:00:00Z`;
+  const push = (kind: ResearchJob["kind"], target: string, p: PriorityScore, note: string) => {
+    if (queued.has(`${kind}|${norm(target)}`)) return;
+    out.push({
+      id: `auto-${kind}-${slugify(target) || "all"}`, kind, target, status: "queued",
+      queuedAt: nowISO, note, score: p.score, band: p.band, reasons: p.reasons,
+    });
+  };
+  for (const s of sources.filter((x) => x.active)) {
+    const row = [...cov.banks, ...cov.merchants].find((r) => r.name === s.name);
+    const p = scoreResearchTarget({
+      sourcePriority: s.priority, existingCoverage: row?.live ?? 0,
+      popularity: s.priority === 1 ? 0.9 : s.priority === 2 ? 0.55 : 0.3,
+      daysSinceCheck: null,
+    });
+    if ((row?.live ?? 0) <= 2 || p.band === "critical" || p.band === "high") {
+      push(s.kind === "bank" || s.kind === "network" ? "bank" : "merchant", s.name, p,
+        `Auto: coverage ${row?.live ?? 0} live — ${p.reasons.join(", ") || "scheduled sweep"}`);
+    }
+  }
+  // Expiring / stale live offers -> reverify jobs (grouped by issuer).
+  const urgent = new Map<string, number>();
+  for (const o of offers) {
+    if (o.validTill && o.validTill >= today && daysBetween(today, o.validTill) <= 14) {
+      urgent.set(o.issuer, (urgent.get(o.issuer) ?? 0) + 1);
+    }
+  }
+  for (const [issuer, n] of urgent) {
+    push("reverify", issuer, scoreResearchTarget({
+      sourcePriority: 1, daysToExpiry: 7, existingCoverage: 5, daysSinceCheck: 7,
+    }), `Auto: ${n} offer(s) expiring within 14 days — reverify before expiry`);
+  }
+  for (const cat of cov.thinCategories) {
+    push("discovery", cat, scoreResearchTarget({
+      sourcePriority: 2, existingCoverage: 1, popularity: 0.5, daysSinceCheck: null,
+    }), `Auto: thin category coverage — discover ${cat} offers`);
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, opts.limit ?? 25);
+}
+
+/* -------------------------------------- structured change detection v2 */
+export type ChangeKind =
+  | "discount-changed" | "cap-changed" | "min-spend-changed" | "eligibility-changed"
+  | "expiry-changed" | "exclusions-changed" | "code-changed" | "channel-changed"
+  | "withdrawn" | "source-changed" | "cosmetic";
+const FIELD_KIND: Record<string, ChangeKind> = {
+  discountValue: "discount-changed", discountType: "discount-changed", upTo: "discount-changed",
+  maxBenefit: "cap-changed", minSpend: "min-spend-changed",
+  eligibleCards: "eligibility-changed", matchBanks: "eligibility-changed",
+  matchNetworks: "eligibility-changed", matchCardKeywords: "eligibility-changed", scope: "eligibility-changed",
+  validTill: "expiry-changed", validFrom: "expiry-changed",
+  terms: "exclusions-changed", code: "code-changed",
+  channel: "channel-changed", emiOnly: "channel-changed", timing: "channel-changed",
+  sourceUrl: "source-changed",
+};
+export interface ClassifiedChange extends OfferChange { kind: ChangeKind; material: boolean }
+export function classifyChanges(changes: OfferChange[]): ClassifiedChange[] {
+  return changes.map((ch) => {
+    const kind = FIELD_KIND[ch.field] ?? "cosmetic";
+    return { ...ch, kind, material: kind !== "cosmetic" && kind !== "source-changed" };
+  });
+}
+export interface OfferVersionRecord {
+  offerId: string; version: number; changedAt: string; actor: string;
+  sourceUrl: string; changeTypes: ChangeKind[]; changes: ClassifiedChange[];
+  material: boolean; requiresReview: boolean;
+  /** Status the record should move to; null = keep current. */
+  nextStatus: CandidateStatus | null; summary: string;
+}
+/** Compare previous verified record vs fresh official evidence.
+ *  - Withdrawn (source gone / campaign removed) is explicit input, never
+ *    inferred from a fetch failure alone.
+ *  - Expiry is NEVER extended silently: an extension is material and
+ *    requires review unless `extensionEvidence` (official URL) is given.
+ *  - Material changes require review; cosmetic/source changes auto-apply. */
+export function detectOfferChanges(
+  before: Record<string, unknown>, after: Record<string, unknown>,
+  meta: { offerId: string; version: number; changedAt: string; actor?: string;
+          sourceUrl?: string; withdrawn?: boolean; extensionEvidence?: string },
+): OfferVersionRecord {
+  const fields = [...DIFF_FIELDS, "channel", "matchBanks", "matchNetworks",
+    "matchCardKeywords", "scope", "category"] as const;
+  const raw: OfferChange[] = [];
+  for (const f of fields) {
+    const a = before[f] ?? null, b = after[f] ?? null;
+    if (JSON.stringify(a) !== JSON.stringify(b)) raw.push({ field: f, from: a, to: b });
+  }
+  const changes = classifyChanges(raw);
+  if (meta.withdrawn) {
+    changes.push({ field: "status", from: "verified", to: "withdrawn", kind: "withdrawn", material: true });
+  }
+  const expiryExtended = changes.some((c) => c.field === "validTill"
+    && typeof c.from === "string" && typeof c.to === "string" && c.to > c.from);
+  const material = changes.some((c) => c.material);
+  const requiresReview = material && !(expiryExtended && meta.extensionEvidence
+    && changes.every((c) => !c.material || c.field === "validTill"));
+  const kinds = [...new Set(changes.map((c) => c.kind))];
+  return {
+    offerId: meta.offerId, version: meta.version + 1, changedAt: meta.changedAt,
+    actor: meta.actor ?? "research-engine", sourceUrl: meta.sourceUrl ?? String(after.sourceUrl ?? ""),
+    changeTypes: kinds, changes, material, requiresReview,
+    nextStatus: meta.withdrawn ? "withdrawn" : requiresReview ? "needs-reverification" : null,
+    summary: changes.length === 0 ? "No change on recheck"
+      : `${kinds.join(", ")}${expiryExtended ? " (expiry extended" + (meta.extensionEvidence ? " with official evidence)" : " — NO evidence, review required)") : ""}`,
+  };
+}
+
+/* ------------------------------------------- Quality Inspector (detailed) */
+export interface DetailedQualityIssue extends QualityIssue {
+  category: "duplicate" | "source" | "terms" | "expiry" | "value" | "eligibility" | "freshness";
+  fix: string;
+}
+export function qualityAuditDetailed(offers: CatalogueOffer[], today: string): DetailedQualityIssue[] {
+  const out: DetailedQualityIssue[] = [];
+  const seenKey = new Map<string, string>();
+  const seenId = new Set<string>();
+  for (const o of offers) {
+    const add = (category: DetailedQualityIssue["category"], issue: string,
+      severity: QualityIssue["severity"], fix: string) =>
+      out.push({ offerId: o.id, category, issue, severity, fix });
+    if (seenId.has(o.id)) add("duplicate", "duplicate offer id", "high", "Rename one record; ids are stable keys");
+    seenId.add(o.id);
+    const key = dedupeKeyFor(o);
+    const prior = seenKey.get(key);
+    if (prior) {
+      const [priorId, priorTitle] = prior.split("\u0001");
+      const words = (t: string) => new Set(norm(t).split(" ").filter((w) => w.length > 3));
+      const a = words(o.title), b = words(priorTitle ?? "");
+      const overlap = [...a].filter((w) => b.has(w)).length / Math.max(1, Math.min(a.size, b.size));
+      // Same merchant/issuer/%/code but different product (flights vs hotels)
+      // is a sibling campaign, not a duplicate.
+      const priorKeywords = prior.split("\u0001")[2] ?? "";
+      const myKeywords = (o.matchCardKeywords ?? []).join(",");
+      if (o.scope === "card" && priorKeywords && myKeywords && priorKeywords !== myKeywords) {
+        add("duplicate", `sibling campaign of ${priorId} (different eligible card)`, "low", "Confirm distinct card eligibility on official page");
+      } else if (overlap >= 0.6) add("duplicate", `duplicate campaign of ${priorId}`, "high", "Merge into one record, keep newest evidence");
+      else add("duplicate", `sibling campaign of ${priorId} (same code/terms shape, different product)`, "low", "Confirm distinct product scope on official page");
+    }
+    seenKey.set(key, `${o.id}\u0001${o.title}\u0001${(o.matchCardKeywords ?? []).join(",")}`);
+    if (!/^https:\/\/[^\s]+$/.test(o.sourceUrl)) add("source", "missing/invalid official https source", "high", "Re-verify on official page or unpublish");
+    if (o.terms.length < 20) add("terms", "terms too short to be complete", "medium", "Capture full official T&Cs");
+    if (!o.eligibleCards || o.eligibleCards.length < 4) add("eligibility", "eligible cards not explicit", "high", "Record exact eligible cards/type from source");
+    if (o.scope === "card" && !(o.matchCardKeywords?.length)) {
+      add("eligibility", "card-scope offer without card keywords (over-claim risk)", "high", "Add matchCardKeywords or widen scope with evidence");
+    }
+    if (["percent", "cashbackPercent", "waiverPercent"].includes(o.discountType)
+      && !(o.discountValue > 0 && o.discountValue <= 100)) {
+      add("value", `invalid percentage ${o.discountValue}`, "high", "Correct from official terms or reject");
+    }
+    if (o.minSpend !== null && o.minSpend < 0) add("value", "negative min spend", "high", "Correct from official terms");
+    if (o.maxBenefit !== null && o.maxBenefit <= 0) add("value", "non-positive max benefit", "high", "Correct or set null (not stated)");
+    if (o.validFrom && o.validTill && o.validFrom > o.validTill) add("expiry", "validFrom after validTill", "high", "Correct dates from source");
+    if (!o.validTill) add("expiry", "no expiry date stated on source — recheck", "low", "Re-verify; keep 'not stated' until evidenced");
+    if (o.validTill && o.validTill < today) add("expiry", "expired (auto-hidden; kept for history)", "medium", "Confirm withdrawn vs extended on official page");
+    if (o.minSpend === null) add("value", "minimum spend not stated", "low", "Keep unknown; recheck source");
+    if (o.maxBenefit === null && o.discountType !== "bogo") add("value", "maximum benefit not stated", "low", "Keep unknown; recheck source");
+    const stale = o.lastVerified ? daysBetween(o.lastVerified, today) : 999;
+    if (stale > 30) add("freshness", `last verified ${stale}d ago`, "medium", "Queue reverification");
+    if (o.verified && !o.lastVerified) add("freshness", "verified without last-verified date", "high", "Stamp verification date from evidence");
+  }
+  const rank = { high: 0, medium: 1, low: 2 } as const;
+  return out.sort((a, b) => rank[a.severity] - rank[b.severity]);
+}
+
+export interface BacklogItem {
+  title: string; severity: "critical" | "high" | "medium" | "low";
+  impact: string; count: number; action: string;
+}
+/** Ranked improvement backlog from quality + coverage evidence. */
+export function improvementBacklog(
+  offers: CatalogueOffer[], today: string, sources: ResearchSource[] = SOURCE_DIRECTORY,
+): BacklogItem[] {
+  const issues = qualityAuditDetailed(offers, today);
+  const cov = coverageMap(offers, today, sources);
+  const items: BacklogItem[] = [];
+  const byCat = (c: DetailedQualityIssue["category"], sev?: string) =>
+    issues.filter((i) => i.category === c && (!sev || i.severity === sev)).length;
+  if (byCat("duplicate", "high")) items.push({ title: "Duplicate campaigns", severity: "critical", impact: "Users see the same offer twice; finder may double-count", count: byCat("duplicate", "high"), action: "Merge duplicates, keep newest evidence" });
+  if (byCat("eligibility", "high")) items.push({ title: "Eligibility over-claim risk", severity: "critical", impact: "Wrong-card recommendations (financial accuracy)", count: byCat("eligibility", "high"), action: "Add card keywords / explicit eligibility from official terms" });
+  if (byCat("source", "high")) items.push({ title: "Missing official source", severity: "critical", impact: "Unverifiable claim published", count: byCat("source", "high"), action: "Re-verify or unpublish" });
+  if (byCat("value", "high")) items.push({ title: "Invalid discount values", severity: "high", impact: "Wrong savings maths", count: byCat("value", "high"), action: "Correct from official terms" });
+  if (cov.zeroCoverageSources.length) items.push({ title: "Zero-coverage banks/merchants", severity: "high", impact: "Users with those cards/merchants see nothing", count: cov.zeroCoverageSources.length, action: `Research: ${cov.zeroCoverageSources.slice(0, 8).join(", ")}${cov.zeroCoverageSources.length > 8 ? "…" : ""}` });
+  if (cov.thinCategories.length) items.push({ title: "Thin categories", severity: "medium", impact: "Weak Best Card Finder answers in these categories", count: cov.thinCategories.length, action: `Discover offers for: ${cov.thinCategories.join(", ")}` });
+  if (byCat("expiry", "medium")) items.push({ title: "Expired records awaiting disposition", severity: "medium", impact: "Catalogue bloat; extension may be missed", count: byCat("expiry", "medium"), action: "Confirm withdrawn vs extended on official pages" });
+  if (byCat("freshness", "medium")) items.push({ title: "Stale verifications (>30d)", severity: "medium", impact: "Terms may have changed silently", count: byCat("freshness", "medium"), action: "Queue reverification by priority score" });
+  const unknown = byCat("value", "low") + byCat("expiry", "low");
+  if (unknown) items.push({ title: "Fields not stated in official terms", severity: "low", impact: "Finder treats as unknown (honest, less precise)", count: unknown, action: "Recheck sources; never guess values" });
+  const rank = { critical: 0, high: 1, medium: 2, low: 3 } as const;
+  return items.sort((a, b) => rank[a.severity] - rank[b.severity] || b.count - a.count);
+}
+
+/** Budget/usage snapshot for the Research Centre panel (honest: counts are
+ *  from local state; server usage appears only after Edge Function deploy). */
+export function budgetSnapshot(state: ResearchState, today: string) {
+  const runsToday = state.runs.filter((r) => r.startedAt.slice(0, 10) === today);
+  return {
+    searchesUsedToday: runsToday.reduce((n, r) => n + r.sourcesChecked, 0),
+    maxSearchesPerCycle: state.budget.maxSearchesPerCycle,
+    perDomainPerHour: state.budget.perDomainPerHour,
+    maxCycleMinutes: state.budget.maxCycleMinutes,
+    runsToday: runsToday.length,
+    failedRuns: state.runs.filter((r) => r.errors.length > 0).length,
+    paused: state.paused,
   };
 }

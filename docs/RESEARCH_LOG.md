@@ -148,3 +148,150 @@ rejected rather than padded (details in batch reports).
 **Errors:** HTTP 429 on some official detail pages (not retried per rate-
 limit policy). **Database changes:** none in Supabase (owner migration
 pending); catalogue + seed updated in code.
+
+## Cycle 4 — 2026-12-19 (gap sweep: fashion / GyFTR / streaming / small finance / networks)
+
+**Trigger:** nonstop improvement cycle; gaps left by cycle 3.
+**Method:** official bank/merchant/network pages fetched directly (HDFC
+offers, Visa offers, RuPay domestic offers, Mastercard terms, Amex India,
+GyFTR/Kotak/Axis, Woohoo, Utkarsh/Union/Indian Bank, BookMyShow/ixigo),
+plus discovery searches for fashion chains, Netflix/Spotify/YouTube
+Premium, IRCTC/IndiGo/Air India/Akasa and ESAF/Jana/Ujjivan/Suryoday/
+Saraswat/Cosmos/Bandhan/KVB/CUB/TMB/SIB/Karnataka/DCB/BOI/Central/IDBI.
+Batch retained at `research-batch-g.json` (outside repo) for audit.
+
+**Results:** **14 new verified offers published** · catalogue 114 →
+**128 offers**. Fashion: HDFC Lifestyle, HDFC Levi's Kids, Visa The Pant
+Project, Visa Clovia, Visa NNNOW. GyFTR: Axis EDGE REWARD (up to 35% +
+10% GyFTR Coins; dates/min/cap not stated → nulls), Kotak up to 40% (till
+31 Aug 2027). Small-finance/PSU firsts: Utkarsh BookMyShow + Zomato,
+Equitas BookMyShow BOGO, Union Bank BookMyShow, Indian Bank ixigo
+Trains. Network/Amex: Amex Platinum Blinkit milestone, Mastercard
+Faasos. 6 brand-registry entries added (131 brands total). Seed
+regenerated: 214 cards + 128 offers.
+
+**Held/rejected:** ICICI IRCTC Flight 12% (placeholder validity dates on
+official page), RuPay Tata CLiQ Luxury (terms lack dates/code/min/tiers),
+RBL Shoppers Stop (headline only), Visa Reliance Trends / Indian Bank
+Amazon / Bandhan Paytm / Central Bank Swiggy / SIB EazyDiner (secondary
+sources only), Woohoo Levi's (no validity dates), Akasa merchant promos
+(not card offers), Netflix/Spotify/YouTube Premium, IndiGo, Zudio/
+Westside/Pantaloons/H&M/Zara/Adidas/Nike (adult)/V-Mart and the remaining
+small-finance/co-op banks — no currently-valid officially-published card
+offer with verifiable terms found. Nothing padded.
+
+**Caveats:** Visa Pant Project/Clovia codes shown in page UI but not in
+fetched text (code left empty, noted in terms); Axis GyFTR has no stated
+end date; Kotak GyFTR terms are listing-level. **Database changes:** none
+in Supabase (owner migration pending); catalogue + seed updated in code.
+
+## Cycle 5 — 2026-12-19 (scheduled manual run: expiring-soon + Jan-2027 refresh)
+
+**Trigger:** scheduled autonomous research job (manual run).
+**Method:** 4 parallel sweeps, official sources only for verification
+(secondary discovery only): (1) expiring-soon re-verification + HDFC/ICICI/
+Axis Jan-Mar 2027; (2) SBI Card/Kotak/IndusInd/IDFC FIRST/AU; (3) Amex/
+HSBC/StanChart/RBL/YES/Federal/BOBCARD/Canara/PNB/Union/BOI/IDBI/DBS;
+(4) Visa/Mastercard/RuPay/Diners + merchant offer pages. Note: catalogue
+had grown 114 → 128 via cycle 4 (concurrent) before insertion; dedupe was
+against the current 128.
+
+**Results:** discovered ~110 candidates across sweeps · **58 verified and
+inserted** (incl. 2 cross-sweep duplicates prevented: Kotak Solitaire
+District found by two sweeps, counted once; RuPay District duplicate
+excluded) · catalogue 128 → **186 offers**. 28 brand-registry merchants
+added. Seed regenerated.
+
+### Inserted (58)
+HDFC (till 31 Mar 2027, sparse official pages - min/cap/code not stated):
+HealthKart 10%, Apollo Pharmacy up to 15%, Imagicaa 7%, UdChalo 25% of
+convenience fee. ICICI Bonanza EMI: Vijay Sales up to ₹15,000, IFB up to
+15%/₹6,000, Hisense up to ₹20,000, Kent RO up to ₹1,500, Native full-swipe
+₹1,750 (Jan 27) + EMI ₹1,500, Croma iPhone 17 Pro flat ₹4,000 (15 Jan 27).
+Axis: MakeMyTrip + Goibibo Long Weekend (booking windows to 18 Mar 2027),
+Emirates up to ₹12,000 (3 Feb 27), Swiggy Instamart/Zomato/Blinkit up to
+₹150 Saturdays (Amex-network, till Mar 27), EazyDiner Dining Delights
+₹1,000 (Jan 27). SBI Card electronics into Jan 2027: DIGI1, Poojara, LOT
+Mobiles, Go Mobile. Kotak: BookMyShow Cashback+ 20%/₹150, ClearTax up to
+73%, Solitaire District 20%/₹5,000 (T&C PDF figure; listing says ₹10,000 -
+flagged in terms). IndusInd BookMyShow BOGO ₹200 (Eazydiner Platinum per
+T&C). AU Croma iPhone 17 Pro up to ₹10,000 (Dec 26). Amex: Kaya 25%/30%
+tiers (Jun 27), Trident 20%, Leela 15%/25% suite, Lilavati 10%/15%
+(Jul 27). Canara: Tata Steel Aashiyana 4%/₹10,000, ClearTax debit up to
+75%. RBL World Safari Plus Avis x2 (Oct 2028). BOBCARD Acer/Panasonic EMI
+(Dec 26; official page text, detail pages 429). Networks: Visa Banyan
+Tree 20%, Dropbox 40%, SonyLIV 20%, Swiss-Belhotel up to 35%; Mastercard
+Tresmode 20%, ClearTax up to 71%, Courtly pickleball up to 50%.
+Merchants: Flipkart Minutes SBI Debit (Jan 27), Flipkart Travel SBI,
+BookMyShow StanChart Beyond/Federal/CRED IndusInd/YES Reserv, MakeMyTrip
+HSBC Premier Singapore, ixigo Axis/Federal flights EMI, Cleartrip HSBC
+RuPay, AJIO IDFC EMI + IDBI (Mar 27).
+
+### Expiring-soon re-verification (7 checked, all unchanged)
+Kotak Myntra (20 Dec), SBI Cleartrip (23 Dec; EMI variant to 31 Dec noted),
+ICICI Apple (26 Dec), BOBCARD Swiggy (27 Dec), Canara Cleartrip (28 Dec),
+SBI PhoneWale (30 Dec), BOBCARD LG (30 Dec). No extensions into Jan 2027,
+no withdrawals, no term changes requiring edits. Expired offers remain
+auto-hidden by date logic.
+
+### Held / rejected (not inserted)
+Listing-only or incomplete official evidence: Kotak MakeMyTrip/Eco
+Mobility/TravelXP/Cahoot, HDFC KLIKK/Karma/AJIO Luxe/Charles & Keith
+(429), ICICI Surat Diamond (targeted)/ClearTax (card type unstated), Axis
+Swiggy food/DocOnline (listing only), IDFC Postcard (429), SBI
+Gujarat/Mobiliti/Guru/KBM (snippets only), BOBCARD HP/Surat Diamond/Tata
+Neu Foods + festive listing-only EMI offers, StanChart DigiSmart (no end
+date), RBL MakeMyTrip (Mar 2028 period as printed) + Postcard (429), YES
+Zomato/Blinkit/MMT (secondary only), PNB LUXURA / IDBI AdaniOne (no end
+date), Visa ClearTax (conflicting dates), Visa commercial offers,
+Mastercard HealthKart (conflicting dates), RuPay Tata CLiQ Luxury (no
+dates/code/min), EazyDiner/District/Pepperfry merchant listings (no
+validity dates), Myntra EORS (no cap/min), Amazon SBM Novio (stale crawl).
+Rejected expired: AU Vijay Sales, DBS AJIO, AJIO SBI, MMT YES fest,
+Cleartrip Axis/YES Dec flights. Discrepancies flagged in terms rather
+than guessed: Kotak Solitaire cap, Axis Zomato code, Hisense start date,
+ixigo Axis cap, IndusInd BookMyShow eligibility list.
+
+**Errors:** HTTP 429 on some official detail/PDF pages (HDFC SmartBuy,
+ICICI Bonanza remainder, Axis PDFs, IDFC, BOBCARD, RBL) - not retried per
+rate-limit policy; affected candidates held or based on official-domain
+extracts with caveats in terms. **Database changes:** none in Supabase
+(no legitimate service credentials; owner migration pending) -
+catalogue-only + seed regenerated.
+
+## Ultimate system cycle — 2026-12-19 (priority/coverage/card-researcher/low-coverage sweep)
+
+**Architecture implemented (code, not Supabase-deployed):** priority scoring,
+coverage map + auto-generated queue, structured change detection with
+version records, detailed Quality Inspector + ranked backlog
+(`docs/IMPROVEMENT_BACKLOG.md`, 0 high-severity issues), Research Centre
+priority/coverage/backlog/budget/history panels, additive ultimate
+migration + pg_cron/pg_net scheduling SQL, Edge Function hardening
+(timing-safe secret, lease claim, DLQ, budget gate). No production DB
+execution; owner steps in RESEARCH_ENGINE.md.
+
+**Card Researcher:** 48 candidates from official issuer pages/releases/
+filings + 7 discontinued/closed entries discovered. **45 added** to
+catalogue (41 active + 4 discontinued: Axis Vistara ×3, Kotak Fortune Gold;
+existing Kotak Mojo Platinum marked discontinued with official evidence).
+Catalogue 214 → **259 cards**, issuers 26 → **39** (13 new SFB/regional:
+Suryoday, Unity, Equitas, ESAF, Utkarsh, Ujjivan, Jana, Capital, Shivalik,
+Karur Vysya, Bandhan, DCB, Telangana Apex). Fees only where official source
+stated them; benefits not verified. Held: Bandhan Sparks/Ignite/Flare/Lumina
+(exact names/fees/network not in official transcript), KVB spelling noted
+from official page, partner-only finds excluded.
+
+**Low-coverage offer sweep** (fuel/bills/health/education/OTT/grocery/
+small banks): 27 candidates returned, 23 leads rejected (expired, date
+conflicts, no validity/min/cap, targeted-only, third-party-only),
+7 duplicates of existing catalogue prevented (SonyLIV Visa, Federal/RBL/
+Amex/Axis Blinkit, HDFC Apollo Pharmacy, YES Paytm, Utkarsh Zomato),
+3 held (Gaana 2-months-₹1 unmodelable, BOBCARD Instamart eligibility
+unstated, BOBCARD Paytm % unstated), **16 published**: HSBC fuel quarterly
+cashback, RBL Paytm bills, YES Grandeur utility+grocery, YES Prosperity
+grocery, Axis Netmeds, HDFC Apollo 24|7, HDFC PharmEasy Diagnostics,
+Canara Orange Health, DBS PharmEasy, HDFC upGrad, HDFC Amazon Prime +
+JioHotstar e-vouchers, RBL Blinkit ₹750, RBL Zepto, Canara More Visa debit.
+Catalogue 186 → **202 offers** (201 live + 1 expired auto-hidden).
+Seed regenerated: 259 cards + 202 offers. Supabase insertion: none
+(no legitimate credentials; owner migration pending) — catalogue-only.

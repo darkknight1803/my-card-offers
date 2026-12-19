@@ -268,7 +268,7 @@ export function rowToRecord(table: string, row: D): AppRecord | null {
 }
 
 /** Admin catalogue offer (app adminOffer record) -> public.offers row. */
-export function adminOfferToRow(rec: { id: string; data: D }): D {
+export function adminOfferToRow(rec: { id: string; data: D }, opts: { ultimateSchema?: boolean } = {}): D {
   const d = rec.data ?? {};
   if (!/^https:\/\//.test(str(d.sourceUrl))) throw new Error("Catalogue offers need an https:// official source link.");
   return {
@@ -290,6 +290,18 @@ export function adminOfferToRow(rec: { id: string; data: D }): D {
     last_verified: dateOrNull(d.lastVerified),
     status: d.status === "expired" ? "expired" : d.status === "archived" ? "archived" : "active",
     updated_at: new Date().toISOString(),
+    // §9 ultimate-research columns: only sent after the owner runs
+    // migration-2026-12-ultimate-research.sql (unknown columns would
+    // otherwise break publishing on the current production schema).
+    ...(opts.ultimateSchema ? {
+      merchant_id: d.merchantId ? str(d.merchantId) : null,
+      eligible_card_types: Array.isArray(d.eligibleCardTypes) ? d.eligibleCardTypes.map(String) : [],
+      channel: ["online", "offline", "any"].includes(d.channel) ? d.channel : "any",
+      exclusions: str(d.exclusions), evidence: str(d.evidence),
+      confidence: d.confidence == null ? null : Math.min(1, Math.max(0, num(d.confidence))),
+      version: Math.max(1, Math.round(num(d.version) || 1)),
+      verification_status: str(d.verificationStatus, "verified"),
+    } : {}),
   };
 }
 
@@ -310,6 +322,12 @@ export function offerRowToCatalogue(row: D): CatalogueOffer {
     sourceType: row.source_type ?? "bank", timing: str(row.timing),
     verified: !!row.verified, sourceUrl: str(row.source_url),
     lastVerified: str(row.last_verified ?? ""),
+    ...(row.merchant_id ? { merchantId: str(row.merchant_id) } : {}),
+    ...(row.confidence != null ? { confidence: num(row.confidence) } : {}),
+    ...(row.version != null ? { version: num(row.version) } : {}),
+    ...(row.evidence ? { evidence: str(row.evidence) } : {}),
+    ...(row.exclusions ? { exclusions: str(row.exclusions) } : {}),
+    ...(row.channel ? { channel: row.channel } : {}),
   };
 }
 
@@ -323,6 +341,11 @@ export function catalogCardToRow(rec: { id: string; data: D }): D {
     tier: str(d.tier, "Custom"), reward_type: str(d.rewardType, "Reward points"),
     annual_fee: d.annualFee == null ? null : num(d.annualFee),
     placeholder: !!d.placeholder, updated_at: new Date().toISOString(),
+    ...(d.__ultimateSchema ? {
+      joining_fee: d.joiningFee == null ? null : num(d.joiningFee),
+      status: ["active", "discontinued", "closed-to-new", "unknown"].includes(d.status) ? d.status : "active",
+      source_url: str(d.sourceUrl), last_verified: dateOrNull(d.lastVerified),
+    } : {}),
   };
 }
 
@@ -334,6 +357,10 @@ export function catalogRowToCard(row: D): CatalogCard {
     tier: str(row.tier), rewardType: str(row.reward_type),
     annualFee: row.annual_fee == null ? null : num(row.annual_fee),
     placeholder: !!row.placeholder,
+    ...(row.source_url ? { sourceUrl: str(row.source_url) } : {}),
+    ...(row.joining_fee != null ? { joiningFee: num(row.joining_fee) } : {}),
+    ...(row.status ? { status: row.status } : {}),
+    ...(row.last_verified ? { lastVerified: str(row.last_verified) } : {}),
   };
 }
 

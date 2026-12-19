@@ -118,3 +118,64 @@ publish verified offers into `src/data/catalogue.ts` → checks → Git push →
 Netlify deploy → log the cycle in `docs/RESEARCH_LOG.md`. Low-risk verified
 updates publish automatically; unverified/material changes wait for review;
 no purchases, no messages, no external commitments, ever.
+
+## Ultimate system upgrades (2026-12-19)
+
+Implemented in code (not deployed to Supabase — owner steps below):
+
+- **Priority scoring** (`scoreResearchTarget`, weights sum to 1): source
+  importance, expiry proximity, popularity, coverage gap, missing data,
+  potential value, staleness, failure history → 0–100 score + band + reasons.
+- **Coverage map + auto queue** (`coverageMap`, `generateResearchQueue`):
+  banks/networks/merchants/categories with live counts; queue generated from
+  zero/thin coverage + expiring-within-14-days issuers, deduplicated against
+  already-queued jobs, highest priority first.
+- **Structured change detection** (`detectOfferChanges`): discount / cap /
+  min-spend / eligibility / expiry / exclusions / code / channel / withdrawn /
+  source / cosmetic classification, version records with field diffs.
+  Material changes require review; **expiry extension without official
+  evidence always requires review**.
+- **Quality Inspector** (`qualityAuditDetailed`, `improvementBacklog`,
+  `scripts/quality-audit.mjs` → `docs/IMPROVEMENT_BACKLOG.md`): duplicates
+  (sibling campaigns distinguished), sources, eligibility over-claim,
+  invalid values, expired, freshness; ranked backlog.
+- **Card Researcher**: catalogue expanded with research-verified cards
+  (official issuer source per card, fees only when stated, discontinued
+  labelled with evidence). See RESEARCH_LOG cycle entry.
+- **AI Research Centre**: priority queue, coverage map, ranked backlog,
+  budget/usage panel, change history — local state, server-dependent
+  controls labelled as such.
+- **Additive migration** `supabase/migration-2026-12-ultimate-research.sql`:
+  merchants table, §9 offer fields (merchant_id, eligible types, channel,
+  exclusions, evidence, confidence, version, verification_status), card
+  joining_fee/status/source, job idempotency/lease/priority/DLQ/budget,
+  run usage/cost, history versioning, `research_budget` singleton,
+  atomic `claim_research_job()` (service-role only). No drops, no user-data
+  changes, no widened public policies.
+- **Scheduling** `supabase/scheduling-pg-cron.sql`: pg_cron + pg_net,
+  staggered 6h (bank/merchant/expiry), 12h (reverify/gift-cards), daily
+  (cards/merchants/quality/broken-links), weekly full review; Vault secrets;
+  per-slot idempotency keys; pause via `research_budget.paused`.
+- **Edge Function hardening**: timing-safe secret compare, POST-only,
+  budget/pause gate, lease RPC claim with fallback, dead-letter on final
+  failure, per-domain budget helper. Still **not deployed**.
+
+### Owner setup to go server-autonomous (exact steps)
+
+1. Back up Supabase. Run, in order: `schema.sql` (done), audit-hardening,
+   gift-pin, `migration-2026-12-research.sql`,
+   `migration-2026-12-ultimate-research.sql`. Verify RLS tests.
+2. `supabase functions deploy offer-research`; set secrets
+   `RESEARCH_CRON_SECRET` (+ optional AI provider key) via
+   `supabase secrets set` — never in repo/chat/frontend.
+3. Enable `pg_cron` + `pg_net`; create Vault secrets `research_cron_secret`
+   and `project_url`; run `supabase/scheduling-pg-cron.sql`.
+4. Seed `research_sources` from `SOURCE_DIRECTORY`; optionally run
+   `supabase/seed.sql` (259 cards + catalogue offers at generation time).
+5. Verify: `cron.job` rows active, a `research_runs` row with
+   `finished_at`, candidates admin-only (anon read returns nothing).
+   Only then claim server autonomy. Until then Muse scheduled cycles
+   are the executing path and the UI says so.
+6. External dependencies still needed for full extraction: AI/search API
+   key (budget-capped in `research_budget`), GyFTR partner approval for
+   any purchase integration (research links only until then).

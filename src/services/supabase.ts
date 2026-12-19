@@ -7,7 +7,7 @@
 // isolation). The anon key is a public client key; the service-role key and
 // database password must NEVER be used in this frontend.
 
-import { createClient, type Session, type SupabaseClient, type User } from "@supabase/supabase-js";
+import type { Session, SupabaseClient, User } from "@supabase/supabase-js";
 import type { CatalogueOffer } from "../data/catalogue";
 import type { CatalogCard } from "../data/cardCatalog";
 import {
@@ -25,15 +25,19 @@ export const isSupabaseConfigured =
   /^https:\/\/.+\.supabase\.co\/?$/.test(SUPABASE_URL) && SUPABASE_ANON_KEY.length > 20
   && !SUPABASE_ANON_KEY.includes("your-anon");
 
-let client: SupabaseClient | null = null;
-export function supabase(): SupabaseClient | null {
-  if (!isSupabaseConfigured) return null;
-  if (!client) {
-    client = createClient(SUPABASE_URL.replace(/\/$/, ""), SUPABASE_ANON_KEY, {
+// The supabase-js client library is a lazy chunk: it is dynamically
+// imported on first use (App calls cloudSession/onCloudAuthChange on
+// mount when configured, so auth/OAuth-redirect handling still starts
+// immediately — just off the initial-paint path). When Supabase is not
+// configured the chunk is never downloaded at all.
+let clientPromise: Promise<SupabaseClient> | null = null;
+function supabase(): Promise<SupabaseClient | null> {
+  if (!isSupabaseConfigured) return Promise.resolve(null);
+  clientPromise ??= import("@supabase/supabase-js").then(({ createClient }) =>
+    createClient(SUPABASE_URL.replace(/\/$/, ""), SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-    });
-  }
-  return client;
+    }));
+  return clientPromise;
 }
 
 export interface CloudProfile {
@@ -57,20 +61,27 @@ function friendly(error: { message?: string } | null, fallback: string): Error {
 
 /* ------------------------------------------------------------------- auth */
 export async function cloudSession(): Promise<Session | null> {
-  const sb = supabase(); if (!sb) return null;
+  const sb = await supabase(); if (!sb) return null;
   const { data } = await sb.auth.getSession();
   return data.session;
 }
 
 export function onCloudAuthChange(cb: (user: User | null) => void): () => void {
-  const sb = supabase(); if (!sb) return () => undefined;
-  const { data } = sb.auth.onAuthStateChange((_event, session) => cb(session?.user ?? null));
-  return () => data.subscription.unsubscribe();
+  if (!isSupabaseConfigured) return () => undefined;
+  let unsubscribe: (() => void) | null = null;
+  let cancelled = false;
+  void supabase().then((sb) => {
+    if (!sb) return;
+    const { data } = sb.auth.onAuthStateChange((_event, session) => cb(session?.user ?? null));
+    if (cancelled) data.subscription.unsubscribe();
+    else unsubscribe = () => data.subscription.unsubscribe();
+  });
+  return () => { cancelled = true; unsubscribe?.(); };
 }
 
 export async function cloudSignUp(email: string, password: string, name: string):
   Promise<{ user: User | null; needsEmailConfirm: boolean }> {
-  const sb = supabase(); if (!sb) throw new Error("Supabase is not configured (.env).");
+  const sb = await supabase(); if (!sb) throw new Error("Supabase is not configured (.env).");
   if (password.length < 8) throw new Error("Password must be at least 8 characters.");
   const { data, error } = await sb.auth.signUp({
     email: email.trim().toLowerCase(), password,
@@ -81,7 +92,7 @@ export async function cloudSignUp(email: string, password: string, name: string)
 }
 
 export async function cloudSignIn(email: string, password: string): Promise<User> {
-  const sb = supabase(); if (!sb) throw new Error("Supabase is not configured (.env).");
+  const sb = await supabase(); if (!sb) throw new Error("Supabase is not configured (.env).");
   const { data, error } = await sb.auth.signInWithPassword({
     email: email.trim().toLowerCase(), password,
   });
@@ -90,7 +101,7 @@ export async function cloudSignIn(email: string, password: string): Promise<User
 }
 
 export async function cloudSignInGoogle(): Promise<void> {
-  const sb = supabase(); if (!sb) throw new Error("Supabase is not configured (.env).");
+  const sb = await supabase(); if (!sb) throw new Error("Supabase is not configured (.env).");
   const { error } = await sb.auth.signInWithOAuth({
     provider: "google",
     options: { redirectTo: window.location.origin },
@@ -99,12 +110,12 @@ export async function cloudSignInGoogle(): Promise<void> {
 }
 
 export async function cloudSignOut(): Promise<void> {
-  const sb = supabase(); if (!sb) return;
+  const sb = await supabase(); if (!sb) return;
   await sb.auth.signOut();
 }
 
 export async function fetchCloudProfile(userId: string): Promise<CloudProfile | null> {
-  const sb = supabase(); if (!sb) return null;
+  const sb = await supabase(); if (!sb) return null;
   const { data, error } = await sb.from("profiles").select("*").eq("id", userId).maybeSingle();
   if (error) throw friendly(error, "Could not load your profile.");
   if (!data) return null;
@@ -120,7 +131,7 @@ export async function fetchCloudProfile(userId: string): Promise<CloudProfile | 
 export interface RemoteCatalogue { offers: CatalogueOffer[]; cards: CatalogCard[] }
 
 export async function fetchRemoteCatalogue(): Promise<RemoteCatalogue> {
-  const sb = supabase();
+  const sb = await supabase();
   if (!sb) return { offers: [], cards: [] };
   const [offersRes, cardsRes] = await Promise.all([
     sb.from("offers").select("*").neq("status", "archived"),
@@ -140,7 +151,7 @@ const WALLET_TABLES = ["user_cards", "gift_cards", "coupons", "saved_offers", "s
 export interface CloudWallet { records: AppRecord[]; settings: D; profile: CloudProfile | null }
 
 export async function pullCloudWallet(user: User): Promise<CloudWallet> {
-  const sb = supabase(); if (!sb) throw new Error("Supabase is not configured (.env).");
+  const sb = await supabase(); if (!sb) throw new Error("Supabase is not configured (.env).");
   const profile = await fetchCloudProfile(user.id);
   const results = await Promise.all(
     WALLET_TABLES.map((t) => sb.from(t).select("*").eq("user_id", user.id)),
@@ -184,7 +195,7 @@ function writeOutbox(userId: string, ops: OutboxOp[]) {
 export const pendingSyncCount = (userId: string) => readOutbox(userId).length;
 
 async function applyOp(user: User, role: "user" | "admin", op: OutboxOp): Promise<void> {
-  const sb = supabase(); if (!sb) throw new Error("Supabase is not configured (.env).");
+  const sb = await supabase(); if (!sb) throw new Error("Supabase is not configured (.env).");
   if (op.type === "settings") {
     const s = stripLocalSecrets(op.settings);
     const { error } = await sb.from("profiles").update({
@@ -329,7 +340,7 @@ export async function pushCloudWallet(
 /** Delete every cloud wallet row for this user (auth user itself needs the
  *  service-role/admin API, so the account row remains until dashboard deletion). */
 export async function clearCloudWallet(user: User): Promise<void> {
-  const sb = supabase(); if (!sb) return;
+  const sb = await supabase(); if (!sb) return;
   for (const table of WALLET_TABLES) {
     const { error } = await sb.from(table).delete().eq("user_id", user.id);
     if (error) throw friendly(error, `Could not clear ${table}.`);
@@ -341,7 +352,7 @@ export async function clearCloudWallet(user: User): Promise<void> {
 /** Encrypt a gift/coupon code via the gift-vault Edge Function.
  *  Returns null when not deployed/reachable — caller keeps code local-only. */
 export async function giftVaultEncrypt(code: string): Promise<{ ciphertext: string; iv: string } | null> {
-  const sb = supabase(); if (!sb || !code) return null;
+  const sb = await supabase(); if (!sb || !code) return null;
   try {
     const { data, error } = await sb.functions.invoke("gift-vault", { body: { action: "encrypt", code } });
     if (error || !data?.ciphertext || !data?.iv) return null;
@@ -349,7 +360,7 @@ export async function giftVaultEncrypt(code: string): Promise<{ ciphertext: stri
   } catch { return null; }
 }
 export async function giftVaultDecrypt(ciphertext: string, iv: string): Promise<string | null> {
-  const sb = supabase(); if (!sb || !ciphertext || !iv) return null;
+  const sb = await supabase(); if (!sb || !ciphertext || !iv) return null;
   try {
     const { data, error } = await sb.functions.invoke("gift-vault", { body: { action: "decrypt", ciphertext, iv } });
     if (error || typeof data?.code !== "string") return null;

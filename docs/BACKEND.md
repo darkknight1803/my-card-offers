@@ -2,8 +2,8 @@
 
 Owner manual setup steps: [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md).
 Spec-vs-code audit: [`MASTER_SPEC_AUDIT.md`](MASTER_SPEC_AUDIT.md).
-Counts as of 19 Dec 2026: card catalog 26 issuers / 214 cards
-(151 named credit + 63 debit: 60 placeholders + 3 named), 114 verified offers,
+Counts as of 19 Dec 2026: card catalog 39 issuers / 259 cards
+(190 named credit + 69 debit: 60 placeholders + 9 named), 202 verified offers,
 11 tables. The data files are the source of truth.
 
 ## Today (local mode, fully working)
@@ -21,8 +21,8 @@ Counts as of 19 Dec 2026: card catalog 26 issuers / 214 cards
 - Admin panel is local-password protected (salted hash in settings).
   Reports/suggestions/admin offers/catalog additions are local records.
 - Offers catalogue and card catalog ship in code
-  (`src/data/catalogue.ts` — 114 verified offers;
-  `src/data/cardCatalog.ts` — 26 issuers, 214 cards) and can optionally be
+  (`src/data/catalogue.ts` — 202 verified offers;
+  `src/data/cardCatalog.ts` — 39 issuers, 259 cards) and can optionally be
   seeded into Supabase with the idempotent `supabase/seed.sql`.
 
 ## Supabase (wired in code; activates with env vars)

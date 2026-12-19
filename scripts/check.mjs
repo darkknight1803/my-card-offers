@@ -18,6 +18,8 @@ function transpile(rel, out, rewrite) {
   writeFileSync(join(tmp, out), outputText);
 }
 transpile("src/data/catalogue.ts", "catalogue.mjs");
+transpile("src/data/catalogueData.ts", "catalogueData.mjs",
+  (src) => src.replace("./catalogue", "./catalogue.mjs"));
 transpile("src/data/cardCatalog.ts", "cardCatalog.mjs");
 transpile("src/data/sampleData.ts", "sampleData.mjs");
 transpile("src/services/api.ts", "api.mjs", (src) => src
@@ -55,7 +57,11 @@ transpile("src/lib/offerFilters.ts", "offerFilters.mjs", (s) => s
 transpile("src/lib/research.ts", "research.mjs");
 transpile("src/lib/giftVault.ts", "giftVault.mjs");
 
-const cat = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
+const catHelpers = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
+const catData = await import(pathToFileURL(join(tmp, "catalogueData.mjs")).href);
+// catalogue.ts = types + helpers (initial bundle); catalogueData.ts = the
+// 186-offer array (lazy chunk). Merge so assertions read the full catalogue.
+const cat = { ...catHelpers, CATALOGUE: catData.CATALOGUE };
 const logic = await import(pathToFileURL(join(tmp, "logic.mjs")).href);
 const cards = await import(pathToFileURL(join(tmp, "cardCatalog.mjs")).href);
 const designs = await import(pathToFileURL(join(tmp, "cardDesigns.mjs")).href);
@@ -132,14 +138,14 @@ check("reminders: expiring offer + gift + card + bill", rems.length === 4);
 check("reminders sorted by date", rems[0].date <= rems[rems.length - 1].date);
 
 // --- card catalog (Krish's starter seed) ----------------------------------
-check("catalog has 26 banks/issuers", cards.CATALOG_BANKS.length === 26);
-check("catalog has 151 named credit cards", cards.CARD_CATALOG.filter((c) => c.type === "Credit").length === 151);
+check("catalog has 39 banks/issuers (26 + 13 researched SFB/regional)", cards.CATALOG_BANKS.length === 39);
+check("catalog has 190 named credit cards (151 + 39 researched)", cards.CARD_CATALOG.filter((c) => c.type === "Credit").length === 190);
 check("catalog has 60 generic debit placeholders",
   cards.CARD_CATALOG.filter((c) => c.type === "Debit" && c.placeholder).length === 60);
-check("catalog has 3 named debit cards (63 debit total)",
-  cards.CARD_CATALOG.filter((c) => c.type === "Debit" && !c.placeholder).length === 3
-  && cards.CARD_CATALOG.filter((c) => c.type === "Debit").length === 63);
-check("annual fees unverified = null", cards.CARD_CATALOG.every((c) => c.annualFee === null));
+check("catalog has 9 named debit cards (69 debit total)",
+  cards.CARD_CATALOG.filter((c) => c.type === "Debit" && !c.placeholder).length === 9
+  && cards.CARD_CATALOG.filter((c) => c.type === "Debit").length === 69);
+check("annual fees null unless research-verified with source", cards.CARD_CATALOG.every((c) => c.annualFee === null || !!c.sourceUrl));
 const pixel = cat.CATALOGUE.find((o) => o.id === "hdfc-pixel-fuel-waiver");
 check("PIXEL offer does not match Regalia", cat.catalogueMatchesCard(pixel, { bank: "HDFC Bank", name: "Regalia Gold", network: "Visa" }) === false);
 check("PIXEL offer matches PIXEL Play", cat.catalogueMatchesCard(pixel, { bank: "HDFC Bank", name: "PIXEL Play", network: "Visa" }) === true);
@@ -305,8 +311,8 @@ check("bank-wide SBI offer applies to SBI Card credit",
     && grouped[0].items[0].expiry === "2026-12-20" && grouped[1].month === "2027-01");
   const share = logic.shareOfferText({ merchant: "Zepto", title: "Flat ₹100 off", code: "ZEPINDCC", validTill: "2026-12-31", sourceUrl: "https://example.bank.in/offer" });
   check("share text has code/expiry/source", share.includes("ZEPINDCC") && share.includes("2026-12-31") && share.includes("https://example.bank.in/offer"));
-  check("catalogue expanded to 114 offers (40 + 74 research cycle 3, unlimited growth)",
-    cat.CATALOGUE.length === 114
+  check("catalogue expanded to 202 offers (186 + 16 ultimate low-coverage sweep)",
+    cat.CATALOGUE.length === 202
     && new Set(cat.CATALOGUE.map((o) => o.id)).size === cat.CATALOGUE.length
     && cat.CATALOGUE.every((o) => o.verified && o.sourceUrl.startsWith("https://") && o.lastVerified));
   const canara = cat.CATALOGUE.find((o) => o.id === "canara-zomato-2026");
@@ -324,7 +330,7 @@ check("bank-wide SBI offer applies to SBI Card credit",
   const coverage = designs.designCoverage();
   check("design coverage: all catalog cards resolve", coverage.total === cards.CARD_CATALOG.length);
   check("design coverage: named credit cards hand-matched or fallback",
-    coverage.namedCredit === 151 && coverage.handNamedCredit === 143
+    coverage.namedCredit === 190 && coverage.handNamedCredit === 143
     && coverage.handNamedCredit + (coverage.namedCredit - coverage.handNamedCredit) === coverage.namedCredit);
   const textures = new Set(["solid", "gradient", "metallic", "matte", "pattern"]);
   const chips = new Set(["gold", "silver", "dark", "pale"]);
@@ -388,8 +394,8 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("catalog ids unique (no duplicates)", new Set(ids2).size === ids2.length);
   const bankNames = cards.CARD_CATALOG.filter((c) => c.type === "Credit").map((c) => `${c.bank}|${c.name.toLowerCase()}`);
   check("no duplicate bank+name credit entries", new Set(bankNames).size === bankNames.length);
-  check("extra + appendix cards integrated (214 total)",
-    cards.CARD_CATALOG.length === 214);
+  check("catalogue >= 259 after Card Researcher sweep (214 + 45 verified)",
+    cards.CARD_CATALOG.length >= 259);
   check("duplicate Amazon Pay / Flipkart / Scapia appear once",
     cards.CARD_CATALOG.filter((c) => c.name === "Amazon Pay").length === 1
     && cards.CARD_CATALOG.filter((c) => c.name === "Flipkart Axis").length === 1
@@ -1521,12 +1527,13 @@ check("bank-wide SBI offer applies to SBI Card credit",
 
 // --- live-verified minors: banner date, merchant dedupe, expired note ----
 {
-  const latest = cat.latestCatalogueVerifiedOn();
+  const latest = cat.latestCatalogueVerifiedOn(cat.CATALOGUE);
   check("banner date: latest lastVerified computed from catalogue",
     latest === [...cat.CATALOGUE].map((o) => o.lastVerified).sort().at(-1)
     && latest >= cat.CATALOGUE_VERIFIED_ON
     && cat.latestCatalogueVerifiedOn([{ lastVerified: "2026-12-18" }, { lastVerified: "2027-01-05" }, { lastVerified: "" }]) === "2027-01-05"
-    && cat.latestCatalogueVerifiedOn([]) === cat.CATALOGUE_VERIFIED_ON);
+    && cat.latestCatalogueVerifiedOn([]) === cat.CATALOGUE_VERIFIED_ON
+    && cat.latestCatalogueVerifiedOn() === cat.CATALOGUE_VERIFIED_ON);
   const appSrc = readFileSync(join(root, "src/App.tsx"), "utf8");
   check("banner date: offers header uses dynamic date, no stale constant in UI",
     appSrc.includes('ctx.t("offersBannerVerified").replace("{date}", fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue)))')
@@ -1564,6 +1571,7 @@ check("bank-wide SBI offer applies to SBI Card credit",
 {
   const css = readFileSync(join(root, "src/index.css"), "utf8");
   const appSrc = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const uiSrc = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
   const landingSrc = readFileSync(join(root, "src/components/Landing.tsx"), "utf8");
   check("pro: design tokens (radius/control/type/focus/shadow scales)",
     ["--radius-sm: 8px", "--radius-md: 12px", "--radius-lg: 16px", "--radius-xl: 20px",
@@ -1574,12 +1582,12 @@ check("bank-wide SBI offer applies to SBI Card credit",
      ".chip {", ".panel,", ".table-pro", ".toast {", ".page-title", ".section-title", ".panel-pad"]
       .every((t) => css.includes(t)));
   check("pro: shared class constants use component system",
-    appSrc.includes('const btnPrimary = "btn btn-primary"')
-    && appSrc.includes('const btnGhost = "btn btn-secondary"')
-    && appSrc.includes('const inputCls = "field"')
-    && appSrc.includes('const labelCls = "field-label"')
-    && appSrc.includes('const chipCls = "chip"')
-    && appSrc.includes('const cardCls = "panel"'));
+    uiSrc.includes('const btnPrimary = "btn btn-primary"')
+    && uiSrc.includes('const btnGhost = "btn btn-secondary"')
+    && uiSrc.includes('const inputCls = "field"')
+    && uiSrc.includes('const labelCls = "field-label"')
+    && uiSrc.includes('const chipCls = "chip"')
+    && uiSrc.includes('const cardCls = "panel"'));
   const lum = (hex) => {
     const rgb = [0, 2, 4].map((i) => parseInt(hex.slice(1 + i, 3 + i), 16) / 255)
       .map((c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)));
@@ -1601,6 +1609,153 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("pro: print styles + focus ring + reduced-motion intact",
     css.includes("@media print") && css.includes(":focus-visible")
     && css.includes("prefers-reduced-motion") && css.includes("font-variant-numeric: tabular-nums"));
+}
+
+// --- code-splitting: lazy catalogue data + checkout-only libs -------------
+{
+  const appSrc = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const catSrc = readFileSync(join(root, "src/data/catalogue.ts"), "utf8");
+  const catDataSrc = readFileSync(join(root, "src/data/catalogueData.ts"), "utf8");
+  const codesSrc = readFileSync(join(root, "src/components/Codes.tsx"), "utf8");
+  const supabaseSrc = readFileSync(join(root, "src/services/supabase.ts"), "utf8");
+  const formatSrc = readFileSync(join(root, "src/lib/format.ts"), "utf8");
+  const uiSrc = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
+  check("split: catalogue data array lives in catalogueData.ts only",
+    !/export const CATALOGUE\s*:/.test(catSrc)
+    && /export const CATALOGUE\s*:/.test(catDataSrc)
+    && cat.CATALOGUE.length === 202);
+  check("split: App dynamically imports catalogue data, never statically",
+    appSrc.includes('import("./data/catalogueData")')
+    && !/from\s+"\.\/data\/catalogueData"/.test(appSrc)
+    && !/import\s*\{[^}]*\bCATALOGUE\b[^}]*\}\s*from\s*"\.\/data\/catalogue"/s.test(appSrc));
+  check("split: catalogue loading state gates counts (no 0-offers flash)",
+    appSrc.includes("catalogueLoading: !remoteOffers && bundledOffers === null")
+    && appSrc.includes("ctx.catalogueLoading"));
+  check("split: barcode/QR libs dynamically imported in Codes, never static",
+    codesSrc.includes('import("jsbarcode")') && codesSrc.includes('import("@paulmillr/qr")')
+    && !/from\s+"jsbarcode"/.test(appSrc + codesSrc)
+    && !/from\s+"@paulmillr\/qr"/.test(appSrc + codesSrc));
+  check("split: cardExport dynamically imported at click handlers only",
+    appSrc.includes('import("./lib/cardExport")')
+    && !/from\s+"\.\/lib\/cardExport"/.test(appSrc));
+  check("split: supabase-js dynamically imported, type-only static import",
+    supabaseSrc.includes('import("@supabase/supabase-js")')
+    && !/import\s*\{[^}]*createClient[^}]*\}\s*from\s*"@supabase\/supabase-js"/s.test(supabaseSrc)
+    && supabaseSrc.includes('import type { Session, SupabaseClient, User } from "@supabase/supabase-js"'));
+  check("refactor: format/ui modules extracted, App imports them",
+    formatSrc.includes("export function money") && formatSrc.includes("export function fmtDate")
+    && formatSrc.includes("export const CATEGORIES")
+    && uiSrc.includes("export function Row") && uiSrc.includes("export function Empty")
+    && appSrc.includes('from "./lib/format"') && appSrc.includes('from "./components/ui"')
+    && appSrc.includes('from "./components/Codes"'));
+  check("split: Landing stays lazy and receives offers via props",
+    appSrc.includes('lazy(() => import("./components/Landing"))')
+    && appSrc.includes("offers={ctx.allCatalogue}"));
+}
+
+// --- ultimate autonomous research upgrades --------------------------------
+{
+  const w = research.PRIORITY_WEIGHTS;
+  check("ultimate: priority weights sum to 1",
+    Math.abs(Object.values(w).reduce((a, b) => a + b, 0) - 1) < 1e-9);
+  const urgent = research.scoreResearchTarget({ sourcePriority: 1, daysToExpiry: 2, existingCoverage: 0, missingFields: 3, maxBenefit: 5000, daysSinceCheck: null, popularity: 0.9 });
+  const calm = research.scoreResearchTarget({ sourcePriority: 3, daysToExpiry: 300, existingCoverage: 20, missingFields: 0, maxBenefit: 100, daysSinceCheck: 1, popularity: 0.2 });
+  check("ultimate: priority scoring ranks urgent > calm with reasons",
+    urgent.score > calm.score && urgent.band !== "low" && urgent.reasons.length >= 3);
+  check("ultimate: expired target max expiry urgency",
+    research.scoreResearchTarget({ daysToExpiry: -1 }).reasons.some((r) => r.includes("expired")));
+  const cov = research.coverageMap(cat.CATALOGUE, "2026-12-19");
+  check("ultimate: coverage map banks/merchants/categories + gaps",
+    cov.banks.length >= 20 && cov.merchants.length >= 40 && cov.categories.length >= 5
+    && Array.isArray(cov.zeroCoverageSources) && cov.banks.every((r) => r.live <= r.total));
+  check("ultimate: Visa/RuPay network coverage counted (not zero)",
+    cov.banks.find((r) => r.name === "Visa").live > 0 && cov.banks.find((r) => r.name === "RuPay").live > 0);
+  const queue = research.generateResearchQueue(cat.CATALOGUE, "2026-12-19", { limit: 15 });
+  check("ultimate: auto queue sorted by score, capped, has reverify jobs",
+    queue.length > 0 && queue.length <= 15
+    && queue.every((j, i) => i === 0 || queue[i - 1].score >= j.score));
+  const deduped = research.generateResearchQueue(cat.CATALOGUE, "2026-12-19",
+    { existing: queue.map((j) => ({ ...j, status: "queued" })) });
+  check("ultimate: auto queue skips already-queued targets",
+    !deduped.some((j) => queue.some((q) => q.kind === j.kind && q.target === j.target)));
+  // Change detection v2
+  const before = { discountValue: 10, maxBenefit: 500, minSpend: 4000, eligibleCards: "HDFC Credit Cards", validTill: "2026-12-31", terms: "old terms here", code: "A", sourceUrl: "https://hdfc.bank.in/x", title: "10% off" };
+  const changed = research.detectOfferChanges(before,
+    { ...before, discountValue: 12, maxBenefit: 750, eligibleCards: "HDFC Regalia only" },
+    { offerId: "x", version: 3, changedAt: "2026-12-19T00:00:00Z" });
+  check("ultimate: structured diff kinds + material + review + version bump",
+    changed.version === 4 && changed.material && changed.requiresReview
+    && changed.changeTypes.includes("discount-changed")
+    && changed.changeTypes.includes("cap-changed")
+    && changed.changeTypes.includes("eligibility-changed")
+    && changed.nextStatus === "needs-reverification");
+  const extendedNoEvidence = research.detectOfferChanges(before, { ...before, validTill: "2027-03-31" },
+    { offerId: "x", version: 1, changedAt: "2026-12-19T00:00:00Z" });
+  const extendedEvidence = research.detectOfferChanges(before, { ...before, validTill: "2027-03-31" },
+    { offerId: "x", version: 1, changedAt: "2026-12-19T00:00:00Z", extensionEvidence: "https://hdfc.bank.in/new" });
+  check("ultimate: expiry extension needs official evidence",
+    extendedNoEvidence.requiresReview && !extendedEvidence.requiresReview);
+  const withdrawn = research.detectOfferChanges(before, before,
+    { offerId: "x", version: 1, changedAt: "2026-12-19T00:00:00Z", withdrawn: true });
+  check("ultimate: withdrawn detection", withdrawn.nextStatus === "withdrawn"
+    && withdrawn.changeTypes.includes("withdrawn"));
+  const cosmetic = research.detectOfferChanges(before, { ...before, title: "10% off!" },
+    { offerId: "x", version: 1, changedAt: "2026-12-19T00:00:00Z" });
+  check("ultimate: cosmetic change auto-applies", !cosmetic.material && !cosmetic.requiresReview && cosmetic.nextStatus === null);
+  // Quality inspector detailed
+  const detailed = research.qualityAuditDetailed(cat.CATALOGUE, "2026-12-19");
+  check("ultimate: detailed quality audit, zero high severity on live catalogue",
+    detailed.length > 0 && !detailed.some((i) => i.severity === "high"));
+  const badOffer = { ...cat.CATALOGUE[0], id: "bad-1", discountType: "percent", discountValue: 150, sourceUrl: "http://x", eligibleCards: "", scope: "card", matchCardKeywords: undefined };
+  const badIssues = research.qualityAuditDetailed([badOffer], "2026-12-19");
+  check("ultimate: inspector catches invalid %, source, eligibility",
+    badIssues.filter((i) => i.severity === "high").length >= 3);
+  const backlog = research.improvementBacklog(cat.CATALOGUE, "2026-12-19");
+  check("ultimate: ranked backlog generated", backlog.length > 0
+    && backlog.every((b) => b.count > 0 && b.action.length > 5));
+  check("ultimate: budget snapshot", research.budgetSnapshot(research.emptyResearchState(), "2026-12-19").maxSearchesPerCycle === 60);
+  // Card researcher additions
+  const researched = cards.CARD_CATALOG.filter((c) => c.sourceUrl);
+  check("ultimate: >=45 research-verified cards with official https source",
+    researched.length >= 45 && researched.every((c) => /^https:\/\//.test(c.sourceUrl) && c.lastVerified === "2026-12-19"));
+  check("ultimate: discontinued cards labelled with evidence (Vistara/Mojo/Fortune)",
+    cards.CARD_CATALOG.filter((c) => c.status === "discontinued").length >= 5
+    && cards.CARD_CATALOG.find((c) => c.name === "Mojo Platinum").status === "discontinued");
+  check("ultimate: new SFB/regional issuers in catalog banks",
+    ["Suryoday Small Finance Bank", "Equitas Small Finance Bank", "Utkarsh Small Finance Bank",
+     "Karur Vysya Bank", "DCB Bank", "Bandhan Bank"].every((b) => cards.CATALOG_BANKS.some((x) => x.name === b)));
+  check("ultimate: verified fees only (lifetime-free = 0, unknown = null)",
+    cards.CARD_CATALOG.find((c) => c.name === "BharatPe").annualFee === 0
+    && cards.CARD_CATALOG.find((c) => c.name === "Oura").annualFee === null);
+  // Migrations / scheduling / edge hardening (code only, not deployed)
+  const ult = readFileSync(join(root, "supabase/migration-2026-12-ultimate-research.sql"), "utf8");
+  check("ultimate: additive migration (no drops of tables/columns, RLS, claim fn)",
+    !/drop table|drop column/i.test(ult) && ult.includes("claim_research_job")
+    && ult.includes("dead_letter") && ult.includes("merchant_id")
+    && ult.includes("research_budget") && ult.includes("enable row level security"));
+  const cron = readFileSync(join(root, "supabase/scheduling-pg-cron.sql"), "utf8");
+  check("ultimate: pg_cron schedule covers spec cadences, vault secrets, no real secret",
+    ["mco-bank-offers-6h", "mco-merchant-6h", "mco-reverify-12h", "mco-giftcards-12h",
+     "mco-cards-daily", "mco-quality-daily", "mco-fullreview-weekly"].every((j) => cron.includes(j))
+    && cron.includes("vault.decrypted_secrets") && !/sb_secret_|eyJ[A-Za-z0-9_-]{20,}/.test(cron));
+  const edge2 = readFileSync(join(root, "supabase/functions/offer-research/index.ts"), "utf8");
+  check("ultimate: edge hardening (timing-safe, lease RPC, DLQ, budget gate)",
+    edge2.includes("secretMatches") && edge2.includes("claim_research_job")
+    && edge2.includes("dead_letter") && edge2.includes("research_budget")
+    && edge2.includes("NOT DEPLOYED"));
+  const appSrc4 = readFileSync(join(root, "src/App.tsx"), "utf8");
+  check("ultimate: research centre priority/coverage/backlog/budget/history panels",
+    appSrc4.includes("Priority queue (auto-generated") && appSrc4.includes("Coverage map")
+    && appSrc4.includes("Quality backlog (ranked)") && appSrc4.includes("Budget &amp; usage")
+    && appSrc4.includes("Change history"));
+  check("ultimate: quality-audit script + backlog doc exist",
+    readFileSync(join(root, "scripts/quality-audit.mjs"), "utf8").includes("qualityAuditDetailed")
+    && readFileSync(join(root, "docs/IMPROVEMENT_BACKLOG.md"), "utf8").includes("Ranked backlog"));
+  // Mapping: ultimate columns only when schema migrated
+  const rowPlain = mapping.adminOfferToRow({ id: "o1", data: { merchant: "M", title: "t", sourceUrl: "https://x.bank.in/a", confidence: 0.9 } });
+  const rowUlt = mapping.adminOfferToRow({ id: "o1", data: { merchant: "M", title: "t", sourceUrl: "https://x.bank.in/a", confidence: 0.9, merchantId: "m" } }, { ultimateSchema: true });
+  check("ultimate: mapping gates new columns behind migrated schema",
+    !("confidence" in rowPlain) && rowUlt.confidence === 0.9 && rowUlt.merchant_id === "m");
 }
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }

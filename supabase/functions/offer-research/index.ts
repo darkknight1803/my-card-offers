@@ -1,5 +1,5 @@
 // ============================================================================
-// offer-research — Supabase Edge Function (Deno) SKELETON. NOT DEPLOYED YET.
+// offer-research — Supabase Edge Function (Deno) HARDENED SKELETON. NOT DEPLOYED YET.
 //
 // This is the server-side home for scheduled research cycles so they run
 // without an open browser tab. It does nothing until the owner:
@@ -43,6 +43,22 @@ const BUDGET = {
 };
 const backoffMs = (attempt: number) => Math.min(60_000, 1000 * 2 ** Math.max(0, attempt));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Constant-time secret comparison (no early-exit timing leak). */
+function secretMatches(given: string | null, expected: string): boolean {
+  if (!given || given.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= given.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+/** Per-domain request budget within one cycle (in-memory; DB pause state in
+ *  research_sources.consecutive_failures/paused_until is the durable layer). */
+const domainHits = new Map<string, number[]>();
+function allowDomain(domain: string): boolean {
+  const now = Date.now();
+  const hits = (domainHits.get(domain) ?? []).filter((t) => t > now - 3_600_000);
+  if (hits.length >= BUDGET.perDomainPerHour) return false;
+  hits.push(now); domainHits.set(domain, hits); return true;
+}
 
 async function sb(path: string, init: RequestInit = {}): Promise<any> {
   const url = Deno.env.get("SUPABASE_URL");
@@ -63,8 +79,17 @@ async function sb(path: string, init: RequestInit = {}): Promise<any> {
 /** Claim the oldest due job. The conditional PATCH (status=queued) is the
  *  lock: only one worker wins the row. */
 async function claimJob(workerId: string): Promise<any | null> {
+  // Preferred: atomic lease claim (priority order, crash-reclaimable) from
+  // migration-2026-12-ultimate-research.sql. Falls back to conditional PATCH.
+  try {
+    const rpc = await sb("rpc/claim_research_job", {
+      method: "POST", body: JSON.stringify({ p_worker: workerId, p_lease_seconds: 900 }),
+    });
+    if (rpc && rpc.id) return rpc;
+    if (rpc === null) return null; // queue empty per DB
+  } catch { /* RPC not installed yet — use fallback below */ }
   const due = await sb(
-    `research_jobs?status=eq.queued&run_after=lte.${new Date().toISOString()}&order=created_at.asc&limit=1`,
+    `research_jobs?status=eq.queued&dead_letter=eq.false&run_after=lte.${new Date().toISOString()}&order=priority_score.desc,created_at.asc&limit=1`,
   );
   const job = due?.[0];
   if (!job) return null;
@@ -168,15 +193,29 @@ async function runCycle(job: any, runId: string): Promise<Record<string, number>
     });
     counts.verified++;
   }
-  void job; void runId;
+  void job; void runId; void allowDomain;
   return counts;
 }
 
 Deno.serve(async (req: Request) => {
   const secret = Deno.env.get("RESEARCH_CRON_SECRET");
-  if (!secret || req.headers.get("x-research-secret") !== secret) {
+  if (!secret || !secretMatches(req.headers.get("x-research-secret"), secret)) {
     return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
   }
+  if (req.method !== "POST") return new Response("method not allowed", { status: 405 });
+  // Budget/pause gate (research_budget singleton; absent table = defaults).
+  try {
+    const budget = (await sb("research_budget?id=eq.1&select=paused,daily_search_limit"))?.[0];
+    if (budget?.paused) return Response.json({ ok: true, note: "research paused by owner" });
+    if (budget?.daily_search_limit) {
+      const today = new Date().toISOString().slice(0, 10);
+      const runs = await sb(`research_runs?started_at=gte.${today}T00:00:00Z&select=searches_used`);
+      const used = (runs ?? []).reduce((n: number, r: any) => n + (r.searches_used ?? 0), 0);
+      if (used >= budget.daily_search_limit) {
+        return Response.json({ ok: true, note: "daily search budget reached — resumes next cycle" });
+      }
+    }
+  } catch { /* budget table not migrated yet; in-code BUDGET still applies */ }
   const workerId = `edge-${crypto.randomUUID().slice(0, 8)}`;
   const deadline = Date.now() + BUDGET.maxCycleMinutes * 60_000;
   const errors: string[] = [];
@@ -220,7 +259,8 @@ Deno.serve(async (req: Request) => {
       await sb(`research_jobs?id=eq.${job.id}`, {
         method: "PATCH",
         body: JSON.stringify({
-          status: retry ? "queued" : "failed", locked_by: null, last_error: msg,
+          status: retry ? "queued" : "failed", dead_letter: !retry,
+          locked_by: null, lease_expires_at: null, last_error: msg,
           run_after: new Date(Date.now() + backoffMs(job.attempts ?? 0)).toISOString(),
           updated_at: new Date().toISOString(),
         }),
