@@ -1,7 +1,8 @@
 // Route-level chunk (lazy-loaded from App).
 import { BankLogo, BrandBadge } from "./Brand";
 import { CountUp, Empty, Row, btnPrimary, cardCls, chipCls, labelCls, spotlightMove } from "./ui";
-import { CAT_COLORS, fmtDate } from "../lib/format";
+const STITCH_CAT_COLORS = ["#4338CA", "#7C3AED", "#00B894", "#FF6B5E", "#FFB020", "#38BDF8", "#131A3A"];
+import { fmtDate } from "../lib/format";
 import { daysLeft, pointsValue } from "../lib/logic";
 import { savingsJourney } from "../lib/savingsJourney";
 import { Gift, TrendingUp } from "lucide-react";
@@ -21,32 +22,32 @@ export function SavingsJourneySection({ ctx }: { ctx: AppCtx }) {
   const buckets = journey[period];
   const max = Math.max(1, ...buckets.map((b) => b.saved));
   return (
-    <section aria-label={ctx.t("savingsJourney")} className="savings-journey ref-panel spotlight p-5" onPointerMove={spotlightMove}>
+    <section aria-label={ctx.t("savingsJourney")} className={`savings-journey spotlight ${cardCls} p-4 min-[480px]:p-5`} onPointerMove={spotlightMove}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="flex items-center gap-2 text-lg font-bold text-[var(--text)]">
-            <TrendingUp size={20} className="text-[var(--accent)]" /> {ctx.t("savingsJourney")}
+          <h3 className="flex items-center gap-2 text-lg font-bold text-[#131A3A]">
+            <TrendingUp size={20} className="text-[#4338CA]" /> {ctx.t("savingsJourney")}
           </h3>
-          <p className="mt-1 text-sm text-[var(--dim)]">
+          <p className="mt-1 text-sm text-[#5B6285]">
             {ctx.t("realisedSavings")} from {journey.recordCount} logged saving{journey.recordCount === 1 ? "" : "s"}
             {journey.activeMonths > 0 ? ` across ${journey.activeMonths} active month${journey.activeMonths === 1 ? "" : "s"}` : ""}.
           </p>
         </div>
         <div className="savings-journey-total text-center sm:text-right">
-          <p className="text-[32px] font-bold leading-none tabular-nums text-[var(--good)]">
+          <p className="text-[32px] font-bold leading-none tabular-nums text-[#007A5E]">
             <CountUp value={journey.realisedTotal} format={(n) => money(n, ctx.cur, ctx.hideBal)} />
           </p>
-          <p className="mt-1 text-xs text-[var(--dim)]">{ctx.t("realisedSavings")} · all time</p>
+          <p className="mt-1 text-xs text-[#5B6285]">{ctx.t("realisedSavings")} · all time</p>
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="mt-4 grid grid-cols-1 gap-2 min-[400px]:grid-cols-2 sm:grid-cols-4">
         {([
           ["Today", journey.today], ["This week", journey.thisWeek],
           ["This month", journey.thisMonth], ["This year", journey.thisYear],
         ] as [string, number][]).map(([label, v]) => (
-          <div key={label} className="rounded-2xl bg-[var(--surface2)] px-3.5 py-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--dim)]">{label}</p>
-            <p className="mt-0.5 font-bold tabular-nums text-[var(--text)]">{money(v, ctx.cur, ctx.hideBal)}</p>
+          <div key={label} className="rounded-[24px] bg-[#F3F5FF] px-3.5 py-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#5B6285]">{label}</p>
+            <p className="mt-0.5 font-bold tabular-nums text-[#131A3A]">{money(v, ctx.cur, ctx.hideBal)}</p>
           </div>
         ))}
       </div>
@@ -54,7 +55,7 @@ export function SavingsJourneySection({ ctx }: { ctx: AppCtx }) {
         {([["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"], ["annual", "Annual"]] as const).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={period === key}
             onClick={() => setPeriod(key)}
-            className={`${chipCls} min-h-11 border px-4 ${period === key ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
+            className={`${chipCls} min-h-11 border px-4 ${period === key ? "border-transparent bg-[#4338CA] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[#E1E5FF] text-[#5B6285]"}`}>
             {label}
           </button>
         ))}
@@ -71,12 +72,12 @@ export function SavingsJourneySection({ ctx }: { ctx: AppCtx }) {
             aria-label={ctx.hideBal ? `${period} realised savings, amounts hidden` : `${period} realised savings, total ${money(buckets.reduce((a, b) => a + b.saved, 0), ctx.cur)}`}>
             {buckets.map((b, i) => (
               <div key={`${b.label}-${i}`} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
-                <span className="text-[10px] font-semibold tabular-nums text-[var(--dim)]">
+                <span className="text-[11px] font-semibold tabular-nums text-[#5B6285]">
                   {b.saved > 0 ? money(b.saved, ctx.cur, ctx.hideBal) : ""}
                 </span>
                 <div className={`journey-bar w-full ${b.saved > 0 ? "" : "journey-bar-empty"}`}
                   style={{ height: 96, transform: `scaleY(${ctx.hideBal ? (b.saved > 0 ? 0.5 : 0.03) : Math.max(0.03, b.saved / max)})`, transitionDelay: `${i * 35}ms` }} />
-                <span className="w-full truncate text-center text-[10px] text-[var(--dim)]">{b.label}</span>
+                <span className="w-full break-words [overflow-wrap:anywhere] text-center text-[11px] text-[#5B6285]">{b.label}</span>
               </div>
             ))}
           </div>
@@ -87,42 +88,42 @@ export function SavingsJourneySection({ ctx }: { ctx: AppCtx }) {
               <div key={label}>
                 <p className={labelCls}>{label}</p>
                 {rows.length === 0
-                  ? <p className="text-sm text-[var(--dim)]">Nothing recorded yet.</p>
+                  ? <p className="text-sm text-[#5B6285]">Nothing recorded yet.</p>
                   : rows.slice(0, 4).map((r) => (
                     <Row key={r.name} title={r.name} sub={`${r.count} saving${r.count === 1 ? "" : "s"}`}
                       leading={<BrandBadge name={r.name} brands={ctx.brands} showName={false} />}
-                      right={<span className="font-bold text-[var(--good)]">{money(r.saved, ctx.cur, ctx.hideBal)}</span>} />
+                      right={<span className="font-bold text-[#007A5E]">{money(r.saved, ctx.cur, ctx.hideBal)}</span>} />
                   ))}
               </div>
             ))}
           </div>
-          <div className="mt-4 grid gap-4 border-t border-[var(--border)] pt-4 md:grid-cols-2">
+          <div className="mt-4 grid gap-4 border-t border-[#E1E5FF] pt-4 md:grid-cols-2">
             <div>
               <p className={labelCls}>Cashback history · {money(journey.cashbackTotal, ctx.cur, ctx.hideBal)}</p>
               {journey.cashbackHistory.length === 0
-                ? <p className="text-sm text-[var(--dim)]">No cashback recorded in your savings history yet.</p>
+                ? <p className="text-sm text-[#5B6285]">No cashback recorded in your savings history yet.</p>
                 : journey.cashbackHistory.slice(0, 4).map((h, i) => (
                   <Row key={i} title={h.merchant || "Cashback"} sub={fmtDate(h.date)} leading={h.merchant ? <BrandBadge name={h.merchant} kind="merchant" brands={ctx.brands} showName={false} /> : undefined}
-                    right={<span className="font-bold text-[var(--good)]">+{money(h.amount, ctx.cur, ctx.hideBal)}</span>} />
+                    right={<span className="font-bold text-[#007A5E]">+{money(h.amount, ctx.cur, ctx.hideBal)}</span>} />
                 ))}
             </div>
             <div>
               <p className={labelCls}>Rewards redeemed</p>
               {journey.rewardsRedeemedCount === 0
-                ? <p className="text-sm text-[var(--dim)]">No points redemption recorded yet — when you log one, it will show here.</p>
-                : <p className="text-sm text-[var(--text)]">
+                ? <p className="text-sm text-[#5B6285]">No points redemption recorded yet — when you log one, it will show here.</p>
+                : <p className="text-sm text-[#131A3A]">
                     {money(journey.rewardsRedeemedTotal, ctx.cur, ctx.hideBal)} across {journey.rewardsRedeemedCount} redemption{journey.rewardsRedeemedCount === 1 ? "" : "s"}.
                   </p>}
             </div>
           </div>
         </>
       )}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed border-[var(--border-strong)]/45 px-4 py-3">
-        <span className="text-sm text-[var(--dim)]">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[24px] border border-dashed border-[#C7CDF5]/45 px-4 py-3">
+        <span className="text-sm text-[#5B6285]">
           {ctx.t("potentialSavings")} — largest single cap among live verified offers matching your cards (offers don't stack).
           Theoretical only; never added to realised savings.
         </span>
-        <span className="font-bold tabular-nums text-[var(--accent)]">{money(journey.potential, ctx.cur, ctx.hideBal)}</span>
+        <span className="font-bold tabular-nums text-[#4338CA]">{money(journey.potential, ctx.cur, ctx.hideBal)}</span>
       </div>
     </section>
   );
@@ -178,112 +179,112 @@ export function Analytics({ ctx }: { ctx: AppCtx }) {
   }, [range, ctx.savings]);
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5 rounded-[28px] bg-[#F3F5FF] p-3 font-[Inter,system-ui,sans-serif] text-[#131A3A] min-[480px]:p-5">
       <SavingsJourneySection ctx={ctx} />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="section-title">Savings tracker</h2>
-        <div className="flex rounded-full bg-[var(--surface2)] p-1" role="group" aria-label="Date range">
+        <h2 className="section-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-bold tracking-tight text-[#131A3A]">Savings tracker</h2>
+        <div className="flex flex-wrap gap-1 rounded-[24px] border border-[#E1E5FF] bg-white p-1 min-[560px]:rounded-full" role="group" aria-label="Date range">
           {([[30, "30d"], [90, "90d"], [365, "1y"], [36500, "All"]] as const).map(([days, label]) => (
             <button key={label} type="button" aria-pressed={range === days} onClick={() => setRange(days)}
-              className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${range === days ? "bg-[var(--surface)] text-[var(--text)] shadow" : "text-[var(--dim)]"}`}>{label}</button>
+              className={`min-h-11 flex-1 basis-[calc(25%-0.25rem)] rounded-full px-3 py-2.5 text-sm font-bold ${range === days ? "bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white shadow" : "text-[#5B6285]"}`}>{label}</button>
           ))}
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 lg:grid-cols-4">
         {[
-          ["Saved this month", money(thisMonth, ctx.cur, ctx.hideBal), "var(--good)"],
-          ["Saved this year", money(thisYear, ctx.cur, ctx.hideBal), "var(--good)"],
-          ["Unused gift balance", money(unused, ctx.cur, ctx.hideBal), "var(--warn)"],
-          ["Wallet balance lost to expiry", money(lostWallet, ctx.cur, ctx.hideBal), "var(--bad)"],
+          ["Saved this month", money(thisMonth, ctx.cur, ctx.hideBal), "#007A5E"],
+          ["Saved this year", money(thisYear, ctx.cur, ctx.hideBal), "#007A5E"],
+          ["Unused gift balance", money(unused, ctx.cur, ctx.hideBal), "#9A6200"],
+          ["Wallet balance lost to expiry", money(lostWallet, ctx.cur, ctx.hideBal), "#C93A2E"],
         ].map(([label, value, color]) => (
           <div key={label} className={`${cardCls} p-4`}>
-            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--dim)]">{label}</p>
-            <p className="font-display mt-1 text-[30px] font-semibold" style={{ color }}>{value}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#5B6285]">{label}</p>
+            <p className="font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] tracking-tight mt-1 text-[30px] font-semibold" style={{ color }}>{value}</p>
           </div>
         ))}
       </div>
-      {lostWallet > 0 && <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm font-medium text-[var(--bad)]">{money(lostWallet, ctx.cur, ctx.hideBal)} of gift-card/coupon/voucher balance expired unused. Expiry reminders are on by default in this app.</p>}
+      {lostWallet > 0 && <p className="rounded-[24px] border border-[#FF6B5E]/50 bg-[#FF6B5E]/10 px-4 py-3 text-sm font-medium text-[#C93A2E]">{money(lostWallet, ctx.cur, ctx.hideBal)} of gift-card/coupon/voucher balance expired unused. Expiry reminders are on by default in this app.</p>}
       <div className="grid gap-5 lg:grid-cols-2">
-        <section className="ref-panel m-panel p-5" aria-label="Monthly savings trend">
-          <h3 className="mb-3 font-bold text-[var(--text)]">Monthly trend</h3>
+        <section className={`${cardCls} p-4 min-[480px]:p-5`} aria-label="Monthly savings trend">
+          <h3 className="mb-3 font-bold text-[#131A3A]">Monthly trend</h3>
           <Suspense fallback={<ChartFallback />}><MonthlyLine data={monthly} cur={ctx.cur} hideBal={ctx.hideBal} /></Suspense>
         </section>
-        <section className="ref-panel m-panel p-5" aria-label="Savings by category">
-          <h3 className="mb-3 font-bold text-[var(--text)]">By category</h3>
-          {byCategory.length === 0 ? <p className="text-sm text-[var(--dim)]">No savings in this range yet.</p> : (
-            <div className="flex items-center gap-4">
-              <Suspense fallback={<ChartFallback />}><CategoryPie data={byCategory} cur={ctx.cur} hideBal={ctx.hideBal} colors={CAT_COLORS} /></Suspense>
+        <section className={`${cardCls} p-4 min-[480px]:p-5`} aria-label="Savings by category">
+          <h3 className="mb-3 font-bold text-[#131A3A]">By category</h3>
+          {byCategory.length === 0 ? <p className="text-sm text-[#5B6285]">No savings in this range yet.</p> : (
+            <div className="flex flex-col items-stretch gap-4 min-[480px]:flex-row min-[480px]:items-center">
+              <Suspense fallback={<ChartFallback />}><CategoryPie data={byCategory} cur={ctx.cur} hideBal={ctx.hideBal} colors={STITCH_CAT_COLORS} /></Suspense>
               <ul className="flex-1 space-y-1.5 text-sm">
                 {byCategory.map((c, i) => (
                   <li key={c.name} className="flex items-center gap-2">
-                    <span className="h-3 w-3 rounded" style={{ background: CAT_COLORS[i % CAT_COLORS.length] }} />
-                    <span className="flex-1 text-[var(--text)]">{c.name}</span>
-                    <span className="font-semibold text-[var(--dim)]">{money(c.value, ctx.cur, ctx.hideBal)}</span>
+                    <span className="h-3 w-3 rounded" style={{ background: STITCH_CAT_COLORS[i % STITCH_CAT_COLORS.length] }} />
+                    <span className="flex-1 text-[#131A3A]">{c.name}</span>
+                    <span className="font-semibold text-[#5B6285]">{money(c.value, ctx.cur, ctx.hideBal)}</span>
                   </li>
                 ))}
               </ul>
             </div>
           )}
         </section>
-        <section className="ref-panel m-panel p-5" aria-label="Savings by card">
-          <h3 className="mb-2 font-bold text-[var(--text)]">By card</h3>
-          {byCard.length === 0 && <p className="text-sm text-[var(--dim)]">Nothing yet.</p>}
+        <section className={`${cardCls} p-4 min-[480px]:p-5`} aria-label="Savings by card">
+          <h3 className="mb-2 font-bold text-[#131A3A]">By card</h3>
+          {byCard.length === 0 && <p className="text-sm text-[#5B6285]">Nothing yet.</p>}
           {byCard.map((c) => (
             <div key={c.name} className="py-2">
-              <Row title={c.name} leading={<BankLogo name={c.name} brands={ctx.brands} size="sm" />} right={<span className="font-bold text-[var(--good)]">{money(c.value, ctx.cur, ctx.hideBal)}</span>} />
-              <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface2)]" aria-hidden>
+              <Row title={c.name} leading={<BankLogo name={c.name} brands={ctx.brands} size="sm" />} right={<span className="font-bold text-[#007A5E]">{money(c.value, ctx.cur, ctx.hideBal)}</span>} />
+              <div className="h-1.5 overflow-hidden rounded-full bg-[#F3F5FF]" aria-hidden>
                 <div className="m-progress h-full rounded-full" style={{
                   width: `${ctx.hideBal ? (c.value > 0 ? 50 : 0) : byCard[0] && byCard[0].value > 0 ? Math.round((c.value / byCard[0].value) * 100) : 0}%`,
-                  background: "var(--text)",
+                  background: "#131A3A",
                 }} />
               </div>
             </div>
           ))}
         </section>
-        <section className="ref-panel m-panel p-5" aria-label="Savings by merchant">
-          <h3 className="mb-3 font-bold text-[var(--text)]">By merchant</h3>
+        <section className={`${cardCls} p-4 min-[480px]:p-5`} aria-label="Savings by merchant">
+          <h3 className="mb-3 font-bold text-[#131A3A]">By merchant</h3>
           {byMerchant.length === 0
-            ? <p className="text-sm text-[var(--dim)]">No savings in this range yet.</p>
+            ? <p className="text-sm text-[#5B6285]">No savings in this range yet.</p>
             : (<>
                 <div className="mb-3 flex flex-wrap gap-2">
                   {byMerchant.map((m) => (
                     <span key={m.name} className="brand-row inline-flex max-w-full items-center gap-2">
                       <BrandBadge name={m.name} kind="merchant" brands={ctx.brands} />
-                      <span className="shrink-0 text-sm font-semibold text-[var(--good)]">{money(m.value, ctx.cur, ctx.hideBal)}</span>
+                      <span className="shrink-0 text-sm font-semibold text-[#007A5E]">{money(m.value, ctx.cur, ctx.hideBal)}</span>
                     </span>
                   ))}
                 </div>
                 <Suspense fallback={<ChartFallback />}><MerchantBar data={byMerchant} cur={ctx.cur} hideBal={ctx.hideBal} /></Suspense>
               </>)}
         </section>
-        <section className="ref-panel m-panel p-5" aria-label="Savings by payment method">
-          <h3 className="mb-2 font-bold text-[var(--text)]">By payment method</h3>
-          {byMethod.length === 0 && <p className="text-sm text-[var(--dim)]">Nothing yet.</p>}
-          {byMethod.map((c) => <Row key={c.name} title={c.name} right={<span className="font-bold text-[var(--good)]">{money(c.value, ctx.cur, ctx.hideBal)}</span>} />)}
+        <section className={`${cardCls} p-4 min-[480px]:p-5`} aria-label="Savings by payment method">
+          <h3 className="mb-2 font-bold text-[#131A3A]">By payment method</h3>
+          {byMethod.length === 0 && <p className="text-sm text-[#5B6285]">Nothing yet.</p>}
+          {byMethod.map((c) => <Row key={c.name} title={c.name} right={<span className="font-bold text-[#007A5E]">{money(c.value, ctx.cur, ctx.hideBal)}</span>} />)}
         </section>
-        <section className="ref-panel m-panel p-5" aria-label="Rewards overview">
-          <h3 className="mb-1 font-bold text-[var(--text)]">Rewards overview</h3>
-          <p className="text-2xl font-bold tabular-nums text-[var(--text)]">
+        <section className={`${cardCls} p-4 min-[480px]:p-5`} aria-label="Rewards overview">
+          <h3 className="mb-1 font-bold text-[#131A3A]">Rewards overview</h3>
+          <p className="text-2xl font-bold tabular-nums text-[#131A3A]">
             <CountUp value={totalPoints} format={(n) => `${Math.round(n).toLocaleString("en-IN")} pts`} />
           </p>
           {rewardRows.length === 0
-            ? <p className="mt-1 text-sm text-[var(--dim)]">Add reward points on a card to track their value here — rates are never assumed.</p>
+            ? <p className="mt-1 text-sm text-[#5B6285]">Add reward points on a card to track their value here — rates are never assumed.</p>
             : rewardRows.map((r) => (
               <Row key={r.name} title={r.name} leading={<BankLogo name={r.name} brands={ctx.brands} size="sm" />}
                 sub={r.value !== null ? `≈ ${money(r.value, ctx.cur, ctx.hideBal)} at your rate` : "Set a conversion rate to value these"}
-                right={<span className="font-bold text-[var(--accent)]">{r.points.toLocaleString("en-IN")} pts</span>} />
+                right={<span className="font-bold text-[#4338CA]">{r.points.toLocaleString("en-IN")} pts</span>} />
             ))}
         </section>
-        <section id="transactions" className="ref-panel m-panel scroll-mt-28 p-5" aria-label="Transactions">
-          <h3 className="mb-2 font-bold text-[var(--text)]">Transactions · savings & cashback history</h3>
+        <section id="transactions" className={`${cardCls} scroll-mt-28 p-4 min-[480px]:p-5`} aria-label="Transactions">
+          <h3 className="mb-2 font-bold text-[#131A3A]">Transactions · savings & cashback history</h3>
           {history.length === 0
-            ? <p className="text-sm text-[var(--dim)]">No savings logged in this range yet.</p>
+            ? <p className="text-sm text-[#5B6285]">No savings logged in this range yet.</p>
             : history.map((h) => (
               <Row key={h.id}
                 leading={h.data.merchant ? <BrandBadge name={String(h.data.merchant)} kind="merchant" brands={ctx.brands} showName={false} /> : undefined}
                 title={`${h.data.merchant || h.data.category || "Saving"}${h.data.cardId ? ` · ${ctx.cardName(h.data.cardId)}` : ""}`}
                 sub={`${fmtDate(h.data.date)}${h.data.note ? ` · ${h.data.note}` : ""}`}
-                right={<span className="font-bold text-[var(--good)]">+{money(Number(h.data.amount ?? 0), ctx.cur, ctx.hideBal)}</span>} />
+                right={<span className="font-bold text-[#007A5E]">+{money(Number(h.data.amount ?? 0), ctx.cur, ctx.hideBal)}</span>} />
             ))}
         </section>
       </div>

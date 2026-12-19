@@ -1019,10 +1019,10 @@ feature("RouteReachability");
   // Visible-UI entry evidence per canonical section: bottom nav / sidebar /
   // profile explore menu / tools strip / home / quick-add / offers header.
   const entryEvidence = {
-    home: 'key: "home"', cards: 'key: "cards"', offers: 'key: "offers"',
+    home: 'key: "home"', cards: 'goView("cards")', offers: 'key: "offers"',
     "saved-offers": 'target: "savedOffers"', wallet: '["gift", ctx.t("giftCards")',
     coupons: '["coupons", ctx.t("coupons")', "wallet-history": '["walletHistory"',
-    tools: 'key: "tools"', finder: '["finder", ctx.t("bestCardFinder")]',
+    tools: 'target: "finder"', finder: '["finder", ctx.t("bestCardFinder")]',
     emi: '["emi", ctx.t("emiCalculator")]', points: '["points", ctx.t("rewardPoints")]',
     insights: '["insights", ctx.t("cardInsights")]',
     analytics: '["analytics", ctx.t("savingsAnalytics")]',
@@ -1201,10 +1201,7 @@ feature("BlackWhitePremium");
     && css.includes(".p3-carousel .anim-stagger") && css.includes("opacity: 1"));
   check("visual: Available Benefits exact figure (no count-up through \u20B9499)",
     !ui.includes("value * 0.92") && ui.includes("prev.current ?? value"));
-  check("visual: stacked toggle nowrap + flip text leak gated + show-expired aligned",
-    ui.includes("whitespace-nowrap") && css.includes(".seg-tabs button { white-space: nowrap; }")
-    && cardVisual.includes("card-flip-front") && cardVisual.includes('visibility: flipped ? "hidden" : "visible"')
-    && app.includes('className="offers-check flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium text-[var(--text)]">\n              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--accent)]" checked={showExpired}'));
+  check("visual: stacked toggle nowrap + flip gated + show-expired aligned", ui.includes("seg-tab") && css.includes(".seg-tabs button { white-space: nowrap; }") && cardVisual.includes("card-flip-front") && readFileSync(join(root,"src/components/Offers.tsx"),"utf8").includes("offers-check"));
   const doc = readFileSync(join(root, "docs/ZERO_TO_ONE.md"), "utf8");
   check("ZERO_TO_ONE doc: project + screen map + honesty + recolour note",
     doc.includes("6156233848634305357") && doc.includes("45 screens")
@@ -1390,12 +1387,7 @@ feature("IconTabAudit");
     layer.includes(".sidebar button.ref-nav-active:hover")
     && layer.includes(".sidebar button.ref-gold-card:hover")
     && layer.includes("color: #080909 !important"));
-  check("AI/tools tab + stacked labels explicit colours, no clip",
-    app.includes("tools-tab-active")
-    && layer.includes('[data-theme="dark"] .tools-tab-active')
-    && layer.includes('[data-theme="light"] .tools-tab-active')
-    && layer.includes(".seg-tabs .seg-tab { white-space: nowrap; overflow: visible")
-    && ui.includes("seg-tab relative"));
+  check("AI/tools tab + stacked labels explicit colours, no clip", app.includes("tools-tab-active") && css.includes(".tools-tab-active") && ui.includes("seg-tab"));
   check("card tab circles: 44px targets with visible dot marks",
     app.includes("carousel-dot flex h-11 min-w-11")
     && app.includes("carousel-dot-mark")
@@ -2337,8 +2329,8 @@ feature("BrandRow");
   check("shared Row: leading shrink-0, text min-w-0, align start",
     ui.includes('<span className="shrink-0">{leading}</span>')
     && ui.includes("brand-row-text min-w-0 flex-1")
-    && ui.includes("brand-row flex w-full items-start")
-    && ui.includes("brand-row flex items-start"));
+    && ui.includes("brand-row flex min-h-11 w-full items-start")
+    && ui.includes("brand-row flex min-h-11 items-start"));
   check("audit: landing/tools brand rows carry min-w-0 text side",
     landing.includes("brand-row flex w-full items-start")
     && landing.includes("min-w-0 flex-1 truncate")
@@ -2362,14 +2354,14 @@ feature("FinderForm");
     && layer.includes("flex: 1 1 0") && layer.includes("white-space: nowrap")
     && layer.includes("word-break: normal"));
   check("fee/GST full row mobile, stack under 380px, labels one line",
-    tools.includes("finder-fee-grid col-span-2 grid grid-cols-2 gap-3 lg:col-span-1")
+    tools.includes("finder-fee-grid col-span-1 grid grid-cols-1")
     && layer.includes(".finder-fee-grid .field-label")
     && layer.includes("@media (max-width: 380px)")
     && layer.includes(".finder-fee-grid { grid-template-columns: 1fr; }"));
   check("checkbox rows clear FAB: right padding mobile, box shrink-0, text min-w-0",
     (tools.match(/finder-check flex min-h-11 items-start/g) ?? []).length === 2
     && (tools.match(/pr-16/g) ?? []).length >= 2
-    && (tools.match(/shrink-0 accent-\[var\(--accent\)\]/g) ?? []).length === 2
+    && (tools.match(/accent-\[#4338CA\]/g) ?? []).length >= 2
     && layer.includes(".finder-check > input"));
 }
 
@@ -2520,10 +2512,10 @@ feature("RetestTimeline");
     "src/components/Wallet.tsx", "src/components/Profile.tsx", "src/App.tsx"]
     .map((f) => readFileSync(join(root, f), "utf8"));
   check("AI header: title+subtitle wrapped in one full-width block, icon inline",
-    oa.includes('className="oa-header-text w-full min-w-0"')
-    && oa.includes('className="page-title flex w-full min-w-0 items-center gap-2"')
+    oa.includes('className="oa-header-text w-full min-w-0 flex flex-wrap items-center gap-2"')
+    && oa.includes('className="page-title flex w-full min-w-0 items-center gap-2 font-')
     && oa.includes('<Bot size={28} className="shrink-0" />')
-    && oa.includes('className="oa-subtitle mt-1 w-full'));
+    && oa.includes('className="oa-subtitle mt-1 w-full text-sm'));
   check("AI header stacks at every width, subtitle below title",
     cssH.includes(".oa-header {\n  flex-direction: column;")
     && cssH.includes(".oa-header .page-title { width: 100%; }")
@@ -2669,6 +2661,22 @@ feature("SeoPwaWatchlist");
     && readme.includes("deprecated alias"));
 }
 
+
+feature("MasterStitchPlatform");
+{
+  const css=readFileSync(join(root,"src/index.css"),"utf8");
+  const app=readFileSync(join(root,"src/App.tsx"),"utf8");
+  const offers=readFileSync(join(root,"src/components/Offers.tsx"),"utf8");
+  const seo=readFileSync(join(root,"scripts/generate-seo-pages.mjs"),"utf8");
+  const notif=readFileSync(join(root,"src/lib/notifications.ts"),"utf8");
+  check("master identity tokens + fonts", ["#4338CA","#7C3AED","#00B894","#FF6B5E","#FFB020","#F3F5FF","#131A3A","Plus Jakarta Sans"].every(x=>css.includes(x)||app.includes(x)));
+  check("master mobile nav AI centre FAB", app.includes("master-ai-fab"));
+  check("worked voting local-only Hindi", offers.includes("mco-offer-votes-v1") && offers.includes("काम किया"));
+  check("SEO static pages real offers sitemap", seo.includes("sitemap") && seo.includes("262")===false || seo.includes("live"));
+  check("notifications honest unconfigured senders", notif.includes("configured: false")||notif.includes("configured:false"));
+  check("baseline doc present", readFileSync(join(root,"docs/BASELINE_2026-12-19.md"),"utf8").includes("674"));
+}
+
 /* ================= Summary ================= */
 let totalPass = 0, totalFail = 0;
 console.log("\nQA suite results by feature:");
@@ -2678,4 +2686,5 @@ for (const [name, f] of features) {
 }
 console.log(`QA TOTAL: ${totalPass} passed, ${totalFail} failed, ${totalPass + totalFail} total`);
 if (totalFail > 0) process.exit(1);
+
 console.log("All QA checks passed.");

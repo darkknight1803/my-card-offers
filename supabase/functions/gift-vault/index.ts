@@ -46,32 +46,70 @@ async function requireUser(req: Request): Promise<string> {
   return user.id as string;
 }
 
+const DEFAULT_ORIGINS = [
+  "https://my-card-offers.vercel.app",
+  "http://localhost:5173", "http://127.0.0.1:5173",
+  "http://localhost:4173", "http://127.0.0.1:4173",
+];
+function corsHeaders(req: Request): Record<string, string> | null {
+  const origin = req.headers.get("Origin");
+  if (!origin) return {};
+  const env = Deno.env.get("ALLOWED_ORIGINS");
+  const allowed = env ? env.split(",").map((x: string) => x.trim()).filter(Boolean) : DEFAULT_ORIGINS;
+  if (!allowed.includes(origin)) return null;
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+
 Deno.serve(async (req: Request) => {
+  const cors = corsHeaders(req);
+  if (cors === null) return Response.json({ error: "Origin not allowed" }, { status: 403 });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const reply = (body: unknown, status = 200) =>
+    Response.json(body, { status, headers: { ...cors, "Cache-Control": "no-store" } });
   try {
-    if (req.method !== "POST") return new Response("method not allowed", { status: 405 });
+    if (req.method !== "POST") return reply({ error: "method not allowed" }, 405);
+    if (Number(req.headers.get("content-length") ?? 0) > 8192) {
+      return reply({ error: "request too large" }, 413);
+    }
     const userId = await requireUser(req);
-    const body = await req.json().catch(() => ({}));
-    if ("pin" in body) return Response.json({ error: "PINs are never accepted server-side" }, { status: 400 });
+    const raw = await req.text();
+    if (raw.length > 8192) return reply({ error: "request too large" }, 413);
+    const body = JSON.parse(raw || "{}");
+    if ("pin" in body) return reply({ error: "PINs are never accepted server-side" }, 400);
     const key = await vaultKey();
     if (body.action === "encrypt") {
       const code = String(body.code ?? "");
-      if (!code || code.length > 200) return Response.json({ error: "code required (max 200 chars)" }, { status: 400 });
+      if (!code || code.length > 200) return reply({ error: "code required (max 200 chars)" }, 400);
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const ct = await crypto.subtle.encrypt(
         { name: "AES-GCM", iv, additionalData: enc.encode(userId) }, key, enc.encode(code),
       );
-      return Response.json({ ciphertext: b64(new Uint8Array(ct)), iv: b64(iv) });
+      return reply({ ciphertext: b64(new Uint8Array(ct)), iv: b64(iv) });
     }
     if (body.action === "decrypt") {
+      const ivBytes = unb64(String(body.iv ?? ""));
+      const ctBytes = unb64(String(body.ciphertext ?? ""));
+      if (ivBytes.length !== 12 || ctBytes.length < 17 || ctBytes.length > 512) {
+        return reply({ error: "invalid ciphertext" }, 400);
+      }
       const pt = await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv: unb64(String(body.iv ?? "")), additionalData: enc.encode(userId) },
-        key, unb64(String(body.ciphertext ?? "")),
+        { name: "AES-GCM", iv: ivBytes, additionalData: enc.encode(userId) },
+        key, ctBytes,
       );
-      return Response.json({ code: dec.decode(pt) });
+      return reply({ code: dec.decode(pt) });
     }
-    return Response.json({ error: "action must be encrypt or decrypt" }, { status: 400 });
+    return reply({ error: "action must be encrypt or decrypt" }, 400);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "error";
-    return Response.json({ error: msg }, { status: msg === "unauthorized" ? 401 : 500 });
+    // Never leak internals (key/config detail) to the caller.
+    return reply(
+      { error: msg === "unauthorized" ? "unauthorized" : "vault operation failed" },
+      msg === "unauthorized" ? 401 : 500,
+    );
   }
 });

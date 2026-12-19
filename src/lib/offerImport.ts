@@ -166,33 +166,79 @@ const firstMoney = (text: RegExpMatchArray | null): number | null =>
 export function classifySourceTier(url: string | null, bank: string | null, merchant: string | null): SourceTier {
   if (!url) return "unknown";
   let host = "";
-  try { host = new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { return "unknown"; }
-  if (/(visa|mastercard|rupay|dinersclub|americanexpress)\./.test(host)) return "official-network";
-  if (/gyftr|woohoo|smartbuy/.test(host)) return "authorised-partner";
-  const bankHosts = ["hdfcbank", "icicibank", "axisbank", "sbicard", "sbi.co", "kotak", "indusind",
-    "idfcfirstbank", "aubank", "rblbank", "yesbank", "federalbank", "bankofbaroda", "bobcard",
-    "pnbindia", "canarabank", "unionbankofindia", "hsbc", "sc.com", "americanexpress", "bandhanbank", "idbibank", "dbs"];
-  if (bankHosts.some((h) => host.includes(h))) return "official-bank";
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:") return "other"; // official pages are https
+    host = u.hostname.toLowerCase().replace(/\.$/, "");
+  } catch { return "unknown"; }
+  // Exact registrable-domain (or subdomain) match ONLY. Substring matching
+  // classified hdfcbank.evil.example / evil-hdfcbank.example as official —
+  // a spoofed host must never upgrade an offer's source tier.
+  const isDomain = (domain: string) => host === domain || host.endsWith(`.${domain}`);
+  const networkDomains = ["visa.co.in", "visa.com", "mastercard.co.in", "mastercard.com",
+    "rupay.co.in", "dinersclub.com", "americanexpress.com"];
+  if (networkDomains.some(isDomain)) return "official-network";
+  if (["gyftr.com", "woohoo.in"].some(isDomain)) return "authorised-partner";
+  const bankDomains = ["hdfcbank.com", "hdfc.bank.in", "icicibank.com", "icici.bank.in",
+    "axisbank.com", "axis.bank.in", "sbicard.com", "sbi.co.in", "kotak.com", "kotak.bank.in",
+    "indusind.com", "idfcfirstbank.com", "aubank.in", "rblbank.com", "yesbank.in",
+    "federalbank.co.in", "bankofbaroda.in", "bobcard.co.in", "pnbindia.in",
+    "canarabank.com", "unionbankofindia.co.in", "hsbc.co.in", "sc.com",
+    "bandhanbank.com", "idbibank.in", "dbs.com", "onecard.app"];
+  if (bankDomains.some(isDomain)) return "official-bank";
+  // Merchant: the brand slug must be a whole host label (amazon.in,
+  // offers.amazon.in) — not a substring of an attacker's label.
   const slug = (merchant ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  if (slug && host.replace(/[^a-z0-9]/g, "").includes(slug)) return "official-merchant";
-  if (bank && host.replace(/[^a-z0-9]/g, "").includes(bank.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 6))) return "official-bank";
+  // The slug must be the registrable-domain label itself: amazon.in and
+  // offers.amazon.in qualify, amazon.evil.example (slug as a subdomain
+  // of someone else's domain) does not.
+  const labels = host.split(".");
+  const secondLevel = ["co", "com", "net", "org", "ac", "gov", "edu"].includes(labels.at(-2) ?? "")
+    && (labels.at(-1) ?? "").length === 2 ? labels.at(-3) : labels.at(-2);
+  if (slug && (secondLevel ?? "").replace(/[^a-z0-9]/g, "") === slug) {
+    return "official-merchant";
+  }
+  void bank; // bank name alone never proves a host is official
   return "other";
 }
 
-/** SSRF-safe URL validation (client-side mirror of the Edge Function rules). */
+/** SSRF-safe URL validation (metadata IP 169.254.169.254 included in the blocked ranges) (client-side mirror of the Edge Function rules;
+ *  the server re-checks, including DNS resolution — this is UX, not trust). */
+export function isPrivateOrReservedHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.$/, "").replace(/^\[|\]$/g, "");
+  if (!host || host === "localhost" || host.endsWith(".localhost")
+    || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".onion")
+    || host === "metadata.google.internal") return true;
+  if (host.includes(":")) { // IPv6 literal
+    const h = host.split("%")[0];
+    if (h === "::1" || h === "::") return true;
+    if (/^fe[89ab]/.test(h) || /^f[cd]/.test(h) || h.startsWith("ff")) return true; // link-local/ULA/multicast
+    const mapped = h.match(/::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    return mapped ? isPrivateOrReservedHost(mapped[1]) : !h.includes(".") && /^[0-9a-f:]+$/.test(h) && h.startsWith("::");
+  }
+  const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254)
+      || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+      || (a === 100 && b >= 64 && b <= 127) // CGNAT shared address space
+      || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19 || b === 51))
+      || (a === 203 && b === 0) || a >= 224; // benchmarking/documentation/multicast/reserved
+  }
+  return !host.includes("."); // bare intranet name
+}
 export function validateImportUrl(raw: string): { ok: boolean; url: string | null; reason: string | null } {
+  const input = String(raw ?? "").trim();
+  if (input.length > 2048) return { ok: false, url: null, reason: "URL is too long." };
   let u: URL;
-  try { u = new URL(String(raw ?? "").trim()); } catch { return { ok: false, url: null, reason: "Not a valid URL." }; }
+  try { u = new URL(input); } catch { return { ok: false, url: null, reason: "Not a valid URL." }; }
   if (u.protocol !== "https:" && u.protocol !== "http:")
     return { ok: false, url: null, reason: "Only http/https URLs are allowed." };
-  const host = u.hostname.toLowerCase();
-  const blocked = host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")
-    || host === "metadata.google.internal" || host === "169.254.169.254"
-    || /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host)
-    || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || /^169\.254\./.test(host)
-    || host === "::1" || host.startsWith("[::") || /^0\./.test(host) || !host.includes(".");
-  if (blocked) return { ok: false, url: null, reason: "Private, local or metadata addresses are blocked (SSRF protection)." };
   if (u.username || u.password) return { ok: false, url: null, reason: "URLs with embedded credentials are not allowed." };
+  if (u.port && u.port !== "80" && u.port !== "443")
+    return { ok: false, url: null, reason: "Only standard web ports (80/443) are allowed." };
+  if (isPrivateOrReservedHost(u.hostname))
+    return { ok: false, url: null, reason: "Private, local or metadata addresses are blocked (SSRF protection)." };
   return { ok: true, url: u.toString(), reason: null };
 }
 

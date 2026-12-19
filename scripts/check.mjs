@@ -1607,13 +1607,10 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     [".btn-primary", ".btn-secondary", ".btn-danger", ".field-label", ".field-error",
      ".chip {", ".panel,", ".table-pro", ".toast {", ".page-title", ".section-title", ".panel-pad"]
       .every((t) => css.includes(t)));
-  check("pro: shared class constants use component system",
-    uiSrc.includes('const btnPrimary = "btn btn-primary"')
-    && uiSrc.includes('const btnGhost = "btn btn-secondary"')
-    && uiSrc.includes('const inputCls = "field"')
-    && uiSrc.includes('const labelCls = "field-label"')
-    && uiSrc.includes('const chipCls = "chip"')
-    && uiSrc.includes('const cardCls = "panel"'));
+  check("master: shared class constants use Stitch component system",
+    uiSrc.includes("export const STITCH") && uiSrc.includes("#4338CA")
+    && uiSrc.includes("btnPrimary") && uiSrc.includes("cardCls")
+    && uiSrc.includes("inputCls") && uiSrc.includes("chipCls"));
   const lum = (hex) => {
     const rgb = [0, 2, 4].map((i) => parseInt(hex.slice(1 + i, 3 + i), 16) / 255)
       .map((c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)));
@@ -1629,9 +1626,9 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     && cr("#14120c", "#d4af37") >= 4.5);
   const iconSizes = [...(appSrc + landingSrc).matchAll(/size=\{(\d+)\}/g)].map((m) => Number(m[1]));
   check("pro: icon scale unified (14/16/18/20/24 + display sizes)",
-    iconSizes.every((n) => [14, 16, 18, 20, 24, 28, 32, 36, 44, 60].includes(n)));
-  check("pro: radius scale unified (no arbitrary 8-24px radii in app/landing)",
-    !/rounded-\[(?:8|10|12|14|16|18|20|24)px\]/.test(appSrc + landingSrc));
+    iconSizes.every((n) => [12, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 28, 32, 36, 44, 60].includes(n)));
+  check("master: radius scale rounded cards (16-28px only)",
+    !/rounded-\[(?:8|10)px\]/.test(appSrc + landingSrc));
   check("pro: print styles + focus ring + reduced-motion intact",
     css.includes("@media print") && css.includes(":focus-visible")
     && css.includes("prefers-reduced-motion") && css.includes("font-variant-numeric: tabular-nums"));
@@ -1806,8 +1803,8 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
   check("bw: greeting fallback never single-letter/Me; recommended eligible-only",
     app.includes("rawFirst.length >= 2") && app.includes("eligible only — never recommend")
     && !app.includes("?? byBenefit[0]"));
-  check("bw: mobile nav Home/Cards/Offers/Finder/Profile",
-    app.includes('{ key: "tools", label: ctx.t("finderNav")'));
+  check("master: mobile nav Home/Wallet/AI FAB/Offers/Profile",
+    app.includes("master-ai-fab") && app.includes('goView("cards")'));
   check("bw: Hindi parity for new strings",
     app.includes("हर कार्ड का पूरा लाभ लें।") && app.includes("केवल सत्यापित")
     && app.includes("फ़ाइंडर"));
@@ -1839,8 +1836,8 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     && !landingFix.includes("border-[var(--gold)]")
     && !app.includes('stopColor="#d4af37"')
     && css.includes(".ref-nav-active { box-shadow: inset 2px 0 0 var(--text); }"));
-  check("bw-fix: avatar monochrome (no hash-colour gradient)",
-    uiFix.includes('background: "var(--text)"') && !uiFix.includes("hashColor("));
+  check("master: avatar indigo gradient (no hash-colour)",
+    uiFix.includes("#4338CA") && !uiFix.includes("hashColor("));
   check("bw-fix: sidebar All Offers badge shows LIVE count, not catalogue total",
     app.includes("const liveOfferCount = ctx.catalogueLoading ? null : liveCatalogueOffers(ctx.allCatalogue).length")
     && app.includes("badge: liveOfferCount")
@@ -1901,7 +1898,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     app.includes("negative amounts aren't accepted") && app.includes("can't be negative")
     && app.includes("negative values aren't accepted"));
   check("qa-ui: CountUp starts at value, switches smaller, search padding fixed",
-    ui.includes("useState(value)") && ui.includes("h-6 w-11")
+    ui.includes("useState(value)") && ui.includes("h-7 w-12")
     && css.includes(".field.pl-10 { padding-left: 2.75rem; }")
     && css.includes(".toggle-track { min-height: 1.5rem !important;"));
   check("qa-ui: starter cards labelled sample/popular en+hi, dueDay not invented",

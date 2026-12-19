@@ -90,16 +90,20 @@ function purgeExpiredTrash(records: WalletRecord[]): WalletRecord[] {
  * later renders as a clickable href. Official source/logo links are
  * https-only everywhere else in the app, so imports follow the same rule.
  */
-function sanitizeImportedUrls(value: unknown): void {
-  if (!value || typeof value !== "object") return;
-  if (Array.isArray(value)) { value.forEach(sanitizeImportedUrls); return; }
+const URL_KEYS = new Set(["sourceUrl", "logoUrl", "imageUrl", "url", "href", "link", "website", "source_url"]);
+function sanitizeImportedUrls(value: unknown, depth = 0): void {
+  if (!value || typeof value !== "object" || depth > 12) return;
+  if (Array.isArray(value)) { value.forEach((v) => sanitizeImportedUrls(v, depth + 1)); return; }
   const obj = value as Record<string, any>;
   for (const key of Object.keys(obj)) {
-    if ((key === "sourceUrl" || key === "logoUrl" || key === "imageUrl")
-      && typeof obj[key] === "string" && obj[key] && !/^https:\/\//.test(obj[key])) {
+    // Prototype-pollution keys at ANY depth, not just the record top level.
+    if (key === "__proto__" || key === "constructor" || key === "prototype") {
+      delete obj[key];
+    } else if (URL_KEYS.has(key)
+      && typeof obj[key] === "string" && obj[key] && !/^https:\/\//i.test(obj[key])) {
       delete obj[key];
     } else {
-      sanitizeImportedUrls(obj[key]);
+      sanitizeImportedUrls(obj[key], depth + 1);
     }
   }
 }
@@ -114,7 +118,7 @@ export function validateBackup(parsed: unknown): { records: { id: string; kind: 
   const seen = new Set<string>();
   const seenVouchers = new Set<string>();
   const records = p.records.map((r: any, i: number) => {
-    if (!r || typeof r.id !== "string" || !r.id || typeof r.kind !== "string" || !KNOWN_KINDS.has(r.kind)
+    if (!r || typeof r.id !== "string" || !r.id || r.id.length > 128 || typeof r.kind !== "string" || !KNOWN_KINDS.has(r.kind)
       || !r.data || typeof r.data !== "object" || Array.isArray(r.data)) {
       throw new Error(`Record ${i + 1} in the backup is malformed.`);
     }

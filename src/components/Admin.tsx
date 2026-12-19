@@ -42,8 +42,8 @@ export function AdminPanel({ ctx }: { ctx: AppCtx }) {
   if (!unlocked && !cloudAdmin) {
     return (
       <section className={`${cardCls} panel-pad`} aria-label="Admin panel">
-        <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><Lock size={18} className="text-[var(--accent)]" /> Device admin (local)</h2>
-        <p className="mt-1 text-sm text-[var(--dim)]">
+        <h2 className="flex items-center gap-2 font-bold text-[#131A3A]"><Lock size={18} className="text-[#4338CA]" /> Device admin (local)</h2>
+        <p className="mt-1 text-sm text-[#5B6285]">
           {ctx.cloud
             ? "Your Supabase account is not an admin, so catalogue publishing is locked. The local password below only manages offers on this device."
             : adminHash ? "Enter the admin password for this device." : "Set an admin password for this device to manage offers and reviews."}
@@ -56,7 +56,7 @@ export function AdminPanel({ ctx }: { ctx: AppCtx }) {
           </Field>
           <button type="button" className={btnPrimary} onClick={() => void unlock()}>{adminHash ? "Unlock" : "Set password & open"}</button>
         </div>
-        {error && <p role="alert" className="mt-2 text-sm font-medium text-[var(--bad)]">{error}</p>}
+        {error && <p role="alert" className="mt-2 text-sm font-medium text-[#C93A2E]">{error}</p>}
       </section>
     );
   }
@@ -105,19 +105,19 @@ export function AdminPanel({ ctx }: { ctx: AppCtx }) {
 
   return (
     <section className={`${cardCls} panel-pad`} aria-label="Admin panel">
-      <div className="flex items-center justify-between">
-        <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><ShieldCheck size={18} className="text-[var(--accent)]" /> Device admin (local)</h2>
+      <div className="flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:items-center min-[560px]:justify-between">
+        <h2 className="flex items-center gap-2 font-bold text-[#131A3A]"><ShieldCheck size={18} className="text-[#4338CA]" /> Device admin (local)</h2>
         {!cloudAdmin && <button type="button" className={btnGhost} onClick={() => setUnlocked(false)}>Lock admin</button>}
       </div>
-      <p className="mt-1 text-sm text-[var(--dim)]">
+      <p className="mt-1 text-sm text-[#5B6285]">
         {cloudAdmin
           ? "Supabase admin: offers and catalog cards you save publish to all users; reports/suggestions from signed-in users land in the review queue."
           : "Local admin for this device. Offers you add appear in Verified offers (labelled Unverified until you mark them verified)." }
       </p>
 
-      <h3 className="mt-5 font-bold text-[var(--text)]">Review queue ({pendingReports.length + pendingSuggestions.length})</h3>
-      {pendingReports.length + pendingSuggestions.length === 0 && <p className="text-sm text-[var(--dim)]">Nothing waiting for review.</p>}
-      <div className="divide-y divide-[var(--border)]">
+      <h3 className="mt-5 font-bold text-[#131A3A]">Review queue ({pendingReports.length + pendingSuggestions.length})</h3>
+      {pendingReports.length + pendingSuggestions.length === 0 && <p className="text-sm text-[#5B6285]">Nothing waiting for review.</p>}
+      <div className="divide-y divide-[#E1E5FF]">
         {pendingReports.map((r) => (
           <Row key={r.id} title={`Report: ${r.data.merchant}`} leading={<BrandBadge name={String(r.data.merchant)} kind="merchant" brands={ctx.brands} showName={false} />} sub={`${r.data.reason} · ${r.data.title}${r.data.note ? ` · ${r.data.note}` : ""}`}
             right={(
@@ -163,14 +163,14 @@ export function AdminPanel({ ctx }: { ctx: AppCtx }) {
         const expired = ctx.allCatalogue.filter((o) => !isCatalogueLive(o));
         return (
           <>
-            <h3 className="mt-5 font-bold text-[var(--text)]">Verification queue ({queue.length})</h3>
-            <p className="mt-1 text-sm text-[var(--dim)]">
+            <h3 className="mt-5 font-bold text-[#131A3A]">Verification queue ({queue.length})</h3>
+            <p className="mt-1 text-sm text-[#5B6285]">
               Offers that are unverified or under review. Admin-added offers can be verified here;
               bundled catalogue entries need a data update in code. Reports and suggestions are in
               the review queue above.
             </p>
-            {queue.length === 0 && <p className="py-2 text-sm text-[var(--dim)]">Everything live is verified.</p>}
-            <div className="divide-y divide-[var(--border)]">
+            {queue.length === 0 && <p className="py-2 text-sm text-[#5B6285]">Everything live is verified.</p>}
+            <div className="divide-y divide-[#E1E5FF]">
               {queue.map((o) => {
                 const rec = ctx.adminOffers.find((r) => r.id === o.id);
                 return (
@@ -187,25 +187,25 @@ export function AdminPanel({ ctx }: { ctx: AppCtx }) {
                           ctx.toast("Offer rejected (expired)");
                         }}>Reject</button>
                       </span>
-                    ) : <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>Bundled catalogue</span>} />
+                    ) : <span className={`${chipCls} bg-[#F3F5FF] text-[#5B6285]`}>Bundled catalogue</span>} />
                 );
               })}
             </div>
-            <h3 className="mt-5 font-bold text-[var(--text)]">Expired offers ({expired.length})</h3>
-            {expired.length === 0 && <p className="py-2 text-sm text-[var(--dim)]">No expired offers in the catalogue.</p>}
-            <div className="divide-y divide-[var(--border)]">
+            <h3 className="mt-5 font-bold text-[#131A3A]">Expired offers ({expired.length})</h3>
+            {expired.length === 0 && <p className="py-2 text-sm text-[#5B6285]">No expired offers in the catalogue.</p>}
+            <div className="divide-y divide-[#E1E5FF]">
               {expired.slice(0, 20).map((o) => (
                 <Row key={o.id} title={`${o.merchant} — ${o.title}`} leading={<BrandBadge name={o.merchant} kind="merchant" brands={ctx.brands} showName={false} />}
                   sub={`${o.issuer} · till ${o.validTill ? fmtDate(o.validTill) : "not stated"}`}
-                  right={<span className={`${chipCls} bg-red-500/15 text-[var(--bad)]`}>Expired</span>} />
+                  right={<span className={`${chipCls} bg-red-500/15 text-[#C93A2E]`}>Expired</span>} />
               ))}
             </div>
-            {expired.length > 20 && <p className="py-2 text-xs text-[var(--dim)]">+{expired.length - 20} more expired offers.</p>}
+            {expired.length > 20 && <p className="py-2 text-xs text-[#5B6285]">+{expired.length - 20} more expired offers.</p>}
           </>
         );
       })()}
 
-      <h3 className="mt-5 font-bold text-[var(--text)]">Admin offers ({ctx.adminOffers.length})</h3>
+      <h3 className="mt-5 font-bold text-[#131A3A]">Admin offers ({ctx.adminOffers.length})</h3>
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" className={btnPrimary} onClick={() => { setEditing(null); setShowForm(true); }}><Plus size={16} /> Add offer</button>
         <label className={`${btnGhost} cursor-pointer`}>
@@ -218,9 +218,9 @@ export function AdminPanel({ ctx }: { ctx: AppCtx }) {
           <Download size={16} /> Export catalogue JSON
         </button>
       </div>
-      {importMsg && <p className="mt-2 text-sm text-[var(--dim)]">{importMsg}</p>}
-      <p className="mt-1 text-xs text-[var(--dim)]">CSV columns: merchant,title,category,issuer,discountType,discountValue,minSpend,maxBenefit,code,validFrom,validTill,sourceUrl,sourceType,scope,timing,emiOnly,verified</p>
-      <div className="divide-y divide-[var(--border)]">
+      {importMsg && <p className="mt-2 text-sm text-[#5B6285]">{importMsg}</p>}
+      <p className="mt-1 text-xs text-[#5B6285]">CSV columns: merchant,title,category,issuer,discountType,discountValue,minSpend,maxBenefit,code,validFrom,validTill,sourceUrl,sourceType,scope,timing,emiOnly,verified</p>
+      <div className="divide-y divide-[#E1E5FF]">
         {ctx.adminOffers.map((r) => (
           <Row key={r.id} title={`${r.data.merchant} — ${r.data.title}`} leading={<BrandBadge name={String(r.data.merchant)} kind="merchant" brands={ctx.brands} showName={false} />}
             sub={`${r.data.issuer} · ${r.data.verified ? `Verified ${fmtDate(r.data.lastVerified)}` : "Unverified"} · till ${r.data.validTill ? fmtDate(r.data.validTill) : "not stated"}`}
@@ -237,15 +237,15 @@ export function AdminPanel({ ctx }: { ctx: AppCtx }) {
               </span>
             )} />
         ))}
-        {ctx.adminOffers.length === 0 && <p className="py-2 text-sm text-[var(--dim)]">No admin-added offers yet. The built-in verified catalogue ships in code.</p>}
+        {ctx.adminOffers.length === 0 && <p className="py-2 text-sm text-[#5B6285]">No admin-added offers yet. The built-in verified catalogue ships in code.</p>}
       </div>
 
       <AdminResearchCentre ctx={ctx} />
 
       <AdminBrandManager ctx={ctx} />
 
-      <h3 className="mt-5 font-bold text-[var(--text)]">Card catalog</h3>
-      <p className="text-sm text-[var(--dim)]">
+      <h3 className="mt-5 font-bold text-[#131A3A]">Card catalog</h3>
+      <p className="text-sm text-[#5B6285]">
         {CATALOG_BANKS.length} banks/issuers · {CARD_CATALOG.length} seed cards
         ({CARD_CATALOG.filter((c) => !c.placeholder).length} named credit + {CARD_CATALOG.filter((c) => c.placeholder).length} generic debit placeholders)
         {ctx.catalogCards.length > 0 ? ` · ${ctx.catalogCards.length} admin-added` : ""}.
@@ -355,25 +355,25 @@ function AdminResearchCentre({ ctx }: { ctx: AppCtx }) {
     ["Quality issues", quality.length],
   ];
   return (
-    <div className="mt-6 border-t border-[var(--border)] pt-5">
-      <h3 className="flex items-center gap-2 font-bold text-[var(--text)]">
-        <Sparkles size={18} className="text-[var(--accent)]" /> {ctx.t("researchCentre")}
+    <div className="mt-6 border-t border-[#E1E5FF] pt-5">
+      <h3 className="flex items-center gap-2 font-bold text-[#131A3A]">
+        <Sparkles size={18} className="text-[#4338CA]" /> {ctx.t("researchCentre")}
       </h3>
-      <p className="mt-1 text-sm text-[var(--dim)]">
+      <p className="mt-1 text-sm text-[#5B6285]">
         Accuracy first: candidates publish only after official-source verification.
         Research cycles run via Muse scheduled jobs today; the Supabase Edge Function
         (<span className="font-mono text-xs">supabase/functions/offer-research</span>) is ready
         for owner deploy — server jobs are <strong>not</strong> claimed running until then.
       </p>
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className="mt-3 grid grid-cols-1 gap-2 min-[400px]:grid-cols-2 sm:grid-cols-5">
         {statTiles.map(([label, value]) => (
-          <div key={label} className="rounded-xl border border-[var(--border)] bg-[var(--surface2)] p-3">
-            <div className="text-xl font-bold tabular-nums text-[var(--text)]">{value}</div>
-            <div className="text-xs text-[var(--dim)]">{label}</div>
+          <div key={label} className="rounded-[20px] border border-[#E1E5FF] bg-[#F3F5FF] p-3">
+            <div className="text-xl font-bold tabular-nums text-[#131A3A]">{value}</div>
+            <div className="text-xs text-[#5B6285]">{label}</div>
           </div>
         ))}
       </div>
-      <p className="mt-2 text-xs text-[var(--dim)]">
+      <p className="mt-2 text-xs text-[#5B6285]">
         {ctx.t("researchLastRun")}: {state.lastRunAt ? new Date(state.lastRunAt).toLocaleString("en-IN") : "never"}
         {" · "}{ctx.t("researchNextRun")}: {nextRun ? new Date(nextRun).toLocaleString("en-IN") : "paused"}
         {" · "}Schedule: discovery {state.schedule.discoveryHours}h · priority banks {state.schedule.priorityBankHours}h
@@ -417,21 +417,21 @@ function AdminResearchCentre({ ctx }: { ctx: AppCtx }) {
       </div>
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
         {RESEARCH_CAPABILITIES.map((cap) => (
-          <div key={cap.id} className="rounded-xl border border-[var(--border)] p-3">
+          <div key={cap.id} className="rounded-[20px] border border-[#E1E5FF] p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-[var(--text)]">{cap.name}</span>
-              <span className={`${chipCls} ${state.paused ? "bg-[var(--surface2)] text-[var(--dim)]" : "bg-[var(--good)]/10 text-[var(--good)]"}`}>
+              <span className="font-semibold text-[#131A3A]">{cap.name}</span>
+              <span className={`${chipCls} ${state.paused ? "bg-[#F3F5FF] text-[#5B6285]" : "bg-[#007A5E]/10 text-[#007A5E]"}`}>
                 {state.paused ? "Paused" : "Scheduled (Muse)"}
               </span>
             </div>
-            <p className="mt-1 text-xs text-[var(--dim)]">{cap.role}</p>
+            <p className="mt-1 text-xs text-[#5B6285]">{cap.role}</p>
           </div>
         ))}
       </div>
       {state.jobs.length > 0 && (
         <>
-          <h4 className="mt-4 font-semibold text-[var(--text)]">Job queue ({state.jobs.length})</h4>
-          <div className="divide-y divide-[var(--border)]">
+          <h4 className="mt-4 font-semibold text-[#131A3A]">Job queue ({state.jobs.length})</h4>
+          <div className="divide-y divide-[#E1E5FF]">
             {state.jobs.slice(0, 10).map((j) => (
               <Row key={j.id} title={`${j.kind}${j.target ? ` — ${j.target}` : ""}`}
                 sub={`${j.status} · queued ${new Date(j.queuedAt).toLocaleString("en-IN")} · ${j.note}`} />
@@ -439,11 +439,11 @@ function AdminResearchCentre({ ctx }: { ctx: AppCtx }) {
           </div>
         </>
       )}
-      <h4 className="mt-4 font-semibold text-[var(--text)]">
+      <h4 className="mt-4 font-semibold text-[#131A3A]">
         {ctx.t("researchAwaiting")} ({stats.awaiting})
       </h4>
-      {stats.awaiting === 0 && <p className="py-2 text-sm text-[var(--dim)]">Queue is clear.</p>}
-      <div className="divide-y divide-[var(--border)]">
+      {stats.awaiting === 0 && <p className="py-2 text-sm text-[#5B6285]">Queue is clear.</p>}
+      <div className="divide-y divide-[#E1E5FF]">
         {state.candidates.filter((c) => ["discovered", "researching", "pending-verification", "needs-reverification"].includes(c.status)).map((c) => (
           <div key={c.id} className="py-2">
             <Row title={`${c.merchant} — ${c.title}`}
@@ -460,9 +460,9 @@ function AdminResearchCentre({ ctx }: { ctx: AppCtx }) {
                 </span>
               )} />
             {evidenceId === c.id && (
-              <div className="ml-2 mt-1 rounded-xl bg-[var(--surface2)] p-3 text-xs text-[var(--dim)]">
+              <div className="ml-2 mt-1 rounded-[20px] bg-[#F3F5FF] p-3 text-xs text-[#5B6285]">
                 <p>{c.evidence || "No evidence recorded."}</p>
-                {c.sourceUrl && <a className="mt-1 inline-flex items-center gap-1 text-[var(--accent)] underline"
+                {c.sourceUrl && <a className="mt-1 inline-flex items-center gap-1 text-[#4338CA] underline"
                   href={c.sourceUrl} target="_blank" rel="noreferrer">
                   Official source <ExternalLink size={14} /></a>}
                 <p className="mt-1">Publish gate: {validateCandidate(c, { forPublish: true, today: todayISO() }).errors.join("; ") || "passes"}</p>
@@ -478,52 +478,52 @@ function AdminResearchCentre({ ctx }: { ctx: AppCtx }) {
         const budget = budgetSnapshot(state, todayISO());
         const history = state.history ?? [];
         return (<>
-          <h4 className="mt-4 font-semibold text-[var(--text)]">Priority queue (auto-generated from coverage gaps)</h4>
-          <p className="text-xs text-[var(--dim)]">Scored by source importance, expiry proximity, popularity, coverage gap, missing data, value and staleness. Queueing is local until the Edge Function is deployed — server execution is not claimed.</p>
-          <div className="divide-y divide-[var(--border)]">
+          <h4 className="mt-4 font-semibold text-[#131A3A]">Priority queue (auto-generated from coverage gaps)</h4>
+          <p className="text-xs text-[#5B6285]">Scored by source importance, expiry proximity, popularity, coverage gap, missing data, value and staleness. Queueing is local until the Edge Function is deployed — server execution is not claimed.</p>
+          <div className="divide-y divide-[#E1E5FF]">
             {autoQueue.map((j) => (
               <Row key={j.id} title={`${j.score} · ${j.band} — ${j.kind}: ${j.target || "all"}`}
                 sub={j.note}
                 right={<button type="button" className={btnGhost} onClick={() => queue(j.kind, j.target, j.note)}>{ctx.t("researchQueue")}</button>} />
             ))}
-            {autoQueue.length === 0 && <p className="py-2 text-sm text-[var(--dim)]">No gaps above threshold.</p>}
+            {autoQueue.length === 0 && <p className="py-2 text-sm text-[#5B6285]">No gaps above threshold.</p>}
           </div>
-          <h4 className="mt-4 font-semibold text-[var(--text)]">Coverage map</h4>
-          <p className="text-xs text-[var(--dim)]">
+          <h4 className="mt-4 font-semibold text-[#131A3A]">Coverage map</h4>
+          <p className="text-xs text-[#5B6285]">
             Zero-coverage sources ({cov.zeroCoverageSources.length}): {cov.zeroCoverageSources.join(", ") || "none"}
             {" · "}Thin categories: {cov.thinCategories.join(", ") || "none"}
           </p>
           <div className="mt-2 grid gap-2 sm:grid-cols-3">
             {([["Banks / networks", cov.banks], ["Merchants", cov.merchants], ["Categories", cov.categories]] as const).map(([label, rows]) => (
-              <div key={label} className="rounded-xl border border-[var(--border)] p-3">
-                <div className="text-xs font-semibold uppercase tracking-wide text-[var(--dim)]">{label}</div>
+              <div key={label} className="rounded-[20px] border border-[#E1E5FF] p-3">
+                <div className="text-xs font-semibold uppercase tracking-wide text-[#5B6285]">{label}</div>
                 {rows.slice(0, 6).map((r) => (
                   <div key={r.name} className="flex justify-between py-0.5 text-xs">
-                    <span className="text-[var(--text)]">{r.name}</span>
-                    <span className={`tabular-nums ${r.gap ? "text-[var(--bad,#e11d48)]" : "text-[var(--dim)]"}`}>{r.live} live</span>
+                    <span className="text-[#131A3A]">{r.name}</span>
+                    <span className={`tabular-nums ${r.gap ? "text-[#C93A2E]" : "text-[#5B6285]"}`}>{r.live} live</span>
                   </div>
                 ))}
               </div>
             ))}
           </div>
-          <h4 className="mt-4 font-semibold text-[var(--text)]">Quality backlog (ranked)</h4>
-          <div className="divide-y divide-[var(--border)]">
+          <h4 className="mt-4 font-semibold text-[#131A3A]">Quality backlog (ranked)</h4>
+          <div className="divide-y divide-[#E1E5FF]">
             {backlog.map((b) => (
               <Row key={b.title} title={`${b.severity} — ${b.title} (${b.count})`} sub={`${b.impact}. ${b.action}`} />
             ))}
-            {backlog.length === 0 && <p className="py-2 text-sm text-[var(--dim)]">No backlog items.</p>}
+            {backlog.length === 0 && <p className="py-2 text-sm text-[#5B6285]">No backlog items.</p>}
           </div>
-          <h4 className="mt-4 font-semibold text-[var(--text)]">Budget &amp; usage</h4>
-          <p className="text-xs text-[var(--dim)]">
+          <h4 className="mt-4 font-semibold text-[#131A3A]">Budget &amp; usage</h4>
+          <p className="text-xs text-[#5B6285]">
             Searches today (local runs): {budget.searchesUsedToday} · per-cycle cap {budget.maxSearchesPerCycle}
             {" · "}per-domain/hour {budget.perDomainPerHour} · cycle cap {budget.maxCycleMinutes} min
             {" · "}runs today {budget.runsToday} · failed runs {budget.failedRuns}
             {" · "}{budget.paused ? "paused" : "active"}. Server usage appears here only after the
             Edge Function is deployed and research_runs rows exist.
           </p>
-          <h4 className="mt-4 font-semibold text-[var(--text)]">Change history ({history.length})</h4>
-          {history.length === 0 && <p className="py-2 text-sm text-[var(--dim)]">No versioned changes recorded yet — material changes will appear here with field-level diffs and review flags.</p>}
-          <div className="divide-y divide-[var(--border)]">
+          <h4 className="mt-4 font-semibold text-[#131A3A]">Change history ({history.length})</h4>
+          {history.length === 0 && <p className="py-2 text-sm text-[#5B6285]">No versioned changes recorded yet — material changes will appear here with field-level diffs and review flags.</p>}
+          <div className="divide-y divide-[#E1E5FF]">
             {history.slice(0, 10).map((h, i) => (
               <Row key={`${h.offerId}-${h.version}-${i}`}
                 title={`${h.offerId} v${h.version} — ${h.summary}`}
@@ -532,9 +532,9 @@ function AdminResearchCentre({ ctx }: { ctx: AppCtx }) {
           </div>
         </>);
       })()}
-      <h4 className="mt-4 font-semibold text-[var(--text)]">{ctx.t("researchHistory")}</h4>
-      {state.runs.length === 0 && <p className="py-2 text-sm text-[var(--dim)]">No research runs recorded yet.</p>}
-      <div className="divide-y divide-[var(--border)]">
+      <h4 className="mt-4 font-semibold text-[#131A3A]">{ctx.t("researchHistory")}</h4>
+      {state.runs.length === 0 && <p className="py-2 text-sm text-[#5B6285]">No research runs recorded yet.</p>}
+      <div className="divide-y divide-[#E1E5FF]">
         {state.runs.map((r) => (
           <Row key={r.id} title={r.trigger}
             sub={`${new Date(r.startedAt).toLocaleString("en-IN")} · sources ${r.sourcesChecked} · discovered ${r.discovered} · verified ${r.verified} · rejected ${r.rejected} · duplicates prevented ${r.duplicatesPrevented}${r.errors.length ? ` · errors: ${r.errors.join("; ")}` : ""} — ${r.summary}`} />
@@ -551,7 +551,7 @@ function AdminResearchCentre({ ctx }: { ctx: AppCtx }) {
 function AdminBrandManager({ ctx }: { ctx: AppCtx }) {
   const [query, setQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState({ name: "", aliases: "", category: "Shopping & Electronics", colour: "#8a8a84", logoUrl: "", active: true });
+  const [form, setForm] = useState({ name: "", aliases: "", category: "Shopping & Electronics", colour: "#7C3AED", logoUrl: "", active: true });
   const overrides: BrandOverride[] = Array.isArray(ctx.settings.brandOverrides) ? ctx.settings.brandOverrides : [];
   const saveOverrides = (next: BrandOverride[]) => ctx.patchSettings({ brandOverrides: next });
   const list = ctx.brands.filter((b) =>
@@ -588,7 +588,7 @@ function AdminBrandManager({ ctx }: { ctx: AppCtx }) {
       const custom: BrandEntry = {
         brandId, brandName: name, displayName: name, aliases, kind: "merchant",
         category: form.category, officialWebsite: "", brandColour: form.colour,
-        secondaryColour: "#14120c",
+        secondaryColour: "#131A3A",
         fallbackInitials: name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase(),
         active: form.active,
       };
@@ -596,22 +596,22 @@ function AdminBrandManager({ ctx }: { ctx: AppCtx }) {
       ctx.toast(`Brand added: ${name}`);
     }
     setEditingId(null);
-    setForm({ name: "", aliases: "", category: "Shopping & Electronics", colour: "#8a8a84", logoUrl: "", active: true });
+    setForm({ name: "", aliases: "", category: "Shopping & Electronics", colour: "#7C3AED", logoUrl: "", active: true });
   };
   const previewBrand: BrandEntry = {
     brandId: "preview", brandName: form.name.trim() || "Your Brand",
     displayName: form.name.trim() || "Your Brand", aliases: [], kind: "merchant",
     category: form.category, officialWebsite: "", brandColour: form.colour,
-    secondaryColour: "#14120c", fallbackInitials: "YB",
+    secondaryColour: "#131A3A", fallbackInitials: "YB",
     logoUrl: /^https:\/\//.test(form.logoUrl.trim()) ? form.logoUrl.trim() : undefined,
     active: form.active,
   };
   return (
     <div aria-label={ctx.t("brandRegistry")}>
-      <h3 className="mt-5 font-bold text-[var(--text)]">
+      <h3 className="mt-5 font-bold text-[#131A3A]">
         {ctx.t("brandRegistry")} ({ctx.brands.length})
       </h3>
-      <p className="mt-1 text-sm text-[var(--dim)]">{ctx.t("brandLicenceNote")}</p>
+      <p className="mt-1 text-sm text-[#5B6285]">{ctx.t("brandLicenceNote")}</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <Field label={ctx.t("brandName")}>
           <input aria-label={ctx.t("brandName")} className={inputCls} value={form.name}
@@ -627,8 +627,8 @@ function AdminBrandManager({ ctx }: { ctx: AppCtx }) {
         </Field>
         <Field label={ctx.t("brandColour")}>
           <span className="flex items-center gap-2">
-            <input aria-label={ctx.t("brandColour")} type="color" className="h-11 w-14 shrink-0 rounded-xl border border-[var(--border)] bg-transparent"
-              value={/^#[0-9a-fA-F]{6}$/.test(form.colour) ? form.colour : "#8a8a84"}
+            <input aria-label={ctx.t("brandColour")} type="color" className="h-11 w-14 shrink-0 rounded-[20px] border border-[#E1E5FF] bg-transparent"
+              value={/^#[0-9a-fA-F]{6}$/.test(form.colour) ? form.colour : "#7C3AED"}
               onChange={(e) => setForm({ ...form, colour: e.target.value })} />
             <input aria-label={`${ctx.t("brandColour")} hex`} className={inputCls} value={form.colour}
               onChange={(e) => setForm({ ...form, colour: e.target.value })} />
@@ -639,8 +639,8 @@ function AdminBrandManager({ ctx }: { ctx: AppCtx }) {
             onChange={(e) => setForm({ ...form, logoUrl: e.target.value })} placeholder="https://… (licensed asset only)" />
         </Field>
         <div className="flex items-end gap-3 pb-1">
-          <label className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
-            <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={form.active}
+          <label className="flex items-center gap-2 text-sm font-medium text-[#131A3A]">
+            <input type="checkbox" className="h-5 w-5 accent-[#4338CA]" checked={form.active}
               onChange={(e) => setForm({ ...form, active: e.target.checked })} />
             {ctx.t("brandActive")}
           </label>
@@ -653,18 +653,18 @@ function AdminBrandManager({ ctx }: { ctx: AppCtx }) {
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3" aria-label={ctx.t("brandPreview")}>
-        <span className="text-xs font-semibold uppercase tracking-wide text-[var(--dim)]">{ctx.t("brandPreview")}</span>
+        <span className="text-xs font-semibold uppercase tracking-wide text-[#5B6285]">{ctx.t("brandPreview")}</span>
         <BrandSticker brand={previewBrand} size="lg" />
         <BrandOfferCard merchant={previewBrand.brandName} headline="10% instant discount (preview)"
           discountLabel="10% OFF" bank="HDFC Bank" verificationLabel={ctx.t("verified")} verified
-          brands={[...ctx.brands, previewBrand]} className="w-[280px]" />
+          brands={[...ctx.brands, previewBrand]} className="w-full max-w-[280px]" />
       </div>
       <div className="relative mt-4">
-        <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--dim)]" />
+        <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5B6285]" />
         <input aria-label={ctx.t("searchBrands")} className={`${inputCls} pl-10`} placeholder={ctx.t("searchBrands")}
           value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
-      <div className="max-h-[420px] divide-y divide-[var(--border)] overflow-y-auto">
+      <div className="max-h-[420px] divide-y divide-[#E1E5FF] overflow-y-auto">
         {list.map((b) => (
           <Row key={b.brandId} title={b.brandName}
             sub={`${b.kind} · ${b.category} · ${b.aliases.join(", ") || "no aliases"}${b.active ? "" : " · inactive"}`}
@@ -685,7 +685,7 @@ function AdminBrandManager({ ctx }: { ctx: AppCtx }) {
               </span>
             )} />
         ))}
-        {list.length === 0 && <p className="py-2 text-sm text-[var(--dim)]">No brands match that search.</p>}
+        {list.length === 0 && <p className="py-2 text-sm text-[#5B6285]">No brands match that search.</p>}
       </div>
     </div>
   );
@@ -697,7 +697,7 @@ function AdminCatalogForm({ ctx }: { ctx: AppCtx }) {
   const [type, setType] = useState("Credit");
   const [network, setNetwork] = useState("Visa");
   return (
-    <form className="mt-3 grid gap-3 sm:grid-cols-4" onSubmit={(e) => {
+    <form className="mt-3 grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 sm:grid-cols-4" onSubmit={(e) => {
       e.preventDefault();
       if (!name.trim()) return;
       ctx.save("catalogCard", uid("catalog-card"), {
@@ -763,12 +763,12 @@ function AdminOfferForm({ ctx, rec, onClose }: { ctx: AppCtx; rec?: Rec; onClose
       ]}
       extra={(
         <div className="flex flex-wrap gap-4">
-          <label className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
-            <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={verified} onChange={(e) => setVerified(e.target.checked)} />
+          <label className="flex items-center gap-2 text-sm font-medium text-[#131A3A]">
+            <input type="checkbox" className="h-5 w-5 accent-[#4338CA]" checked={verified} onChange={(e) => setVerified(e.target.checked)} />
             Verified against official source today
           </label>
-          <label className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
-            <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={emiOnly} onChange={(e) => setEmiOnly(e.target.checked)} />
+          <label className="flex items-center gap-2 text-sm font-medium text-[#131A3A]">
+            <input type="checkbox" className="h-5 w-5 accent-[#4338CA]" checked={emiOnly} onChange={(e) => setEmiOnly(e.target.checked)} />
             EMI only
           </label>
         </div>

@@ -15,12 +15,12 @@ function OfferRow({ offer, ctx, badge }: { offer: CatalogueOffer; ctx: AppCtx; b
   return (
     <button type="button" onClick={() => ctx.goViewOffer(offer)}
       aria-label={`${offer.merchant} — ${offer.title}`}
-      className="flex min-h-11 w-full items-center gap-3 py-2.5 text-left">
+      className="flex min-h-11 w-full items-center gap-3 rounded-[16px] px-2 py-2.5 text-left">
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium text-[var(--text)]">
+        <span className="block break-words [overflow-wrap:anywhere] font-medium text-[#131A3A]">
           {offer.merchant} — {offer.title}
         </span>
-        <span className="block text-xs text-[var(--dim)]">
+        <span className="block text-xs text-[#5B6285]">
           {offer.issuer} · {offer.category}
           {offer.validTill
             ? ` · ${left === 0 ? "expires today" : left === 1 ? "1 day left" : `${left} days left`} (${fmtDate(offer.validTill)})`
@@ -46,10 +46,10 @@ export function WatchlistSection({ ctx, compact = false }: { ctx: AppCtx; compac
     if (compact) return null;
     return (
       <section aria-label={ctx.t("watchlist")} className={`${cardCls} panel-pad watchlist-section`}>
-        <h2 className="flex items-center gap-2 text-lg font-bold text-[var(--text)]">
-          <Eye size={18} className="text-[var(--accent)]" /> {ctx.t("watchlist")}
+        <h2 className="flex items-center gap-2 text-lg font-bold text-[#131A3A]">
+          <Eye size={18} className="text-[#4338CA]" /> {ctx.t("watchlist")}
         </h2>
-        <p className="mt-1 text-sm text-[var(--dim)]">{ctx.t("noFollowsYet")}</p>
+        <p className="mt-1 text-sm text-[#5B6285]">{ctx.t("noFollowsYet")}</p>
         <button type="button" className={`${btnGhost} mt-3 min-h-11`} onClick={() => ctx.go("offers")}>
           {ctx.t("browseOffers")}
         </button>
@@ -61,8 +61,8 @@ export function WatchlistSection({ ctx, compact = false }: { ctx: AppCtx; compac
   return (
     <section aria-label={ctx.t("watchlist")} className={`${cardCls} panel-pad watchlist-section`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-[var(--text)]">
-          <BellRing size={18} className="text-[var(--accent)]" /> {ctx.t("watchlist")}
+        <h2 className="flex items-center gap-2 text-lg font-bold text-[#131A3A]">
+          <BellRing size={18} className="text-[#4338CA]" /> {ctx.t("watchlist")}
           {alertCount > 0 && <span className={chipCls}>{alertCount}</span>}
         </h2>
         <button type="button" className={`${btnGhost} min-h-11`} aria-expanded={digestOpen}
@@ -70,7 +70,7 @@ export function WatchlistSection({ ctx, compact = false }: { ctx: AppCtx; compac
           <Newspaper size={16} /> {ctx.t("weeklyDigest")}
         </button>
       </div>
-      <p className="mt-1 text-sm text-[var(--dim)]">{ctx.t("watchlistSub")}</p>
+      <p className="mt-1 text-sm text-[#5B6285]">{ctx.t("watchlistSub")}</p>
 
       <div className="mt-3 flex flex-wrap gap-2" aria-label={ctx.t("following")}>
         {follows.map((f) => (
@@ -87,10 +87,10 @@ export function WatchlistSection({ ctx, compact = false }: { ctx: AppCtx; compac
 
       {alerts.newOffers.length > 0 && (
         <div className="mt-4">
-          <h3 className="flex items-center gap-2 font-bold text-[var(--text)]">
-            <Sparkles size={16} className="text-[var(--accent)]" /> {ctx.t("newForYou")} ({alerts.newOffers.length})
+          <h3 className="flex items-center gap-2 font-bold text-[#131A3A]">
+            <Sparkles size={16} className="text-[#4338CA]" /> {ctx.t("newForYou")} ({alerts.newOffers.length})
           </h3>
-          <div className="divide-y divide-[var(--border)]">
+          <div className="divide-y divide-[#E1E5FF]">
             {alerts.newOffers.slice(0, 5).map((o) => (
               <OfferRow key={o.id} offer={o} ctx={ctx} badge={ctx.t("newBadge")} />
             ))}
@@ -100,45 +100,45 @@ export function WatchlistSection({ ctx, compact = false }: { ctx: AppCtx; compac
 
       {alerts.expiring.length > 0 && (
         <div className="mt-4">
-          <h3 className="flex items-center gap-2 font-bold text-[var(--text)]">
-            <CalendarClock size={16} className="text-[var(--accent)]" /> {ctx.t("expiringFollowed")} ({alerts.expiring.length})
+          <h3 className="flex items-center gap-2 font-bold text-[#131A3A]">
+            <CalendarClock size={16} className="text-[#4338CA]" /> {ctx.t("expiringFollowed")} ({alerts.expiring.length})
           </h3>
-          <div className="divide-y divide-[var(--border)]">
+          <div className="divide-y divide-[#E1E5FF]">
             {alerts.expiring.slice(0, 5).map((o) => <OfferRow key={o.id} offer={o} ctx={ctx} />)}
           </div>
         </div>
       )}
 
       {alertCount === 0 && (
-        <p className="mt-3 text-sm text-[var(--dim)]">{ctx.t("watchlistQuiet")}</p>
+        <p className="mt-3 text-sm text-[#5B6285]">{ctx.t("watchlistQuiet")}</p>
       )}
 
       {digestOpen && (
-        <div className="watchlist-digest mt-4 rounded-2xl bg-[var(--surface2)] p-4">
-          <h3 className="font-bold text-[var(--text)]">{ctx.t("weeklyDigest")}</h3>
-          <p className="mt-0.5 text-xs text-[var(--dim)]">{ctx.t("digestSub")}</p>
+        <div className="watchlist-digest mt-4 rounded-[24px] border border-[#E1E5FF] bg-[#F3F5FF] p-4">
+          <h3 className="font-bold text-[#131A3A]">{ctx.t("weeklyDigest")}</h3>
+          <p className="mt-0.5 text-xs text-[#5B6285]">{ctx.t("digestSub")}</p>
           {alerts.digestBest.length > 0 && (
             <>
-              <h4 className="mt-3 text-sm font-bold text-[var(--text)]">{ctx.t("bestFollowed")}</h4>
-              <div className="divide-y divide-[var(--border)]">
+              <h4 className="mt-3 text-sm font-bold text-[#131A3A]">{ctx.t("bestFollowed")}</h4>
+              <div className="divide-y divide-[#E1E5FF]">
                 {alerts.digestBest.map((o) => <OfferRow key={`best-${o.id}`} offer={o} ctx={ctx} />)}
               </div>
             </>
           )}
           {alerts.digestExpiring.length > 0 && (
             <>
-              <h4 className="mt-3 text-sm font-bold text-[var(--text)]">{ctx.t("expiringSoon")}</h4>
-              <div className="divide-y divide-[var(--border)]">
+              <h4 className="mt-3 text-sm font-bold text-[#131A3A]">{ctx.t("expiringSoon")}</h4>
+              <div className="divide-y divide-[#E1E5FF]">
                 {alerts.digestExpiring.map((o) => <OfferRow key={`exp-${o.id}`} offer={o} ctx={ctx} />)}
               </div>
             </>
           )}
           {alerts.followedLive.length === 0 && (
-            <p className="mt-2 text-sm text-[var(--dim)]">{ctx.t("watchlistQuiet")}</p>
+            <p className="mt-2 text-sm text-[#5B6285]">{ctx.t("watchlistQuiet")}</p>
           )}
         </div>
       )}
-      <p className="mt-3 text-xs text-[var(--dim)]">{ctx.t("inAppOnlyNote")}</p>
+      <p className="mt-3 text-xs text-[#5B6285]">{ctx.t("inAppOnlyNote")}</p>
     </section>
   );
 }

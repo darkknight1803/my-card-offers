@@ -10,7 +10,18 @@ export { localTodayISO };
 /** Whole days from today until `iso` (negative = past). Infinity if no date. */
 export function daysLeft(iso?: string | null, today = localTodayISO()): number {
   if (!iso) return Number.POSITIVE_INFINITY;
-  const ms = new Date(`${iso}T00:00:00`).getTime() - new Date(`${today}T00:00:00`).getTime();
+  // Accept a full timestamp by its date part; a malformed date returns
+  // NaN (callers that must not count corrupt records check explicitly,
+  // e.g. finder walletUsability) instead of silently rolling over.
+  const day = String(iso).slice(0, 10);
+  const m = day.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return Number.NaN;
+  const dt = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  if (dt.getUTCFullYear() !== +m[1] || dt.getUTCMonth() !== +m[2] - 1 || dt.getUTCDate() !== +m[3]) {
+    return Number.NaN;
+  }
+  const t = String(today).slice(0, 10);
+  const ms = dt.getTime() - new Date(`${t}T00:00:00Z`).getTime();
   return Math.round(ms / 86400000);
 }
 
@@ -43,7 +54,7 @@ export interface BenefitResult {
  * % (≤20) or flat ₹ (>20); new records use explicit cashbackPercent/Flat.
  */
 export function offerBenefit(offer: BenefitInput, amount: number): BenefitResult {
-  const min = Number(offer.minSpend ?? 0) || 0;
+  const min = Math.max(0, Number(offer.minSpend ?? 0) || 0);
   const exclusive = !!offer.minSpendExclusive && min > 0;
   // Smallest whole-rupee spend that qualifies.
   const threshold = exclusive ? min + 1 : min;
@@ -80,7 +91,7 @@ export function offerBenefit(offer: BenefitInput, amount: number): BenefitResult
     default:
       value = 0;
   }
-  const cap = Number(offer.maxBenefit ?? 0) || 0;
+  const cap = Math.max(0, Number(offer.maxBenefit ?? 0) || 0);
   if (cap > 0) value = Math.min(value, cap);
   value = Math.min(value, amount);
   return { value: Math.round(value), eligible: value > 0, shortfall: 0, estimated };

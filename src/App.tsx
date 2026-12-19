@@ -949,7 +949,7 @@ export function CardTile({ rec, ctx, onClick, flippable = false, onOffers, size 
   const archivedOverlay = d.archived ? (
     <span className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-black/55 font-bold text-white">Archived</span>
   ) : d.inactive ? (
-    <span className="absolute right-3 top-3 z-10 rounded-full bg-black/65 px-3 py-1 text-xs font-bold text-[#fafaf8] ring-1 ring-inset ring-[rgba(212,175,55,.5)]">{ctx.t("inactive")}</span>
+    <span className="absolute right-3 top-3 z-10 rounded-full bg-black/65 px-3 py-1 text-xs font-bold text-white ring-1 ring-inset ring-[rgba(255,107,94,.6)]">{ctx.t("inactive")}</span>
   ) : null;
   if (flippable) {
     const benefits: D[] = Array.isArray(d.benefits) ? d.benefits : [];
@@ -1114,8 +1114,8 @@ export function offerValue(d: D): string {
 export function ticketBrandStyle(merchant: string, brands?: BrandEntry[]): CSSProperties {
   const b = matchBrand(merchant, { kind: "merchant", brands });
   return {
-    ["--ticket-brand" as string]: b?.brandColour ?? "#3d3a33",
-    ["--ticket-brand-2" as string]: b?.secondaryColour ?? "#171717",
+    ["--ticket-brand" as string]: b?.brandColour ?? "#4338ca",
+    ["--ticket-brand-2" as string]: b?.secondaryColour ?? "#131a3a",
   } as CSSProperties;
 }
 export function TicketPerforation() {
@@ -2111,16 +2111,16 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
 
   return (
     <div className="space-y-5">
-      {/* Reference hero band: greeting, CTAs, fanned cards over gold waves */}
+      {/* Master hero band: indigo→violet gradient, fanned cards over palette waves */}
       <header className="ref-hero ref-panel dashboard-hero anim-rise px-5 py-6 sm:px-7">
         <span aria-hidden className="hero-glow" />
         <span aria-hidden className="hero-sweep absolute inset-y-0 left-0 w-1/2" />
         <svg aria-hidden className="ref-waves" viewBox="0 0 1200 320" preserveAspectRatio="none">
           <defs>
             <linearGradient id="refWave" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#FAFAF8" stopOpacity="0" />
-              <stop offset=".55" stopColor="#FAFAF8" stopOpacity=".55" />
-              <stop offset="1" stopColor="#fafaf8" stopOpacity=".8" />
+              <stop offset="0" stopColor="#00B894" stopOpacity="0" />
+              <stop offset=".55" stopColor="#38BDF8" stopOpacity=".65" />
+              <stop offset="1" stopColor="#FF6B5E" stopOpacity=".8" />
             </linearGradient>
           </defs>
           <path d="M420 300 C 650 60, 880 330, 1200 40" fill="none" stroke="url(#refWave)" strokeWidth="2" />
@@ -2284,7 +2284,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
           <p className="flex flex-wrap items-baseline gap-2.5">
             <span className="text-[32px] font-bold tabular-nums text-[var(--text)]">{money(series.total, ctx.cur, ctx.hideBal)}</span>
             {series.changePct !== null && (
-              <span className={`text-sm font-bold ${series.changePct >= 0 ? "text-[#4ade80]" : "text-[var(--bad)]"}`}>
+              <span className={`text-sm font-bold ${series.changePct >= 0 ? "text-[var(--good)]" : "text-[var(--bad)]"}`}>
                 {series.changePct >= 0 ? "↑" : "↓"} {Math.abs(series.changePct)}%
               </span>
             )}
@@ -2981,15 +2981,15 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
           <span aria-hidden className="hero-sweep absolute inset-y-0 left-0 w-1/2" />
           <span aria-hidden className="anim-ring absolute -right-8 -top-12 h-40 w-40 rounded-full border border-[var(--border-strong)]/30" />
           <span aria-hidden className="anim-ring absolute -right-2 -top-6 h-24 w-24 rounded-full border border-white/15" />
-          <span style={stagger(0)} className="anim-stagger anim-float relative mx-auto flex w-fit rounded-full border border-[var(--border-strong)]/50 bg-transparent p-5 text-[#fafaf8]">{slide.icon}</span>
-          <p style={stagger(1)} className="eyebrow anim-stagger relative mt-6 text-[#fafaf8]">My Card Offers</p>
+          <span style={stagger(0)} className="anim-stagger anim-float relative mx-auto flex w-fit rounded-full border border-[var(--border-strong)]/50 bg-transparent p-5 text-white">{slide.icon}</span>
+          <p style={stagger(1)} className="eyebrow anim-stagger relative mt-6 text-white">My Card Offers</p>
           <h1 className="font-display cine-title relative mt-2 text-[42px] font-semibold leading-[1.04]"><Kinetic text={slide.title} /></h1>
           <p style={stagger(3)} className="anim-stagger relative mx-auto mt-3 max-w-xs text-[15px] leading-relaxed text-white/85">{slide.body}</p>
           <div aria-hidden style={stagger(4)} className="float-card anim-stagger relative mx-auto mt-7 w-[248px] max-w-full rounded-2xl p-4 text-left">
-            <span className="eyebrow block text-[#fafaf8]">My Card Offers</span>
+            <span className="eyebrow block text-white">My Card Offers</span>
             <span className="mt-3 flex items-center justify-between">
               <span className="float-chip block h-7 w-10 rounded-md" />
-              <span className="font-display text-[15px] font-semibold italic text-[#fafaf8]">Emerald</span>
+              <span className="font-display text-[15px] font-semibold italic text-white">Indigo</span>
             </span>
             <span className="mt-3 block font-mono text-[12px] tracking-[.22em] text-white/85">•••• •••• •••• 2026</span>
           </div>
@@ -3011,7 +3011,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
         <span aria-hidden className="hero-glint absolute inset-0" />
         <span aria-hidden className="hero-sweep absolute inset-y-0 left-0 w-1/2" />
         <span aria-hidden className="anim-ring absolute -right-8 -top-12 h-40 w-40 rounded-full border border-[var(--border-strong)]/30" />
-        <span style={stagger(0)} className="anim-stagger relative flex w-fit rounded-full border border-[var(--border-strong)]/50 bg-transparent p-3 text-[#fafaf8]"><Wallet size={28} /></span>
+        <span style={stagger(0)} className="anim-stagger relative flex w-fit rounded-full border border-[var(--border-strong)]/50 bg-transparent p-3 text-white"><Wallet size={28} /></span>
         <h1 style={stagger(1)} className="font-display cine-title anim-stagger relative mt-4 text-[36px] font-semibold leading-none">My Card Offers</h1>
         <p className="relative mt-2 text-[15px] leading-relaxed text-white/80">No bank login, ever. {supabaseConfigured
             ? "Sign in to sync your wallet privately across devices, or use guest/local mode on this device."
@@ -3697,7 +3697,7 @@ export function App() {
       }
       const records = [...byId.values()];
       if (!records.some((r) => r.kind === "profile")) {
-        records.push({ id: "profile-main", kind: "profile", data: { name: cloud.profile?.displayName || "Me", color: "#1a1812" }, deletedAt: null, updatedAt: new Date().toISOString() });
+        records.push({ id: "profile-main", kind: "profile", data: { name: cloud.profile?.displayName || "Me", color: "#4338ca" }, deletedAt: null, updatedAt: new Date().toISOString() });
       }
       const mergedSettings: D = {
         ...DEFAULT_SETTINGS, ...cloud.settings,
@@ -3998,11 +3998,13 @@ export function App() {
   ];
   const pageTitle = sidebarGroups.flatMap((g) => g.items).find((i) => i.active)?.label
     ?? (tab === "wallet" ? ctx.t("wallet") : ctx.t("dashboard"));
+  // Master mobile bottom nav: Home · Wallet · AI FAB (centre) · Offers ·
+  // Profile. Cards/Tools stay reachable via Home panels, search and the
+  // desktop rail; the AI centre button opens the existing assistant route.
   const nav: { key: Tab; label: string; icon: ReactNode }[] = [
     { key: "home", label: ctx.t("home"), icon: <Home size={20} /> },
-    { key: "cards", label: ctx.t("cards"), icon: <CreditCard size={20} /> },
+    { key: "wallet", label: ctx.t("wallet"), icon: <Wallet size={20} /> },
     { key: "offers", label: ctx.t("offers"), icon: <Ticket size={20} /> },
-    { key: "tools", label: ctx.t("finderNav"), icon: <Sparkles size={20} /> },
     { key: "profile", label: ctx.t("profile"), icon: <User size={20} /> },
   ];
 
@@ -4016,9 +4018,9 @@ export function App() {
             setIntroDone(true);
           }}>
           <span className="intro-logo intro-sweep"><CreditCard size={44} /></span>
-          <p className="intro-name text-[30px] font-bold tracking-tight text-[#f7f3e9]">My Card Offers</p>
+          <p className="intro-name text-[30px] font-bold tracking-tight text-white">My Card Offers</p>
           <span className="intro-hairline" />
-          <p className="intro-tag text-[15px] font-medium text-[#fafaf8]">{ctx.t("brandTagline")}</p>
+          <p className="intro-tag text-[15px] font-medium text-[#f3f5ff]">{ctx.t("brandTagline")}</p>
         </div>
       )}
       {!online && (
@@ -4061,7 +4063,7 @@ export function App() {
               const profileId = "profile-main";
               mutate(async () => {
                 await api.continueAsGuest(); setSession(api.session());
-                await api.upsertRecord({ id: profileId, kind: "profile", data: { name: name || "Me", color: "#1a1812" } });
+                await api.upsertRecord({ id: profileId, kind: "profile", data: { name: name || "Me", color: "#4338ca" } });
                 await api.saveSettings({
                   settings: {
                     ...settings, onboarded: true, sampleData: false, activeProfileId: profileId,
@@ -4106,7 +4108,7 @@ export function App() {
                 const fresh = await api.getState();
                 if (!fresh.settings?.onboarded) {
                   const profileId = "profile-main";
-                  await api.upsertRecord({ id: profileId, kind: "profile", data: { name: res.user.name || name || "Me", color: "#1a1812" } });
+                  await api.upsertRecord({ id: profileId, kind: "profile", data: { name: res.user.name || name || "Me", color: "#4338ca" } });
                   await api.saveSettings({
                     settings: {
                       ...DEFAULT_SETTINGS, onboarded: true, sampleData: false,
@@ -4141,10 +4143,9 @@ export function App() {
         </main>
       ) : (
         <div className="mx-auto flex w-full max-w-[1440px]">
-          <aside className={`sidebar sticky top-0 hidden h-dvh shrink-0 flex-col overflow-y-auto border-r border-[var(--border)] p-4 lg:flex ${sidebarCollapsed ? "w-[76px]" : "w-[248px]"}`} aria-label="Main">
+          <aside className={`sidebar sticky top-0 hidden h-dvh shrink-0 flex-col overflow-y-auto border-r border-[var(--border)] p-4 lg:flex ${sidebarCollapsed ? "w-[72px]" : "w-[224px]"}`} aria-label="Main">
             <div className={`flex items-start gap-2.5 ${sidebarCollapsed ? "flex-col items-center" : ""}`}>
-              <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#0a0a0a]"
-                style={{ background: "var(--text)", color: "var(--bg)" }}>
+              <span aria-hidden className="master-brand-mark flex h-11 w-11 shrink-0 items-center justify-center">
                 <CreditCard size={24} />
               </span>
               {!sidebarCollapsed && (
@@ -4216,8 +4217,7 @@ export function App() {
 
           <main className="min-w-0 flex-1 px-4 pb-[calc(13.5rem+env(safe-area-inset-bottom))] pt-4 lg:px-8 lg:pb-10">
             <div className="mobile-appbar sticky-appbar -mx-4 mb-4 flex items-center gap-1.5 px-4 py-2.5 lg:hidden">
-              <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-xl"
-                style={{ background: "var(--text)", color: "var(--bg)" }}>
+              <span aria-hidden className="master-brand-mark flex h-9 w-9 shrink-0 items-center justify-center">
                 <CreditCard size={18} />
               </span>
               <span className="mobile-brand min-w-0 flex-1 truncate font-bold text-[var(--text)]">My Card Offers</span>
@@ -4465,14 +4465,26 @@ export function App() {
           </button>
           <nav aria-label="Main" className="bottom-nav fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 lg:hidden">
             <div className="relative mx-auto grid max-w-lg grid-cols-5 glass-nav rounded-2xl border p-1.5 pb-safe">
-              {nav.some((n) => n.key === tab) && (
-                <span aria-hidden className="nav-indicator absolute left-1.5 top-1.5 h-[2px] rounded-full bg-[var(--text)]"
-                  style={{ width: "calc((100% - 0.75rem) / 5)", transform: `translateX(${nav.findIndex((n) => n.key === tab) * 100}%)` }} />
+              {(nav.some((n) => n.key === tab) || tab === "assistant") && (
+                <span aria-hidden className="nav-indicator absolute left-1.5 top-1.5 h-[3px] rounded-full"
+                  style={{ width: "calc((100% - 0.75rem) / 5)", transform: `translateX(${(tab === "assistant" ? 2 : nav.findIndex((n) => n.key === tab) + (nav.findIndex((n) => n.key === tab) >= 2 ? 1 : 0)) * 100}%)` }} />
               )}
-              {nav.map((n) => (
+              {nav.slice(0, 2).map((n) => (
                 <button key={n.key} type="button" aria-current={tab === n.key ? "page" : undefined} onClick={() => goTab(n.key)}
-                  className={`relative z-10 flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition-colors duration-300 ${tab === n.key ? "text-[var(--accent)]" : "text-[var(--dim)]"}`}>
-                  <span key={String(tab === n.key)} className={tab === n.key ? "anim-pop flex" : "flex"}>{n.icon}</span> {n.label}
+                  className={`relative z-10 flex min-w-0 flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition-colors duration-300 ${tab === n.key ? "text-[var(--accent)]" : "text-[var(--dim)]"}`}>
+                  <span key={String(tab === n.key)} className={tab === n.key ? "anim-pop flex" : "flex"}>{n.icon}</span> <span className="max-w-full truncate">{n.label}</span>
+                </button>
+              ))}
+              <button type="button" aria-label={ctx.t("aiAssistantOpen")}
+                aria-current={tab === "assistant" ? "page" : undefined}
+                onClick={() => ctx.goView("offerAssistant")}
+                className="master-ai-fab relative z-10 mx-auto flex h-14 w-14 flex-col items-center justify-center gap-0 text-[10px] font-extrabold leading-none">
+                <Sparkles size={22} aria-hidden /> AI
+              </button>
+              {nav.slice(2).map((n) => (
+                <button key={n.key} type="button" aria-current={tab === n.key ? "page" : undefined} onClick={() => goTab(n.key)}
+                  className={`relative z-10 flex min-w-0 flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition-colors duration-300 ${tab === n.key ? "text-[var(--accent)]" : "text-[var(--dim)]"}`}>
+                  <span key={String(tab === n.key)} className={tab === n.key ? "anim-pop flex" : "flex"}>{n.icon}</span> <span className="max-w-full truncate">{n.label}</span>
                 </button>
               ))}
             </div>
@@ -4595,7 +4607,7 @@ function AddCardForm({ ctx, onClose, onAdded }: {
   const [error, setError] = useState("");
   const [dupId, setDupId] = useState<string | null>(null);
   const [customCardDesign, setCustomCardDesign] = useState<CardDesignConfig>(() =>
-    customDesign({ primaryColor: "#1b4f9c", secondaryColor: "#0d2c5c" }));
+    customDesign({ primaryColor: "#4338ca", secondaryColor: "#7c3aed" }));
   const previewDesign: CardDesignConfig = picked
     ? designForCatalogCard(picked)
     : custom

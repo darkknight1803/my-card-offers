@@ -1,5 +1,6 @@
-// Landing page — luxury black + gold, Gold Horizon hero (SceneAI +
-// vibrant.design research, see landing-page-design.md). Lazy-loaded from
+// Landing page — Master design (Stitch 14271367301467966216): deep
+// indigo/violet gradient, mint/coral/amber/sky accents, periwinkle ground,
+// white rounded cards, pill chips. Lazy-loaded from
 // App.tsx so returning users don't pay for it. Every number and offer on
 // this page is computed from the real catalogue at runtime.
 
@@ -104,7 +105,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
   const sectionTitle = (eyebrow: string, title: ReactNode) => (
     <div className="mb-8">
       <p className="eyebrow text-[var(--accent)]">{eyebrow}</p>
-      <h2 className="font-display mt-2 text-[32px] font-semibold leading-[1.12] text-[var(--text)] sm:text-[38px]">{title}</h2>
+      <h2 className="font-display mt-2 text-[32px] font-bold leading-[1.12] text-[var(--text)] sm:text-[38px]">{title}</h2>
     </div>
   );
 
@@ -114,7 +115,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
       <header className="lp-header sticky top-3 z-40 mt-3">
         <nav aria-label="Landing" className="lp-nav glass-nav flex items-center gap-1 rounded-full border py-2 pl-4 pr-2 shadow-[var(--shadow-card)]">
           <a href="#landing-top" className="font-display mr-auto flex items-center gap-2 text-base font-semibold text-[var(--text)]">
-            <span className="hero-panel flex rounded-xl p-1.5 text-[var(--text)]"><Wallet size={16} /></span>
+            <span className="master-brand-mark flex p-1.5"><Wallet size={16} /></span>
             <span className="hidden xs:inline sm:inline">My Card Offers</span>
           </a>
           <a className="hidden min-h-11 items-center px-3 text-sm font-medium text-[var(--dim)] hover:text-[var(--text)] md:inline-flex" href="#lp-offers">{t("navOffers")}</a>
@@ -152,7 +153,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
           <h1 className="lp-hero-title lp-seq font-display mx-auto mt-4 max-w-2xl text-[42px] font-semibold leading-[1.08] text-[var(--text)] sm:text-[60px]" style={{ animationDelay: ".35s" }}>
             {t("heroA")} <span className="lp-underline">{t("heroB")}</span>
           </h1>
-          <p className="lp-hero-line2 lp-seq font-display mx-auto mt-4 max-w-xl text-[20px] italic text-[var(--accent)] sm:text-[24px]" style={{ animationDelay: ".48s" }}>
+          <p className="lp-hero-line2 lp-seq font-display mx-auto mt-4 max-w-xl text-[20px] font-bold text-[var(--accent)] sm:text-[24px]" style={{ animationDelay: ".48s" }}>
             {t("heroLine2")}
           </p>
           <p className="lp-hero-sub lp-seq mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-[var(--dim)]" style={{ animationDelay: ".55s" }}>
@@ -173,7 +174,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
             <span className="mx-2 text-[var(--dim)]">·</span>{t("freeLine")}
           </p>
 
-          {/* Gold Horizon stage */}
+          {/* Master gradient stage */}
           <div className="lp-stage relative mx-auto mt-12 max-w-xl pb-10 pt-6">
             <span aria-hidden className="lp-horizon" />
             <span aria-hidden className="lp-dust" />
@@ -187,7 +188,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
             </div>
             <div className="lp-tickets pointer-events-none absolute inset-x-0 top-2 flex items-start justify-between gap-2 sm:-inset-x-10">
               {heroTickets.map((o, i) => (
-                <div key={o.id} className={`lp-ticket glass-card max-w-[46%] rounded-2xl border border-[var(--border)] px-3.5 py-2.5 text-left shadow-[var(--shadow-card)] ${i === 1 ? "mt-16" : ""}`}
+                <div key={o.id} className={`lp-ticket glass-card max-w-[46%] rounded-3xl border border-[var(--border)] px-3.5 py-2.5 text-left shadow-[var(--shadow-card)] ${i === 1 ? "mt-16" : ""}`}
                   style={{ animationDelay: `${1.15 + i * 0.25}s` }}>
                   <p className="flex items-center gap-1.5">
                     <BrandSticker name={o.merchant} kind="merchant" size="sm" />
@@ -254,7 +255,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
           <div className="snap-row no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
             {ticker.map((o) => (
               <button key={o.id} type="button" onClick={() => onAction("offers")}
-                className="lp-ticket-card glass-card w-[240px] shrink-0 snap-start rounded-2xl border border-[var(--border)] p-4 text-left transition hover:border-[var(--border-strong)]/60">
+                className="lp-ticket-card glass-card w-[240px] shrink-0 snap-start rounded-3xl border border-[var(--border)] p-4 text-left transition hover:border-[var(--border-strong)]/60">
                 <span className="flex items-center justify-between gap-2">
                   <BrandSticker name={o.merchant} kind="merchant" size="md" />
                   <span className="brand-discount-badge">{offerValue(o)}</span>
@@ -313,8 +314,8 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <div className="glass-card col-span-2 row-span-2 rounded-2xl border border-[var(--border)] p-5">
+          <div className="grid grid-cols-2 gap-3 max-[380px]:grid-cols-1 lg:grid-cols-4">
+            <div className="glass-card col-span-2 row-span-2 rounded-3xl border border-[var(--border)] p-5 max-[380px]:col-span-1">
               <ul className="divide-y divide-[var(--border)]">
                 {showcase.map((o) => (
                   <li key={o.id}>
@@ -338,27 +339,27 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                 {t("browseAll")} →
               </button>
             </div>
-            <div className="bento-hero card-gloss relative overflow-hidden rounded-2xl border p-5">
+            <div className="bento-hero card-gloss relative overflow-hidden rounded-3xl border p-5">
               <p className="eyebrow">{t("liveCell")}</p>
               <p className="bento-num font-display mt-2 text-[52px] font-semibold leading-none tabular-nums">{stats.liveOffers}</p>
               <p className="mt-2 text-[13px] text-white/70">{t("trustLine", { offers: stats.liveOffers, banks: stats.issuers, date: fmtDate(stats.lastVerified) })}</p>
             </div>
-            <div className="glass-card rounded-2xl border border-[var(--border)] p-5">
+            <div className="glass-card rounded-3xl border border-[var(--border)] p-5">
               <AlarmClock size={20} className="text-[var(--accent)]" />
               <p className="font-display mt-3 text-[34px] font-semibold leading-none tabular-nums text-[var(--text)]">{expiringCount}</p>
               <p className="mt-1.5 text-[13px] font-medium text-[var(--dim)]">{t("expiringSoon")}</p>
             </div>
-            <div className="glass-card rounded-2xl border border-[var(--border)] p-5">
+            <div className="glass-card rounded-3xl border border-[var(--border)] p-5">
               <Calculator size={20} className="text-[var(--accent)]" />
               <p className="font-display mt-3 text-[34px] font-semibold leading-none tabular-nums text-[var(--text)]">{emiCount}</p>
               <p className="mt-1.5 text-[13px] font-medium text-[var(--dim)]">{t("emiDecoded")}</p>
             </div>
-            <div className="glass-card rounded-2xl border border-[var(--border)] p-5">
+            <div className="glass-card rounded-3xl border border-[var(--border)] p-5">
               <Ticket size={20} className="text-[var(--accent)]" />
               <p className="font-display mt-3 text-[34px] font-semibold leading-none tabular-nums text-[var(--text)]">{codeCount}</p>
               <p className="mt-1.5 text-[13px] font-medium text-[var(--dim)]">{t("codesThatWork")}</p>
             </div>
-            <div className="glass-card col-span-2 rounded-2xl border border-[var(--border)] p-5 lg:col-span-1">
+            <div className="glass-card col-span-2 rounded-3xl border border-[var(--border)] p-5 max-[380px]:col-span-1 lg:col-span-1">
               <p className="font-display text-[34px] font-semibold leading-none tabular-nums text-[var(--text)]">{stats.issuers}</p>
               <p className="mt-1.5 text-[13px] font-medium text-[var(--dim)]">{t("banksCell")}</p>
             </div>
@@ -371,7 +372,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
         <section id="lp-best" aria-label={t("bestTitle")} className="scroll-mt-28">
           {sectionTitle(t("navBest"), t("bestTitle"))}
           <p className="-mt-5 mb-6 text-[15px] text-[var(--dim)]">{t("bestSub")}</p>
-          <div className="glass-card rounded-2xl border border-[var(--border)] p-5 sm:p-7">
+          <div className="glass-card rounded-3xl border border-[var(--border)] p-5 sm:p-7">
             <div className="flex flex-wrap gap-2" role="group" aria-label={t("category")}>
               {["Any", ...stats.categories].map((cat) => (
                 <button key={cat} type="button" aria-pressed={bestCat === cat} onClick={() => setBestCat(cat)}
@@ -385,7 +386,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
             </div>
             <label className="mt-6 block">
               <span className="eyebrow text-[var(--dim)]">{t("amount")}</span>
-              <span className="mt-2 flex items-center gap-4">
+              <span className="mt-2 flex flex-wrap items-center gap-4">
                 <input type="range" min={500} max={50000} step={100} value={bestAmt}
                   aria-label={t("amount")} onChange={(e) => setBestAmt(Number(e.target.value))}
                   className="lp-range min-w-0 flex-1" />
@@ -400,7 +401,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
             <ul className="mt-2 divide-y divide-[var(--border)]">
               {demo.rows.map((row, i) => (
                 <li key={`${row.label}-${row.offer.id}`}
-                  className={`flex items-center gap-3 py-3.5 ${i === 0 && row.eligible ? "lp-winner -mx-3 rounded-2xl px-3" : ""}`}>
+                  className={`flex flex-wrap items-center gap-3 py-3.5 ${i === 0 && row.eligible ? "lp-winner -mx-3 rounded-3xl px-3" : ""}`}>
                   <span className="font-display w-7 shrink-0 text-lg font-semibold tabular-nums text-[var(--accent)]">{i + 1}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold text-[var(--text)]">{row.label}</span>
@@ -447,7 +448,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                 { brand: "BookMyShow", detail: "Gift card", value: "₹250", rot: "-1deg", y: "52px" },
               ].map((ticket, i) => (
                 <div key={ticket.brand}
-                  className="lp-ticket-deck glass-card relative rounded-2xl border border-[var(--border)] p-5 shadow-[var(--shadow-card)]"
+                  className="lp-ticket-deck glass-card relative rounded-3xl border border-[var(--border)] p-5 shadow-[var(--shadow-card)]"
                   style={{ transform: `rotate(${ticket.rot}) translateY(${ticket.y})`, zIndex: i + 1, marginTop: i ? "-52px" : 0 }}>
                   <div className="flex items-center justify-between gap-3">
                     <div>
@@ -497,7 +498,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
               [<Coins key="i" size={20} />, t("pointsT"), t("pointsB")],
               [<AlarmClock key="i" size={20} />, t("expiryT"), t("expiryB")],
             ].map(([icon, title, body], i) => (
-              <div key={i} className="glass-card rounded-2xl border border-[var(--border)] p-6">
+              <div key={i} className="glass-card rounded-3xl border border-[var(--border)] p-6">
                 <span className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-strong)]/45 text-[var(--accent)]">{icon}</span>
                 <h3 className="font-display mt-4 text-xl font-semibold text-[var(--text)]">{title}</h3>
                 <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--dim)]">{body}</p>
@@ -514,7 +515,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
       {/* -------------------------------------------------- language + PWA */}
       <Reveal className="mt-24">
         <section aria-label={t("langTitle")} className="grid gap-3 sm:grid-cols-2">
-          <div className="glass-card rounded-2xl border border-[var(--border)] p-7">
+          <div className="glass-card rounded-3xl border border-[var(--border)] p-7">
             <Languages size={20} className="text-[var(--accent)]" />
             <h2 className="font-display mt-4 text-[28px] font-semibold leading-tight text-[var(--text)]">{t("langTitle")}</h2>
             <p className="mt-2 text-[15px] leading-relaxed text-[var(--dim)]">{t("langSub")}</p>
@@ -523,7 +524,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
               {language === "hi" ? t("tryEnglish") : t("tryHindi")}
             </button>
           </div>
-          <div className="glass-card rounded-2xl border border-[var(--border)] p-7">
+          <div className="glass-card rounded-3xl border border-[var(--border)] p-7">
             <Smartphone size={20} className="text-[var(--accent)]" />
             <h2 className="font-display mt-4 text-[28px] font-semibold leading-tight text-[var(--text)]">{t("pwaTitle")}</h2>
             <p className="mt-2 text-[15px] leading-relaxed text-[var(--dim)]">{t("pwaSub")}</p>
@@ -576,7 +577,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
 
       {/* -------------------------------------------------- final CTA */}
       <Reveal className="mt-24">
-        <section aria-label={t("finalTitle")} className="relative overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] px-6 py-14 text-center">
+        <section aria-label={t("finalTitle")} className="master-final relative overflow-hidden px-6 py-14 text-center">
           <span aria-hidden className="lp-final-glow" />
           <Sparkles size={20} className="relative mx-auto text-[var(--accent)]" />
           <h2 className="font-display relative mx-auto mt-4 max-w-xl text-[36px] font-semibold leading-[1.12] text-[var(--text)] sm:text-[44px]">
@@ -588,11 +589,11 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
               {t("heroCta")}
             </button>
             <button type="button" onClick={() => onAction("offers")}
-              className="inline-flex min-h-12 items-center rounded-full border border-[var(--border-strong)]/50 px-7 text-[15px] font-semibold text-[var(--text)] transition hover:border-[var(--border-strong)]">
+              className="master-ghost inline-flex min-h-12 items-center rounded-full px-7 text-[15px] font-semibold transition">
               {t("heroGhost")}
             </button>
           </div>
-          <p className="relative mt-5 text-[13px] font-medium text-[var(--dim)]">{t("finalSub")}</p>
+          <p className="relative mt-5 text-[13px] font-medium">{t("finalSub")}</p>
         </section>
       </Reveal>
 
@@ -601,7 +602,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
         <div className="grid gap-8 sm:grid-cols-3">
           <div>
             <p className="font-display flex items-center gap-2 text-lg font-semibold text-[var(--text)]">
-              <span className="hero-panel flex rounded-xl p-1.5 text-[var(--text)]"><Wallet size={16} /></span>
+              <span className="master-brand-mark flex p-1.5"><Wallet size={16} /></span>
               My Card Offers
             </p>
             <p className="mt-3 text-[13px] leading-relaxed text-[var(--dim)]">

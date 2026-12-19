@@ -6,9 +6,65 @@ import { CATEGORIES, fmtDate, money, todayISO } from "../lib/format";
 import { daysLeft, expiringSoonSummary } from "../lib/logic";
 import { catalogueDuplicateKey, filterCatalogueOffers, merchantFilterOptions } from "../lib/offerFilters";
 import { isFollowing, toggleFollow, type FollowKind } from "../lib/watchlist";
-import { BadgeCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Eye, Flag, Pin, Plus, Search, Sparkles, Ticket, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { BadgeCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Eye, Flag, Pin, Plus, Search, Sparkles, ThumbsDown, ThumbsUp, Ticket, X } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { cardIsActive, cardIsOwned, copyText, liveCatalogueOffers, matchedCatalogueOffers, plural, issuerFilterOptions, issuerMatchesFilter, networkFilterOptions, offerValue, OfferCard, CatalogueCard, type AppCtx, type D, type Rec } from "../App";
+
+/* Worked / Didn't-work voting. NOTE: src/lib/feedback.ts is sound +
+   haptics only — there is no voting backend, so this is honestly
+   LOCAL-ONLY: one vote per offer stored on this device, changeable
+   (tap the other option, or tap again to withdraw), never shared,
+   never shown as a public count. Anti-spam by construction: a single
+   stored value per offer id, overwritten in place. */
+type OfferVoteValue = "worked" | "didnt";
+const VOTE_KEY = "mco-offer-votes-v1";
+const VOTE_EVENT = "mco-offer-vote";
+function readVotes(): Record<string, OfferVoteValue> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(VOTE_KEY) ?? "{}") as unknown;
+    if (!raw || typeof raw !== "object") return {};
+    return Object.fromEntries(Object.entries(raw as Record<string, unknown>)
+      .filter(([, v]) => v === "worked" || v === "didnt")) as Record<string, OfferVoteValue>;
+  } catch { return {}; }
+}
+export function OfferVote({ offerId, hindi, merchant }: { offerId: string; hindi: boolean; merchant?: string }) {
+  const [vote, setVote] = useState<OfferVoteValue | null>(() => readVotes()[offerId] ?? null);
+  useEffect(() => {
+    const sync = () => setVote(readVotes()[offerId] ?? null);
+    window.addEventListener(VOTE_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => { window.removeEventListener(VOTE_EVENT, sync); window.removeEventListener("storage", sync); };
+  }, [offerId]);
+  const cast = (next: OfferVoteValue) => {
+    const votes = readVotes();
+    if (votes[offerId] === next) delete votes[offerId]; else votes[offerId] = next;
+    try { localStorage.setItem(VOTE_KEY, JSON.stringify(votes)); } catch { /* private mode: vote still shows for this session */ }
+    setVote(votes[offerId] ?? null);
+    window.dispatchEvent(new Event(VOTE_EVENT));
+  };
+  const L = hindi
+    ? { q: "क्या यह ऑफ़र काम किया?", worked: "काम किया", didnt: "काम नहीं किया",
+        note: "केवल इस डिवाइस पर सहेजा गया — साझा या सार्वजनिक रूप से गिना नहीं जाता। बदलने के लिए दूसरा विकल्प चुनें।" }
+    : { q: "Did this offer work?", worked: "Worked", didnt: "Didn't work",
+        note: "Saved on this device only — not shared or counted publicly. Tap the other option to change your vote." };
+  const btn = (value: OfferVoteValue, label: string, icon: ReactNode, activeCls: string) => (
+    <button type="button" aria-pressed={vote === value} onClick={() => cast(value)}
+      aria-label={merchant ? `${label} — ${merchant}` : label}
+      className={`flex min-h-11 min-w-0 flex-1 basis-[calc(50%-0.25rem)] items-center justify-center gap-2 break-words rounded-full border px-3 py-2.5 text-sm font-bold leading-tight transition ${vote === value ? activeCls : "border-[#C7CDF5] bg-white text-[#4338CA]"}`}>
+      {icon}{label}
+    </button>
+  );
+  return (
+    <div className="rounded-[20px] border border-[#E1E5FF] bg-white px-3.5 py-3" role="group" aria-label={L.q}>
+      <p className="text-sm font-bold text-[#131A3A]">{L.q}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {btn("worked", L.worked, <ThumbsUp size={16} aria-hidden />, "border-transparent bg-[#00B894] text-[#131A3A] shadow-[0_8px_20px_-10px_rgba(0,184,148,0.9)]")}
+        {btn("didnt", L.didnt, <ThumbsDown size={16} aria-hidden />, "border-transparent bg-[#FF6B5E] text-[#131A3A] shadow-[0_8px_20px_-10px_rgba(255,107,94,0.9)]")}
+      </div>
+      <p className="mt-2 text-xs leading-relaxed text-[#5B6285]" aria-live="polite">{L.note}</p>
+    </div>
+  );
+}
 
 export function OffersScreen({ ctx }: { ctx: AppCtx }) {
   const [tab, setTab] = useState<"discover" | "mine">("discover");
@@ -191,32 +247,32 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
   };
 
   return (
-    <div className="space-y-4">
-      <header className="page-header offers-page-header">
-        <h1 className="page-title">{tab === "mine" ? ctx.t("savedOffers")
+    <div className="min-w-0 space-y-4 rounded-[28px] bg-[#F3F5FF] p-3 font-[Inter,system-ui,sans-serif] text-[#131A3A] min-[480px]:p-5">
+      <header className="page-header offers-page-header rounded-[24px] bg-[linear-gradient(135deg,#4338CA,#7C3AED)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
+        <h1 className="page-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-extrabold tracking-tight text-white">{tab === "mine" ? ctx.t("savedOffers")
             : fSourceType === "bank" ? ctx.t("bankOffers")
             : fSourceType === "merchant" ? ctx.t("merchantOffers")
             : fCategory === "Shopping" ? ctx.t("shoppingOffers")
             : ctx.t("offers")}</h1>
-        <span className="page-header-actions offers-header-actions">
+        <span className="page-header-actions offers-header-actions flex flex-wrap items-center gap-2">
           <button type="button" className={`${btnGhost} ai-entry-offers min-h-11`} aria-label={ctx.t("aiAssistantOpen")}
             onClick={() => ctx.goView("offerAssistant")}><Sparkles size={16} /> {ctx.t("aiAddOffer")}</button>
           <button type="button" className={`${btnPrimary} min-h-11`} onClick={() => ctx.openForm("offer")}><Plus size={16} /> Add my own</button>
         </span>
       </header>
 
-      <div className="flex rounded-full bg-[var(--surface2)] p-1" role="tablist" aria-label="Offer sections">
+      <div className="flex flex-wrap gap-1 rounded-[24px] border border-[#E1E5FF] bg-white p-1 min-[560px]:rounded-full" role="tablist" aria-label="Offer sections">
         {([["discover", ctx.catalogueLoading ? `${ctx.t("verifiedOffers")} (…)` : `${ctx.t("verifiedOffers")} (${liveCatalogueOffers(ctx.allCatalogue).length} live)`], ["mine", `${ctx.t("myOffers")} (${ctx.offers.length})`]] as const).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => chooseTab(key)}
-            className={`flex-1 rounded-full py-2.5 text-sm font-semibold transition ${tab === key ? "bg-[var(--surface)] text-[var(--text)] shadow" : "text-[var(--dim)]"}`}>
+            className={`min-h-11 min-w-0 flex-1 basis-[calc(50%-0.25rem)] break-words rounded-full px-3 py-2.5 text-sm font-bold leading-tight transition min-[560px]:basis-0 ${tab === key ? "bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.9)]" : "text-[#5B6285]"}`}>
             {label}
           </button>
         ))}
       </div>
 
       {tab === "discover" && (
-        <p className="rounded-2xl bg-[var(--surface2)] px-4 py-3 text-sm text-[var(--text)]">
-          <BadgeCheck size={16} className="mr-1 inline text-[var(--good)]" />
+        <p className="rounded-[24px] border border-[#E1E5FF] border-l-4 border-l-[#00B894] bg-white px-4 py-3 text-sm leading-relaxed text-[#131A3A]">
+          <BadgeCheck size={16} className="mr-1 inline text-[#007A5E]" />
           {ctx.catalogueLoading
             ? "Loading verified offers…"
             : ctx.catalogueSource === "supabase"
@@ -229,26 +285,26 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
 
       {ctx.reports.length > 0 && (
         <section aria-label="Your reports" className={`${cardCls} p-4`}>
-          <h2 className="flex items-center gap-2 font-bold text-[var(--text)]">
+          <h2 className="flex items-center gap-2 font-bold text-[#131A3A]">
             <Flag size={16} /> Your reports ({ctx.reports.filter((r) => r.data.status === "pending").length} pending in the review queue)
           </h2>
-          <ul className="mt-2 divide-y divide-[var(--border)]">
+          <ul className="mt-2 divide-y divide-[#E1E5FF]">
             {[...ctx.reports].sort((a, b) => String(b.data.date ?? "").localeCompare(String(a.data.date ?? ""))).slice(0, 5).map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-[var(--text)]">{r.data.merchant} — {r.data.title}</span>
-                  <span className="block text-xs text-[var(--dim)]">{r.data.reason}{r.data.date ? ` · ${fmtDate(r.data.date)}` : ""}{r.data.note ? ` · ${r.data.note}` : ""}</span>
+                  <span className="block break-words [overflow-wrap:anywhere] font-medium text-[#131A3A]">{r.data.merchant} — {r.data.title}</span>
+                  <span className="block text-xs text-[#5B6285]">{r.data.reason}{r.data.date ? ` · ${fmtDate(r.data.date)}` : ""}{r.data.note ? ` · ${r.data.note}` : ""}</span>
                 </span>
                 <span className={chipCls}>{r.data.status === "pending" ? "Pending review" : r.data.status}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-1 text-xs text-[var(--dim)]">Reports are checked against the official source before anything changes publicly.</p>
+          <p className="mt-1 text-xs text-[#5B6285]">Reports are checked against the official source before anything changes publicly.</p>
         </section>
       )}
 
       {tab === "discover" && featured.length > 0 && (
-        <div className="featured-offer-row no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1" aria-label="Featured brand offers">
+        <div className="featured-offer-row no-scrollbar -mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-2 min-[480px]:-mx-5 min-[480px]:px-5" aria-label="Featured brand offers">
           {featured.map((o) => (
             <div key={`feat-${o.id}`} id={`offer-${o.id}`}
               className={`featured-offer-wrap shrink-0 snap-start ${ctx.offersPreset.highlightId === o.id ? "offer-ticket--highlight" : ""}`}>
@@ -293,13 +349,14 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                     onClick={() => ctx.openReport(o)}><Flag size={16} /> {ctx.t("reportWrong")}</button>
                 </>);
               })()} />
+              <div className="mt-2"><OfferVote offerId={o.id} merchant={o.merchant} hindi={ctx.settings.language === "hi"} /></div>
             </div>
           ))}
         </div>
       )}
 
       <div className="relative">
-        <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--dim)]" />
+        <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5B6285]" />
         <input aria-label="Search offers" className={`${inputCls} pl-10`} placeholder="Search merchant, code, bank…" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
 
@@ -308,12 +365,12 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
             {["all", ...CATEGORIES.filter((c) => ctx.allCatalogue.some((o) => o.category === c))].map((c) => (
               <button key={c} type="button" aria-pressed={fCategory === c} onClick={() => chooseCategory(c)}
-                className={`${chipCls} m-chip min-h-11 border px-4 ${fCategory === c ? "border-[var(--border-strong)] bg-[var(--accent)]/10 text-[var(--accent)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
+                className={`${chipCls} m-chip min-h-11 border px-4 ${fCategory === c ? "border-transparent bg-[#4338CA] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[#E1E5FF] text-[#5B6285]"}`}>
                 {c === "all" ? "All categories" : c}
               </button>
             ))}
           </div>
-          <div className="offers-filter-grid grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="offers-filter-grid grid grid-cols-1 min-[480px]:grid-cols-2 gap-2 sm:grid-cols-4">
             <label className="block"><span className={labelCls}>Bank / network</span>
               <select aria-label="Filter by bank" className={inputCls} value={fIssuer} onChange={(e) => setFIssuer(e.target.value)}>
                 <option value="all">All banks</option>
@@ -336,7 +393,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                 <option value="verified">Recently verified</option><option value="expiry">Expiring soonest</option>
               </select></label>
           </div>
-          <div className="offers-filter-grid grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <div className="offers-filter-grid grid grid-cols-1 min-[480px]:grid-cols-2 gap-2 sm:grid-cols-5">
             <label className="block"><span className={labelCls}>Merchant</span>
               <select aria-label="Filter by merchant" className={inputCls} value={fMerchant} onChange={(e) => setFMerchant(e.target.value)}>
                 <option value="all">All merchants</option>
@@ -364,22 +421,22 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
               </select></label>
           </div>
           <div className="offers-check-row flex flex-wrap items-end gap-4">
-            <label className="block min-w-[160px]"><span className={labelCls}>Card type</span>
+            <label className="block min-w-0 flex-1 basis-full min-[480px]:basis-auto"><span className={labelCls}>Card type</span>
               <select aria-label="Filter by card type" className={inputCls} value={fCardType} onChange={(e) => setFCardType(e.target.value)}>
                 <option value="all">Credit + debit</option>
                 <option value="Credit">{ctx.t("creditCardsOnly")}</option>
                 <option value="Debit">{ctx.t("debitCardsOnly")}</option>
               </select></label>
-            <label className="offers-check flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium text-[var(--text)]">
-              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--accent)]" checked={verifiedOnly} onChange={(e) => setVerifiedOnly(e.target.checked)} />
+            <label className="offers-check flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium text-[#131A3A]">
+              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#4338CA]" checked={verifiedOnly} onChange={(e) => setVerifiedOnly(e.target.checked)} />
               {ctx.t("verifiedOnly")}
             </label>
-            <label className="offers-check flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium text-[var(--text)]">
-              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--accent)]" checked={matchesOnly} onChange={(e) => setMatchesOnly(e.target.checked)} />
+            <label className="offers-check flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium text-[#131A3A]">
+              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#4338CA]" checked={matchesOnly} onChange={(e) => setMatchesOnly(e.target.checked)} />
               Only offers matching my cards
             </label>
-            <label className="offers-check flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium text-[var(--text)]">
-              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--accent)]" checked={showExpired} onChange={(e) => setShowExpired(e.target.checked)} />
+            <label className="offers-check flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium text-[#131A3A]">
+              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#4338CA]" checked={showExpired} onChange={(e) => setShowExpired(e.target.checked)} />
               {ctx.t("showExpired")}
             </label>
             <button type="button" className={btnGhost} onClick={() => { setQuery(""); setFIssuer("all"); setFCategory("all"); setFMerchant("all"); setFNetwork("all"); setFSourceType("all"); setFChannel("all"); setFVerification("all"); setFExpiry("all"); setFCardType("all"); setVerifiedOnly(false); setMatchesOnly(false); setShowExpired(false); setDiscoverSort("match"); setFExpiryMonth(""); ctx.setOffersView({ tab: "discover" }); }}>{ctx.t("clearFilters")}</button>
@@ -389,10 +446,10 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
               category (or a merchant from any offer card). Alerts are
               in-app only — Home + Reminders, no push/email claim. */}
           <section aria-label={ctx.t("watchlist")} className={`${cardCls} p-4`}>
-            <h2 className="flex items-center gap-2 font-bold text-[var(--text)]">
-              <Eye size={16} className="text-[var(--accent)]" /> {ctx.t("watchlist")}
+            <h2 className="flex items-center gap-2 font-bold text-[#131A3A]">
+              <Eye size={16} className="text-[#4338CA]" /> {ctx.t("watchlist")}
             </h2>
-            <p className="mt-1 text-sm text-[var(--dim)]">{ctx.t("followHint")}</p>
+            <p className="mt-1 text-sm text-[#5B6285]">{ctx.t("followHint")}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {([
                 ["merchant", fMerchant], ["bank", fIssuer], ["category", fCategory],
@@ -408,7 +465,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                 );
               })}
               {fMerchant === "all" && fIssuer === "all" && fCategory === "all" && (
-                <span className="text-sm text-[var(--dim)]">
+                <span className="text-sm text-[#5B6285]">
                   Pick a merchant, bank or category filter above to follow it — or use Follow on any offer card.
                 </span>
               )}
@@ -427,11 +484,11 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                 ))}
               </div>
             )}
-            <p className="mt-2 text-xs text-[var(--dim)]">{ctx.t("inAppOnlyNote")}</p>
+            <p className="mt-2 text-xs text-[#5B6285]">{ctx.t("inAppOnlyNote")}</p>
           </section>
           {ctx.catalogueLoading
             ? <div className="grid gap-3 lg:grid-cols-2" aria-label="Loading verified offers">
-                {[1, 2, 3, 4].map((i) => <div key={i} className="skeleton h-36 rounded-[var(--radius)]" />)}
+                {[1, 2, 3, 4].map((i) => <div key={i} className="skeleton h-36 rounded-[24px]" />)}
               </div>
             : discover.length === 0
             ? <Empty icon={<Ticket size={24} />} title="No verified offers match" sub={matchesOnly && ctx.cards.length === 0
@@ -441,14 +498,19 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                   ? <button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> Add my card</button>
                   : undefined} />
             : <>
-                <p className="text-sm text-[var(--dim)]" aria-live="polite">
+                <p className="text-sm text-[#5B6285]" aria-live="polite">
                   {"Showing "}{featured.length + Math.min(visibleCount, discoverRest.length)}{" of "}
                   {plural(discover.length, "offer", "offers")}
                   {featured.length > 0 ? ` (including ${featured.length} featured above)` : ""}
                   {fExpiryMonth ? ` · expiring in ${fExpiryMonth}` : ""}
                 </p>
                 <div className="grid gap-3 lg:grid-cols-2">
-                  {discoverRest.slice(0, visibleCount).map((o, i) => <CatalogueCard key={o.id} offer={o} ctx={ctx} index={i} />)}
+                  {discoverRest.slice(0, visibleCount).map((o, i) => (
+                    <div key={o.id} className="flex min-w-0 flex-col gap-2">
+                      <CatalogueCard offer={o} ctx={ctx} index={i} />
+                      <OfferVote offerId={o.id} merchant={o.merchant} hindi={ctx.settings.language === "hi"} />
+                    </div>
+                  ))}
                 </div>
                 {visibleCount < discoverRest.length && (
                   <button type="button" className={`${btnGhost} mx-auto flex min-h-11`}
@@ -466,7 +528,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
             </button>
             <button type="button" className={btnGhost} aria-pressed={selectMode} onClick={() => { setSelectMode(!selectMode); setSelected([]); }}>Select</button>
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
             {([
               ["Card", fCard, setFCard, [["all", "All cards"], ...ctx.cards.map((c) => [c.id, `${c.data.bank} ${c.data.name}`] as [string, string])]],
               ["Category", fCategory, setFCategory, [["all", "All categories"], ...CATEGORIES.map((c) => [c, c] as [string, string])]],
@@ -483,8 +545,8 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-4">
-            <label className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
-              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--accent)]" checked={expiringOnly} onChange={(e) => setExpiringOnly(e.target.checked)} />
+            <label className="flex items-center gap-2 text-sm font-medium text-[#131A3A]">
+              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#4338CA]" checked={expiringOnly} onChange={(e) => setExpiringOnly(e.target.checked)} />
               Expiring in 7 days only ({expiringSummary.offers} saved offer{expiringSummary.offers === 1 ? "" : "s"})
             </label>
             <button type="button" className={btnGhost} onClick={() => {
@@ -494,11 +556,11 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
             }}>{ctx.t("clearFilters")}</button>
           </div>
           {selectMode && selected.length > 0 && (
-            <div className="anim-pop flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border-strong)]/50 bg-[var(--surface)] px-4 py-3 text-[var(--text)]">
+            <div className="anim-pop flex flex-wrap items-center gap-2 rounded-[24px] border border-[#C7CDF5]/50 bg-[#FFFFFF] px-4 py-3 text-[#131A3A]">
               <span className="font-semibold">{selected.length} selected</span>
-              <button type="button" className="rounded-full border border-[var(--border-strong)]/50 px-3 py-1.5 text-sm font-semibold text-[var(--accent)]" onClick={() => bulk("favorite")}>Pin</button>
-              <button type="button" className="rounded-full border border-[var(--border-strong)]/50 px-3 py-1.5 text-sm font-semibold text-[var(--accent)]" onClick={() => bulk("used")}>Mark used</button>
-              <button type="button" className="rounded-full border border-[var(--border-strong)]/50 px-3 py-1.5 text-sm font-semibold text-[var(--accent)]" onClick={() => bulk("delete")}>Delete</button>
+              <button type="button" className="rounded-full border border-[#C7CDF5]/50 min-h-11 px-4 py-2.5 text-sm font-semibold text-[#4338CA]" onClick={() => bulk("favorite")}>Pin</button>
+              <button type="button" className="rounded-full border border-[#C7CDF5]/50 min-h-11 px-4 py-2.5 text-sm font-semibold text-[#4338CA]" onClick={() => bulk("used")}>Mark used</button>
+              <button type="button" className="rounded-full border border-[#C7CDF5]/50 min-h-11 px-4 py-2.5 text-sm font-semibold text-[#4338CA]" onClick={() => bulk("delete")}>Delete</button>
             </div>
           )}
           {view === "calendar" ? <OffersCalendar offers={mine} ctx={ctx} /> : (
@@ -511,8 +573,11 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                     <SwipeRow key={o.id}
                       onSwipeRight={() => ctx.save("offer", o.id, { ...o.data, favorite: !o.data.favorite })}
                       onSwipeLeft={() => ctx.remove(o)}>
-                      <OfferCard rec={o} ctx={ctx} index={i} selectable={selectMode} selected={selected.includes(o.id)}
-                        onSelect={() => setSelected(selected.includes(o.id) ? selected.filter((x) => x !== o.id) : [...selected, o.id])} />
+                      <div className="flex min-w-0 flex-col gap-2">
+                        <OfferCard rec={o} ctx={ctx} index={i} selectable={selectMode} selected={selected.includes(o.id)}
+                          onSelect={() => setSelected(selected.includes(o.id) ? selected.filter((x) => x !== o.id) : [...selected, o.id])} />
+                        <OfferVote offerId={String(o.data.catalogueId ?? o.id)} merchant={String(o.data.merchant ?? "")} hindi={ctx.settings.language === "hi"} />
+                      </div>
                     </SwipeRow>
                   ))}
                 </div>
@@ -545,24 +610,24 @@ function OffersCalendar({ offers, ctx }: { offers: Rec[]; ctx: AppCtx }) {
     <div className={`${cardCls} offers-calendar p-4`}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <button type="button" aria-label="Previous month" className={btnGhost} onClick={() => setMonthOffset(monthOffset - 1)}><ChevronLeft size={16} /></button>
-        <h2 className="font-bold text-[var(--text)]">{base.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</h2>
+        <h2 className="font-bold text-[#131A3A]">{base.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</h2>
         <button type="button" aria-label="Next month" className={btnGhost} onClick={() => setMonthOffset(monthOffset + 1)}><ChevronRight size={16} /></button>
       </div>
-      <div className="offers-calendar-grid grid grid-cols-7 gap-1 text-center text-xs font-semibold text-[var(--dim)]">
+      <div className="offers-calendar-grid grid grid-cols-7 gap-1 text-center text-xs font-semibold text-[#5B6285]">
         {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => <span key={d} className="py-1">{d}</span>)}
         {cells.map((iso, i) => iso === null ? <span key={i} /> : (
           <button key={iso} type="button" aria-label={`${fmtDate(iso)}${byDay.has(iso) ? `, ${plural(byDay.get(iso)!.length, "offer expires", "offers expire")}` : ""}`}
             onClick={() => setDay(iso)}
-            className={`offers-calendar-day relative rounded-xl py-2.5 font-medium ${iso === todayISO() ? "bg-[var(--accent)] text-[var(--on-accent)]" : day === iso ? "bg-[var(--surface2)] text-[var(--text)]" : "text-[var(--text)]"}`}>
+            className={`offers-calendar-day relative min-h-11 rounded-[16px] px-1 py-2.5 font-semibold ${iso === todayISO() ? "bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white" : day === iso ? "bg-[#F3F5FF] text-[#131A3A]" : "text-[#131A3A]"}`}>
             {Number(iso.slice(8))}
-            {byDay.has(iso) && <span className="absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[var(--bad)]" />}
+            {byDay.has(iso) && <span className="absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[#C93A2E]" />}
           </button>
         ))}
       </div>
       <div className="mt-4 space-y-3">
-        {day && (byDay.get(day) ?? []).length === 0 && <p className="text-sm text-[var(--dim)]">Nothing expires on {fmtDate(day)}.</p>}
+        {day && (byDay.get(day) ?? []).length === 0 && <p className="text-sm text-[#5B6285]">Nothing expires on {fmtDate(day)}.</p>}
         {day && (byDay.get(day) ?? []).map((o, i) => <OfferCard key={o.id} rec={o} ctx={ctx} index={i} />)}
-        {!day && <p className="text-sm text-[var(--dim)]">Dots mark offer expiry dates. Tap a day to see them.</p>}
+        {!day && <p className="text-sm text-[#5B6285]">Dots mark offer expiry dates. Tap a day to see them.</p>}
       </div>
     </div>
   );

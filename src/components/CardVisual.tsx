@@ -18,10 +18,10 @@ export type CardVisualSize = "sm" | "md" | "lg";
 const SIZE_WIDTH: Record<CardVisualSize, string> = { sm: "160px", md: "320px", lg: "420px" };
 
 const CHIP_GRADIENTS: Record<ChipStyle, [string, string, string]> = {
-  gold: ["#f5e7c1", "#d4af37", "#9a7b24"],
+  gold: ["#FFE3A3", "#FFB020", "#D98A00"],
   silver: ["#f4f6f8", "#c7ccd4", "#8a929c"],
   dark: ["#4a4a4a", "#262626", "#101010"],
-  pale: ["#fdf6dd", "#e9d8a6", "#c9b478"],
+  pale: ["#FFF3D6", "#FFD98A", "#FFB020"],
 };
 
 export function ChipMark({ style, widthCqw = 13 }: { style: ChipStyle; widthCqw?: number }) {
@@ -217,15 +217,15 @@ export function CardVisual({
         style={{
           position: "relative",
           aspectRatio: vertical ? "54 / 85.6" : "85.6 / 54",
-          borderRadius: "5.5cqw",
+          borderRadius: "6.5cqw",
           overflow: "hidden",
           background: bg,
           color: design.textColor,
-          boxShadow: "0 24px 44px -20px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 0 1px rgba(255,255,255,.08)",
+          boxShadow: "0 24px 44px -20px rgba(67,56,202,.55), inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 1px rgba(255,255,255,.14)",
           transform: "perspective(900px) rotateX(var(--cv-rx, 0deg)) rotateY(var(--cv-ry, 0deg))",
           transition: "transform .22s cubic-bezier(.22,1,.36,1)",
           touchAction: "pan-y",
-          fontFamily: "Inter, system-ui, sans-serif",
+          fontFamily: "'Plus Jakarta Sans', Inter, system-ui, sans-serif",
         }}
       >
         {photoUrl && !photoFailed ? (
@@ -254,7 +254,7 @@ export function CardVisual({
         {/* Glossy shine following the pointer */}
         <div aria-hidden className="card-visual-shine" style={{
           position: "absolute", inset: 0, pointerEvents: "none",
-          background: "radial-gradient(420px circle at var(--cv-mx, 72%) var(--cv-my, 16%), rgba(250,250,248,.26), rgba(250,250,248,.08) 34%, transparent 52%)",
+          background: "radial-gradient(420px circle at var(--cv-mx, 72%) var(--cv-my, 16%), rgba(255,255,255,.30), rgba(124,58,237,.14) 34%, transparent 52%), radial-gradient(60% 80% at 100% 100%, rgba(0,184,148,.20), transparent 60%), radial-gradient(50% 70% at 0% 100%, rgba(255,107,94,.16), transparent 60%)",
         }} />
 
         <div style={{
@@ -271,8 +271,8 @@ export function CardVisual({
                 whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
               }}>{bank}</div>
               <div style={{
-                fontFamily: "'Playfair Display', Georgia, serif",
-                fontSize: small ? "6.4cqw" : "5.6cqw", fontWeight: 600, lineHeight: 1.15,
+                fontFamily: "'Plus Jakarta Sans', Inter, system-ui, sans-serif",
+                fontSize: small ? "6.4cqw" : "5.6cqw", fontWeight: 800, lineHeight: 1.15, letterSpacing: "-.01em",
                 marginTop: "1cqw", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
               }}>{name}</div>
               {nickname && !small && (
@@ -285,7 +285,7 @@ export function CardVisual({
                 <span style={{
                   fontSize: "3cqw", fontWeight: 600, letterSpacing: ".14em", textTransform: "uppercase",
                   border: `0.35cqw solid ${design.accentColor}`, color: design.textColor,
-                  borderRadius: "999px", padding: "1cqw 2.6cqw", whiteSpace: "nowrap",
+                  borderRadius: "999px", padding: "1cqw 2.6cqw", whiteSpace: "nowrap", background: "rgba(255,255,255,.16)", backdropFilter: "blur(4px)",
                 }}>{type}</span>
               )}
           </div>
@@ -301,7 +301,7 @@ export function CardVisual({
             <div style={{ minWidth: 0 }}>
               {!small && (
                 <div style={{
-                  fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+                  fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
                   fontSize: vertical ? "5cqw" : "4.7cqw", letterSpacing: ".16em",
                   whiteSpace: "nowrap", textShadow: "0 1px 2px rgba(0,0,0,.35)",
                 }}>{maskedDigits(last4, hideDetails)}</div>
@@ -379,10 +379,10 @@ export function FlippableCardVisual({ flipped, onFlip, flipLabel, back, ...props
             transition: flipped ? "visibility 0s linear .3s" : "visibility 0s linear .3s",
             pointerEvents: flipped ? "auto" : "none",
             transform: "rotateY(180deg) translateZ(1px)", cursor: "pointer",
-            borderRadius: "5.5cqw", overflow: "hidden",
+            borderRadius: "6.5cqw", overflow: "hidden",
             background: `linear-gradient(${props.design.gradientDirection}deg, ${props.design.secondaryColor}, ${props.design.primaryColor})`,
             color: props.design.textColor,
-            boxShadow: "0 24px 44px -20px rgba(0,0,0,.65), inset 0 0 0 1px rgba(255,255,255,.1)",
+            boxShadow: "0 24px 44px -20px rgba(67,56,202,.55), inset 0 0 0 1px rgba(255,255,255,.14)",
             padding: "6cqw 6.5cqw", display: "flex", flexDirection: "column",
           }}
         >
@@ -402,7 +402,7 @@ export function FlippableCardVisual({ flipped, onFlip, flipLabel, back, ...props
             position: "relative", flex: "none", display: "flex",
             justifyContent: "space-between", alignItems: "flex-end", gap: "3cqw", marginTop: "3cqw",
           }}>
-            <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: "3.6cqw", letterSpacing: ".16em", opacity: 0.85 }}>
+            <span style={{ fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: "3.6cqw", letterSpacing: ".16em", opacity: 0.85 }}>
               {maskedDigits(props.last4 ?? "", props.hideDetails)}
             </span>
             <NetworkMark network={props.network} color={props.design.textColor} scale={0.8} />
@@ -414,7 +414,7 @@ export function FlippableCardVisual({ flipped, onFlip, flipLabel, back, ...props
         aria-pressed={flipped}
         aria-label={flipLabel}
         onClick={onFlip}
-        className="card-flip-button mx-auto mt-2 flex min-h-11 max-w-full items-center justify-center truncate rounded-full border border-[var(--border)] px-4 text-xs font-semibold text-[var(--dim)]"
+        className="card-flip-button mx-auto mt-2 flex min-h-11 max-w-full items-center justify-center break-words [overflow-wrap:anywhere] rounded-full border border-[#C7CDF5] bg-white px-4 text-xs font-bold text-[#4338CA]"
       >
         {flipLabel.split("·")[0]?.trim() || flipLabel}
       </button>

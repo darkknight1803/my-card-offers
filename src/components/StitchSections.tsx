@@ -35,11 +35,11 @@ export interface StitchSectionsProps {
 const Section = ({ icon, title, sub, children }: {
   icon: React.ReactNode; title: string; sub: string; children: React.ReactNode;
 }) => (
-  <section className={`${cardCls} p-5`} aria-label={title}>
-    <h2 className="section-title flex items-center gap-2">
-      <span className="stitch-medallion" aria-hidden>{icon}</span>{title}
+  <section className={`${cardCls} p-4 min-[480px]:p-5`} aria-label={title}>
+    <h2 className="section-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-bold tracking-tight text-[#131A3A] flex items-center gap-2">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white" aria-hidden>{icon}</span>{title}
     </h2>
-    <p className="mt-1 text-sm text-[var(--dim)]">{sub}</p>
+    <p className="mt-1 text-sm text-[#5B6285]">{sub}</p>
     <div className="mt-4">{children}</div>
   </section>
 );
@@ -74,18 +74,18 @@ export default function StitchSections(p: StitchSectionsProps) {
   };
 
   const benefitList = (offers: CatalogueOffer[], empty: string) => offers.length === 0
-    ? <p className="text-sm text-[var(--dim)]">{empty}</p>
+    ? <p className="text-sm text-[#5B6285]">{empty}</p>
     : (
       <ul className="space-y-3">
         {offers.map((o) => (
-          <li key={o.id} className="stitch-row">
+          <li key={o.id} className="flex flex-col items-stretch gap-2 rounded-[20px] border border-[#E1E5FF] bg-[#F3F5FF] px-4 py-3 min-[560px]:flex-row min-[560px]:items-center min-[560px]:justify-between">
             <div className="min-w-0">
-              <p className="font-semibold text-[var(--text)]">{o.merchant} — {o.title}</p>
-              <p className="text-sm text-[var(--dim)]">
+              <p className="font-semibold text-[#131A3A]">{o.merchant} — {o.title}</p>
+              <p className="text-sm text-[#5B6285]">
                 {o.eligibleCards}{o.validTill ? ` · till ${fmtDate(o.validTill)}` : ""}
               </p>
             </div>
-            <a className={`${btnGhost} btn-sm shrink-0`} href={o.sourceUrl}
+            <a className={`${btnGhost} min-h-11 shrink-0 self-start min-[560px]:self-center`} href={o.sourceUrl}
               target="_blank" rel="noreferrer">Official source</a>
           </li>
         ))}
@@ -93,13 +93,13 @@ export default function StitchSections(p: StitchSectionsProps) {
     );
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6 rounded-[28px] bg-[#F3F5FF] p-3 font-[Inter,system-ui,sans-serif] text-[#131A3A] min-[480px]:p-5">
       <Section icon={<GitCompareArrows size={18} />} title={p.t("cardComparison")}
         sub="Your own cards side by side. Fees, limits and point values appear only where you entered them — blank means not verified, never guessed.">
         {rows.length === 0
-          ? <p className="text-sm text-[var(--dim)]">Add a card first — comparison uses only your saved cards.</p>
+          ? <p className="text-sm text-[#5B6285]">Add a card first — comparison uses only your saved cards.</p>
           : (
-            <div className="insights-table-wrap overflow-x-auto">
+            <div className="insights-table-wrap max-w-full overflow-x-auto rounded-[20px] border border-[#E1E5FF]">
               <table className="table-pro w-full min-w-[560px]">
                 <thead><tr>
                   <th>Card</th><th className="num">Verified offers</th>
@@ -111,15 +111,15 @@ export default function StitchSections(p: StitchSectionsProps) {
                     <tr key={r.id}>
                       <td>
                         <span className="font-semibold">{r.bank} {r.name}</span>
-                        <span className="block text-xs text-[var(--dim)]">
+                        <span className="block text-xs text-[#5B6285]">
                           {[r.type, r.network].filter(Boolean).join(" · ")}
                           {r.baseRewardPercent !== null ? ` · ${r.baseRewardPercent}% base rewards (entered)` : ""}
                         </span>
                       </td>
-                      <td className="num"><span className="brand-discount-badge chip">{r.matchedVerifiedOffers}</span></td>
+                      <td className="num"><span className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-full bg-[#4338CA] px-2.5 py-1 font-bold text-white">{r.matchedVerifiedOffers}</span></td>
                       <td className="num">{r.rewardPoints.toLocaleString("en-IN")}
                         {r.pointsValue !== null && (
-                          <span className="block text-xs text-[var(--dim)]">≈ {money(r.pointsValue, p.cur, p.hideBal)} at your rate</span>)}
+                          <span className="block text-xs text-[#5B6285]">≈ {money(r.pointsValue, p.cur, p.hideBal)} at your rate</span>)}
                       </td>
                       <td className="num">{r.annualFee === null ? p.t("notVerified") : money(r.annualFee, p.cur, p.hideBal)}</td>
                       <td className="num">{r.creditLimit === null ? "—"
@@ -134,18 +134,18 @@ export default function StitchSections(p: StitchSectionsProps) {
 
       <Section icon={<Trophy size={18} />} title={p.t("savingsMilestones")}
         sub="From savings you actually logged and confirmed — potential savings are never counted here.">
-        <p className="text-2xl font-bold text-[var(--text)]">
+        <p className="text-2xl font-bold text-[#131A3A]">
           {money(miles.realised, p.cur, p.hideBal)}
-          <span className="ml-2 text-sm font-medium text-[var(--dim)]">
+          <span className="ml-2 text-sm font-medium text-[#5B6285]">
             realised across {miles.recordCount} {miles.recordCount === 1 ? "entry" : "entries"}
           </span>
         </p>
-        <div className="stitch-progress mt-3" role="progressbar" aria-valuemin={0} aria-valuemax={100}
+        <div className="mt-3 h-3 overflow-hidden rounded-full bg-[#E1E5FF] [&>span]:block [&>span]:h-full [&>span]:rounded-full [&>span]:bg-[linear-gradient(90deg,#00B894,#4338CA,#7C3AED)]" role="progressbar" aria-valuemin={0} aria-valuemax={100}
           aria-valuenow={Math.round(miles.progress * 100)}
           aria-label={miles.next ? (p.hideBal ? "Progress to next savings milestone, amounts hidden" : `Progress to ${money(miles.next, p.cur)} milestone`) : "All milestones reached"}>
           <span style={{ width: `${Math.round(miles.progress * 100)}%` }} />
         </div>
-        <p className="mt-2 text-sm text-[var(--dim)]">
+        <p className="mt-2 text-sm text-[#5B6285]">
           {miles.next === null
             ? "Every milestone reached. Incredible saving."
             : `${money(miles.remaining ?? 0, p.cur, p.hideBal)} to your ${money(miles.next, p.cur, p.hideBal)} milestone.`}
@@ -153,7 +153,7 @@ export default function StitchSections(p: StitchSectionsProps) {
         {miles.reached.length > 0 && (
           <p className="mt-3 flex flex-wrap gap-2">
             {miles.reached.map((m) => (
-              <span key={m} className="badge badge-good">{money(m, p.cur, p.hideBal)} reached</span>
+              <span key={m} className="inline-flex min-h-8 items-center rounded-full bg-[#00B894]/15 px-3 py-1 text-sm font-bold text-[#007A5E] ring-1 ring-inset ring-[#00B894]/40">{money(m, p.cur, p.hideBal)} reached</span>
             ))}
           </p>
         )}
@@ -162,19 +162,19 @@ export default function StitchSections(p: StitchSectionsProps) {
       <Section icon={<CalendarClock size={18} />} title={p.t("subscriptionsExpiring")}
         sub="Gift cards, coupons and saved offers you hold, soonest expiry first. We have no bank feed, so nothing here is presented as a recurring charge.">
         {expiring.length === 0
-          ? <p className="text-sm text-[var(--dim)]">Nothing with an expiry date in your wallet right now.</p>
+          ? <p className="text-sm text-[#5B6285]">Nothing with an expiry date in your wallet right now.</p>
           : (
             <ul className="space-y-3">
               {expiring.slice(0, 12).map((i) => (
-                <li key={`${i.kind}-${i.id}`} className="stitch-row">
+                <li key={`${i.kind}-${i.id}`} className="flex flex-col items-stretch gap-2 rounded-[20px] border border-[#E1E5FF] bg-[#F3F5FF] px-4 py-3 min-[560px]:flex-row min-[560px]:items-center min-[560px]:justify-between">
                   <div className="min-w-0">
-                    <p className="font-semibold text-[var(--text)]">{i.label}</p>
-                    <p className="text-sm text-[var(--dim)]">
+                    <p className="font-semibold text-[#131A3A]">{i.label}</p>
+                    <p className="text-sm text-[#5B6285]">
                       Expires {fmtDate(i.expiry)}
                       {i.balance !== null ? ` · ${money(i.balance, p.cur, p.hideBal)} left` : ""}
                     </p>
                   </div>
-                  <span className={`badge shrink-0 ${i.daysLeft <= 7 ? "badge-warn" : "badge-neutral"}`}>
+                  <span className={`inline-flex min-h-8 shrink-0 items-center self-start rounded-full px-3 py-1 text-sm font-bold min-[560px]:self-center ${i.daysLeft <= 7 ? "bg-[#FFB020]/20 text-[#9A6200] ring-1 ring-inset ring-[#FFB020]/60" : "bg-white text-[#4338CA] ring-1 ring-inset ring-[#C7CDF5]"}`}>
                     {i.daysLeft === 0 ? "Today" : i.daysLeft === 1 ? "1 day left" : `${i.daysLeft} days left`}
                   </span>
                 </li>
@@ -235,13 +235,13 @@ export default function StitchSections(p: StitchSectionsProps) {
       <Section icon={<Coins size={18} />} title={p.t("rewardsRedemption")}
         sub="Point balances you entered, valued only where you gave a per-point rate from your bank.">
         {rows.every((r) => r.rewardPoints === 0)
-          ? <p className="text-sm text-[var(--dim)]">No reward points entered yet — add them on a card to track redemption value.</p>
+          ? <p className="text-sm text-[#5B6285]">No reward points entered yet — add them on a card to track redemption value.</p>
           : (
             <ul className="space-y-3">
               {rows.filter((r) => r.rewardPoints > 0).map((r) => (
-                <li key={r.id} className="stitch-row">
-                  <span className="font-semibold text-[var(--text)]">{r.bank} {r.name}</span>
-                  <span className="text-sm text-[var(--dim)]">
+                <li key={r.id} className="flex flex-col items-stretch gap-2 rounded-[20px] border border-[#E1E5FF] bg-[#F3F5FF] px-4 py-3 min-[560px]:flex-row min-[560px]:items-center min-[560px]:justify-between">
+                  <span className="font-semibold text-[#131A3A]">{r.bank} {r.name}</span>
+                  <span className="text-sm text-[#5B6285]">
                     {r.rewardPoints.toLocaleString("en-IN")} points
                     {r.pointsValue !== null
                       ? ` ≈ ${money(r.pointsValue, p.cur, p.hideBal)}`
@@ -253,17 +253,17 @@ export default function StitchSections(p: StitchSectionsProps) {
           )}
       </Section>
 
-      <section className={`${cardCls} p-5`} aria-label="Coming soon">
-        <h2 className="section-title">Coming soon — honestly</h2>
-        <p className="mt-1 text-sm text-[var(--dim)]">
+      <section className={`${cardCls} p-4 min-[480px]:p-5`} aria-label="Coming soon">
+        <h2 className="section-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-bold tracking-tight text-[#131A3A]">Coming soon — honestly</h2>
+        <p className="mt-1 text-sm text-[#5B6285]">
           Designed in Stitch, not faked in the app. These need real integrations first.
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           {COMING_SOON.map((c) => (
-            <div key={c.id} className="stitch-coming">
-              <p className="font-semibold text-[var(--text)]">{c.title}
-                <span className="badge badge-neutral ml-2">Coming soon</span></p>
-              <p className="mt-1 text-sm text-[var(--dim)]">{c.reason}</p>
+            <div key={c.id} className="rounded-[20px] border border-dashed border-[#C7CDF5] bg-[#F3F5FF] p-4">
+              <p className="font-semibold text-[#131A3A]">{c.title}
+                <span className="ml-2 inline-flex min-h-7 items-center rounded-full bg-[#F3F5FF] px-2.5 py-0.5 text-xs font-bold text-[#4338CA] ring-1 ring-inset ring-[#C7CDF5]">Coming soon</span></p>
+              <p className="mt-1 text-sm text-[#5B6285]">{c.reason}</p>
             </div>
           ))}
         </div>

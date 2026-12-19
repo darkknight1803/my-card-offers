@@ -409,10 +409,27 @@ interface WalletCandidate {
  *  used/expired/future-start statuses are all honoured, so a saved
  *  personal offer is neither dropped for its field names nor counted
  *  before it starts / after it ends. */
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const isoDay = (v: unknown): string | null => {
+  const s = String(v ?? "").slice(0, 10);
+  if (!ISO_DAY.test(s)) return null;
+  const [y, m, dd] = s.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, dd));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === dd ? s : null;
+};
 function walletUsability(d: Record<string, any>, today: string): { ok: boolean; reason?: string } {
-  const expiry = d.expiry ?? d.validTill ?? d.endDate;
-  const start = d.startDate ?? d.validFrom;
-  if (d.status === "used") return { ok: false, reason: "Already used" };
+  const expiryRaw = d.expiry ?? d.validTill ?? d.endDate;
+  const startRaw = d.startDate ?? d.validFrom;
+  const expiry = expiryRaw ? isoDay(expiryRaw) : null;
+  const start = startRaw ? isoDay(startRaw) : null;
+  // A malformed date must never read as "no expiry" (NaN comparisons are
+  // all false, so the old path counted corrupt records as usable).
+  if (expiryRaw && !expiry) return { ok: false, reason: "Expiry date is invalid — check this record before relying on it" };
+  if (startRaw && !start) return { ok: false, reason: "Start date is invalid — check this record before relying on it" };
+  const status = norm(d.status);
+  if (["used", "redeemed", "cancelled", "canceled", "inactive", "archived", "void"].includes(status)) {
+    return { ok: false, reason: status === "used" || status === "redeemed" ? "Already used" : `Status is ${status}` };
+  }
   if (d.status === "expired" || (expiry && daysLeft(expiry, today) < 0)) {
     return { ok: false, reason: `Expired${expiry ? ` ${expiry}` : ""}` };
   }
@@ -529,7 +546,16 @@ export function rankPaymentOptions(
     (o) => o && isCatalogueLive(o, today),
   ));
   const liveOffers = liveCatalogue.filter((o) => offerPassesFilters(o, input));
-  const wallet = (walletItems ?? []).filter((r) => r && !r.deletedAt && r.data);
+  // Duplicate records (same id from a re-sync / double save) must not
+  // produce duplicate options or double-counted wallet money.
+  const dedupeRecs = <T extends FinderRec>(list: T[] | undefined): T[] => {
+    const seen = new Set<string>();
+    return (list ?? []).filter((r) => {
+      if (!r || !r.id || seen.has(r.id)) return false;
+      seen.add(r.id); return true;
+    });
+  };
+  const wallet = dedupeRecs(walletItems).filter((r) => r && !r.deletedAt && r.data);
 
   // ---- wallet coupons: find the single best matching one -----------------
   const couponCandidates: WalletCandidate[] = [];
@@ -561,7 +587,7 @@ export function rankPaymentOptions(
 
   // ---- cards (+ UPI variant only where the user marked the card
   //      UPI-linked; without that data we claim no UPI benefit) ----------
-  for (const rec of cards ?? []) {
+  for (const rec of dedupeRecs(cards)) {
     if (!rec || rec.deletedAt || !rec.data) continue;
     if (isUnconfirmedSampleCard(rec.data)) continue; // sample set != wallet
     const variants: boolean[] = [];
@@ -594,6 +620,26 @@ export function rankPaymentOptions(
       opt.netSavings = -(opt.fees + opt.gstOnFees);
       options.push(opt);
       continue;
+    }
+
+    // Expired card (expiry MM/YY, MM/YYYY or yyyy-mm, valid through the
+    // end of that month): never recommend it, reward rate included.
+    const cardExpiry = String(d.expiry ?? "").trim();
+    const slashExp = cardExpiry.match(/^(\d{1,2})\/(\d{2}|\d{4})$/);
+    const isoExp = cardExpiry.match(/^(\d{4})-(\d{1,2})/);
+    const expMonth = slashExp ? Number(slashExp[1]) : isoExp ? Number(isoExp[2]) : 0;
+    const expYearRaw = slashExp ? Number(slashExp[2]) : isoExp ? Number(isoExp[1]) : 0;
+    if (slashExp || isoExp) {
+      const expYear = expYearRaw < 100 ? 2000 + expYearRaw : expYearRaw;
+      const [ty, tm] = today.split("-").map(Number);
+      if (expMonth >= 1 && expMonth <= 12 && (expYear < ty || (expYear === ty && expMonth < tm))) {
+        opt.eligible = false;
+        opt.reasons.push(`Card expired ${cardExpiry} — renew it before relying on this option`);
+        opt.finalPayable = gross + opt.fees + opt.gstOnFees;
+        opt.netSavings = -(opt.fees + opt.gstOnFees);
+        options.push(opt);
+        continue;
+      }
     }
 
     // Single best matching offer; track the best near-miss separately.
@@ -784,7 +830,11 @@ export function rankPaymentOptions(
       && (bestCoupon.minSpendExclusive
         ? gross - opt.instantDiscount > bestCoupon.minSpend
         : gross - opt.instantDiscount >= bestCoupon.minSpend)) {
-      opt.couponDiscount = Math.min(bestCoupon.discount, gross - opt.instantDiscount);
+      // A percent coupon applies to what remains after the instant
+      // discount, not the pre-discount gross (flat coupons are unchanged
+      // by the smaller base, caps still honoured by couponDiscountFor).
+      const stackedValue = couponDiscountFor(bestCoupon.rec.data, gross - opt.instantDiscount).value;
+      opt.couponDiscount = Math.min(stackedValue, gross - opt.instantDiscount);
       if (opt.couponDiscount > 0) {
         opt.reasons.push(
           `${inr(opt.couponDiscount)} wallet coupon (${bestCoupon.rec.data.brand ?? "coupon"}) — check it stacks with the card offer`,
@@ -860,6 +910,28 @@ export function rankPaymentOptions(
       options.push(opt);
       continue;
     }
+    // Minimum-spend terms on a gift card/voucher are real terms: below
+    // the threshold it cannot be redeemed here (near-miss, not a saving).
+    const giftMin = num(d.minSpend) > 0 ? num(d.minSpend) : 0;
+    const giftExclusive = giftMin > 0 && offerMinSpendExclusive({
+      minSpend: giftMin,
+      minSpendExclusive: typeof d.minSpendExclusive === "boolean" ? d.minSpendExclusive : undefined,
+      title: d.title, terms: d.terms, notes: d.notes,
+    });
+    if (giftMin > 0 && (giftExclusive ? gross <= giftMin : gross < giftMin)) {
+      const threshold = giftExclusive ? giftMin + 1 : giftMin;
+      opt.eligible = false;
+      opt.nearMiss = {
+        shortfall: threshold - gross,
+        potentialSaving: Math.min(balance, threshold),
+        offerLabel: `${d.brand ?? "Gift card"} ${d.kind2 === "voucher" ? "voucher" : "gift card"}`,
+      };
+      opt.reasons.push(giftExclusive
+        ? `Needs spend above ${inr(giftMin)} — spend ${inr(threshold - gross)} more to redeem it here`
+        : `Needs a minimum spend of ${inr(giftMin)} — spend ${inr(giftMin - gross)} more to redeem it here`);
+      options.push(opt);
+      continue;
+    }
     opt.giftCardValue = Math.min(balance, gross);
     // Discount realised on the part spent, proportional to face vs paid.
     // Face value: faceValue, else initialBalance, else current balance.
@@ -910,12 +982,12 @@ export function rankPaymentOptions(
   //      and bank/card restrictions when the record states them. --------
   if (methodOn("offer")) {
     const catalogueIds = new Set((catalogueOffers ?? []).map((o) => o.id));
-    const activeCards = (cards ?? []).filter(
+    const activeCards = dedupeRecs(cards).filter(
       (c) => c && !c.deletedAt && c.data && !c.data.archived && !c.data.inactive
         && !isUnconfirmedSampleCard(c.data),
     );
     const activeCardIds = new Set(activeCards.map((c) => c.id));
-    for (const rec of opts.savedOffers ?? []) {
+    for (const rec of dedupeRecs(opts.savedOffers)) {
       if (!rec || rec.deletedAt || !rec.data) continue;
       const d = rec.data;
       // Saved copy of a catalogue offer: already represented via its card.
@@ -986,9 +1058,15 @@ export function rankPaymentOptions(
       } else if (!restrictionOk) {
         opt.eligible = false;
         opt.reasons.push("No active card matches this saved offer's bank/card terms — promo excluded");
-      } else if (d.emiOnly && !(Number(input.emi?.months ?? 0) > 0)) {
+      } else if (d.timing && !offerTimingAllows({ timing: String(d.timing) }, today)) {
         opt.eligible = false;
-        opt.reasons.push("EMI-only promo — enter EMI months to count it (interest not included otherwise)");
+        opt.reasons.push(`Timing restriction not met today: ${d.timing}`);
+      } else if (d.emiOnly && (!(Number(input.emi?.months ?? 0) > 0)
+        || (offerMinEmiMonths(d) > 0 && Number(input.emi?.months ?? 0) < offerMinEmiMonths(d)))) {
+        opt.eligible = false;
+        opt.reasons.push(offerMinEmiMonths(d) > 0
+          ? `EMI-only promo needs ${offerMinEmiMonths(d)}+ months — enter EMI months to count it`
+          : "EMI-only promo — enter EMI months to count it (interest not included otherwise)");
       } else if (b.shortfall > 0) {
         opt.eligible = false;
         const threshold = minSpend ? (minSpendExclusive ? minSpend + 1 : minSpend) : gross;
@@ -1030,8 +1108,19 @@ export function rankPaymentOptions(
           if (channelUnknown) opt.reasons.push(`Channel not stated on saved offer — counted as conditional for ${input.channel} purchase, check terms`);
         }
         if (d.code) opt.reasons.push(`Use code ${d.code}`);
+        // EMI promos net entered EMI cost exactly like catalogue EMI
+        // offers — a saved promo must not look cheaper by omission.
+        let savedEmiCost = 0;
+        if (d.emiOnly && input.emi && input.emi.months > 0) {
+          const ec = emiCost({ amount: gross, annualRatePercent: Math.max(0, num(input.emi.annualRatePercent)),
+            months: Math.round(input.emi.months), processingFee: Math.max(0, num(input.emi.processingFee)),
+            gstPercentOnFees: Math.min(100, Math.max(0, num(input.emi.gstPercentOnFees ?? 18))),
+            discount: opt.instantDiscount, noCost: !!input.emi.noCost });
+          savedEmiCost = Math.round(ec.totalCharges);
+          opt.reasons.push(`EMI cost netted: ${inr(savedEmiCost)} interest/fees/GST over ${Math.round(input.emi.months)} months (your entered rate)`);
+        }
         opt.finalPayable = Math.max(0, gross - opt.instantDiscount);
-        opt.netSavings = opt.instantDiscount + opt.cashback;
+        opt.netSavings = opt.instantDiscount + opt.cashback - savedEmiCost;
       }
       options.push(opt);
     }

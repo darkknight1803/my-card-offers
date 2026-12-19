@@ -29,13 +29,15 @@
     <meta name="apple-mobile-web-app-title" content="Card Offers" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Fonts: preconnect + preload + stylesheet with display=swap. No inline
-         onload handler (keeps script-src 'self' CSP possible); text renders
-         in system fallbacks first, then swaps. Self-hosting is the owner
-         follow-up for fully non-blocking fonts (docs/COMPETITOR_GOOGLE_AUDIT.md). -->
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Serif+Devanagari:wght@500;600&display=swap" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Serif+Devanagari:wght@500;600&display=swap" />
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Manrope:wght@400;600;800&display=swap" /></noscript>
+    <!-- Fonts (non-blocking): preload fetches the stylesheet early without
+         blocking render; public/font-loader.js applies it after first paint
+         (same-origin script, no inline handler, CSP script-src 'self').
+         Plus Jakarta Sans + Inter + JetBrains Mono + Devanagari, with
+         Fraunces/Manrope kept during the design transition. Text renders
+         in system fallbacks first, then swaps (display=swap). -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Serif+Devanagari:wght@600&family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@400;600;800&display=swap" />
+    <script src="/font-loader.js" defer></script>
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Serif+Devanagari:wght@600&family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@400;600;800&display=swap" /></noscript>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png" />
@@ -122,6 +124,7 @@
           <h3>Is My Card Offers free, and does it work in Hindi?</h3>
           <p>Yes, the app is free to use, works in Hindi and English, and can be installed as a PWA for offline use.</p>
           <nav aria-label="App sections" style="margin-top:2rem;display:flex;flex-wrap:wrap;gap:1rem">
+            <a href="/offers/" style="color:#FAFAF8">Verified offers by bank, merchant &amp; category</a>
             <a href="/#offers" style="color:#FAFAF8">Verified offers</a>
             <a href="/#finder" style="color:#FAFAF8">Best-card finder</a>
             <a href="/#cards" style="color:#FAFAF8">My cards</a>
