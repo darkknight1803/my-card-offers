@@ -80,8 +80,9 @@ export interface ReminderItem {
   title: string;
   body: string;
   date: string; // ISO day the reminder is about (expiry / due date)
-  kind: "offer-expiry" | "gift-expiry" | "coupon-expiry" | "card-expiry" | "bill-due";
-  tab: "offers" | "wallet" | "cards";
+  kind: "offer-expiry" | "gift-expiry" | "coupon-expiry" | "card-expiry" | "bill-due"
+    | "personal-offer-expiry" | "moderation-status";
+  tab: "offers" | "wallet" | "cards" | "assistant";
 }
 
 interface RecLike { id: string; kind: string; data: Record<string, any> }

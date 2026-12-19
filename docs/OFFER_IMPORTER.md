@@ -137,3 +137,29 @@ AI vision + server URL fetch (Edge Function deploy + `AI_API_KEY`), running
 both migrations for cross-device personal offers / real community moderation,
 and moderator role assignment in Supabase. None of these are claimed working
 until deployed and verified.
+
+## v3 — Gap-fill vs master prompt (2026-12-19)
+Full mapping: `docs/AI_ASSISTANT_ACCEPTANCE.md` (18 criteria →
+implemented/tested/blocked/requires-configuration, with evidence).
+
+- **Moderation**: 14-day submission trends (created per day, broken down
+  by current status — labelled as such), submitter/submitted-at/source/
+  import-session/screenshot-file references (names only; files stay in
+  private storage until migration + bucket policies are live),
+  missing-information list, and **Mark for verification** (queues under
+  review + verification status Needs Review + audit log; terminal states
+  refused; approves nothing).
+- **Notifications**: in-app Reminders now include personal offers
+  expiring soon and moderation status changes on the owner's own
+  submissions (`assistantNotifications`, owner-scoped, real local events
+  only; tap opens the Offer Assistant). No email/SMS/closed-app push.
+- **Recheck validity**: personal/community/moderation "Recheck validity"
+  re-evaluates expiry vs today + source tier; expired offers auto-label
+  Expired in lists; a Verified label without an official source drops to
+  Needs Review; a recheck never upgrades anything to Verified.
+- **Chat actions**: "Save this offer" prompts for the destination with
+  tappable Save privately / Submit to Community choices; "Add to
+  community" and "Save privately" act directly from chat (title/merchant
+  guard first); blurry/unclear-screenshot guidance in chat, upload
+  fallback, and low-confidence image/PDF extraction.
+- Tests: QA CommunityOffers 18 → 24 checks; total suite 273/273.

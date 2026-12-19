@@ -793,6 +793,82 @@ feature("CommunityOffers");
   check("stats: contribution + moderation counts",
     co.contributionStats(subs, "user-a").approved === 1
     && co.moderationStats(subs).pending === 1 && co.moderationStats(subs).rejected === 1);
+  // --- Gap-fill: trends, mark-for-verification, recheck, notifications,
+  // chat intents, unclear-screenshot guidance ---
+  const trendSubs = [
+    { ...sub("t1", "user-a", "approved"), createdAt: "2026-12-19T09:00:00Z" },
+    { ...sub("t2", "user-b", "submitted"), createdAt: "2026-12-19T10:00:00Z" },
+    { ...sub("t3", "user-a", "rejected"), createdAt: "2026-12-18T10:00:00Z" },
+    { ...sub("t4", "user-a", "submitted"), createdAt: "2026-11-01T10:00:00Z" },
+  ];
+  const trends = co.submissionTrends(trendSubs, 14, TODAY);
+  check("trends: 14 days, today total/status split, yesterday, out-of-window excluded",
+    trends.length === 14 && trends[13].date === TODAY && trends[13].total === 2
+    && trends[13].byStatus.approved === 1 && trends[13].byStatus.submitted === 1
+    && trends[12].total === 1 && trends[12].byStatus.rejected === 1
+    && trends.reduce((a, d) => a + d.total, 0) === 3, JSON.stringify(trends.slice(-2)));
+  const marked = co.moderateSubmission(sub("m1", "user-a"), "mark-for-verification", "mod-1",
+    { now: "2026-12-19T00:00:00Z" });
+  const markedAgain = co.moderateSubmission(
+    { ...sub("m2", "user-a", "under-review") }, "mark-for-verification", "mod-1");
+  const markedTerminal = co.moderateSubmission(approved.submission, "mark-for-verification", "mod-1");
+  check("moderation: mark-for-verification queues + needs-review + audit; terminal refused",
+    marked.ok && marked.submission.status === "under-review"
+    && marked.submission.verificationStatus === "needs-review"
+    && marked.log.action === "mark-for-verification"
+    && markedAgain.ok && markedAgain.submission.status === "under-review"
+    && !markedTerminal.ok);
+  const expiredOffer = { ...ext, endDate: "2026-12-01", sourceUrl: "https://www.hdfcbank.com/offers" };
+  const reExpired = co.recheckValidity(expiredOffer, "verified", TODAY);
+  const reOfficial = co.recheckValidity(
+    { ...ext, sourceUrl: "https://www.hdfcbank.com/offers/amazon" }, "pending-verification", TODAY);
+  const reNoSource = co.recheckValidity({ ...ext, sourceUrl: null }, "verified", TODAY);
+  const reFuture = co.recheckValidity(
+    { ...ext, startDate: "2027-01-01", endDate: "2027-01-31", sourceUrl: null },
+    "pending-verification", TODAY);
+  check("recheck: expired auto-label wins over verified; official pending→partially; verified-no-source→needs-review; future start flagged; never auto-verified",
+    reExpired.expired && reExpired.verificationStatus === "expired" && reExpired.label === "Expired"
+    && reOfficial.sourceTier === "official-bank" && reOfficial.verificationStatus === "partially-verified"
+    && reNoSource.verificationStatus === "needs-review"
+    && reFuture.notYetStarted && reFuture.verificationStatus === "pending-verification"
+    && co.isOfferExpired(expiredOffer, TODAY) && !co.isOfferExpired(ext, TODAY),
+    JSON.stringify([reExpired.label, reOfficial.verificationStatus, reNoSource.verificationStatus]));
+  const rePersonal = co.recheckPersonalOffer(
+    { ...po("p9", "user-a", "verified"), offer: expiredOffer }, TODAY);
+  const reSub = co.recheckSubmission(
+    { ...approved.submission, offer: expiredOffer, verificationStatus: "verified" }, TODAY);
+  check("recheck: personal/submission labels update, workflow status preserved",
+    rePersonal.personal.verificationStatus === "expired"
+    && reSub.submission.verificationStatus === "expired"
+    && reSub.submission.status === "approved");
+  const notifPersonal = [
+    { ...po("n1", "user-a", "pending-verification"), offer: { ...ext, endDate: "2026-12-22" } },
+    { ...po("n2", "user-b", "pending-verification"), offer: { ...ext, endDate: "2026-12-20" } },
+    { ...po("n3", "user-a", "pending-verification"), offer: { ...ext, endDate: "2027-03-01" } },
+  ];
+  const notifSubs = [
+    { ...sub("n4", "user-a", "needs-more-info"), infoRequest: "Upload full T&C",
+      createdAt: "2026-12-18T00:00:00Z", updatedAt: "2026-12-19T00:00:00Z" },
+    { ...sub("n5", "user-a", "submitted"),
+      createdAt: "2026-12-19T00:00:00Z", updatedAt: "2026-12-19T00:00:00Z" },
+    { ...sub("n6", "user-b", "approved"),
+      createdAt: "2026-12-18T00:00:00Z", updatedAt: "2026-12-19T00:00:00Z" },
+  ];
+  const notifs = co.assistantNotifications(notifPersonal, notifSubs, "user-a",
+    { daysBefore: 7, today: TODAY });
+  check("notifications: own expiring personal + own moderation change only; untouched/other-user quiet",
+    notifs.length === 2
+    && notifs.some((n) => n.kind === "personal-offer-expiry" && /in 3 days/.test(n.title) && n.tab === "assistant")
+    && notifs.some((n) => n.kind === "moderation-status" && /needs more information/.test(n.body)),
+    JSON.stringify(notifs));
+  check("chat intents: save prompts destination; add-to-community + save-privately act; blurry guidance",
+    co.parseAssistantIntent("Save this offer") === "save"
+    && co.parseAssistantIntent("Add this to community") === "submit-community"
+    && co.parseAssistantIntent("Save it privately") === "save-personal"
+    && co.parseAssistantIntent("The screenshot is blurry") === "unclear-screenshot"
+    && /privately/.test(co.answerAssistantQuestion("Save this offer", { draft: ext, catalogue: [], userCards: [] }))
+    && /clearer/.test(co.answerAssistantQuestion("screenshot is unclear", { draft: ext, catalogue: [], userCards: [] }))
+    && /never the complete terms/.test(co.UNCLEAR_SCREENSHOT_GUIDANCE));
   check("sync mapping: rows carry no client-asserted owner",
     !("owner_user_id" in co.personalOfferToRow(personal[0]))
     && !("submitted_by" in co.submissionToRow(subs[0])));

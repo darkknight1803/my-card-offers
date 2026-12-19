@@ -1946,6 +1946,19 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("importer: SSRF guards client + edge, auth + rate limit",
     engine.includes("169.254.169.254") && edge.includes("ssrfBlocked")
     && edge.includes("rateLimited") && edge.includes("getUser"));
+  check("assistant gap-fill: trends + mark-for-verification + recheck + notifications + chat actions",
+    community.includes("submissionTrends") && community.includes("mark-for-verification")
+    && community.includes("recheckValidity") && community.includes("assistantNotifications")
+    && community.includes("parseAssistantIntent") && community.includes("UNCLEAR_SCREENSHOT_GUIDANCE")
+    && assistant.includes("Submission trends") && assistant.includes("Mark for verification")
+    && assistant.includes("Recheck validity") && assistant.includes("pendingDestination")
+    && app.includes("assistantNotifications("));
+  check("assistant acceptance doc: 18 criteria mapped with blocked/config honesty",
+    (() => { try {
+      const doc = readFileSync(join(root, "docs/AI_ASSISTANT_ACCEPTANCE.md"), "utf8");
+      return doc.includes("Requires configuration") && doc.includes("AI_API_KEY")
+        && (doc.match(/^\| \d+ \|/gm) ?? []).length === 18;
+    } catch { return false; } })());
   check("importer: migration RLS owner-only, additive, private bucket",
     mig.includes("enable row level security") && mig.includes("user_id = auth.uid()")
     && mig.includes("'offer-imports', 'offer-imports', false") && !/drop table/i.test(mig));

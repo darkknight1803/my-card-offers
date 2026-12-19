@@ -92,7 +92,8 @@ const OfferAssistant = lazy(() => import("./components/OfferAssistant"));
 const StitchSections = lazy(() => import("./components/StitchSections"));
 import type { ExtractedOffer } from "./lib/offerImport";
 import {
-  finderOffersFromCommunity, loadCommunitySubmissions, loadPersonalOffers,
+  assistantNotifications, finderOffersFromCommunity,
+  loadCommunitySubmissions, loadPersonalOffers,
 } from "./lib/communityOffers";
 
 /* ------------------------------------------------------------------ types */
@@ -4385,7 +4386,7 @@ function Notifications({ ctx, onClose }: { ctx: AppCtx; onClose: () => void }) {
   return (
     <Sheet title="Reminders" onClose={onClose}>
       <p className="mb-3 text-sm text-[var(--dim)]">
-        Generated from your real wallet — expiring offers, gift cards, card expiry and bill due dates.
+        Generated from your real wallet — expiring offers (including personal AI offers), gift cards, card expiry, bill due dates and community moderation updates.
         They appear when you open the app; enable browser notifications in Profile for alerts while it's open in the background.
       </p>
       <div className="mb-3 flex justify-end">
@@ -5578,12 +5579,21 @@ export function App() {
   }, [showIntro]);
 
   const reminders = useMemo(
-    () => buildReminders(live.filter(visible), {
-      daysBefore: Number(settings.reminders.daysBefore ?? 3),
-      types: settings.reminders.types ?? {},
-    }),
+    () => [
+      ...buildReminders(live.filter(visible), {
+        daysBefore: Number(settings.reminders.daysBefore ?? 3),
+        types: settings.reminders.types ?? {},
+      }),
+      // My Card AI events (real local data): personal offers expiring
+      // soon + moderation status changes on the user's own submissions.
+      ...assistantNotifications(
+        loadPersonalOffers(), loadCommunitySubmissions(),
+        cloudUser?.id ?? cloudUser?.email ?? "guest-local",
+        { daysBefore: Math.max(7, Number(settings.reminders.daysBefore ?? 3)) },
+      ),
+    ].sort((a, b) => a.date.localeCompare(b.date)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.data, settings.activeProfileId, settings.sharedWallet, settings.reminders.daysBefore, JSON.stringify(settings.reminders.types ?? {})],
+    [state.data, settings.activeProfileId, settings.sharedWallet, settings.reminders.daysBefore, JSON.stringify(settings.reminders.types ?? {}), cloudUser?.id, hash],
   );
 
   const toast = (msg: string, undoId?: string) => {

@@ -15,7 +15,10 @@
 //  * Q&A answers cite extracted fields; unknown eligibility stays unknown.
 
 import type { CatalogueOffer } from "../data/catalogue";
-import { findDuplicates, type ExtractedOffer, type ImportStatus } from "./offerImport";
+import {
+  classifySourceTier, findDuplicates,
+  type ExtractedOffer, type ImportStatus, type SourceTier,
+} from "./offerImport";
 
 export type SubmissionStatus =
   | "submitted" | "under-review" | "needs-more-info" | "approved"
@@ -44,6 +47,12 @@ export interface CommunitySubmission {
   reviewedBy: string | null;
   infoRequest: string | null;
   infoResponse: string | null;
+  /** Import session the offer came from (provenance for moderators). */
+  sourceSessionId?: string | null;
+  /** Uploaded screenshot/PDF file names only — the files themselves stay
+   *  in the submitter's private storage until the migration + bucket
+   *  policies are live; names are references, never public links. */
+  sourceFiles?: string[];
   /** True for the on-device demo queue (never real community data). */
   demo?: boolean;
   createdAt: string;
@@ -75,8 +84,9 @@ export const canTransition = (from: SubmissionStatus, to: SubmissionStatus): boo
   SUBMISSION_TRANSITIONS[from]?.includes(to) ?? false;
 
 export type ModerationAction =
-  | "start-review" | "approve" | "reject" | "request-info" | "edit-approve" | "flag-duplicate";
-const ACTION_TARGET: Record<ModerationAction, SubmissionStatus> = {
+  | "start-review" | "approve" | "reject" | "request-info" | "edit-approve"
+  | "flag-duplicate" | "mark-for-verification";
+const ACTION_TARGET: Record<Exclude<ModerationAction, "mark-for-verification">, SubmissionStatus> = {
   "start-review": "under-review", approve: "approved", reject: "rejected",
   "request-info": "needs-more-info", "edit-approve": "approved", "flag-duplicate": "duplicate",
 };
@@ -98,17 +108,27 @@ export function moderateSubmission(
 ): ModerationResult {
   const fail = (error: string): ModerationResult => ({ ok: false, error, submission: sub, log: null });
   if (!moderatorId) return fail("A moderator identity is required.");
-  const target = ACTION_TARGET[action];
+  // Mark-for-verification: queue it for an official-source check without
+  // approving anything — verification status drops to needs-review and a
+  // fresh submission enters under-review. Terminal states are refused.
+  const target: SubmissionStatus = action === "mark-for-verification"
+    ? (sub.status === "submitted" || sub.status === "needs-more-info" ? "under-review" : sub.status)
+    : ACTION_TARGET[action];
   if ((action === "approve" || action === "edit-approve") && moderatorId === sub.submittedBy)
     return fail("You cannot approve your own submission — an independent moderator must review it.");
   if ((action === "reject" || action === "request-info") && !opts.reason?.trim())
     return fail(action === "reject" ? "A rejection reason is required." : "Say what extra information is needed.");
-  if (!canTransition(sub.status, target))
+  if (action === "mark-for-verification"
+    && !["submitted", "under-review", "needs-more-info"].includes(sub.status))
+    return fail(`Cannot mark a ${sub.status} submission for verification.`);
+  if (target !== sub.status && !canTransition(sub.status, target))
     return fail(`Cannot move a ${sub.status} submission to ${target}.`);
   const now = opts.now ?? new Date().toISOString();
   const next: CommunitySubmission = {
     ...sub,
     status: target,
+    verificationStatus: action === "mark-for-verification"
+      ? "needs-review" : sub.verificationStatus,
     offer: action === "edit-approve" && opts.editedOffer ? opts.editedOffer : sub.offer,
     reviewedBy: moderatorId,
     reviewReason: opts.reason?.trim() || sub.reviewReason,
@@ -284,6 +304,170 @@ export function moderationStats(submissions: CommunitySubmission[]) {
   };
 }
 
+/** Submission trend for the Moderation Centre: submissions created per
+ *  day over the last `days` days, each day broken down by the submissions'
+ *  CURRENT status (local data has no status-history timestamps beyond the
+ *  audit log, so this never invents a historical series). */
+export interface SubmissionTrendDay {
+  date: string; total: number;
+  byStatus: Record<SubmissionStatus, number>;
+}
+export function submissionTrends(
+  submissions: CommunitySubmission[], days = 14,
+  today = new Date().toISOString().slice(0, 10),
+): SubmissionTrendDay[] {
+  const statuses: SubmissionStatus[] = ["submitted", "under-review", "needs-more-info",
+    "approved", "rejected", "duplicate", "withdrawn"];
+  const out: SubmissionTrendDay[] = [];
+  const end = new Date(`${today}T00:00:00Z`);
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(end.getTime() - i * 86_400_000).toISOString().slice(0, 10);
+    const byStatus = Object.fromEntries(statuses.map((s) => [s, 0])) as Record<SubmissionStatus, number>;
+    let total = 0;
+    for (const s of submissions) {
+      if (s.createdAt.slice(0, 10) !== d) continue;
+      total++; byStatus[s.status]++;
+    }
+    out.push({ date: d, total, byStatus });
+  }
+  return out;
+}
+
+/* ------------------------------------------- validity recheck / expiry */
+export interface RecheckResult {
+  /** True when the stated end date is before today. */
+  expired: boolean;
+  /** Days until end date (negative = already expired); null = no end date. */
+  daysLeft: number | null;
+  notYetStarted: boolean;
+  /** Source tier re-evaluated from the current source URL. */
+  sourceTier: SourceTier;
+  /** Verification status after recheck — never upgraded to "verified"
+   *  by a recheck alone; expiry always wins. */
+  verificationStatus: ImportStatus;
+  label: string;
+  notes: string[];
+}
+const dayDiff = (a: string, b: string) =>
+  Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000);
+
+/** Recheck an extracted offer's validity against today and re-evaluate
+ *  its source tier. Deterministic, no network: it cannot confirm the
+ *  bank still honours the offer, only that dates/source still line up. */
+export function recheckValidity(
+  o: ExtractedOffer, current: ImportStatus,
+  today = new Date().toISOString().slice(0, 10),
+): RecheckResult {
+  const sourceTier = classifySourceTier(o.sourceUrl, o.bank, o.merchant);
+  const daysLeft = o.endDate ? dayDiff(o.endDate, today) : null;
+  const expired = daysLeft !== null && daysLeft < 0;
+  const notYetStarted = !!o.startDate && o.startDate > today;
+  const notes: string[] = [];
+  let verificationStatus: ImportStatus = current;
+  if (expired) {
+    verificationStatus = "expired";
+    notes.push(`End date ${o.endDate} has passed — labelled Expired.`);
+  } else if (daysLeft === null) {
+    notes.push("No end date stated — validity cannot be confirmed from the source.");
+  } else {
+    notes.push(daysLeft === 0 ? "Expires today." : `Valid for ${daysLeft} more day(s) by the stated end date.`);
+  }
+  if (notYetStarted) notes.push(`Start date ${o.startDate} is in the future — not yet active.`);
+  if (sourceTier.startsWith("official")) {
+    notes.push(`Source re-evaluated as ${sourceTier}.`);
+    if (!expired && verificationStatus === "pending-verification")
+      verificationStatus = "partially-verified";
+  } else if (sourceTier === "unknown") {
+    notes.push("No source URL — official verification is not possible yet.");
+    if (!expired && verificationStatus === "verified") {
+      verificationStatus = "needs-review";
+      notes.push("Was marked Verified but has no official source — flagged Needs Review, not silently kept verified.");
+    }
+  } else {
+    notes.push(`Source re-evaluated as ${sourceTier} — discovery only, not official proof.`);
+    if (!expired && verificationStatus === "verified") {
+      verificationStatus = "needs-review";
+      notes.push("Was marked Verified from a non-official source — flagged Needs Review.");
+    }
+  }
+  const label = expired ? "Expired"
+    : notYetStarted ? "Not yet started"
+    : daysLeft !== null && daysLeft <= 7 ? `Expires in ${daysLeft} day(s)`
+    : verificationStatus;
+  return { expired, daysLeft, notYetStarted, sourceTier, verificationStatus, label, notes };
+}
+export const isOfferExpired = (o: ExtractedOffer, today = new Date().toISOString().slice(0, 10)): boolean =>
+  !!o.endDate && o.endDate < today;
+export function recheckPersonalOffer(
+  p: PersonalOffer, today = new Date().toISOString().slice(0, 10),
+): { personal: PersonalOffer; result: RecheckResult } {
+  const result = recheckValidity(p.offer, p.verificationStatus, today);
+  return {
+    result,
+    personal: { ...p, verificationStatus: result.verificationStatus, updatedAt: new Date().toISOString() },
+  };
+}
+export function recheckSubmission(
+  s: CommunitySubmission, today = new Date().toISOString().slice(0, 10),
+): { submission: CommunitySubmission; result: RecheckResult } {
+  const result = recheckValidity(s.offer, s.verificationStatus, today);
+  // Workflow status is untouched (an approved offer stays approved in
+  // history); only its verification label reflects expiry/source reality.
+  return {
+    result,
+    submission: { ...s, verificationStatus: result.verificationStatus, updatedAt: new Date().toISOString() },
+  };
+}
+
+/* -------------------------------------------------------- notifications */
+export interface AssistantNotification {
+  id: string; title: string; body: string; date: string;
+  kind: "personal-offer-expiry" | "moderation-status";
+  tab: "assistant";
+}
+/** In-app notifications from real local events only: the owner's personal
+ *  offers expiring within the window, and moderation status changes on
+ *  the owner's own submissions (id embeds status + updatedAt, so each
+ *  new change is a fresh unread item; an untouched submission is quiet). */
+export function assistantNotifications(
+  personal: PersonalOffer[], submissions: CommunitySubmission[], ownerKey: string,
+  opts: { daysBefore?: number; today?: string } = {},
+): AssistantNotification[] {
+  const today = opts.today ?? new Date().toISOString().slice(0, 10);
+  const daysBefore = opts.daysBefore ?? 7;
+  const out: AssistantNotification[] = [];
+  for (const p of personalOffersFor(personal, ownerKey)) {
+    if (!p.offer.endDate) continue;
+    const d = dayDiff(p.offer.endDate, today);
+    if (d < 0 || d > daysBefore) continue;
+    out.push({
+      id: `rem-personal-${p.id}-${p.offer.endDate}`, kind: "personal-offer-expiry", tab: "assistant",
+      date: p.offer.endDate,
+      title: `Personal offer expires ${d === 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`}`,
+      body: p.offer.title ?? "Your saved personal offer",
+    });
+  }
+  for (const s of submissionsFor(submissions, ownerKey)) {
+    const changed = s.status !== "submitted" || s.updatedAt !== s.createdAt;
+    if (!changed) continue;
+    const what = s.status === "needs-more-info"
+      ? `Moderator needs more information${s.infoRequest ? `: ${s.infoRequest}` : ""}`
+      : s.status === "approved" ? "Approved — now in the shared catalogue"
+      : s.status === "rejected" ? `Rejected${s.reviewReason ? `: ${s.reviewReason}` : ""}`
+      : s.status === "duplicate" ? "Marked as a duplicate of an existing offer"
+      : s.status === "under-review" ? "Now under moderator review"
+      : s.status === "withdrawn" ? "Withdrawn"
+      : "Back in the moderation queue";
+    out.push({
+      id: `rem-mod-${s.id}-${s.status}-${s.updatedAt}`, kind: "moderation-status", tab: "assistant",
+      date: s.updatedAt.slice(0, 10),
+      title: `Community submission: ${s.status.replace(/-/g, " ")}`,
+      body: `${s.offer.title ?? "Your submission"} — ${what}`,
+    });
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date));
+}
+
 /* ------------------------------------------------------------ Q&A (chat) */
 export interface UserCardLike { name: string; bank: string; type: string; network?: string }
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -349,6 +533,30 @@ export function explainOffer(o: ExtractedOffer): string {
   return lines.join(" ");
 }
 
+export const UNCLEAR_SCREENSHOT_GUIDANCE =
+  "If a screenshot is unclear, I can't reliably read the small print — and a promotional banner alone is never the complete terms. "
+  + "Please upload a clearer, full-page screenshot (include the terms/footnotes, crop out other apps, avoid glare), "
+  + "add extra screenshots if the terms span pages, or paste the offer text / official page URL instead. "
+  + "Anything I still can't read stays “Not specified” — I won't guess it.";
+
+export type AssistantIntent =
+  | "save" | "save-personal" | "submit-community" | "unclear-screenshot" | "other";
+/** Deterministic chat-intent detection so "Save this offer" prompts for a
+ *  destination and "Add to community" can act, instead of only describing. */
+export function parseAssistantIntent(question: string): AssistantIntent {
+  const q = question.toLowerCase();
+  if (/(blurry|unclear|not clear|can'?t read|cannot read|hard to read|low quality|small print)/.test(q))
+    return "unclear-screenshot";
+  if (/(community|publish|public catalogue|share (it|this) (with|to) (everyone|all|community))/.test(q)
+    && /(add|submit|post|share|publish|send)/.test(q))
+    return "submit-community";
+  if (/(personal|private|privately|my offers|for me|only me)/.test(q)
+    && /(save|add|keep|store)/.test(q))
+    return "save-personal";
+  if (/\b(save|add|keep|store)\b/.test(q)) return "save";
+  return "other";
+}
+
 /** Chat Q&A router. Answers only from extracted/catalogue data. */
 export function answerAssistantQuestion(
   question: string,
@@ -359,14 +567,20 @@ export function answerAssistantQuestion(
   },
 ): string {
   const q = question.toLowerCase();
-  if (/\b(save|add|keep)\b/.test(q) && !ctx.draft)
-    return "Share an offer first (URL, screenshot, PDF or text), review the extraction, then choose: Save to My Personal Offers (private) or Submit to Community (moderator-reviewed before it becomes public).";
-  if (/\b(save|add|keep)\b/.test(q))
-    return "Would you like to save it privately to My Personal Offers, or submit it to the Community for moderator review? Use the buttons under the preview — personal offers stay private to your account.";
-  if (/community|submit|publish|public/.test(q))
+  const intent = parseAssistantIntent(question);
+  if (intent === "unclear-screenshot") return UNCLEAR_SCREENSHOT_GUIDANCE;
+  if (intent === "submit-community" || /community|submit|publish|public/.test(q))
     return ctx.draft
-      ? "Use “Submit to Community” under the preview. It enters moderation and appears in the shared catalogue only after a moderator approves it — submissions never publish directly."
-      : "Extract an offer first, review it, then Submit to Community. A moderator must approve it before it becomes public.";
+      ? "Submitting to the Community now — it enters moderation and appears in the shared catalogue only after a moderator approves it. Submissions never publish directly."
+      : "Extract an offer first, review it, then say “Add to community”. A moderator must approve it before it becomes public.";
+  if (intent === "save-personal")
+    return ctx.draft
+      ? "Saving it privately to My Personal Offers — it stays private to your account."
+      : "Share an offer first (URL, screenshot, PDF or text), review the extraction, then I'll save it privately.";
+  if (intent === "save" && !ctx.draft)
+    return "Share an offer first (URL, screenshot, PDF or text), review the extraction, then choose: Save to My Personal Offers (private) or Submit to Community (moderator-reviewed before it becomes public).";
+  if (intent === "save")
+    return "Would you like to save it privately to My Personal Offers, or submit it to the Community for moderator review? Tap a destination below — personal offers stay private to your account.";
   if (/duplicate|already|exist/.test(q)) {
     if (!ctx.draft) return "Extract an offer first and I'll check it against the catalogue for duplicates.";
     const dupes = findDuplicates(ctx.draft, ctx.catalogue);
