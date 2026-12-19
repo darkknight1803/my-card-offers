@@ -1364,3 +1364,52 @@ input[type="checkbox"], input[type="radio"], .lp-range { accent-color: var(--tex
    outranked Tailwind's .fixed and left the mobile Quick-add FAB in flow,
    clipped at the left edge. Restore fixed for direct fixed children. */
 .app-shell > .fixed { position: fixed; }
+
+/* ==========================================================================
+   Mobile landing fix (2026-12-19, Krish iPhone screenshot)
+   Sticky pill header was translucent: hero copy showed through half-clipped
+   behind it while scrolling. Hero card + floating tickets were oversized
+   and stretched over the card. Mobile-only (<640px); desktop unchanged.
+   ========================================================================== */
+@media (max-width: 639px) {
+  .lp-root { padding-left: 1rem; padding-right: 1rem; padding-bottom: 3rem; overflow-x: clip; }
+  /* Compact opaque header below the notch; nothing underlaps it */
+  .lp-header { top: calc(env(safe-area-inset-top, 0px) + .5rem); margin-top: calc(env(safe-area-inset-top, 0px) + .5rem); }
+  .lp-nav {
+    gap: .125rem; padding: .375rem .375rem .375rem .625rem;
+    background: var(--surface); border-color: var(--border-strong);
+    box-shadow: 0 12px 32px -16px rgba(0,0,0,.85);
+  }
+  [data-theme="dark"] .lp-nav { background: #101110; }
+  .lp-nav a, .lp-nav button { min-height: 2.75rem; font-size: .8125rem; padding-left: .625rem; padding-right: .625rem; white-space: nowrap; }
+  .lp-nav .btn-glow { padding-left: .875rem; padding-right: .875rem; }
+  /* Hero: tighter type + spacing at 320–430px */
+  .lp-hero { padding-top: 2rem; scroll-margin-top: 6rem; }
+  .lp-hero .lp-dotted { top: 2.5rem; font-size: 24vw; }
+  .lp-hero-title { font-size: clamp(1.875rem, 9.5vw, 2.375rem); line-height: 1.1; margin-top: .75rem; }
+  .lp-hero-line2 { font-size: 1.0625rem; margin-top: .625rem; }
+  .lp-hero-sub { font-size: .9375rem; line-height: 1.55; margin-top: .875rem; padding-inline: .25rem; }
+  .lp-hero-ctas { flex-direction: column; align-items: stretch; gap: .625rem; margin-top: 1.375rem; padding-inline: .25rem; }
+  .lp-hero-ctas > * { width: 100%; justify-content: center; min-height: 3rem; font-size: .9375rem; }
+  .lp-trust { font-size: .75rem; line-height: 1.6; margin-top: 1rem; padding-inline: .5rem; }
+  /* Card stage: smaller card, tickets in a row BELOW it — never over the
+     card number / network mark, no stretched empty ticket bodies */
+  .lp-stage { margin-top: 1.75rem; padding-top: .5rem; padding-bottom: .5rem; }
+  .lp-card-wrap { width: min(330px, 86vw); }
+  .lp-tickets { position: static; margin-top: .75rem; pointer-events: auto; }
+  .lp-tickets .lp-ticket { flex: 1 1 0; max-width: none; min-width: 0; margin-top: 0 !important; padding: .625rem .75rem; border-radius: 1rem; }
+  .lp-tickets .brand-discount-badge { font-size: .6875rem; padding: .3em .65em; }
+  /* Bank chips: comfortable wrap, no overflow */
+  .lp-bank-chips { gap: .5rem; margin-top: .25rem; }
+  .lp-bank-chips button { min-height: 2.75rem; padding-inline: .75rem; font-size: .75rem; max-width: 100%; }
+  /* Section rhythm */
+  .lp-root h2 { font-size: 1.625rem; }
+  .lp-root .mt-24 { margin-top: 3.5rem; }
+  .lp-root .mt-20 { margin-top: 3rem; }
+  .lp-root .mt-16 { margin-top: 2.5rem; }
+}
+@media (max-width: 359px) {
+  .lp-nav a, .lp-nav button { font-size: .75rem; padding-left: .4375rem; padding-right: .4375rem; }
+  .lp-nav .btn-glow { padding-left: .625rem; padding-right: .625rem; }
+  .lp-card-wrap { width: min(300px, 88vw); }
+}

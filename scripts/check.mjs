@@ -472,6 +472,13 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("landing component uses live stats, not literals",
     landingSrc.includes("landingStats") && landingSrc.includes("tickerOffers")
     && !/\b29 live\b|\b14 banks\b/.test(landingSrc));
+  const cssSrc = readFileSync(join(root, "src/index.css"), "utf8");
+  check("landing mobile: opaque safe-area header, tickets below card, no overflow",
+    landingSrc.includes("lp-header") && landingSrc.includes("lp-tickets")
+    && cssSrc.includes("env(safe-area-inset-top")
+    && /\.lp-tickets \{ position: static/.test(cssSrc)
+    && /\.lp-nav \{[^}]*background: var\(--surface\)/.test(cssSrc)
+    && cssSrc.includes(".lp-root { padding-left: 1rem"));
   const appSrc = readFileSync(join(root, "src/App.tsx"), "utf8");
   check("app gates landing via shouldShowLanding + lazy chunk",
     appSrc.includes("shouldShowLanding") && appSrc.includes('lazy(() => import("./components/Landing"))'));

@@ -112,8 +112,8 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
   return (
     <div className="lp-root mx-auto w-full max-w-5xl px-4 pb-16 sm:px-6">
       {/* ---------------------------------------------------------- nav */}
-      <header className="sticky top-3 z-40 mt-3">
-        <nav aria-label="Landing" className="glass-nav flex items-center gap-1 rounded-full border py-2 pl-4 pr-2 shadow-[var(--shadow-card)]">
+      <header className="lp-header sticky top-3 z-40 mt-3">
+        <nav aria-label="Landing" className="lp-nav glass-nav flex items-center gap-1 rounded-full border py-2 pl-4 pr-2 shadow-[var(--shadow-card)]">
           <a href="#landing-top" className="font-display mr-auto flex items-center gap-2 text-base font-semibold text-[var(--text)]">
             <span className="hero-panel flex rounded-xl p-1.5 text-[var(--text)]"><Wallet size={16} /></span>
             <span className="hidden xs:inline sm:inline">My Card Offers</span>
@@ -138,7 +138,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
       </header>
 
       {/* ---------------------------------------------------------- hero */}
-      <section id="landing-top" className="relative overflow-hidden pt-14 text-center sm:pt-20">
+      <section id="landing-top" className="lp-hero relative overflow-hidden pt-14 text-center sm:pt-20">
         <p aria-hidden className="lp-dotted pointer-events-none absolute inset-x-0 top-16 select-none text-center font-display text-[26vw] font-bold leading-none tracking-tight sm:text-[190px]">
           OFFERS
         </p>
@@ -150,16 +150,16 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
           <p className="lp-seq mt-3 text-[13px] font-bold uppercase tracking-[.22em] text-[var(--accent)]" style={{ animationDelay: ".25s" }}>
             {t("heroLine1")}
           </p>
-          <h1 className="lp-seq font-display mx-auto mt-4 max-w-2xl text-[42px] font-semibold leading-[1.08] text-[var(--text)] sm:text-[60px]" style={{ animationDelay: ".35s" }}>
+          <h1 className="lp-hero-title lp-seq font-display mx-auto mt-4 max-w-2xl text-[42px] font-semibold leading-[1.08] text-[var(--text)] sm:text-[60px]" style={{ animationDelay: ".35s" }}>
             {t("heroA")} <span className="lp-underline">{t("heroB")}</span>
           </h1>
-          <p className="lp-seq font-display mx-auto mt-4 max-w-xl text-[20px] italic text-[var(--accent)] sm:text-[24px]" style={{ animationDelay: ".48s" }}>
+          <p className="lp-hero-line2 lp-seq font-display mx-auto mt-4 max-w-xl text-[20px] italic text-[var(--accent)] sm:text-[24px]" style={{ animationDelay: ".48s" }}>
             {t("heroLine2")}
           </p>
-          <p className="lp-seq mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-[var(--dim)]" style={{ animationDelay: ".55s" }}>
+          <p className="lp-hero-sub lp-seq mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-[var(--dim)]" style={{ animationDelay: ".55s" }}>
             {t("heroSub")}
           </p>
-          <div className="lp-seq mt-8 flex flex-wrap items-center justify-center gap-3" style={{ animationDelay: ".75s" }}>
+          <div className="lp-hero-ctas lp-seq mt-8 flex flex-wrap items-center justify-center gap-3" style={{ animationDelay: ".75s" }}>
             <button type="button" onClick={() => onAction("add")}
               className="btn-glow inline-flex min-h-12 items-center rounded-full px-8 text-[15px] font-bold">
               {t("heroCta")}
@@ -169,16 +169,16 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
               {t("heroGhost")}
             </a>
           </div>
-          <p className="lp-seq mt-5 text-[13px] font-medium tabular-nums text-[var(--dim)]" style={{ animationDelay: ".9s" }}>
+          <p className="lp-trust lp-seq mt-5 text-[13px] font-medium tabular-nums text-[var(--dim)]" style={{ animationDelay: ".9s" }}>
             {t("trustLine", { offers: stats.liveOffers, banks: stats.issuers, date: fmtDate(stats.lastVerified) })}
             <span className="mx-2 text-[var(--dim)]">·</span>{t("freeLine")}
           </p>
 
           {/* Gold Horizon stage */}
-          <div className="relative mx-auto mt-12 max-w-xl pb-10 pt-6">
+          <div className="lp-stage relative mx-auto mt-12 max-w-xl pb-10 pt-6">
             <span aria-hidden className="lp-horizon" />
             <span aria-hidden className="lp-dust" />
-            <div className="lp-card-rise relative mx-auto w-[min(420px,88vw)]">
+            <div className="lp-card-wrap lp-card-rise relative mx-auto w-[min(420px,88vw)]">
               <CardVisual
                 design={designForCatalogCard(heroCard)}
                 bank={heroCard.bank} name={heroCard.name}
@@ -186,7 +186,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                 last4="" size="lg" className="lp-hero-card mx-auto"
               />
             </div>
-            <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-between gap-2 sm:-inset-x-10">
+            <div className="lp-tickets pointer-events-none absolute inset-x-0 top-2 flex items-start justify-between gap-2 sm:-inset-x-10">
               {heroTickets.map((o, i) => (
                 <div key={o.id} className={`lp-ticket glass-card max-w-[46%] rounded-2xl border border-[var(--border)] px-3.5 py-2.5 text-left shadow-[var(--shadow-card)] ${i === 1 ? "mt-16" : ""}`}
                   style={{ animationDelay: `${1.15 + i * 0.25}s` }}>
@@ -205,7 +205,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
             </div>
           </div>
 
-          <div className="lp-seq flex flex-wrap items-center justify-center gap-2" style={{ animationDelay: "1.5s" }} role="group" aria-label="Bank">
+          <div className="lp-bank-chips lp-seq flex flex-wrap items-center justify-center gap-2" style={{ animationDelay: "1.5s" }} role="group" aria-label="Bank">
             {chips.map((chip) => (
               <button key={chip} type="button" aria-pressed={chip === activeBank}
                 onClick={() => setBank(chip)}
