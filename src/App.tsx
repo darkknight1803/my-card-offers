@@ -1822,8 +1822,8 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
         <svg aria-hidden className="ref-waves" viewBox="0 0 1200 320" preserveAspectRatio="none">
           <defs>
             <linearGradient id="refWave" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#DDEEE3" stopOpacity="0" />
-              <stop offset=".55" stopColor="#DDEEE3" stopOpacity=".55" />
+              <stop offset="0" stopColor="#FAFAF8" stopOpacity="0" />
+              <stop offset=".55" stopColor="#FAFAF8" stopOpacity=".55" />
               <stop offset="1" stopColor="#fafaf8" stopOpacity=".8" />
             </linearGradient>
           </defs>
@@ -2359,22 +2359,22 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
       canvas.width = 1080; canvas.height = 620;
       const g = canvas.getContext("2d");
       if (!g) throw new Error("no canvas");
-      g.fillStyle = "#063F35"; g.fillRect(0, 0, 1080, 620);
-      g.strokeStyle = "#FF6B4A"; g.lineWidth = 3; g.strokeRect(28, 28, 1024, 564);
-      g.fillStyle = "#DDEEE3"; g.font = "600 34px Georgia, serif";
+      g.fillStyle = "#080909"; g.fillRect(0, 0, 1080, 620);
+      g.strokeStyle = "#D6B878"; g.lineWidth = 3; g.strokeRect(28, 28, 1024, 564);
+      g.fillStyle = "#A8A49A"; g.font = "600 34px Georgia, serif";
       g.fillText(ctx.t("smartestPayment"), 64, 110);
-      g.fillStyle = "#FFF8EC"; g.font = "700 52px Georgia, serif";
+      g.fillStyle = "#FAFAF8"; g.font = "700 52px Georgia, serif";
       g.fillText(winner.label.slice(0, 34), 64, 190);
-      g.font = "400 36px sans-serif"; g.fillStyle = "#DDEEE3";
+      g.font = "400 36px sans-serif"; g.fillStyle = "#A8A49A";
       g.fillText(`${merchant.trim() || category} · ${money(amount, ctx.cur)}`, 64, 255);
-      g.fillStyle = "#FF6B4A"; g.font = "700 72px sans-serif";
+      g.fillStyle = "#FAFAF8"; g.font = "700 72px sans-serif";
       g.fillText(`Save ${money(winner.netSavings, ctx.cur)}`, 64, 370);
-      g.fillStyle = "#FFF8EC"; g.font = "400 36px sans-serif";
+      g.fillStyle = "#FAFAF8"; g.font = "400 36px sans-serif";
       g.fillText(`${ctx.t("guaranteed")} ${money(winner.guaranteedSavings, ctx.cur)}`
         + (winner.conditionalSavings > 0 ? ` · ${ctx.t("conditional")} ${money(winner.conditionalSavings, ctx.cur)}` : "")
         + (winner.estimatedSavings > 0 ? ` · ${ctx.t("estimated")} ${money(winner.estimatedSavings, ctx.cur)}` : ""), 64, 445);
       g.fillText(`${ctx.t("finalEffectiveCost")}: ${money(winner.finalPayable, ctx.cur)}`, 64, 510);
-      g.fillStyle = "#DDEEE3"; g.font = "600 28px sans-serif";
+      g.fillStyle = "#A8A49A"; g.font = "600 28px sans-serif";
       g.fillText("My Card Offers · No card details shared", 64, 565);
       const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/png"));
       if (!blob) throw new Error("no blob");
@@ -5518,7 +5518,7 @@ const OLD_DEMO_FAKE_IDS = new Set([
 const DEFAULT_SETTINGS: D = {
   sampleData: false, onboarded: false,
   user: { name: "", email: "", phone: "" },
-  theme: "light", language: "en", currency: "INR", // Zero-to-One ivory primary; stored user choice always wins
+  theme: "dark", language: "en", currency: "INR", // Black + White Premium dark default; stored user choice always wins
   hideBalances: false, hideCodes: true, hideCardDetails: false, cardView: "carousel", cardOrder: [], introEnabled: true,
   appLock: { enabled: false, pinHash: "", autoLockMins: 5 },
   reminders: {

@@ -67,3 +67,31 @@ eligibility, auth or database behaviour changed.**
 - No browser/device visual check was available in the build environment;
   verification is token/contrast QA + check/tsc/build. Live visual QA on
   a real device is still recommended before calling it production-ready.
+
+## Recolour: Black + White Premium (2026-12-19)
+
+Krish rejected the ivory/emerald/coral combination and chose **Black +
+White Premium**. The Zero-to-One layout, spacing, radius, motion and
+Fraunces/Manrope/JetBrains Mono typography above are kept; only colour
+changed, via a new final cascade layer in `src/index.css` (marker:
+`BLACK + WHITE PREMIUM identity`) that remaps the legacy `--z-*` tokens
+per theme:
+
+- Dark default: matte black `#080909`, charcoal `#121414` / `#191B1B` /
+  `#222525` surfaces, white/warm-white `#FAFAF8` type, grey `#A8A49A`
+  secondary, hairlines `#2C3030` / `#383B3B`. Primary buttons are
+  white-on-black; sidebar, mobile nav pill, hero and landing nav are
+  black panels with white type in both themes.
+- Light inverse: `#FAFAF8` background, white surfaces, black type,
+  `#5C5A54` secondary, `#E3E1DA` hairlines; primary buttons
+  black-on-white.
+- Gold `#D6B878` survives only as the tiny discount-badge accent;
+  green (`#4ADE80` dark / `#14632F` light) only for Verified badges.
+  Amber/red remain functional warning/error colours.
+- New users default to dark; a stored user theme choice still wins.
+- Charts, share-image canvas, `theme-color` meta and PWA manifest
+  recoloured to match. Merchant/bank brand colours and card designs
+  stay coloured. No logic, data, routes or calculations changed.
+- QA: `scripts/qa-check.mjs` feature `BlackWhitePremium` asserts the
+  tokens, absence of ivory/emerald/coral in the final layer, gold-badge
+  limit, dark default, and AA contrast pairs.

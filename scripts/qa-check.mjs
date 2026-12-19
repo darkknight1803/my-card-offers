@@ -1068,35 +1068,45 @@ feature("RouteReachability");
 }
 
 
-/* ===== Zero-to-One Stitch redesign: fresh ivory/emerald/coral identity ===== */
-feature("ZeroToOne");
+/* ===== Black + White Premium recolour (Zero-to-One layout/type kept) ===== */
+feature("BlackWhitePremium");
 {
   const css = readFileSync(join(root, "src/index.css"), "utf8");
   const app = readFileSync(join(root, "src/App.tsx"), "utf8");
-  const marker = "ZERO-TO-ONE identity";
+  const marker = "BLACK + WHITE PREMIUM identity";
   const layer = css.slice(css.indexOf(marker));
-  check("zero-to-one layer is the final identity layer", css.indexOf(marker) > css.indexOf("Stitch redesign layer"));
-  for (const tok of ["#FFF8EC", "#FFFDF8", "#F1E3C8", "#E8D8B9", "#063F35", "#0B6B5A",
-    "#DDEEE3", "#FF6B4A", "#FFEDE9", "#AE3115", "#14201C", "#625E55", "#E3D4B8",
-    "#9A5B00", "#FEF0D6", "#BA1A1A", "#FFDAD6",
-    "Fraunces", "Manrope", "JetBrains Mono"]) {
-    check(`zero-to-one token present: ${tok}`, layer.includes(tok));
+  check("black-white layer is the final identity layer",
+    css.indexOf(marker) > css.indexOf("ZERO-TO-ONE identity")
+    && css.indexOf(marker) > css.indexOf("Stitch redesign layer"));
+  for (const tok of ["#080909", "#121414", "#191B1B", "#222525", "#FAFAF8",
+    "#A8A49A", "#2C3030", "#383B3B", "#E3E1DA", "#C7C4BB", "#5C5A54",
+    "#4ADE80", "#0E2A1A", "#14632F", "#DCF2E3"]) {
+    check(`black-white token present: ${tok}`, layer.includes(tok));
   }
-  check("no black-gold primary in final layer (no obsidian/champagne/foil/old fonts)",
-    !layer.includes("#080909") && !layer.includes("#D6B878")
-    && !/#d4af37/i.test(layer) && !layer.includes("Radio Canada")
-    && !layer.includes("Alata") && !layer.includes("gold-foil"));
-  check("light ivory is primary default; dark is emerald-ink variant",
-    app.includes('theme: "light"') && layer.includes("--bg: #FFF8EC")
-    && layer.includes("--bg: #0A1F1A") && !layer.includes("--bg: #000"));
-  check("coral CTA + emerald nav + editorial type wired",
-    layer.includes(".btn-primary, .btn-glow") && layer.includes("background: var(--z-coral) !important")
-    && layer.includes(".sidebar {") && layer.includes("var(--z-emerald)")
-    && layer.includes(".glass-nav {") && layer.includes('font-family: var(--font-display)'));
-  check("radius 8-28/full + motion 120/220 + reduced-motion in final layer",
-    layer.includes("--radius-xs: 8px") && layer.includes("--radius-xl: 28px")
-    && layer.includes("--radius-full: 999px") && layer.includes("--dur-fast: 120ms")
-    && layer.includes("--dur-med: 220ms") && layer.includes("prefers-reduced-motion: reduce"));
+  check("no ivory/emerald/coral primary in final layer",
+    !/#FFF8EC|#FFFDF8|#F1E3C8|#E8D8B9|#063F35|#0B6B5A|#DDEEE3|#FF6B4A|#FFEDE9|#AE3115|#14201C|#E3D4B8|#0A1F1A|#FFB59F|#8FD8C0/i.test(layer));
+  check("gold only as tiny discount-badge accent in final layer",
+    (layer.match(/#D6B878/g) || []).length <= 2
+    && layer.includes("--bw-gold-badge: #D6B878")
+    && layer.includes(".brand-discount-badge { background: var(--bw-gold-badge); color: #080909; }"));
+  check("verified stays green in both themes",
+    layer.includes("--bw-verified: #4ADE80") && layer.includes("--bw-verified-bg: #0E2A1A")
+    && layer.includes("--bw-verified-light: #14632F")
+    && layer.includes(".badge-good, .ref-verified, .brand-verify--ok"));
+  check("dark premium is default; light is white/black inverse",
+    app.includes('theme: "dark"') && layer.includes("--bg: #080909")
+    && layer.includes('[data-theme="light"]') && layer.includes("--bg: #FAFAF8")
+    && layer.includes("--text: #080909"));
+  check("monochrome CTA/nav/hero + Fraunces/Manrope type kept",
+    layer.includes(".btn-primary, .btn-glow")
+    && layer.includes("background: var(--text) !important; color: var(--bg) !important")
+    && layer.includes(".sidebar {") && layer.includes("#121414")
+    && layer.includes(".glass-nav {") && layer.includes("background: #080909")
+    && css.includes('"Fraunces"') && css.includes('"Manrope"') && css.includes('"JetBrains Mono"'));
+  check("radius/motion/reduced-motion kept from Zero-to-One layout",
+    css.includes("--radius-xs: 8px") && css.includes("--radius-xl: 28px")
+    && css.includes("--dur-fast: 120ms") && css.includes("--dur-med: 220ms")
+    && css.includes("prefers-reduced-motion: reduce"));
   const lum = (hex) => {
     const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
       .map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
@@ -1104,47 +1114,47 @@ feature("ZeroToOne");
   };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   const pairs = [
-    ["ink on ivory", "#14201C", "#FFF8EC"], ["outline dim on ivory", "#625E55", "#FFF8EC"],
-    ["emerald on ivory", "#063F35", "#FFF8EC"], ["paper on emerald", "#FFFDF8", "#063F35"],
-    ["teal on ivory", "#0B6B5A", "#FFF8EC"], ["coral text on coral-soft", "#AE3115", "#FFEDE9"],
-    ["ink on coral CTA", "#14201C", "#FF6B4A"], ["warn on warn-bg", "#9A5B00", "#FEF0D6"],
-    ["error on error-bg", "#BA1A1A", "#FFDAD6"], ["emerald on mint", "#063F35", "#DDEEE3"],
-    ["ivory on emerald-ink dark", "#FFF8EC", "#0A1F1A"], ["dark dim on emerald-ink", "#C9D8CE", "#0A1F1A"],
+    ["white on matte black", "#FAFAF8", "#080909"], ["white on charcoal", "#FAFAF8", "#121414"],
+    ["white on charcoal-2", "#FAFAF8", "#191B1B"], ["grey dim on black", "#A8A49A", "#080909"],
+    ["grey dim on charcoal", "#A8A49A", "#121414"], ["black on white CTA", "#080909", "#FAFAF8"],
+    ["black on light bg", "#080909", "#FAFAF8"], ["light dim on light bg", "#5C5A54", "#FAFAF8"],
+    ["light dim on white surface", "#5C5A54", "#FFFFFF"], ["verified green on dark tint", "#4ADE80", "#0E2A1A"],
+    ["verified green on light tint", "#14632F", "#DCF2E3"], ["black on gold badge", "#080909", "#D6B878"],
+    ["warn amber on dark tint", "#FBBF24", "#2A2110"], ["warn on light tint", "#8A5A00", "#FFF4D6"],
   ];
   for (const [name, fg, bg] of pairs) {
     check(`AA contrast: ${name} (${ratio(fg, bg).toFixed(2)}:1)`, ratio(fg, bg) >= 4.5);
   }
-  check("white text never used on coral (would fail AA)",
-    ratio("#FFFDF8", "#FF6B4A") < 4.5 && layer.includes("color: var(--z-ink) !important"));
-  // Live visual FAIL fixes.
+  // Live visual FAIL fixes, recoloured.
   const ui = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
   const cardVisual = readFileSync(join(root, "src/components/CardVisual.tsx"), "utf8");
-  check("visual: sidebar brand ivory on emerald + quick-add visible pill",
-    app.includes("sidebar-brand-name") && layer.includes(".sidebar-brand-name { color: var(--z-ivory); }")
+  check("visual: sidebar brand white on black + quick-add visible pill",
+    app.includes("sidebar-brand-name") && layer.includes(".sidebar-brand-name { color: #FAFAF8; }")
     && app.includes("sidebar-quick-add") && layer.includes(".sidebar .sidebar-quick-add")
-    && layer.includes("color: var(--z-ivory)"));
+    && layer.includes("color: #FAFAF8"));
   check("visual: Smart Saver + active nav labels wrap, search pill shortened",
     !app.includes('block truncate text-[15px] font-bold">{ctx.t("smartSaverFree")}')
-    && app.includes("sidebar-nav-label") && layer.includes("white-space: normal")
+    && app.includes("sidebar-nav-label") && css.includes("white-space: normal")
     && app.includes('searchPill: "Search cards, offers, merchants…"')
     && !app.includes("(e.g. SBI, Amazon)"));
   check("visual: demo pill solid contrast + headings never split words",
     app.includes("demo-pill") && !/bg-amber-500\/15[^>]*>Demo data/.test(app)
     && layer.includes(".demo-pill { background: var(--z-warn-bg); color: var(--z-warn);")
-    && layer.includes("hyphens: none") && app.includes("merchant-heading"));
+    && css.includes("hyphens: none") && app.includes("merchant-heading"));
   check("visual: sticky bar scroll-margin + cards full opacity first render",
-    layer.includes("scroll-margin-top: 96px") && layer.includes("scroll-padding-top: 96px")
-    && layer.includes(".p3-carousel .anim-stagger") && layer.includes("opacity: 1"));
-  check("visual: Available Benefits exact figure (no count-up through ₹499)",
+    css.includes("scroll-margin-top: 96px") && css.includes("scroll-padding-top: 96px")
+    && css.includes(".p3-carousel .anim-stagger") && css.includes("opacity: 1"));
+  check("visual: Available Benefits exact figure (no count-up through \u20B9499)",
     !ui.includes("value * 0.92") && ui.includes("prev.current ?? value"));
   check("visual: stacked toggle nowrap + flip text leak gated + show-expired aligned",
-    ui.includes("whitespace-nowrap") && layer.includes(".seg-tabs button { white-space: nowrap; }")
+    ui.includes("whitespace-nowrap") && css.includes(".seg-tabs button { white-space: nowrap; }")
     && cardVisual.includes("card-flip-front") && cardVisual.includes('visibility: flipped ? "hidden" : "visible"')
     && app.includes('className="flex min-h-11 items-center gap-2 text-sm font-medium text-[var(--text)]">\n              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--accent)]" checked={showExpired}'));
   const doc = readFileSync(join(root, "docs/ZERO_TO_ONE.md"), "utf8");
-  check("ZERO_TO_ONE doc: project + screen map + honesty notes",
+  check("ZERO_TO_ONE doc: project + screen map + honesty + recolour note",
     doc.includes("6156233848634305357") && doc.includes("45 screens")
-    && doc.includes("no logic") && doc.includes("Coming soon"));
+    && doc.includes("no logic") && doc.includes("Coming soon")
+    && doc.includes("Black + White Premium"));
 }
 
 /* ================= Summary ================= */

@@ -1998,17 +1998,17 @@ check("bank-wide SBI offer applies to SBI Card credit",
 }
 
 
-/* Zero-to-One redesign wiring (full suite: qa-check ZeroToOne) */
+/* Black + White Premium recolour wiring (full suite: qa-check BlackWhitePremium) */
 {
   const css = readFileSync(join(root, "src/index.css"), "utf8");
-  const layer = css.slice(css.indexOf("ZERO-TO-ONE identity"));
-  check("zero-to-one: ivory/emerald/coral tokens + Fraunces/Manrope/JetBrains, final layer",
-    layer.includes("#FFF8EC") && layer.includes("#063F35") && layer.includes("#FF6B4A")
-    && layer.includes("Fraunces") && layer.includes("Manrope") && layer.includes("JetBrains Mono")
-    && css.indexOf("ZERO-TO-ONE identity") > css.indexOf("Stitch redesign layer"));
-  check("zero-to-one: no black-gold primary in final layer; light default",
-    !layer.includes("#080909") && !layer.includes("#D6B878")
-    && readFileSync(join(root, "src/App.tsx"), "utf8").includes('theme: "light"'));
+  const layer = css.slice(css.indexOf("BLACK + WHITE PREMIUM identity"));
+  check("black-white: matte black/charcoal/white tokens + Fraunces/Manrope kept, final layer",
+    layer.includes("#080909") && layer.includes("#121414") && layer.includes("#FAFAF8")
+    && css.includes("Fraunces") && css.includes("Manrope") && css.includes("JetBrains Mono")
+    && css.indexOf("BLACK + WHITE PREMIUM identity") > css.indexOf("ZERO-TO-ONE identity"));
+  check("black-white: no ivory/emerald/coral primary in final layer; dark default",
+    !/#FFF8EC|#063F35|#FF6B4A|#0B6B5A|#DDEEE3/i.test(layer)
+    && readFileSync(join(root, "src/App.tsx"), "utf8").includes('theme: "dark"'));
 }
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
