@@ -111,7 +111,7 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
 
   return (
     <div className="space-y-5">
-      <header className="flex items-center gap-4">
+      <header className="page-header profile-page-header flex-wrap">
         <Avatar name={s.user?.name || "U"} size={60} />
         <div className="min-w-0 flex-1">
           <h1 className="page-title">{s.user?.name || "Your wallet"}</h1>

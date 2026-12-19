@@ -2874,3 +2874,45 @@ main p, main h1, main h2, main h3 { overflow-wrap: break-word; word-break: norma
   .summary-tile { padding: .75rem; gap: .5rem; }
   .summary-tile .ref-medallion { width: 38px; height: 38px; }
 }
+
+/* ==========================================================================
+   MY CARDS MOBILE FIX layer (2026-12-19) — Krish iPhone screenshot.
+   Page headers stack on mobile; actions get their own full-width row so
+   titles/buttons never squeeze word-per-line. Final layer wins.
+   ========================================================================== */
+.page-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-width: 0; }
+.page-header .page-title { min-width: 0; overflow-wrap: break-word; }
+.page-header-actions { display: flex; flex-wrap: wrap; gap: .5rem; min-width: 0; }
+.page-header-actions .btn { min-height: 44px; white-space: normal; text-align: center; }
+@media (max-width: 639px) {
+  .cards-page-header, .offers-page-header, .tools-page-header {
+    flex-direction: column; align-items: stretch;
+  }
+  .cards-header-actions, .offers-header-actions, .tools-page-header .ai-entry-tools {
+    width: 100%;
+  }
+  /* Compare + Add share row 1; long sample/popular label full row 2. */
+  .cards-header-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .cards-compare-action { order: 1; }
+  .cards-add-action { order: 2; }
+  .cards-starter-action { order: 3; grid-column: 1 / -1; }
+  .cards-header-actions .btn { width: 100%; justify-content: center; }
+  .offers-header-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .offers-header-actions .btn { width: 100%; justify-content: center; }
+  .wallet-page-header { align-items: flex-start; }
+  .profile-page-header .demo-pill { order: 3; }
+  /* View tabs: full width, two equal halves, labels fully inside pill. */
+  .cards-view-tabs, .wallet-tabs { width: 100% !important; }
+  .cards-view-tabs .seg-tab, .wallet-tabs .seg-tab {
+    flex: 1 1 0; min-width: 0; padding-inline: .5rem;
+  }
+  /* Carousel clears FAB on the right; flip pill centred under card. */
+  .cards-carousel { scroll-padding-inline: 1rem 5rem; }
+  .card-flip-button { width: fit-content; }
+  /* FAB sits just above bottom nav instead of over card centres. */
+  .quick-add-fab {
+    bottom: calc(6.25rem + env(safe-area-inset-bottom)) !important;
+    right: max(1rem, env(safe-area-inset-right));
+    box-shadow: 0 12px 32px -10px rgba(0,0,0,.65), inset 0 0 0 1px rgba(250,250,248,.25);
+  }
+}

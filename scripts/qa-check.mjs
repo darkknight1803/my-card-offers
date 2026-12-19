@@ -1373,7 +1373,7 @@ feature("IconTabAudit");
     && app.includes("inputRef.current?.focus()"));
   check("narrow bottom nav/FAB safe-area + content padding clears both",
     app.includes("pb-[calc(13.5rem+env(safe-area-inset-bottom))]")
-    && app.includes("bottom-[calc(8rem+env(safe-area-inset-bottom))]")
+    && app.includes("bottom-[calc(6.25rem+env(safe-area-inset-bottom))]")
     && app.includes("bottom-[calc(0.75rem+env(safe-area-inset-bottom))]")
     && layer.includes(".glass-nav button { min-width: 0"));
   check("theme/language/profile present in narrow mobile appbar",
@@ -1523,6 +1523,38 @@ feature("MobileLayout");
     && layer.includes(".quick-add-fab { width: 3.25rem"));
   check("flex-squeeze guard app-wide (flex-1 min-w-0)",
     layer.includes("main .flex > .flex-1 { min-width: 0; }"));
+}
+
+/* ===== My Cards mobile screenshot fix ===== */
+feature("MyCardsMobile");
+{
+  const cards = readFileSync(join(root, "src/components/Cards.tsx"), "utf8");
+  const ui = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
+  const visual = readFileSync(join(root, "src/components/CardVisual.tsx"), "utf8");
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const layer = css.slice(css.indexOf("MY CARDS MOBILE FIX layer"));
+  check("cards header stacks, actions full-width grid mobile",
+    cards.includes("page-header cards-page-header") && cards.includes("cards-header-actions")
+    && layer.includes(".cards-page-header") && layer.includes("flex-direction: column")
+    && layer.includes(".cards-header-actions { display: grid; grid-template-columns: 1fr 1fr; }")
+    && layer.includes(".cards-starter-action { order: 3; grid-column: 1 / -1; }"));
+  check("carousel/stacked tabs full width equal halves, no clip",
+    cards.includes('className="cards-view-tabs w-full sm:w-auto"')
+    && ui.includes("className?: string") && ui.includes("basis-0")
+    && layer.includes(".cards-view-tabs, .wallet-tabs { width: 100% !important; }")
+    && layer.includes("flex: 1 1 0"));
+  check("flip text is compact centred pill, full label only aria",
+    visual.includes("card-flip-button") && visual.includes('flipLabel.split("·")[0]')
+    && visual.includes("aria-label={flipLabel}") && !visual.includes("underline-offset-4"));
+  check("FAB lowered above nav + carousel right padding clears it",
+    app.includes("bottom-[calc(6.25rem+env(safe-area-inset-bottom))]")
+    && cards.includes("pr-20") && layer.includes("bottom: calc(6.25rem"));
+  check("other page headers audited (offers/wallet/profile/tools)",
+    readFileSync(join(root, "src/components/Offers.tsx"), "utf8").includes("offers-page-header")
+    && readFileSync(join(root, "src/components/Wallet.tsx"), "utf8").includes("wallet-tabs w-full")
+    && readFileSync(join(root, "src/components/Profile.tsx"), "utf8").includes("profile-page-header")
+    && app.includes("tools-page-header"));
 }
 
 /* ================= Summary ================= */

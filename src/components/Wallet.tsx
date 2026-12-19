@@ -25,14 +25,14 @@ export function WalletScreen({ ctx }: { ctx: AppCtx }) {
   const totalBalance = ctx.wallet.filter((w) => !isDone(w)).reduce((s, w) => s + Number(w.data.balance ?? 0), 0);
   return (
     <div className="space-y-4">
-      <header className="flex items-center justify-between">
-        <div>
+      <header className="page-header wallet-page-header">
+        <div className="min-w-0 flex-1">
           <h1 className="page-title">{ctx.t("wallet")}</h1>
           <p className="text-sm text-[var(--dim)]"><CountUp value={totalBalance} format={(n) => money(n, ctx.cur, ctx.hideBal)} /> waiting to be spent</p>
         </div>
         <button type="button" className={btnPrimary} onClick={() => ctx.openForm("wallet", undefined, tab === "history" ? undefined : tab)}><Plus size={16} /> Add</button>
       </header>
-      <SegTabs label="Wallet sections" value={tab} onChange={setTab}
+      <SegTabs className="wallet-tabs w-full" label="Wallet sections" value={tab} onChange={setTab}
         options={[["gift", ctx.t("giftCards")], ["coupon", ctx.t("coupons")], ["voucher", ctx.t("vouchers")], ["history", ctx.t("usedExpired")]] as const} />
       {tab === "gift" && (
         <section aria-label="Gift card brands" className={`${cardCls} p-4`}>

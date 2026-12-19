@@ -83,17 +83,17 @@ export function Reveal({ children, className }: { children: ReactNode; className
   );
 }
 /** Segmented control with a sliding indicator pill. */
-export function SegTabs<T extends string>({ options, value, onChange, label }: {
-  options: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void; label: string;
+export function SegTabs<T extends string>({ options, value, onChange, label, className = "" }: {
+  options: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void; label: string; className?: string;
 }) {
   const idx = Math.max(0, options.findIndex(([k]) => k === value));
   return (
-    <div className="seg-tabs relative flex w-max max-w-full shrink-0 overflow-x-auto rounded-full bg-[var(--surface2)] p-1" role="tablist" aria-label={label}>
+    <div className={`seg-tabs relative flex w-max max-w-full shrink-0 overflow-x-auto rounded-full bg-[var(--surface2)] p-1 ${className}`} role="tablist" aria-label={label}>
       <span aria-hidden className="seg-indicator absolute inset-y-1 left-1 rounded-full bg-[var(--surface)] shadow"
         style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${idx * 100}%)` }} />
       {options.map(([key, text]) => (
         <button key={key} type="button" role="tab" aria-selected={value === key} onClick={() => onChange(key)}
-          className={`seg-tab relative z-10 flex-1 whitespace-nowrap rounded-full px-3 py-2.5 text-[13px] font-semibold transition-colors duration-300 sm:px-4 sm:text-sm ${value === key ? "text-[var(--text)]" : "text-[var(--dim)]"}`}>
+          className={`seg-tab relative z-10 min-w-0 flex-1 basis-0 whitespace-nowrap rounded-full px-2 py-2.5 text-center text-[13px] font-semibold transition-colors duration-300 sm:px-4 sm:text-sm ${value === key ? "text-[var(--text)]" : "text-[var(--dim)]"}`}>
           {text}
         </button>
       ))}

@@ -85,14 +85,14 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
 
   return (
     <div className="space-y-5">
-      <header className="flex items-center justify-between">
+      <header className="page-header cards-page-header">
         <h1 className="page-title">{ctx.t("myCards")}</h1>
-        <div className="flex gap-2">
-          <button type="button" className={btnGhost} disabled={compare.length !== 2} onClick={() => setShowCompare(true)}>
+        <div className="page-header-actions cards-header-actions">
+          <button type="button" className={`${btnGhost} cards-compare-action`} disabled={compare.length !== 2} onClick={() => setShowCompare(true)}>
             <ArrowLeftRight size={16} /> Compare{compare.length ? ` (${compare.length}/2)` : ""}
           </button>
-          <StarterCardsButton ctx={ctx} />
-          <button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> Add</button>
+          <StarterCardsButton ctx={ctx} className={`${btnGhost} cards-starter-action`} />
+          <button type="button" className={`${btnPrimary} cards-add-action`} onClick={() => ctx.openForm("card")}><Plus size={16} /> Add</button>
         </div>
       </header>
       {allCards.length > 0 && (
@@ -126,9 +126,9 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
           </div>
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-[var(--dim)]">Tap a card to flip it for benefits and offers. {ctx.t("dragToReorder")} with the handle.</p>
-        <SegTabs label="Card view" value={view}
+      <div className="cards-view-row flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <p className="min-w-0 text-sm text-[var(--dim)]">Tap a card to flip it for benefits and offers. {ctx.t("dragToReorder")} with the handle.</p>
+        <SegTabs className="cards-view-tabs w-full sm:w-auto" label="Card view" value={view}
           options={[["carousel", ctx.t("carouselView")], ["stacked", ctx.t("stackedView")]] as const}
           onChange={(v) => ctx.patchSettings({ cardView: v })} />
       </div>
@@ -147,7 +147,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
               const card = cards[Math.min(cards.length - 1, Math.max(0, idx))];
               if (card && card.id !== selectedId) setSelectedId(card.id);
             }}
-            className="p3-carousel no-scrollbar snap-row -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0">
+            className="p3-carousel cards-carousel no-scrollbar snap-row -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 pr-20 sm:pr-4 lg:mx-0 lg:grid lg:grid-cols-2 lg:overflow-visible lg:px-0">
             {cards.map((c, i) => (
               <div key={c.id} style={stagger(i)} data-card-id={c.id}
                 className={`anim-stagger w-[86%] max-w-md shrink-0 snap-center lg:w-full ${(selectedId ?? cards[0]?.id) === c.id ? "is-selected" : ""}`}

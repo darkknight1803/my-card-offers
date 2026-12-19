@@ -3827,7 +3827,7 @@ export function App() {
             {tab === "wallet" && <WalletScreen ctx={ctx} />}
             {tab === "tools" && (
               <div className="space-y-6">
-                <header className="flex flex-wrap items-start justify-between gap-3">
+                <header className="page-header tools-page-header">
                   <div>
                     <h1 className="page-title">{toolsView === "finder" ? ctx.t("bestCardFinder") : toolsView === "insights" ? ctx.t("cardInsights") : ctx.t("tools")}</h1>
                     <p className="mt-1 text-sm text-[var(--dim)]">{toolsView === "finder" ? ctx.t("paySmarter") : ctx.t("tagline")}</p>
@@ -3962,7 +3962,7 @@ export function App() {
       {settings.onboarded && session.loggedIn && !locked && !showLanding && (
         <>
           <button type="button" aria-label="Quick add" onClick={() => setQuickAdd(true)}
-            className="quick-add-fab btn-glow anim-fab group fixed bottom-[calc(8rem+env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 flex h-14 w-14 items-center justify-center rounded-full transition lg:hidden"
+            className="quick-add-fab btn-glow anim-fab group fixed bottom-[calc(6.25rem+env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 flex h-14 w-14 items-center justify-center rounded-full transition lg:hidden"
             onClickCapture={() => keyActionFeedback("open")}>
             <Plus size={24} className="transition-transform duration-300 group-hover:rotate-90 group-active:rotate-45" />
           </button>

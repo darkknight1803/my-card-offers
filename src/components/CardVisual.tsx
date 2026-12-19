@@ -394,9 +394,9 @@ export function FlippableCardVisual({ flipped, onFlip, flipLabel, back, ...props
         aria-pressed={flipped}
         aria-label={flipLabel}
         onClick={onFlip}
-        className="mt-2 text-xs font-semibold text-[var(--dim)] underline decoration-[var(--border-strong)]/60 underline-offset-4"
+        className="card-flip-button mx-auto mt-2 flex min-h-11 max-w-full items-center justify-center truncate rounded-full border border-[var(--border)] px-4 text-xs font-semibold text-[var(--dim)]"
       >
-        {flipLabel}
+        {flipLabel.split("·")[0]?.trim() || flipLabel}
       </button>
     </div>
   );

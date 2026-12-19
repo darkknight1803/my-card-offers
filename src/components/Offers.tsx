@@ -109,13 +109,13 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
 
   return (
     <div className="space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-2">
+      <header className="page-header offers-page-header">
         <h1 className="page-title">{tab === "mine" ? ctx.t("savedOffers")
             : fSourceType === "bank" ? ctx.t("bankOffers")
             : fSourceType === "merchant" ? ctx.t("merchantOffers")
             : fCategory === "Shopping" ? ctx.t("shoppingOffers")
             : ctx.t("offers")}</h1>
-        <span className="flex flex-wrap gap-2">
+        <span className="page-header-actions offers-header-actions">
           <button type="button" className={`${btnGhost} ai-entry-offers min-h-11`} aria-label={ctx.t("aiAssistantOpen")}
             onClick={() => ctx.goView("offerAssistant")}><Sparkles size={16} /> {ctx.t("aiAddOffer")}</button>
           <button type="button" className={`${btnPrimary} min-h-11`} onClick={() => ctx.openForm("offer")}><Plus size={16} /> Add my own</button>
