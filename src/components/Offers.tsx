@@ -170,9 +170,9 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
       )}
 
       {tab === "discover" && !query.trim() && featured.length > 0 && (
-        <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1" aria-label="Featured brand offers">
+        <div className="featured-offer-row no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1" aria-label="Featured brand offers">
           {featured.map((o) => (
-            <BrandOfferCard key={`feat-${o.id}`} className="w-[280px] shrink-0 snap-start"
+            <BrandOfferCard key={`feat-${o.id}`} className="featured-offer-card shrink-0 snap-start"
               merchant={o.merchant} headline={o.title}
               discountLabel={offerValue(o as unknown as D)}
               bank={o.issuer} code={o.code || undefined}

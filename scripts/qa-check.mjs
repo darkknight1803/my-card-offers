@@ -1754,6 +1754,14 @@ feature("OfferTicket");
   check("Signature Legend eligible + credit in all named forms",
     sigForms.every((o) => o.eligibleCards === "IndusInd Bank Signature Legend" && o.cardType === "credit"),
     JSON.stringify(sigForms.map((o) => [o.eligibleCards, o.cardType])));
+  check("featured mobile: 85vw card, band wraps, countdown own row, no vertical squeeze",
+    offers.includes("featured-offer-card") && !offers.includes("w-[280px]")
+    && layer.includes("width: min(85vw, 320px)")
+    && layer.includes(".ticket-band { flex-wrap: wrap; height: auto")
+    && layer.includes("flex: 1 1 7.5rem")
+    && layer.includes(".ticket-countdown { order: 10; flex: 1 1 100%")
+    && layer.includes("writing-mode: horizontal-tb")
+    && layer.includes(".offer-ticket--featured { padding: 0; height: auto; }"));
   check("header opaque + title scroll clearance (no white curve over Profile/AI title)",
     layer.includes(".sticky-appbar") && layer.includes("background: var(--bg)")
     && layer.includes("backdrop-filter: none")
