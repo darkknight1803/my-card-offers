@@ -3954,3 +3954,51 @@ main .page-header, main .page-title, main header:has(> .page-title),
 aside nav { padding-bottom: .75rem; }
 /* Quick-add voucher spans the half row. */
 .quick-add-wide { min-height: 44px; }
+
+/* ==========================================================================
+   PAGE HEADER STACK FIX (2026-12-19) — Krish iPhone screenshot.
+   .page-header is a flex row for title + actions, so a header whose direct
+   children were <h1> + subtitle <p> (Offer Assistant) put title and
+   subtitle in side columns: title squeezed word-per-line, "Assistant"
+   split. Title + subtitle must ALWAYS stack; every page header stacks
+   below 640px. Final layer wins.
+   ========================================================================== */
+/* Direct title + subtitle children: never side columns, at any width. */
+.page-header:has(> .page-title):has(> p),
+.oa-header {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+.oa-header-text { width: 100%; min-width: 0; }
+.oa-header .page-title { width: 100%; }
+.oa-subtitle { width: 100%; max-width: 44rem; overflow-wrap: break-word; }
+/* Titles wrap at word boundaries only — no mid-word splits. */
+.page-title { overflow-wrap: break-word; word-break: normal; hyphens: none; }
+/* Plain headers (Help / Analytics / Admin): block stack, full width. */
+main header:has(> .page-title) { display: block; }
+main header:has(> .page-title) > .page-title,
+main header:has(> .page-title) > p { width: 100%; min-width: 0; }
+@media (max-width: 639px) {
+  /* ALL page headers stack: title block full width, actions own row. */
+  .page-header {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+  }
+  .page-header > * { min-width: 0; max-width: 100%; }
+  .page-header .page-title { width: 100%; }
+  .page-header-actions { width: 100%; }
+  .page-header > .btn {
+    width: 100%; min-height: 44px; justify-content: center;
+  }
+  /* Profile: avatar/demo pill keep natural size, text block full width. */
+  .profile-page-header > :not(div) { align-self: flex-start; }
+  .profile-page-header .demo-pill { order: 3; }
+  /* Section-title rows (e.g. Savings tracker + range pills) stack too. */
+  main div:has(> .section-title) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  main div:has(> .section-title) > * { min-width: 0; max-width: 100%; }
+}

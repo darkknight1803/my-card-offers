@@ -1,7 +1,8 @@
 {
   "name": "My Card Offers",
   "short_name": "Card Offers",
-  "description": "Your debit and credit card offers, gift cards and coupons in one place — with verified real offers.",
+  "id": "/",
+  "description": "Your debit and credit card offers, gift cards and coupons in one place \u2014 with verified real offers.",
   "lang": "en-IN",
   "start_url": "/",
   "scope": "/",
@@ -9,11 +10,77 @@
   "orientation": "portrait",
   "background_color": "#080909",
   "theme_color": "#080909",
-  "categories": ["finance", "shopping", "utilities"],
+  "categories": [
+    "finance",
+    "shopping",
+    "utilities"
+  ],
+  "prefer_related_applications": false,
+  "shortcuts": [
+    {
+      "name": "Verified offers",
+      "short_name": "Offers",
+      "description": "Browse verified card offers",
+      "url": "/#offers",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Best-card finder",
+      "short_name": "Finder",
+      "description": "Find the best card for a purchase",
+      "url": "/#finder",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "My Card AI",
+      "short_name": "AI",
+      "description": "Add an offer with My Card AI",
+      "url": "/#offer-assistant",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
   ]
 }

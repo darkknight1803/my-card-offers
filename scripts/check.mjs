@@ -40,7 +40,8 @@ transpile("src/lib/finder.ts", "finder.mjs", (src) => src
   .replace("./logic", "./logic.mjs"));
 transpile("src/lib/dashboard.ts", "dashboard.mjs", (src) => src
   .replace("./logic", "./logic.mjs"));
-transpile("src/lib/prefs.ts", "prefs.mjs");
+transpile("src/lib/watchlist.ts", "watchlist.mjs");
+transpile("src/lib/prefs.ts", "prefs.mjs", (x) => x.replaceAll("./watchlist", "./watchlist.mjs"));
 transpile("src/lib/insights.ts", "insights.mjs", (src) => src
   .replace("../data/catalogue", "./catalogue.mjs")
   .replace("./logic", "./logic.mjs")

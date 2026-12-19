@@ -6,15 +6,21 @@ A public, mobile-first web app for everyone in India: add **any Indian bank
 card** (credit or debit) and instantly see the offers, coupons and benefits
 for that card — plus gift cards, expiry reminders, a best-card calculator
 and a savings tracker. Hindi + English, dark/light, installable PWA with
-offline support. Live at <https://my-card-offers.netlify.app>.
+offline support. Live at <https://my-card-offers.vercel.app> (Vercel is
+production; the old Netlify site is a backup only).
 
-**Design decision:** the master spec (§6) proposed an indigo palette
-(primary `#4F46E5`). The owner overrode it with a **luxury black + gold**
-identity — matte true-black dark theme (showcase default), ivory + gold
-light theme, champagne-gold accent, Playfair Display + Inter — which is
-what ships (`src/index.css`). See
-[`docs/MASTER_SPEC_AUDIT.md`](docs/MASTER_SPEC_AUDIT.md) for the full
-spec-vs-code audit.
+**Design decision:** **black + white premium** — matte true-black dark
+theme (default), white light theme, Fraunces + Manrope type, Zero-to-One
+layout. Earlier gold/ivory/emerald directions were rejected by the owner
+and do not ship. See [`docs/REDESIGN_BLACK_WHITE.md`](docs/REDESIGN_BLACK_WHITE.md)
+and [`docs/MASTER_SPEC_AUDIT.md`](docs/MASTER_SPEC_AUDIT.md).
+
+**Catalogue snapshot (19 Dec 2026):** **263 catalogue offers, 262 live**
+(1 expired and auto-hidden), **259 catalog cards**, **44 raw issuer
+strings** across the offers (canonical banks & networks are fewer —
+aliases like HSBC India/HSBC Bank merge in filters). Counts move as
+offers expire and are re-verified; the app always computes live counts
+from the catalogue instead of hard-coding them.
 
 **Honesty rules built into the product**
 
@@ -41,6 +47,9 @@ spec-vs-code audit.
 npm install
 npm run dev        # http://localhost:5173
 npm run check      # catalogue + logic quality gate
+npm run test:qa    # static/logic QA suite (no browser; test:e2e is a
+                   # deprecated alias for the same script, not a
+                   # browser end-to-end test)
 npm run build      # production build into dist/
 npm run preview    # preview the production build
 ```
@@ -75,12 +84,10 @@ the catalog, or add a custom card — matching offers appear immediately.
   best-card demo are computed from the live catalogue (never hard-coded
   counts); returning/cloud users go straight into the app.
 - **Card catalog** (`src/data/cardCatalog.ts`) — seed supplied by Krish:
-  **26 banks/issuers** (incl. SBI Card, American Express and fintech
-  issuers CSB Bank / Slice / Uni / Kiwi), **259 cards** = **190 named
-  credit cards** + 63 debit cards (60 generic debit-tier placeholders + 3 named debit cards) (Classic /
-  Platinum / Signature-Premium per bank, labelled as placeholders, not
-  verified products), with search aliases (“state bank”, “amex”, …).
-  Annual fees are `null` (“—”) until verified. (Counts as of 19 Dec 2026;
+  **259 cards** (named credit cards plus debit cards, including generic
+  debit-tier placeholders labelled as placeholders, not verified
+  products), with search aliases (“state bank”, “amex”, …).
+  Annual fees are `null` (“—”) until verified. (Count as of 19 Dec 2026;
   the catalog file is the source of truth.)
 - **Card design system** (`src/components/CardVisual.tsx`,
   `src/data/cardDesigns.ts`) — every catalog card renders as a realistic
@@ -88,18 +95,14 @@ the catalog, or add a custom card — matching offers appear immediately.
   images, with an illustrative-design note): flip, carousel/stacked views,
   drag-to-reorder, tilt, privacy mask, custom designs, private photo
   upload (number blurred, local-only) and masked PNG export.
-- **Verified offers catalogue** (`src/data/catalogue.ts`) — 36 real offers
-  across HDFC, SBI Card, ICICI, Axis, Kotak, Amex, RuPay, IndusInd, HSBC,
-  RBL, Canara, Visa, AU and BOBCARD, verified 18 Dec 2026 on official
-  pages (AJIO, Air India, Yatra, Lulu, Haier, MakeMyTrip, Reliance Digital,
-  Noise, District Dining, Zepto, PVR INOX, Myntra, Gola Sizzlers, Qmin,
-  Faasos, Ixigo, Amazon, Vijay Sales, Starbucks, Blinkit, Zomato,
-  BookMyShow, Flipkart Travel, Gap, BigBasket, HDFC PIXEL fuel waiver).
+- **Verified offers catalogue** (`src/data/catalogueData.ts`, types and
+  helpers in `src/data/catalogue.ts`) — **263 offers, 262 live** as of
+  19 Dec 2026, across **44 raw issuer strings** (banks, card networks
+  and merchant/platform sources), each verified on an official page.
   Each has merchant, category, discount/cashback, min spend, max benefit,
   promo code, timing, terms, validity window, source link, last-verified
   date, scope (specific card / bank-wide / network-wide) and EMI flag.
-  UPI/wallet and platform offers join the same schema when verified —
-  none are included until they can be sourced officially.
+  Expired offers auto-hide; unconfirmed items are labelled Unverified.
 - **Best card for this purchase** — ranks your saved offers, verified
   offers matching your cards, and each card's everyday rewards %, applying
   min-spend and caps, with EMI/“up to” labels, effective %, net payable,
@@ -109,10 +112,14 @@ the catalog, or add a custom card — matching offers appear immediately.
   logging, wishlist, camera barcode/QR scan (where the browser supports
   `BarcodeDetector`, graceful fallback), and a full-screen show-at-checkout
   view with real Code128 barcode + QR.
-- **Reminders** — generated from your real wallet (offer/gift/coupon/card
-  expiry, bill due), 1/3/7/15-day lead, quiet hours, snooze, in-app centre
-  and browser notifications. Email/SMS/weekly-digest are settings only,
-  honestly labelled “needs backend”.
+- **Reminders + watchlist** — generated from your real wallet
+  (offer/gift/coupon/card expiry, bill due), 1/3/7/15-day lead, quiet
+  hours, snooze, in-app centre and browser notifications. Follow
+  merchants, banks or categories from Offers (or any offer card) and
+  Home/Reminders show new-since-you-followed and expiring-within-7-days
+  alerts plus an in-app weekly digest view. Watchlist alerts are
+  **in-app only** — no push, email or SMS is sent; those still need a
+  backend sender and are labelled as such.
 - **Accounts & profiles** — Supabase email/Google accounts with wallet
   sync when configured (local accounts remain as an offline fallback),
   multiple family profiles, optional hashed-PIN app lock, export/import
@@ -139,8 +146,13 @@ the catalog, or add a custom card — matching offers appear immediately.
   green/amber/red expiry badges, keyboard focus rings, dialog focus
   management, 36px+ touch targets, Hindi/English toggle (sets page lang).
 - **PWA/SEO** — install prompt handling, PNG icons generated at build time
-  (`scripts/generate-icons.mjs`, no binaries in git), Open Graph/Twitter
-  meta, `robots.txt`, per-scheme theme-color.
+  (`scripts/generate-icons.mjs`, no binaries in git), canonical +
+  Open Graph/Twitter (`summary_large_image`, absolute image) meta,
+  JSON-LD (WebApplication + Organization + FAQPage, no fake ratings),
+  a static crawlable fallback inside `#root` that React replaces on
+  mount, `robots.txt` + `sitemap.xml`, manifest shortcuts
+  (Offers/Finder/AI), per-route `document.title`, per-scheme
+  theme-color. See [`docs/COMPETITOR_GOOGLE_AUDIT.md`](docs/COMPETITOR_GOOGLE_AUDIT.md).
 
 ## Data freshness workflow
 
@@ -192,7 +204,8 @@ two public env vars and it gains real accounts + sync — no code change.
    `update public.profiles set role = 'admin' where email = 'you@example.com';`
    Admin offers/catalog cards you save then publish to everyone; reports
    and suggestions from signed-in users land in your review queue.
-7. Catalogue seeding: the bundled 202 verified offers keep working as the
+7. Catalogue seeding: the bundled verified offers (263 catalogue / 262 live at the
+   19 Dec 2026 snapshot) keep working as the
    fallback. To serve them from Supabase, run the idempotent
    `supabase/seed.sql` in the SQL Editor (safe to re-run for updates) or
    publish via the Admin panel; when the tables are non-empty the app
@@ -219,16 +232,19 @@ See [`docs/BACKEND.md`](docs/BACKEND.md) for the table mapping.
 npm run build   # dist/
 ```
 
-- **Netlify (production) + GitHub**: the live site
-  <https://my-card-offers.netlify.app> deploys automatically from GitHub
-  `main` (`darkknight1803/my-card-offers`); build `npm run build`, output
-  `dist`. Add the `VITE_SUPABASE_*` env vars in Netlify's dashboard when
+- **Vercel (production) + GitHub**: the live site
+  <https://my-card-offers.vercel.app> deploys from GitHub `main`
+  (`darkknight1803/my-card-offers`); build `npm run build`, output
+  `dist`. Add the `VITE_SUPABASE_*` env vars in Vercel's dashboard when
   the backend is on (see [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md)).
-  Vercel also works: import the repo, framework “Vite”. `vercel.json` /
-  `netlify.toml` in the repo already set the SPA fallback, immutable
-  caching for hashed `/assets/*`, no-cache for `sw.js` (so PWA updates
-  land immediately), and security headers (nosniff, frame-deny,
-  referrer + permissions policy with camera allowed for barcode scan).
+  Netlify is a backup host only (`netlify.toml` kept in sync).
+  `vercel.json` / `netlify.toml` set the SPA fallback (excluding
+  sitemap/robots/manifest/static files), immutable caching for hashed
+  `/assets/*`, no-cache for `sw.js` (so PWA updates land immediately),
+  and security headers (nosniff, frame-deny, referrer + permissions
+  policy with camera allowed for barcode scan, and a
+  Content-Security-Policy in **report-only** mode until violation
+  reports are clean — then rename it to enforce).
 - **CI**: `.github/workflows/ci.yml` runs `npm run check` + build on
   every push to `main` and on pull requests.
 - **Any static host / GitHub Pages / nginx**: serve `dist/` over HTTPS
@@ -241,7 +257,8 @@ npm run build   # dist/
 my-card-offers/
 ├─ index.html                  PWA shell + SEO/OG meta
 ├─ public/                     manifest, icons (PNG generated at build),
-│                              sw.js (offline), offline.html, robots.txt
+│                              sw.js (offline), offline.html, robots.txt,
+│                              sitemap.xml
 ├─ .github/workflows/ci.yml    check + build on push/PR
 ├─ vercel.json / netlify.toml  SPA fallback, caching, security headers
 ├─ src/
@@ -249,7 +266,7 @@ my-card-offers/
 │  ├─ components/Landing.tsx   landing page (lazy) + landingStrings.ts
 │  ├─ components/CardVisual.tsx code-rendered card design system
 │  ├─ data/catalogue.ts        verified real offers (source-linked)
-│  ├─ data/cardCatalog.ts      bank/card pick-list seed (39 issuers, 259 cards)
+│  ├─ data/cardCatalog.ts      bank/card pick-list seed (259 cards)
 │  ├─ data/cardDesigns.ts      per-card design configs
 │  ├─ data/sampleData.ts       labelled demo wallet (no fake offers)
 │  ├─ lib/logic.ts             benefit/EMI/points maths, reminders, PIN
@@ -304,9 +321,10 @@ and estimated-vs-guaranteed value framing
   offer terms and the everyday % you enter for your card. Gift
   cards/coupons are tracked in the wallet but are not yet ranked as
   payment methods in Best Card Finder.
-- There is **no automatic offer discovery** (spec §18): no crawler or
-  auto-publish. Freshness is manual — verify on the official page, update
-  via Admin/seed, and let user reports feed the review queue. The future
-  backend-job + verification-queue design is documented in
-  [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md).
+- Offer freshness is a **curated research + verification cycle**, not a
+  live bank feed and not an unsupervised crawler: offers are checked on
+  official pages, updated via the catalogue/Admin/seed, and user reports
+  feed the review queue. Server-side scheduled research
+  (Supabase pg_cron + Edge Functions) is code-only until the owner
+  completes the setup in [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md).
 - Full gap list: [`docs/MASTER_SPEC_AUDIT.md`](docs/MASTER_SPEC_AUDIT.md).

@@ -1,2 +1,3 @@
 User-agent: *
 Allow: /
+Sitemap: https://my-card-offers.vercel.app/sitemap.xml

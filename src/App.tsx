@@ -82,6 +82,8 @@ import {
   LazyBoundary, SegTabs, Sheet, spotlightMove, stagger, SwipeRow, Toggle,
 } from "./components/ui";
 import { Codes } from "./components/Codes";
+import { WatchlistSection } from "./components/Watchlist";
+import { isFollowing, toggleFollow } from "./lib/watchlist";
 // Lazy route chunks with one retry: a stale service-worker chunk after a
 // deploy used to leave Cards on "Loading page" for >5s (mobile FAIL).
 // Retry once after a beat; LazyBoundary still offers Reload if it fails.
@@ -330,6 +332,17 @@ const STR: Record<string, Record<string, string>> = {
     finderNav: "Finder", verifiedOnly: "Verified only",
     creditCardsOnly: "Credit cards", debitCardsOnly: "Debit cards",
     clearFilters: "Clear filters",
+    follow: "Follow", following: "Following", unfollow: "Unfollow",
+    watchlist: "Watchlist", newBadge: "New",
+    watchlistSub: "New and expiring offers for the merchants, banks and categories you follow.",
+    noFollowsYet: "Follow a merchant, bank or category from Offers and new or expiring offers for them will show up here.",
+    watchlistQuiet: "Nothing new, and nothing you follow expires in the next 7 days.",
+    newForYou: "New for you", expiringFollowed: "Expiring in 7 days — followed",
+    weeklyDigest: "Weekly digest",
+    digestSub: "Your best followed offers and the ones expiring soonest, from the catalogue on this device.",
+    bestFollowed: "Best followed offers",
+    inAppOnlyNote: "In-app only — watchlist alerts appear here when you open the app. No push, email or SMS is sent.",
+    followHint: "Follow a merchant, bank or category to see its new and expiring offers on Home and in Reminders.",
   },
   hi: {
     home: "होम", cards: "कार्ड", offers: "ऑफ़र", wallet: "वॉलेट", profile: "प्रोफ़ाइल",
@@ -478,6 +491,17 @@ const STR: Record<string, Record<string, string>> = {
     spendControls: "खर्च नियंत्रण", rewardsRedemption: "रिवॉर्ड भुनाना", verifiedOnly: "केवल सत्यापित",
     creditCardsOnly: "क्रेडिट कार्ड", debitCardsOnly: "डेबिट कार्ड",
     clearFilters: "फ़िल्टर हटाएं",
+    follow: "फ़ॉलो करें", following: "फ़ॉलो कर रहे हैं", unfollow: "अनफ़ॉलो करें",
+    watchlist: "वॉचलिस्ट", newBadge: "नया",
+    watchlistSub: "आपके फ़ॉलो किए मर्चेंट, बैंक और श्रेणियों के नए और समाप्त होने वाले ऑफ़र।",
+    noFollowsYet: "ऑफ़र से किसी मर्चेंट, बैंक या श्रेणी को फ़ॉलो करें और उनके नए या समाप्त होने वाले ऑफ़र यहाँ दिखेंगे।",
+    watchlistQuiet: "कुछ नया नहीं है, और आपके फ़ॉलो किए ऑफ़र अगले 7 दिनों में समाप्त नहीं हो रहे।",
+    newForYou: "आपके लिए नया", expiringFollowed: "7 दिनों में समाप्त — फ़ॉलो किए गए",
+    weeklyDigest: "साप्ताहिक डाइजेस्ट",
+    digestSub: "इस डिवाइस के कैटलॉग से आपके सर्वश्रेष्ठ फ़ॉलो किए ऑफ़र और सबसे जल्द समाप्त होने वाले ऑफ़र।",
+    bestFollowed: "सर्वश्रेष्ठ फ़ॉलो किए ऑफ़र",
+    inAppOnlyNote: "केवल ऐप में: वॉचलिस्ट अलर्ट ऐप खोलने पर यहाँ दिखते हैं। कोई पुश, ईमेल या SMS नहीं भेजा जाता।",
+    followHint: "किसी मर्चेंट, बैंक या श्रेणी को फ़ॉलो करें ताकि उसके नए और समाप्त होने वाले ऑफ़र होम और रिमाइंडर में दिखें।",
   },
 };
 
@@ -1297,6 +1321,12 @@ export function CatalogueCard({ offer, ctx, index = 0 }: { offer: CatalogueOffer
           </a>
           <button type="button" className={btnGhost} aria-label={`Share ${offer.merchant} offer`}
             onClick={() => void shareOffer(offer, ctx.toast)}><Share2 size={16} /> Share</button>
+          <button type="button" className={btnGhost}
+            aria-pressed={isFollowing(ctx.prefs.follows, "merchant", offer.merchant)}
+            aria-label={`${isFollowing(ctx.prefs.follows, "merchant", offer.merchant) ? ctx.t("unfollow") : ctx.t("follow")} ${offer.merchant}`}
+            onClick={() => ctx.patchPrefs({ follows: toggleFollow(ctx.prefs.follows, "merchant", offer.merchant, todayISO()) })}>
+            <Eye size={16} /> {isFollowing(ctx.prefs.follows, "merchant", offer.merchant) ? ctx.t("following") : ctx.t("follow")}
+          </button>
           <button type="button" className={btnGhost} onClick={() => ctx.openReport(offer)}>{ctx.t("reportWrong")}</button>
           {live && (
             <button type="button" className={alreadySaved ? btnGhost : btnPrimary}
@@ -2196,6 +2226,8 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
         ))}
       </section>
 
+      <WatchlistSection ctx={ctx} />
+
       {/* Middle row: My Wallet · Savings Overview · Recommended Offer */}
       <div className="grid gap-4 xl:grid-cols-3">
         <section aria-label={ctx.t("myWalletPanel")} className="ref-panel panel-pad">
@@ -2561,6 +2593,7 @@ function Notifications({ ctx, onClose }: { ctx: AppCtx; onClose: () => void }) {
         Expiry reminders use your {Number(ctx.settings.reminders?.daysBefore ?? 3)}-day reminder window (Profile → Reminders); Home's expiring strip uses 7 days, so counts differ by window, never by rule.
         They appear when you open the app; enable browser notifications in Profile for alerts while it's open in the background.
       </p>
+      <div className="mb-4"><WatchlistSection ctx={ctx} compact /></div>
       <div className="mb-3 flex justify-end">
         <button type="button" className={btnGhost} onClick={() => markRead(ctx.reminders.map((r) => r.id))}>Mark all read</button>
       </div>
@@ -3809,6 +3842,26 @@ export function App() {
     onboarded: !!settings.onboarded, loggedIn: !!session.loggedIn,
     cloud: !!cloudUser, hash, dismissed: landingDismissed,
   }) && !locked;
+  // Per-route document.title (browser tab, history, share sheets).
+  // Hash routes are one indexable page for search engines; the title
+  // still names the section the user is actually in.
+  useEffect(() => {
+    const t = (k: string) => STR[settings.language ?? "en"]?.[k] ?? STR.en?.[k] ?? k;
+    const section = showLanding ? null
+      : tab === "tools" ? t(toolsView === "finder" ? "bestCardFinder" : toolsView === "emi" ? "emiCalculator" : toolsView === "points" ? "rewardPoints" : "cardInsights")
+      : tab === "wallet" ? t(walletView === "coupon" ? "coupons" : walletView === "voucher" ? "vouchers" : "giftCards")
+      : tab === "offers" ? t("offers")
+      : tab === "cards" ? t("myCards")
+      : tab === "analytics" ? t("savingsAnalytics")
+      : tab === "profile" ? t("settingsProfile")
+      : tab === "help" ? t("helpSupport")
+      : tab === "admin" ? t("admin")
+      : tab === "assistant" ? t("offerAssistant")
+      : t("home");
+    document.title = section
+      ? `${section} · My Card Offers`
+      : "My Card Offers — Verified Offers for Your Indian Cards";
+  }, [tab, toolsView, walletView, showLanding, settings.language]);
   routeStateRef.current = {
     tab, toolsView, walletView, offersPreset, showLanding,
     inApp: !!cloudUser || (!!settings.onboarded && !!session.loggedIn),

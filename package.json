@@ -2,7 +2,7 @@
   "name": "my-card-offers",
   "version": "2.1.0",
   "private": true,
-  "description": "Card offers, gift cards and coupons wallet with a verified real-offer catalogue. Local-only, no bank login.",
+  "description": "Card offers, gift cards and coupons wallet with a verified real-offer catalogue. Last-4 only, no bank login.",
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && vite build",
@@ -14,7 +14,8 @@
     "prebuild": "node scripts/generate-icons.mjs",
     "predev": "node scripts/generate-icons.mjs",
     "verify:supabase": "node scripts/verify-supabase-static.mjs",
-    "test:e2e": "node scripts/qa-check.mjs"
+    "test:e2e": "node scripts/qa-check.mjs",
+    "test:static-qa": "node scripts/qa-check.mjs"
   },
   "dependencies": {
     "@paulmillr/qr": "^0.3.0",

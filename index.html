@@ -7,34 +7,131 @@
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FAFAF8" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080909" />
     <meta name="description" content="My Card Offers — every verified offer, coupon and benefit for your Indian debit & credit cards in one place. Last-4 digits only, no bank login. Hindi + English." />
+    <link rel="canonical" href="https://my-card-offers.vercel.app/" />
+    <meta name="robots" content="index, follow" />
     <meta name="keywords" content="card offers India, credit card offers, debit card offers, RuPay offers, gift cards, coupons, HDFC, SBI Card, ICICI, Axis, Kotak" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="My Card Offers" />
     <meta property="og:title" content="My Card Offers — verified offers for your Indian cards" />
     <meta property="og:description" content="Add any Indian bank card (last 4 digits only) and instantly see its verified offers, coupons and benefits — each with official source, terms and expiry." />
-    <meta property="og:image" content="/icon-512.png" />
+    <meta property="og:url" content="https://my-card-offers.vercel.app/" />
+    <meta property="og:image" content="https://my-card-offers.vercel.app/icon-512.png" />
+    <meta property="og:image:alt" content="My Card Offers app icon" />
     <meta property="og:locale" content="en_IN" />
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="My Card Offers" />
     <meta name="twitter:description" content="Verified offers, gift cards and coupons for your Indian debit & credit cards — last-4 only, no bank login." />
-    <meta name="twitter:image" content="/icon-512.png" />
+    <meta name="twitter:image" content="https://my-card-offers.vercel.app/icon-512.png" />
+    <meta name="twitter:image:alt" content="My Card Offers app icon" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Card Offers" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Fonts: preconnect + preload + stylesheet with display=swap. No inline
+         onload handler (keeps script-src 'self' CSP possible); text renders
+         in system fallbacks first, then swaps. Self-hosting is the owner
+         follow-up for fully non-blocking fonts (docs/COMPETITOR_GOOGLE_AUDIT.md). -->
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Serif+Devanagari:wght@500;600&display=swap" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Serif+Devanagari:wght@500;600&display=swap" media="print" onload="this.media='all'" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Serif+Devanagari:wght@500;600&display=swap" />
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Manrope:wght@400;600;800&display=swap" /></noscript>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>My Card Offers — Verified Offers for Your Indian Cards</title>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebApplication",
+          "@id": "https://my-card-offers.vercel.app/#app",
+          "name": "My Card Offers",
+          "url": "https://my-card-offers.vercel.app/",
+          "description": "Verified offers, coupons and benefits for Indian debit and credit cards, each with official source, terms, expiry and last-verified date. Last 4 digits only, no bank login. Hindi and English.",
+          "applicationCategory": "FinanceApplication",
+          "operatingSystem": "Any (web browser)",
+          "browserRequirements": "Requires JavaScript",
+          "inLanguage": ["en-IN", "hi-IN"],
+          "isAccessibleForFree": true,
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" },
+          "featureList": [
+            "Verified card offers with official source links, terms and expiry",
+            "Best-card finder for a purchase",
+            "Gift card and coupon wallet with expiry reminders",
+            "Follow merchants, banks and categories for in-app alerts",
+            "Hindi and English interface",
+            "Installable PWA with offline support"
+          ],
+          "publisher": { "@id": "https://my-card-offers.vercel.app/#org" }
+        },
+        {
+          "@type": "Organization",
+          "@id": "https://my-card-offers.vercel.app/#org",
+          "name": "My Card Offers",
+          "url": "https://my-card-offers.vercel.app/",
+          "logo": "https://my-card-offers.vercel.app/icon-512.png"
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://my-card-offers.vercel.app/#faq",
+          "mainEntity": [
+            { "@type": "Question", "name": "Do I need to log in to my bank or share my full card number?",
+              "acceptedAnswer": { "@type": "Answer", "text": "No. My Card Offers never asks for a bank login, OTP, full card number, CVV or PIN. You add a card with its bank, name and last 4 digits only." } },
+            { "@type": "Question", "name": "Are the offers verified?",
+              "acceptedAnswer": { "@type": "Answer", "text": "Catalogue offers are checked on official bank, card-network or merchant pages and show the source link, terms, expiry and last-verified date. Anything unconfirmed is labelled Unverified, and expired offers are hidden automatically. Always re-check the official page before paying." } },
+            { "@type": "Question", "name": "Which cards does it work with?",
+              "acceptedAnswer": { "@type": "Answer", "text": "Any Indian bank credit or debit card. Pick from the card catalog or add a custom card, and matching verified offers appear for that bank and network." } },
+            { "@type": "Question", "name": "Is My Card Offers free, and does it work in Hindi?",
+              "acceptedAnswer": { "@type": "Answer", "text": "Yes, the app is free to use, works in Hindi and English, and can be installed as a PWA for offline use." } }
+          ]
+        }
+      ]
+    }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Static fallback for crawlers / no-JS / slow first paint. React
+           clears #root on mount (src/main.tsx), so app users never see
+           this once the bundle loads. Keep claims accurate: no ratings,
+           no live-feed claim. -->
+      <main style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#080909;color:#FAFAF8;min-height:100vh;padding:3rem 1.25rem;line-height:1.6">
+        <div style="max-width:44rem;margin:0 auto">
+          <p style="letter-spacing:.14em;text-transform:uppercase;font-size:.8rem;color:#B8B6B0">My Card Offers</p>
+          <h1 style="font-size:2.4rem;line-height:1.15;margin:.5rem 0">Verified offers for your Indian debit &amp; credit cards</h1>
+          <p>Add any Indian bank card with its last 4 digits only — no bank login, no OTP, never a full card number, CVV or PIN — and instantly see its verified offers, coupons and benefits. Every catalogue offer is checked on an official bank, card-network or merchant page and shows its source link, terms, expiry and last-verified date. Expired offers are hidden automatically, and anything unconfirmed is labelled Unverified.</p>
+          <h2 style="font-size:1.4rem;margin-top:2rem">What you can do</h2>
+          <ul>
+            <li><strong>Verified offers</strong> matched to your cards, with official source, terms and expiry on every offer.</li>
+            <li><strong>Best-card finder</strong> — which of your cards saves the most on a purchase, with caps and conditions shown.</li>
+            <li><strong>Gift card &amp; coupon wallet</strong> with balances and expiry reminders.</li>
+            <li><strong>Follow merchants, banks and categories</strong> for in-app alerts on new and expiring offers.</li>
+            <li><strong>My Card AI</strong> — add an offer from a screenshot, URL, PDF or text and review it before saving.</li>
+            <li><strong>Hindi + English</strong>, dark/light, and installable as a PWA with offline support.</li>
+          </ul>
+          <h2 style="font-size:1.4rem;margin-top:2rem">Frequently asked questions</h2>
+          <h3>Do I need to log in to my bank or share my full card number?</h3>
+          <p>No. My Card Offers never asks for a bank login, OTP, full card number, CVV or PIN. You add a card with its bank, name and last 4 digits only.</p>
+          <h3>Are the offers verified?</h3>
+          <p>Catalogue offers are checked on official bank, card-network or merchant pages and show the source link, terms, expiry and last-verified date. Anything unconfirmed is labelled Unverified, and expired offers are hidden automatically. Always re-check the official page before paying.</p>
+          <h3>Which cards does it work with?</h3>
+          <p>Any Indian bank credit or debit card. Pick from the card catalog or add a custom card, and matching verified offers appear for that bank and network.</p>
+          <h3>Is My Card Offers free, and does it work in Hindi?</h3>
+          <p>Yes, the app is free to use, works in Hindi and English, and can be installed as a PWA for offline use.</p>
+          <nav aria-label="App sections" style="margin-top:2rem;display:flex;flex-wrap:wrap;gap:1rem">
+            <a href="/#offers" style="color:#FAFAF8">Verified offers</a>
+            <a href="/#finder" style="color:#FAFAF8">Best-card finder</a>
+            <a href="/#cards" style="color:#FAFAF8">My cards</a>
+            <a href="/#offer-assistant" style="color:#FAFAF8">My Card AI</a>
+            <a href="/#wallet" style="color:#FAFAF8">Gift cards &amp; coupons</a>
+            <a href="/#help" style="color:#FAFAF8">Help &amp; FAQ</a>
+          </nav>
+        </div>
+      </main>
+    </div>
     <noscript><p style="font-family:system-ui;padding:2rem;text-align:center">My Card Offers needs JavaScript enabled to show your wallet and verified card offers.</p></noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

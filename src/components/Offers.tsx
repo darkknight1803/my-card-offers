@@ -5,7 +5,8 @@ import { catalogueMatchesCard, latestCatalogueVerifiedOn, offerCardTypes } from 
 import { CATEGORIES, fmtDate, money, todayISO } from "../lib/format";
 import { daysLeft, expiringSoonSummary } from "../lib/logic";
 import { catalogueDuplicateKey, filterCatalogueOffers, merchantFilterOptions } from "../lib/offerFilters";
-import { BadgeCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Flag, Pin, Plus, Search, Sparkles, Ticket } from "lucide-react";
+import { isFollowing, toggleFollow, type FollowKind } from "../lib/watchlist";
+import { BadgeCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Eye, Flag, Pin, Plus, Search, Sparkles, Ticket, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { cardIsActive, cardIsOwned, copyText, liveCatalogueOffers, matchedCatalogueOffers, plural, issuerFilterOptions, issuerMatchesFilter, networkFilterOptions, offerValue, OfferCard, CatalogueCard, type AppCtx, type D, type Rec } from "../App";
 
@@ -384,6 +385,50 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
             <button type="button" className={btnGhost} onClick={() => { setQuery(""); setFIssuer("all"); setFCategory("all"); setFMerchant("all"); setFNetwork("all"); setFSourceType("all"); setFChannel("all"); setFVerification("all"); setFExpiry("all"); setFCardType("all"); setVerifiedOnly(false); setMatchesOnly(false); setShowExpired(false); setDiscoverSort("match"); setFExpiryMonth(""); ctx.setOffersView({ tab: "discover" }); }}>{ctx.t("clearFilters")}</button>
             <button type="button" className={btnGhost} onClick={ctx.openSuggest}><Plus size={16} /> {ctx.t("suggestOffer")}</button>
           </div>
+          {/* Follow / watchlist: follow the filtered merchant, bank or
+              category (or a merchant from any offer card). Alerts are
+              in-app only — Home + Reminders, no push/email claim. */}
+          <section aria-label={ctx.t("watchlist")} className={`${cardCls} p-4`}>
+            <h2 className="flex items-center gap-2 font-bold text-[var(--text)]">
+              <Eye size={16} className="text-[var(--accent)]" /> {ctx.t("watchlist")}
+            </h2>
+            <p className="mt-1 text-sm text-[var(--dim)]">{ctx.t("followHint")}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {([
+                ["merchant", fMerchant], ["bank", fIssuer], ["category", fCategory],
+              ] as [FollowKind, string][]).filter(([, v]) => v !== "all").map(([kind, value]) => {
+                const active = isFollowing(ctx.prefs.follows, kind, value);
+                return (
+                  <button key={`${kind}:${value}`} type="button" aria-pressed={active}
+                    aria-label={`${active ? ctx.t("unfollow") : ctx.t("follow")} ${value}`}
+                    className={`${active ? btnPrimary : btnGhost} min-h-11`}
+                    onClick={() => ctx.patchPrefs({ follows: toggleFollow(ctx.prefs.follows, kind, value, todayISO()) })}>
+                    <Eye size={16} /> {active ? ctx.t("following") : ctx.t("follow")} {value}
+                  </button>
+                );
+              })}
+              {fMerchant === "all" && fIssuer === "all" && fCategory === "all" && (
+                <span className="text-sm text-[var(--dim)]">
+                  Pick a merchant, bank or category filter above to follow it — or use Follow on any offer card.
+                </span>
+              )}
+            </div>
+            {ctx.prefs.follows.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2" aria-label={ctx.t("following")}>
+                {ctx.prefs.follows.map((f) => (
+                  <span key={`${f.kind}:${f.value}`} className={`${chipCls} inline-flex min-h-11 items-center gap-1.5`}>
+                    {f.value}
+                    <button type="button" aria-label={`${ctx.t("unfollow")} ${f.value}`}
+                      className="flex min-h-11 min-w-11 items-center justify-center"
+                      onClick={() => ctx.patchPrefs({ follows: toggleFollow(ctx.prefs.follows, f.kind, f.value, todayISO()) })}>
+                      <X size={14} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <p className="mt-2 text-xs text-[var(--dim)]">{ctx.t("inAppOnlyNote")}</p>
+          </section>
           {ctx.catalogueLoading
             ? <div className="grid gap-3 lg:grid-cols-2" aria-label="Loading verified offers">
                 {[1, 2, 3, 4].map((i) => <div key={i} className="skeleton h-36 rounded-[var(--radius)]" />)}

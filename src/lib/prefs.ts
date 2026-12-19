@@ -4,6 +4,8 @@
 // settings without these keys normalise to the defaults below.
 // Sound and haptics are OFF by default, always.
 
+import { normaliseFollows, type FollowEntry } from "./watchlist";
+
 export type GoldIntensity = "subtle" | "standard";
 
 export interface WidgetPrefs {
@@ -25,6 +27,8 @@ export interface Personalisation {
   recentSearches: string[];
   /** Merchant Intelligence: how often each merchant was searched in the finder. */
   merchantSearches: Record<string, { count: number; last: string }>;
+  /** Follow/watchlist: merchants, banks, categories (src/lib/watchlist.ts). */
+  follows: FollowEntry[];
 }
 
 /** Command-centre widgets (dashboard). Labels live in App STR (en/hi). */
@@ -44,6 +48,7 @@ export const DEFAULT_PERSONALISATION: Personalisation = {
   defaultCategory: "",
   recentSearches: [],
   merchantSearches: {},
+  follows: [],
 };
 
 const strList = (v: unknown, cap: number): string[] =>
@@ -69,6 +74,7 @@ export function normalisePersonalisation(settings: Record<string, any> | null | 
     defaultCategory: typeof s.defaultCategory === "string" ? s.defaultCategory : "",
     recentSearches: strList(s.recentSearches, 8),
     merchantSearches: normaliseMerchantSearches(s.merchantSearches),
+    follows: normaliseFollows(s.follows),
   };
 }
 
@@ -84,6 +90,7 @@ export function personalisationPatch(p: Personalisation): Record<string, unknown
     defaultCategory: p.defaultCategory,
     recentSearches: [...p.recentSearches],
     merchantSearches: { ...p.merchantSearches },
+    follows: p.follows.map((f) => ({ ...f })),
   };
 }
 
@@ -205,3 +212,5 @@ export function topMerchants(p: Personalisation, limit = 6): { name: string; cou
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
     .slice(0, limit);
 }
+
+export { isFollowing, toggleFollow, watchlistAlerts, type FollowEntry, type FollowKind } from "./watchlist";

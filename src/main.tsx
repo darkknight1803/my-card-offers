@@ -6,7 +6,11 @@ import "./index.css";
 
 const queryClient = new QueryClient();
 
-createRoot(document.getElementById("root")!).render(
+// Clear the static SEO/no-JS fallback inside #root before mounting,
+// so React replaces it cleanly (no duplicate hero/FAQ in the DOM).
+const rootEl = document.getElementById("root")!;
+rootEl.replaceChildren();
+createRoot(rootEl).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <App />

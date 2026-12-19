@@ -33,7 +33,8 @@ transpile("src/lib/communityOffers.ts", "communityOffers.mjs",
   (x) => x.replace("../data/catalogue", "./catalogue.mjs").replace("./offerImport", "./offerImport.mjs"));
 transpile("src/lib/stitchSections.ts", "stitchSections.mjs");
 transpile("src/lib/searchIndex.ts", "searchIndex.mjs");
-transpile("src/lib/prefs.ts", "prefs.mjs");
+transpile("src/lib/watchlist.ts", "watchlist.mjs");
+transpile("src/lib/prefs.ts", "prefs.mjs", (x) => x.replaceAll("./watchlist", "./watchlist.mjs"));
 transpile("src/lib/landing.ts", "landing.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("./logic", "./logic.mjs"));
 transpile("src/lib/dashboard.ts", "dashboard.mjs", (s) => s.replace("./logic", "./logic.mjs"));
 transpile("src/services/supabaseMapping.ts", "supabaseMapping.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("../data/cardCatalog", "./cardCatalog.mjs"));
@@ -52,6 +53,7 @@ const co = await import(pathToFileURL(join(tmp, "communityOffers.mjs")).href);
 const stitch = await import(pathToFileURL(join(tmp, "stitchSections.mjs")).href);
 const searchIdx = await import(pathToFileURL(join(tmp, "searchIndex.mjs")).href);
 const prefs = await import(pathToFileURL(join(tmp, "prefs.mjs")).href);
+const watch = await import(pathToFileURL(join(tmp, "watchlist.mjs")).href);
 const landing = await import(pathToFileURL(join(tmp, "landing.mjs")).href);
 const dashboard = await import(pathToFileURL(join(tmp, "dashboard.mjs")).href);
 const { validateBackup } = await import(pathToFileURL(join(tmp, "api.mjs")).href);
@@ -1446,9 +1448,10 @@ feature("EndToEnd");
     !readFileSync(join(root, "src/App.tsx"), "utf8").includes('from "./lib/research"'));
   // Fonts: no render-blocking @import; non-blocking link + fallbacks + SW cache.
   check("fonts: no @import googleapis in CSS", !css.includes("@import url('https://fonts.googleapis.com"));
-  check("fonts: preconnect + media=print swap + display=swap in index.html",
+  check("fonts: preconnect + preload + display=swap, no inline onload handler",
     html.includes('rel="preconnect" href="https://fonts.gstatic.com"')
-    && html.includes('media="print" onload=') && html.includes("display=swap"));
+    && html.includes('rel="preload" as="style" href="https://fonts.googleapis.com')
+    && !html.includes("onload=") && html.includes("display=swap"));
   check("fonts: system fallbacks in stacks",
     css.includes('"Manrope", system-ui') && css.includes('"Fraunces", "Noto Serif Devanagari", Georgia'));
   check("fonts: SW stale-while-revalidate for googleapis/gstatic",
@@ -2506,6 +2509,164 @@ feature("RetestTimeline");
     cssM.includes(".oa-header { scroll-margin-top")
     && appM.includes("palette-panel w-full max-w-xl overflow-hidden rounded-2xl border")
     && appM.includes("quick-add-wide col-span-2"));
+}
+
+/* ================= Page header stack (AI heading screenshot) ================= */
+{
+  feature("PageHeaderStack");
+  const oa = readFileSync(join(root, "src/components/OfferAssistant.tsx"), "utf8");
+  const cssH = readFileSync(join(root, "src/index.css"), "utf8");
+  const headerFiles = ["src/components/Cards.tsx", "src/components/Offers.tsx",
+    "src/components/Wallet.tsx", "src/components/Profile.tsx", "src/App.tsx"]
+    .map((f) => readFileSync(join(root, f), "utf8"));
+  check("AI header: title+subtitle wrapped in one full-width block, icon inline",
+    oa.includes('className="oa-header-text w-full min-w-0"')
+    && oa.includes('className="page-title flex w-full min-w-0 items-center gap-2"')
+    && oa.includes('<Bot size={28} className="shrink-0" />')
+    && oa.includes('className="oa-subtitle mt-1 w-full'));
+  check("AI header stacks at every width, subtitle below title",
+    cssH.includes(".oa-header {\n  flex-direction: column;")
+    && cssH.includes(".oa-header .page-title { width: 100%; }")
+    && cssH.includes(".oa-subtitle { width: 100%;"));
+  check("guard: direct title+subtitle header children never side columns",
+    cssH.includes(".page-header:has(> .page-title):has(> p)"));
+  check("all page headers stack below 640px, actions own full-width row",
+    cssH.includes("@media (max-width: 639px) {\n  /* ALL page headers stack")
+    && cssH.includes(".page-header > .btn {\n    width: 100%; min-height: 44px;")
+    && cssH.includes(".page-header .page-title { width: 100%; }"));
+  check("plain headers (Help/Analytics/Admin) block-stack full width",
+    cssH.includes("main header:has(> .page-title) { display: block; }"));
+  check("page titles wrap at word boundaries, no mid-word split",
+    cssH.includes(".page-title { overflow-wrap: break-word; word-break: normal; hyphens: none; }"));
+  check("section-title rows stack below 640px",
+    cssH.includes("main div:has(> .section-title) {\n    flex-direction: column;"));
+  check("audit: every page-header surface present (Cards/Offers/Wallet/Profile/Tools)",
+    headerFiles.every((s) => s.includes("page-header"))
+    && headerFiles[0].includes("cards-page-header")
+    && headerFiles[1].includes("offers-page-header")
+    && headerFiles[2].includes("wallet-page-header")
+    && headerFiles[3].includes("profile-page-header")
+    && headerFiles[4].includes("tools-page-header"));
+}
+
+
+/* ================= SEO/PWA + watchlist (competitor/Google pass) ================= */
+feature("SeoPwaWatchlist");
+{
+  const html = readFileSync(join(root, "index.html"), "utf8");
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const offersSrc = readFileSync(join(root, "src/components/Offers.tsx"), "utf8");
+  const watchUi = readFileSync(join(root, "src/components/Watchlist.tsx"), "utf8");
+  const main = readFileSync(join(root, "src/main.tsx"), "utf8");
+  const readme = readFileSync(join(root, "README.md"), "utf8");
+  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(join(root, "public/manifest.webmanifest"), "utf8"));
+  const vercel = JSON.parse(readFileSync(join(root, "vercel.json"), "utf8"));
+  const netlify = readFileSync(join(root, "netlify.toml"), "utf8");
+  const robots = readFileSync(join(root, "public/robots.txt"), "utf8");
+  const sitemap = readFileSync(join(root, "public/sitemap.xml"), "utf8");
+  const audit = readFileSync(join(root, "docs/COMPETITOR_GOOGLE_AUDIT.md"), "utf8");
+
+  check("seo: canonical + og:url + absolute og/twitter image + summary_large_image",
+    html.includes('<link rel="canonical" href="https://my-card-offers.vercel.app/" />')
+    && html.includes('<meta property="og:url" content="https://my-card-offers.vercel.app/" />')
+    && html.includes('<meta property="og:image" content="https://my-card-offers.vercel.app/icon-512.png" />')
+    && html.includes('<meta name="twitter:image" content="https://my-card-offers.vercel.app/icon-512.png" />')
+    && html.includes('<meta name="twitter:card" content="summary_large_image" />'));
+  const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  let ld = null; try { ld = JSON.parse(ldMatch[1]); } catch { ld = null; }
+  const ldTypes = (ld?.["@graph"] ?? []).map((x) => x["@type"]);
+  check("seo: JSON-LD WebApplication+Organization+FAQPage parses, no fake ratings",
+    eq(ldTypes, ["WebApplication", "Organization", "FAQPage"])
+    && !html.includes("aggregateRating") && !html.includes("reviewCount")
+    && ld["@graph"][2].mainEntity.length >= 3);
+  const rootStart = html.indexOf('<div id="root">');
+  const fallback = html.slice(rootStart, html.indexOf("</main>"));
+  check("seo: static fallback in #root (H1, features, FAQ, links), React clears it",
+    fallback.includes("<h1") && fallback.includes("Verified offers for your Indian")
+    && fallback.includes("Frequently asked questions") && fallback.includes('href="/#offers"')
+    && fallback.includes('href="/#finder"') && fallback.includes('href="/#offer-assistant"')
+    && main.includes("rootEl.replaceChildren()"));
+  check("seo: sitemap canonical-only + robots Sitemap line",
+    sitemap.includes("<loc>https://my-card-offers.vercel.app/</loc>")
+    && !sitemap.includes("#offers")
+    && robots.includes("Sitemap: https://my-card-offers.vercel.app/sitemap.xml"));
+  check("pwa: manifest id + prefer_related_applications + Offers/Finder/AI shortcuts",
+    manifest.id === "/" && manifest.prefer_related_applications === false
+    && eq(manifest.shortcuts.map((x) => x.url), ["/#offers", "/#finder", "/#offer-assistant"]));
+  const cspNetlify = netlify.match(/Content-Security-Policy-Report-Only = "([^"]+)"/)?.[1];
+  const cspVercel = vercel.headers.flatMap((h) => h.headers)
+    .find((h) => h.key === "Content-Security-Policy-Report-Only")?.value;
+  const rewriteSrc = vercel.rewrites[0].source;
+  check("vercel: CSP report-only ported verbatim from netlify.toml",
+    !!cspNetlify && cspVercel === cspNetlify);
+  check("vercel: rewrite excludes sitemap/robots/manifest/sw/static extensions",
+    ["sitemap", "robots", "manifest", "sw", "offline", "assets/"].every((x) => rewriteSrc.includes(x))
+    && rewriteSrc.includes("webmanifest") && vercel.rewrites[0].destination === "/index.html");
+  check("seo: per-route document.title in App",
+    app.includes("document.title = section") && app.includes("} · My Card Offers`")
+    && app.includes("My Card Offers — Verified Offers for Your Indian Cards"));
+
+  // Watchlist logic (independent synthetic expectations).
+  const mk = (patch) => ({ ...baseOffer, ...patch });
+  const cat = [
+    mk({ id: "w-new", merchant: "Amazon", validFrom: "2026-12-18", validTill: "2027-01-31", lastVerified: "2026-12-18", maxBenefit: 500 }),
+    mk({ id: "w-old", merchant: "Amazon", validFrom: "2026-12-01", validTill: "2026-12-25", lastVerified: "2026-12-10", maxBenefit: 100 }),
+    mk({ id: "w-expired", merchant: "Amazon", validFrom: "2026-12-01", validTill: "2026-12-18", lastVerified: "2026-12-18" }),
+    mk({ id: "w-bank", merchant: "Swiggy", issuer: "Axis Bank / HDFC Bank", matchBanks: ["axis", "hdfc"], category: "Food",
+         validFrom: "2026-12-01", validTill: "2026-12-24", lastVerified: "2026-12-10", maxBenefit: 200 }),
+    mk({ id: "w-south", merchant: "Local", issuer: "South Indian Bank", matchBanks: ["south indian", "sib"], category: "Food",
+         validFrom: "2026-12-01", validTill: "2027-02-01", lastVerified: "2026-12-10" }),
+  ];
+  let follows = watch.toggleFollow([], "merchant", "Amazon", "2026-12-17");
+  check("watchlist: toggle follow on/off + isFollowing",
+    follows.length === 1 && watch.isFollowing(follows, "merchant", "amazon")
+    && watch.toggleFollow(follows, "merchant", "Amazon", TODAY).length === 0);
+  check("watchlist: normalise drops garbage + dedupes",
+    watch.normaliseFollows([{ kind: "merchant", value: "Amazon", since: "2026-12-17" },
+      { kind: "merchant", value: "amazon", since: "2026-12-18" },
+      { kind: "nope", value: "X" }, { kind: "bank", value: "  " }, "junk"]).length === 1);
+  const alerts = watch.watchlistAlerts(cat, follows, TODAY);
+  check("watchlist: new = started/verified after follow date only",
+    eq(alerts.newOffers.map((o) => o.id), ["w-new"]));
+  check("watchlist: expiring <=7d, expired excluded, digest best first",
+    eq(alerts.expiring.map((o) => o.id), ["w-old"])
+    && !alerts.followedLive.some((o) => o.id === "w-expired")
+    && alerts.digestBest[0].id === "w-new"
+    && eq(alerts.digestExpiring.map((o) => o.id), ["w-old"]));
+  check("watchlist: following today never floods catalogue as new",
+    watch.watchlistAlerts(cat, watch.toggleFollow([], "merchant", "Amazon", TODAY), TODAY)
+      .newOffers.length === 0);
+  check("watchlist: bank follow matches multi-bank issuer, category matches",
+    watch.offerMatchesFollow(cat[3], { kind: "bank", value: "HDFC Bank", since: "" })
+    && watch.offerMatchesFollow(cat[3], { kind: "category", value: "food", since: "" })
+    && !watch.offerMatchesFollow(cat[3], { kind: "merchant", value: "Amazon", since: "" }));
+  check("watchlist: South Indian Bank does not match Indian Bank follow",
+    !watch.offerMatchesFollow(cat[4], { kind: "bank", value: "Indian Bank", since: "" })
+    && watch.offerMatchesFollow(cat[4], { kind: "bank", value: "South Indian Bank", since: "" }));
+  const roundTrip = prefs.normalisePersonalisation(
+    JSON.parse(JSON.stringify(prefs.personalisationPatch({
+      ...prefs.normalisePersonalisation(undefined), follows,
+    }))));
+  check("watchlist: follows persist via prefs round-trip",
+    roundTrip.follows.length === 1 && roundTrip.follows[0].value === "Amazon"
+    && roundTrip.follows[0].since === "2026-12-17");
+  check("watchlist UI: Offers follow panel + card follow + Home/Reminders + digest",
+    offersSrc.includes('aria-label={ctx.t("watchlist")}')
+    && app.includes("<WatchlistSection ctx={ctx} />")
+    && app.includes("<WatchlistSection ctx={ctx} compact />")
+    && app.includes('toggleFollow(ctx.prefs.follows, "merchant", offer.merchant')
+    && watchUi.includes("weeklyDigest") && watchUi.includes("inAppOnlyNote"));
+  check("watchlist i18n: Hindi key labels present",
+    app.includes('watchlist: "वॉचलिस्ट"') && app.includes('weeklyDigest: "साप्ताहिक डाइजेस्ट"')
+    && app.includes('follow: "फ़ॉलो करें"'));
+  check("docs truth: README Vercel/BW/counts, audit doc, honest test naming",
+    readme.includes("my-card-offers.vercel.app") && readme.includes("black + white premium")
+    && readme.includes("263 catalogue offers, 262 live") && readme.includes("259 catalog cards")
+    && readme.includes("44 raw issuer") && !readme.includes("my-card-offers.netlify.app")
+    && audit.includes("Search Console") && audit.includes("in-app only")
+    && pkg.scripts["test:static-qa"] === "node scripts/qa-check.mjs"
+    && readme.includes("deprecated alias"));
 }
 
 /* ================= Summary ================= */
