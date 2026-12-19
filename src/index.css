@@ -1974,3 +1974,41 @@ button { transition-duration: var(--dur-fast); }
 ::-webkit-scrollbar-thumb { background: var(--surface-3); }
 ::-webkit-scrollbar-thumb:hover { background: var(--z-teal); }
 [data-theme="dark"] ::-webkit-scrollbar-thumb { background: #1D4437; border-color: #0A1F1A; }
+
+/* Zero-to-One live visual fixes (2026-12-19 live QA FAILs) */
+/* Sidebar brand: ivory on emerald (was ink --text on emerald = illegible) */
+.sidebar-brand-name { color: var(--z-ivory); }
+.sidebar-brand-tagline { color: rgba(255,248,236,.82); }
+.sidebar .sidebar-collapse { color: rgba(255,248,236,.85); }
+.sidebar .sidebar-collapse:hover { background: rgba(221,238,227,.16); color: var(--z-ivory); }
+/* Quick add: .sidebar button colour overrode .btn-secondary, leaving ivory
+   text on a paper pill (blank). Give it its own visible treatment. */
+.sidebar .sidebar-quick-add {
+  background: rgba(221,238,227,.14); color: var(--z-ivory);
+  border: 1px solid rgba(221,238,227,.45); width: 100%;
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+}
+.sidebar .sidebar-quick-add:hover { background: rgba(221,238,227,.24); color: #FFFFFF; }
+/* Nav + Smart Saver labels wrap instead of truncating */
+.sidebar-nav-label, .sidebar-saver-title, .sidebar-saver-sub {
+  white-space: normal; overflow-wrap: break-word; text-overflow: clip;
+}
+.sidebar .ref-gold-card { align-items: flex-start; }
+/* Demo pill: solid warn surface, readable on the emerald hero */
+.demo-pill { background: var(--z-warn-bg); color: var(--z-warn); box-shadow: inset 0 0 0 1px rgba(154,91,0,.35); }
+[data-theme="dark"] .demo-pill { background: #3A2A10; color: #FFD9A8; }
+/* Headings never split a word mid-way (e.g. "Electronics") */
+h1, h2, h3, .merchant-heading { overflow-wrap: normal; word-break: normal; hyphens: none; }
+/* Sticky appbar must not clip section headings when scrolled to */
+html { scroll-padding-top: 96px; }
+main section, main article { scroll-margin-top: 96px; }
+/* Cards: full opacity on first render (no washed-out stagger/carousel dim) */
+.p3-carousel .anim-stagger, .p3-carousel .anim-card-in { animation: none; opacity: 1; }
+@media (max-width: 1023px) {
+  .p3-carousel > *:not(.is-selected) { transform: scale(.985); opacity: 1; }
+}
+/* Flip faces: no mirrored text leak through the opposite face */
+.card-flip-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.card-flip-face * { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+/* Segmented toggle labels stay on one line ("Stacked wallet") */
+.seg-tabs button { white-space: nowrap; }

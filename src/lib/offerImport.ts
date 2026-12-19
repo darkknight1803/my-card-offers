@@ -252,10 +252,13 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
 
   o.upTo = /\bup ?to\b/i.test(text);
   const pct = text.match(/(?:up ?to\s*)?(\d{1,3}(?:\.\d+)?)\s*%\s*(?:instant\s*)?(discount|off|cashback)/i)
-    ?? text.match(/(discount|cashback|off)[^.]{0,30}?(\d{1,3}(?:\.\d+)?)\s*%/i);
+    ?? text.match(/(discount|cashback|off)[^.]{0,30}?(\d{1,3}(?:\.\d+)?)\s*%/i)
+    // Bare "20% up to Rs 500 on Swiggy…" — percent with cap/merchant but
+    // no "off/discount" word is still the discount percent.
+    ?? text.match(/(\d{1,3}(?:\.\d+)?)\s*%\s*(?:up ?to\b|on\b)/i);
   if (pct) {
     const val = Number(pct[1]) > 0 && Number(pct[1]) <= 100 ? Number(pct[1]) : Number(pct[2]);
-    const kind = (pct[2] && /cashback|discount|off/i.test(pct[2]) ? pct[2] : pct[1]).toLowerCase();
+    const kind = (pct[2] && /cashback|discount|off/i.test(pct[2]) ? pct[2] : "discount").toLowerCase();
     if (Number.isFinite(val) && val > 0 && val <= 100) {
       if (kind.includes("cashback")) { set("cashbackPercent", val, 0.9); set("benefitKind", "cashback", 0.85); }
       else { set("discountPercent", val, 0.9); set("benefitKind", "instant-discount", 0.85); }
@@ -267,7 +270,8 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
   const cbFlat = text.match(/(?:₹|rs\.?|inr)\s*([\d,]+)\s*cashback/i) ?? text.match(/cashback\s*(?:of\s*)?(?:₹|rs\.?|inr)\s*([\d,]+)/i);
   if (cbFlat) { set("cashbackAmount", firstMoney(cbFlat), 0.85); if (!o.benefitKind) set("benefitKind", "cashback", 0.8); }
   set("maxDiscount", firstMoney(text.match(/(?:up ?to|max(?:imum)?(?:\s+discount|\s+cashback|\s+benefit)?|capped(?:\s+at)?)\s*(?:of\s*)?(?:₹|rs\.?|inr)\s*([\d,]+)/i)), 0.85);
-  set("minSpend", firstMoney(text.match(/(?:min(?:imum)?\s*(?:transaction|order|spend|purchase|cart)?\s*(?:value|amount)?\s*(?:of\s*)?|on\s+(?:a\s+)?(?:minimum\s+)?(?:transaction|order|spend)\s*(?:of\s*)?|spend\s*(?:of\s*)?)(?:₹|rs\.?|inr)\s*([\d,]+)/i)), 0.85);
+  set("minSpend", firstMoney(text.match(/(?:min(?:imum)?\s*(?:transaction|order|spend|purchase|cart)?\s*(?:value|amount)?\s*(?:of\s*)?|on\s+(?:a\s+)?(?:minimum\s+)?(?:transaction|order|spend|purchase|cart)\s*(?:value\s*)?(?:of\s*)?|spend\s*(?:of\s*)?|(?:orders?|transactions?|spends?|purchases?|cart(?:\s+value)?)\s+(?:of\s+)?(?:above|over|more than|at least)\s*|(?:above|over|more than|at least)\s*)(?:₹|rs\.?|inr)\s*([\d,]+)/i))
+    ?? firstMoney(text.match(/(?:₹|rs\.?|inr)\s*([\d,]+)\s*(?:and above|or above|\+|and more)\b/i)), 0.85);
   set("maxSpend", firstMoney(text.match(/max(?:imum)?\s*(?:transaction|order|spend)\s*(?:value|amount)?\s*(?:of\s*)?(?:₹|rs\.?|inr)\s*([\d,]+)/i)), 0.7);
   const pts = text.match(/([\d,]+)\s*(?:reward\s*)?points/i);
   if (pts) { set("rewardPoints", moneyNum(pts[1]), 0.8); if (!o.benefitKind) set("benefitKind", "reward-points", 0.75); }
@@ -307,6 +311,34 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
       `${o.bank.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")}\\s+(credit|debit)(?:\\s+and\\s+(credit|debit))?\\s+cards?\\b(?!\\s+(?:excluded|not eligible))`, "i");
     const gm = text.match(generic);
     if (gm) set("eligibleCards", `${o.bank} ${gm[2] ? `${gm[1].toLowerCase()} and ${gm[2].toLowerCase()}` : gm[1].toLowerCase()} cards`, 0.8);
+  }
+  if (!o.eligibleCards && o.bank) {
+    // Named variant heading, e.g. "HDFC Regalia Gold: 20% off…" or
+    // "HDFC Regalia Gold card — …". Eligibility is that variant only;
+    // card type is inferred only for variants whose type is known from
+    // the card catalogue, never guessed from the bank name alone.
+    const KNOWN_VARIANTS: Record<string, "credit" | "debit"> = {
+      "regalia gold": "credit", "regalia": "credit", "infinia": "credit",
+      "diners club black": "credit", "moneyback+": "credit", "moneyback": "credit",
+      "bizpower": "credit", "bizblack": "credit", "business regalia": "credit",
+      "amazon pay": "credit", "flipkart": "credit", "magnus": "credit",
+      "neo": "credit", "cashback": "credit", "millennia debit": "debit",
+      "women advantage": "debit", "priority debit": "debit",
+    };
+    const alias = o.bank.replace(/\s+Bank$/i, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const named = text.match(new RegExp(
+      `\\b(?:${alias}(?:\\s+Bank)?)\\s+([A-Z][A-Za-z0-9+]*(?:\\s+(?:[A-Z][A-Za-z0-9+]*|\\+)){0,3}?)\\s*(?:(credit|debit)\\s+)?cards?\\b`, "i"))
+      ?? text.match(new RegExp(
+        `^\\s*(?:${alias}(?:\\s+Bank)?)\\s+([A-Z][A-Za-z0-9+]*(?:\\s+[A-Z][A-Za-z0-9+]*){0,3}?)\\s*[:\\-–]`, "im"));
+    const variant = named?.[1]?.trim().replace(/\s+/g, " ");
+    if (variant && !/^(bank|credit|debit|cards?|offer|offers)$/i.test(variant)
+      && !/\b(credit|debit)\b/i.test(variant)) {
+      set("eligibleCards", `${o.bank} ${variant}`, 0.78);
+      const stated = (named as RegExpMatchArray)[2]?.toLowerCase();
+      const known = KNOWN_VARIANTS[variant.toLowerCase()];
+      if (!o.cardType && (stated === "credit" || stated === "debit")) set("cardType", stated, 0.9);
+      else if (!o.cardType && known) set("cardType", known, 0.8);
+    }
   }
   set("excludedCards", grab(text, /\b((?:corporate|commercial|business|debit|credit)[^.]{0,50}?(?:excluded|not eligible)[^.]{0,30})/i), 0.7);
   if (/\bemi\b/i.test(text)) set("emiEligible", !/emi[^.]{0,30}\b(not|excluded)\b/i.test(text), 0.75);

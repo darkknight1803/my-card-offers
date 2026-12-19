@@ -707,6 +707,26 @@ feature("OfferImporter");
   const liveStats = oi.importStats([{ status: "duplicate", createdAt: "2026-12-19" }], new Date("2026-12-19"));
   check("live text: duplicate-flagged pending preview counts as extracted + pending",
     liveStats.extracted === 1 && liveStats.pending === 1 && liveStats.duplicates === 1, JSON.stringify(liveStats));
+  // Live visual QA extraction FAILs: "above Rs 999" min-spend + named variant.
+  const named = oi.extractOfferFromText(
+    "HDFC Regalia Gold: 20% up to Rs 500 on Swiggy above Rs 999, valid till 31 Dec 2026.",
+    { today: TODAY });
+  check("named variant: Regalia Gold eligible + credit type + above-min-spend + bare %",
+    named.offer.eligibleCards === "HDFC Bank Regalia Gold" && named.offer.cardType === "credit"
+    && named.offer.minSpend === 999 && named.offer.discountPercent === 20
+    && named.offer.maxDiscount === 500 && named.offer.merchant === "Swiggy"
+    && named.missing.length === 0, JSON.stringify(named.offer));
+  const aboveForms = [
+    "Axis Bank: 15% off on Zomato on orders of Rs 1,499 and above, valid till 31 Jan 2027.",
+    "Axis Bank: 15% off on Zomato, orders above Rs 1,499, valid till 31 Jan 2027.",
+    "Axis Bank: 15% off on Zomato at least Rs 1,499, valid till 31 Jan 2027.",
+  ].map((t) => oi.extractOfferFromText(t, { today: TODAY }).offer.minSpend);
+  check("min-spend phrasings: and-above / orders above / at least all = 1499",
+    aboveForms.every((v) => v === 1499), JSON.stringify(aboveForms));
+  const unknownVariant = oi.extractOfferFromText(
+    "Great sale at Flipkart with ICICI Bank cards!", { today: TODAY });
+  check("named variant: no variant named -> eligible/type stay null, never guessed",
+    unknownVariant.offer.eligibleCards === null && unknownVariant.offer.cardType === null);
 }
 
 
@@ -1096,6 +1116,31 @@ feature("ZeroToOne");
   }
   check("white text never used on coral (would fail AA)",
     ratio("#FFFDF8", "#FF6B4A") < 4.5 && layer.includes("color: var(--z-ink) !important"));
+  // Live visual FAIL fixes.
+  const ui = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
+  const cardVisual = readFileSync(join(root, "src/components/CardVisual.tsx"), "utf8");
+  check("visual: sidebar brand ivory on emerald + quick-add visible pill",
+    app.includes("sidebar-brand-name") && layer.includes(".sidebar-brand-name { color: var(--z-ivory); }")
+    && app.includes("sidebar-quick-add") && layer.includes(".sidebar .sidebar-quick-add")
+    && layer.includes("color: var(--z-ivory)"));
+  check("visual: Smart Saver + active nav labels wrap, search pill shortened",
+    !app.includes('block truncate text-[15px] font-bold">{ctx.t("smartSaverFree")}')
+    && app.includes("sidebar-nav-label") && layer.includes("white-space: normal")
+    && app.includes('searchPill: "Search cards, offers, merchants…"')
+    && !app.includes("(e.g. SBI, Amazon)"));
+  check("visual: demo pill solid contrast + headings never split words",
+    app.includes("demo-pill") && !/bg-amber-500\/15[^>]*>Demo data/.test(app)
+    && layer.includes(".demo-pill { background: var(--z-warn-bg); color: var(--z-warn);")
+    && layer.includes("hyphens: none") && app.includes("merchant-heading"));
+  check("visual: sticky bar scroll-margin + cards full opacity first render",
+    layer.includes("scroll-margin-top: 96px") && layer.includes("scroll-padding-top: 96px")
+    && layer.includes(".p3-carousel .anim-stagger") && layer.includes("opacity: 1"));
+  check("visual: Available Benefits exact figure (no count-up through ₹499)",
+    !ui.includes("value * 0.92") && ui.includes("prev.current ?? value"));
+  check("visual: stacked toggle nowrap + flip text leak gated + show-expired aligned",
+    ui.includes("whitespace-nowrap") && layer.includes(".seg-tabs button { white-space: nowrap; }")
+    && cardVisual.includes("card-flip-front") && cardVisual.includes('visibility: flipped ? "hidden" : "visible"')
+    && app.includes('className="flex min-h-11 items-center gap-2 text-sm font-medium text-[var(--text)]">\n              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--accent)]" checked={showExpired}'));
   const doc = readFileSync(join(root, "docs/ZERO_TO_ONE.md"), "utf8");
   check("ZERO_TO_ONE doc: project + screen map + honesty notes",
     doc.includes("6156233848634305357") && doc.includes("45 screens")

@@ -350,19 +350,31 @@ export function FlippableCardVisual({ flipped, onFlip, flipLabel, back, ...props
       >
         <div
           onClick={onFlip}
+          aria-hidden={flipped}
+          className="card-flip-face card-flip-front"
           style={{
             position: "absolute", inset: 0, cursor: "pointer",
             backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden",
             transform: "rotateY(0deg) translateZ(1px)",
+            // Visibility gating stops mirrored back text leaking through
+            // the front on engines with imperfect backface handling.
+            visibility: flipped ? "hidden" : "visible",
+            transition: flipped ? "visibility 0s linear .32s" : "visibility 0s",
+            pointerEvents: flipped ? "none" : "auto",
           }}
         >
           <CardVisual {...props} style={{ width: "100%" }} />
         </div>
         <div
           onClick={onFlip}
+          aria-hidden={!flipped}
+          className="card-flip-face card-flip-back"
           style={{
             position: "absolute", inset: 0,
             backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden",
+            visibility: flipped ? "visible" : "hidden",
+            transition: flipped ? "visibility 0s linear .32s" : "visibility 0s linear .32s",
+            pointerEvents: flipped ? "auto" : "none",
             transform: "rotateY(180deg) translateZ(1px)", cursor: "pointer",
             borderRadius: "5.5cqw", overflow: "hidden",
             background: `linear-gradient(${props.design.gradientDirection}deg, ${props.design.secondaryColor}, ${props.design.primaryColor})`,

@@ -209,7 +209,7 @@ const STR: Record<string, Record<string, string>> = {
     offersWord: "offers", offerWord: "offer", giftCardsWord: "gift cards", giftCardWord: "gift card", couponsWord: "coupons", couponWord: "coupon", andWord: "and",
     smartSaverFree: "Smart Saver", freePlanSub: "Free plan — all tools included",
     exploreMoneyTools: "Explore money tools",
-    searchPill: "Search cards, offers, merchants… (e.g. SBI, Amazon)",
+    searchPill: "Search cards, offers, merchants…",
     noRecommended: "Add a card and your best matched verified offer will appear here.",
     walletEmpty: "Your cards will stack here once you add them.",
     savingsEmpty: "Log a saving and your savings line will grow here.",
@@ -347,7 +347,7 @@ const STR: Record<string, Record<string, string>> = {
     offersWord: "ऑफ़र", offerWord: "ऑफ़र", giftCardsWord: "गिफ्ट कार्ड", giftCardWord: "गिफ्ट कार्ड", couponsWord: "कूपन", couponWord: "कूपन", andWord: "और",
     smartSaverFree: "स्मार्ट सेवर", freePlanSub: "मुफ़्त प्लान — सभी टूल्स शामिल",
     exploreMoneyTools: "मनी टूल्स देखें",
-    searchPill: "कार्ड, ऑफ़र, मर्चेंट खोजें… (जैसे SBI, Amazon)",
+    searchPill: "कार्ड, ऑफ़र, मर्चेंट खोजें…",
     noRecommended: "कार्ड जोड़ें और आपका सर्वश्रेष्ठ सत्यापित ऑफ़र यहाँ दिखेगा।",
     walletEmpty: "कार्ड जोड़ने पर वे यहाँ दिखेंगे।",
     savingsEmpty: "बचत दर्ज करें और आपकी बचत रेखा यहाँ बढ़ेगी।",
@@ -1847,7 +1847,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
                 <Sparkles size={14} /> {ctx.t("milestoneSaved").replace("{amount}", money(1000, ctx.cur))}
               </p>
             )}
-            {ctx.settings.sampleData && <span className={`${chipCls} mt-2 bg-amber-500/15 text-[var(--warn)]`}>Demo data</span>}
+            {ctx.settings.sampleData && <span className={`${chipCls} demo-pill mt-2`}>Demo data</span>}
             <div className="mt-5 flex flex-wrap gap-3">
               <Magnetic>
                 <button type="button" className={`${btnPrimary} min-h-11 px-7 text-[15px]`} onClick={() => ctx.goView("finder")}>
@@ -2068,7 +2068,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
                   <article key={o.id} style={stagger(i)} className="ref-panel ref-tile anim-stagger w-[78%] shrink-0 snap-start p-4 sm:w-[46%] xl:w-auto">
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="shrink-0"><BrandSticker name={o.merchant} kind="merchant" brands={ctx.brands} size="sm" /></span>
-                      <h3 className="min-w-0 break-words font-bold leading-tight text-[var(--text)]">{o.merchant}</h3>
+                      <h3 className="merchant-heading min-w-0 font-bold leading-tight text-[var(--text)]">{o.merchant}</h3>
                     </div>
                     <p className="mt-2.5 line-clamp-2 min-h-[44px] text-[15px] font-semibold leading-snug text-[var(--text)]">{o.title}</p>
                     <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--dim)]"><BankLogo name={o.issuer} brands={ctx.brands} size="sm" /><span className="min-w-0 break-words">{o.eligibleCards}</span>{o.minSpend != null ? <span>Min {money(o.minSpend, ctx.cur)}</span> : <span>Min spend not stated</span>}<span>{o.channel === "offline" || o.offlineOnly ? "Offline" : o.channel === "online" || o.onlineOnly ? "Online" : "Online / offline"}</span></p>
@@ -3871,8 +3871,8 @@ function OffersScreen({ ctx }: { ctx: AppCtx }) {
               <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={matchesOnly} onChange={(e) => setMatchesOnly(e.target.checked)} />
               Only offers matching my cards
             </label>
-            <label className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
-              <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={showExpired} onChange={(e) => setShowExpired(e.target.checked)} />
+            <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-[var(--text)]">
+              <input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--accent)]" checked={showExpired} onChange={(e) => setShowExpired(e.target.checked)} />
               {ctx.t("showExpired")}
             </label>
             <button type="button" className={btnGhost} onClick={() => { setQuery(""); setFIssuer("all"); setFCategory("all"); setFMerchant("all"); setFNetwork("all"); setFSourceType("all"); setFChannel("all"); setFVerification("all"); setFExpiry("all"); setFCardType("all"); setVerifiedOnly(false); setMatchesOnly(false); setShowExpired(false); setDiscoverSort("match"); }}>{ctx.t("clearFilters")}</button>
@@ -4871,7 +4871,7 @@ function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow }: {
           <h1 className="page-title">{s.user?.name || "Your wallet"}</h1>
           <p className="text-sm text-[var(--dim)]">{ctx.cloud ? "Synced to your private Supabase account · no bank login" : "Stored only on this device · no bank login"}</p>
         </div>
-        {s.sampleData && <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>Demo data</span>}
+        {s.sampleData && <span className={`${chipCls} demo-pill`}>Demo data</span>}
       </header>
 
       {/* My Card AI menu entry (discoverability fix) */}
@@ -6297,15 +6297,15 @@ export function App() {
               </span>
               {!sidebarCollapsed && (
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[17px] font-bold leading-tight tracking-tight text-[var(--text)]">My Card Offers</span>
-                  <span className="mt-1.5 block text-xs leading-snug text-[var(--dim)]">{ctx.t("brandTagline")}</span>
+                  <span className="sidebar-brand-name block text-[17px] font-bold leading-tight tracking-tight">My Card Offers</span>
+                  <span className="sidebar-brand-tagline mt-1.5 block text-xs leading-snug">{ctx.t("brandTagline")}</span>
                 </span>
               )}
               <button type="button" aria-label={sidebarCollapsed ? ctx.t("expandSidebar") : ctx.t("collapseSidebar")}
                 title={sidebarCollapsed ? ctx.t("expandSidebar") : ctx.t("collapseSidebar")}
                 aria-expanded={!sidebarCollapsed}
                 onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-                className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-[var(--dim)] transition hover:bg-[var(--surface2)] hover:text-[var(--text)]">
+                className="sidebar-collapse flex min-h-11 min-w-11 items-center justify-center rounded-full transition">
                 {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
               </button>
             </div>
@@ -6329,7 +6329,7 @@ export function App() {
                             <span aria-hidden className="absolute -right-2.5 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--text)] px-0.5 text-[9px] font-bold tabular-nums text-[var(--bg)]">{item.badge}</span>
                           )}
                         </span>
-                        {!sidebarCollapsed && <span className="flex-1 truncate text-left">{item.label}</span>}
+                        {!sidebarCollapsed && <span className="sidebar-nav-label min-w-0 flex-1 text-left">{item.label}</span>}
                         {!sidebarCollapsed && item.target === "notifications" && unreadCount > 0 && (
                           <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--bad)] px-1 text-[11px] font-bold text-white">{unreadCount}</span>
                         )}
@@ -6343,7 +6343,7 @@ export function App() {
                 </div>
               ))}
             </nav>
-            <button type="button" className={`${btnGhost} mt-5 min-h-11`} aria-label={ctx.t("quickAdd")}
+            <button type="button" className="btn sidebar-quick-add mt-5 min-h-11" aria-label={ctx.t("quickAdd")}
               title={sidebarCollapsed ? ctx.t("quickAdd") : undefined} onClick={() => setQuickAdd(true)}>
               <Plus size={16} /> {!sidebarCollapsed && ctx.t("quickAdd")}
             </button>
@@ -6355,8 +6355,8 @@ export function App() {
               <Crown size={24} className="shrink-0" />
               {!sidebarCollapsed && (
                 <span className="min-w-0">
-                  <span className="block truncate text-[15px] font-bold">{ctx.t("smartSaverFree")}</span>
-                  <span className="block truncate text-xs font-medium opacity-80">{ctx.t("freePlanSub")}</span>
+                  <span className="sidebar-saver-title block text-[15px] font-bold leading-snug">{ctx.t("smartSaverFree")}</span>
+                  <span className="sidebar-saver-sub block text-xs font-medium leading-snug opacity-90">{ctx.t("freePlanSub")}</span>
                 </span>
               )}
             </button>

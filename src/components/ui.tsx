@@ -19,8 +19,9 @@ export const stagger = (i: number): CSSProperties => ({ "--i": i } as CSSPropert
 export const prefersReducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 export function CountUp({ value, format }: { value: number; format: (n: number) => string }) {
-  // Start at the real value (never a misleading ₹0/blank), then a short
-  // settle-in from just below it once visible.
+  // Always show the exact real value first (never a misleading ₹0/blank
+  // or an in-between figure like ₹499 on the way to ₹500); only animate
+  // between two real values when the value itself changes.
   const [display, setDisplay] = useState(value);
   const [inView, setInView] = useState(false);
   const hostRef = useRef<HTMLSpanElement>(null);
@@ -36,7 +37,7 @@ export function CountUp({ value, format }: { value: number; format: (n: number) 
   }, []);
   useEffect(() => {
     if (!inView) return;
-    const from = prev.current ?? value * 0.92;
+    const from = prev.current ?? value;
     prev.current = value;
     if (from === value || prefersReducedMotion()) { setDisplay(value); return; }
     let raf = 0;
@@ -87,12 +88,12 @@ export function SegTabs<T extends string>({ options, value, onChange, label }: {
 }) {
   const idx = Math.max(0, options.findIndex(([k]) => k === value));
   return (
-    <div className="relative flex rounded-full bg-[var(--surface2)] p-1" role="tablist" aria-label={label}>
+    <div className="seg-tabs relative flex shrink-0 rounded-full bg-[var(--surface2)] p-1" role="tablist" aria-label={label}>
       <span aria-hidden className="seg-indicator absolute inset-y-1 left-1 rounded-full bg-[var(--surface)] shadow"
         style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${idx * 100}%)` }} />
       {options.map(([key, text]) => (
         <button key={key} type="button" role="tab" aria-selected={value === key} onClick={() => onChange(key)}
-          className={`relative z-10 flex-1 rounded-full py-2.5 text-sm font-semibold transition-colors duration-300 ${value === key ? "text-[var(--text)]" : "text-[var(--dim)]"}`}>
+          className={`relative z-10 flex-1 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold transition-colors duration-300 ${value === key ? "text-[var(--text)]" : "text-[var(--dim)]"}`}>
           {text}
         </button>
       ))}
