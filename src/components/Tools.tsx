@@ -185,8 +185,8 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
       canvas.width = 1080; canvas.height = 620;
       const g = canvas.getContext("2d");
       if (!g) throw new Error("no canvas");
-      g.fillStyle = "#131A3A"; g.fillRect(0, 0, 1080, 620);
-      g.strokeStyle = "#FFB020"; g.lineWidth = 3; g.strokeRect(28, 28, 1024, 564);
+      g.fillStyle = "#111111"; g.fillRect(0, 0, 1080, 620);
+      g.strokeStyle = "#D6B878"; g.lineWidth = 3; g.strokeRect(28, 28, 1024, 564);
       g.fillStyle = "#C4B5FD"; g.font = "600 34px Georgia, serif";
       g.fillText(ctx.t("smartestPayment"), 64, 110);
       g.fillStyle = "#FFFFFF"; g.font = "700 52px Georgia, serif";
@@ -246,7 +246,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
   return (
     <section aria-label={ctx.t("smartestPayment")} className={`${cardCls} p-4 min-[480px]:p-5`}>
       <p className="eyebrow text-[var(--accent)]">{ctx.t("paySmarter")}</p>
-      <h2 className={`mt-1 flex items-center gap-2 font-bold tracking-tight text-[var(--text)] ${prominent ? "text-[24px]" : "font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] tracking-tight text-xl font-semibold"}`}>
+      <h2 className={`mt-1 flex items-center gap-2 font-bold tracking-tight text-[var(--text)] ${prominent ? "text-[24px]" : "font-['Fraunces',Manrope,system-ui,sans-serif] tracking-tight text-xl font-semibold"}`}>
         <Sparkles size={prominent ? 23 : 19} className="text-[var(--accent)]" />
         {prominent ? ctx.t("whichCardToday") : ctx.t("smartestPayment")}
       </h2>
@@ -343,7 +343,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
           {finderMerchantChips(ctx.prefs.favouriteMerchants, top, 8).map((chip) => { const m = chip.name; return (
             <button key={canonicalMerchantName(m)} type="button" onClick={() => setMerchant(m)}
               aria-pressed={canonicalMerchantName(merchant) === canonicalMerchantName(m)}
-              className={`inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold ${canonicalMerchantName(merchant) === canonicalMerchantName(m) ? "border-transparent bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)] ring-2 ring-inset ring-white/40" : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
+              className={`inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold ${canonicalMerchantName(merchant) === canonicalMerchantName(m) ? "border-transparent bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)] ring-2 ring-inset ring-white/40" : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
               {chip.isFavourite && <Star size={14} fill="currentColor" aria-hidden />}
               <BrandBadge name={m} kind="merchant" brands={ctx.brands} showName={false} />
               <span className="min-w-0 break-words [overflow-wrap:anywhere]">{m}</span>
@@ -374,12 +374,12 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
           <Field label="EMI months (optional, for EMI offers)"><input aria-label="EMI months" type="number" min={0} className={inputCls} value={emiMonths} onChange={(e) => setEmiMonths(e.target.value)} /></Field>
           <Field label="EMI rate % p.a. (optional)"><input aria-label="EMI rate percent" type="number" min={0} className={inputCls} value={emiRate} onChange={(e) => setEmiRate(e.target.value)} /></Field>
         <label className="finder-check flex min-h-11 items-start gap-2.5 py-2 pr-16 text-sm font-medium text-[var(--text)] lg:pr-0">
-          <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#4338CA]" checked={stackCoupon}
+          <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#111111]" checked={stackCoupon}
             onChange={(e) => setStackCoupon(e.target.checked)} />
           <span className="min-w-0 flex-1">My wallet coupon stacks with the card offer (only if terms allow)</span>
         </label>
         <label className="finder-check flex min-h-11 items-start gap-2.5 py-2 pr-16 text-sm font-medium text-[var(--text)] lg:pr-0">
-          <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#4338CA]" checked={includeUnverifiedPersonal}
+          <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#111111]" checked={includeUnverifiedPersonal}
             onChange={(e) => setIncludeUnverifiedPersonal(e.target.checked)} />
           <span className="min-w-0 flex-1">Include my unverified personal offers (conditional, never guaranteed)</span>
         </label>
@@ -409,7 +409,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
                 <div className="min-w-0">
                   <h3 className="flex flex-wrap items-center gap-2 text-xl font-bold text-[var(--text)]">
                     {winner.label}
-                    <span className={`${chipCls} bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white`}>{ctx.t("bestValue")}</span>
+                    <span className={`${chipCls} bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white`}>{ctx.t("bestValue")}</span>
                   </h3>
                   {winner.sublabel && <p className="text-sm text-[var(--dim)]">{winner.sublabel}</p>}
                   <p className="mt-2.5 flex flex-wrap items-center gap-2" aria-label="Payment identity">
@@ -515,7 +515,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
                         {o.sublabel && <p className="text-sm text-[var(--dim)]">{o.sublabel}</p>}
                       </div>
                       <div className="text-right">
-                        <p className="font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] tracking-tight text-xl font-bold leading-none text-[var(--good)]">Save {money(o.netSavings, ctx.cur, ctx.hideBal)}</p>
+                        <p className="font-['Fraunces',Manrope,system-ui,sans-serif] tracking-tight text-xl font-bold leading-none text-[var(--good)]">Save {money(o.netSavings, ctx.cur, ctx.hideBal)}</p>
                         <p className="mt-1 text-xs text-[var(--dim)]">You pay {money(o.finalPayable, ctx.cur, ctx.hideBal)}</p>
                       </div>
                     </div>
@@ -730,7 +730,7 @@ export function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
     [`${i.kind}-${i.label}-${i.expiry}`, i] as const)).values()]).slice(0, 4);
   return (
     <section aria-label="Money tools" className="min-w-0 space-y-4 rounded-[28px] bg-[var(--bg)] p-3 font-[Inter,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
-      <h2 className="flex items-center gap-2 font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] tracking-tight text-xl font-semibold tracking-tight text-[var(--text)]">
+      <h2 className="flex items-center gap-2 font-['Fraunces',Manrope,system-ui,sans-serif] tracking-tight text-xl font-semibold tracking-tight text-[var(--text)]">
         <Calculator size={18} className="text-[var(--accent)]" /> Money tools
       </h2>
       <div className="grid gap-4 lg:grid-cols-5">
@@ -890,7 +890,7 @@ export function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
                       <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-[var(--surface-3)]" aria-hidden>
                         <span className="m-progress block h-full rounded-full" style={{
                           width: `${Math.max(4, Math.min(100, 100 - Math.max(0, daysLeft(item.expiry)) * 2))}%`,
-                          background: daysLeft(item.expiry) <= 7 ? "#FF6B5E" : daysLeft(item.expiry) <= 30 ? "#FFB020" : "#00B894",
+                          background: daysLeft(item.expiry) <= 7 ? "#B42318" : daysLeft(item.expiry) <= 30 ? "#D6B878" : "#00B894",
                         }} />
                       </span>
                     </span>
@@ -971,8 +971,8 @@ export function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
               <div className="flex items-start gap-3">
                 <BrandSticker name={item.brand} kind="merchant" brands={ctx.brands} size="lg" />
                 <div className="min-w-0 flex-1">
-                  <p className="font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] tracking-tight text-lg font-semibold leading-snug text-[var(--text)]">{title}</p>
-                  <p className="mt-1"><span className="brand-discount-badge inline-flex min-h-8 items-center rounded-full bg-[#FFB020] px-3 py-1 text-sm font-extrabold text-[#131A3A]">{discount}</span></p>
+                  <p className="font-['Fraunces',Manrope,system-ui,sans-serif] tracking-tight text-lg font-semibold leading-snug text-[var(--text)]">{title}</p>
+                  <p className="mt-1"><span className="brand-discount-badge inline-flex min-h-8 items-center rounded-full bg-[#D6B878] px-3 py-1 text-sm font-extrabold text-[#111111]">{discount}</span></p>
                 </div>
               </div>
               <dl className="divide-y divide-[var(--border)] rounded-[24px] bg-[var(--surface2)] px-4">

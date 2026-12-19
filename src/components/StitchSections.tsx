@@ -36,8 +36,8 @@ const Section = ({ icon, title, sub, children }: {
   icon: React.ReactNode; title: string; sub: string; children: React.ReactNode;
 }) => (
   <section className={`${cardCls} p-4 min-[480px]:p-5`} aria-label={title}>
-    <h2 className="section-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-bold tracking-tight text-[var(--text)] flex items-center gap-2">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white" aria-hidden>{icon}</span>{title}
+    <h2 className="section-title font-['Fraunces',Manrope,system-ui,sans-serif] font-bold tracking-tight text-[var(--text)] flex items-center gap-2">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white" aria-hidden>{icon}</span>{title}
     </h2>
     <p className="mt-1 text-sm text-[var(--dim)]">{sub}</p>
     <div className="mt-4">{children}</div>
@@ -124,7 +124,7 @@ export default function StitchSections(p: StitchSectionsProps) {
                           {r.baseRewardPercent !== null ? ` · ${r.baseRewardPercent}% base rewards (entered)` : ""}
                         </span>
                       </td>
-                      <td className="num"><span className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-full bg-[#4338CA] px-2.5 py-1 font-bold text-white">{r.matchedVerifiedOffers}</span></td>
+                      <td className="num"><span className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-full bg-[#111111] px-2.5 py-1 font-bold text-white">{r.matchedVerifiedOffers}</span></td>
                       <td className="num">{r.rewardPoints.toLocaleString("en-IN")}
                         {r.pointsValue !== null && (
                           <span className="block text-xs text-[var(--dim)]">≈ {money(r.pointsValue, p.cur, p.hideBal)} at your rate</span>)}
@@ -148,7 +148,7 @@ export default function StitchSections(p: StitchSectionsProps) {
             realised across {miles.recordCount} {miles.recordCount === 1 ? "entry" : "entries"}
           </span>
         </p>
-        <div className="mt-3 h-3 overflow-hidden rounded-full bg-[var(--surface-3)] [&>span]:block [&>span]:h-full [&>span]:rounded-full [&>span]:bg-[linear-gradient(90deg,#00B894,#4338CA,#7C3AED)]" role="progressbar" aria-valuemin={0} aria-valuemax={100}
+        <div className="mt-3 h-3 overflow-hidden rounded-full bg-[var(--surface-3)] [&>span]:block [&>span]:h-full [&>span]:rounded-full [&>span]:bg-[linear-gradient(90deg,#00B894,#111111,#2B2B2B)]" role="progressbar" aria-valuemin={0} aria-valuemax={100}
           aria-valuenow={Math.round(miles.progress * 100)}
           aria-label={miles.next ? (p.hideBal ? "Progress to next savings milestone, amounts hidden" : `Progress to ${money(miles.next, p.cur)} milestone`) : "All milestones reached"}>
           <span style={{ width: `${Math.round(miles.progress * 100)}%` }} />
@@ -182,7 +182,7 @@ export default function StitchSections(p: StitchSectionsProps) {
                       {i.balance !== null ? ` · ${money(i.balance, p.cur, p.hideBal)} left` : ""}
                     </p>
                   </div>
-                  <span className={`inline-flex min-h-8 shrink-0 items-center self-start rounded-full px-3 py-1 text-sm font-bold min-[560px]:self-center ${i.daysLeft <= 7 ? "bg-[#FFB020]/20 text-[var(--warn)] ring-1 ring-inset ring-[#FFB020]/60" : "bg-[var(--surface)] text-[var(--accent)] ring-1 ring-inset ring-[var(--border-strong)]"}`}>
+                  <span className={`inline-flex min-h-8 shrink-0 items-center self-start rounded-full px-3 py-1 text-sm font-bold min-[560px]:self-center ${i.daysLeft <= 7 ? "bg-[#D6B878]/20 text-[var(--warn)] ring-1 ring-inset ring-[#D6B878]/60" : "bg-[var(--surface)] text-[var(--accent)] ring-1 ring-inset ring-[var(--border-strong)]"}`}>
                     {i.daysLeft === 0 ? "Today" : i.daysLeft === 1 ? "1 day left" : `${i.daysLeft} days left`}
                   </span>
                 </li>
@@ -262,7 +262,7 @@ export default function StitchSections(p: StitchSectionsProps) {
       </Section>
 
       <section className={`${cardCls} p-4 min-[480px]:p-5`} aria-label="Coming soon">
-        <h2 className="section-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-bold tracking-tight text-[var(--text)]">Coming soon — honestly</h2>
+        <h2 className="section-title font-['Fraunces',Manrope,system-ui,sans-serif] font-bold tracking-tight text-[var(--text)]">Coming soon — honestly</h2>
         <p className="mt-1 text-sm text-[var(--dim)]">
           Designed in Stitch, not faked in the app. These need real integrations first.
         </p>

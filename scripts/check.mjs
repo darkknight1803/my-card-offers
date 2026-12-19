@@ -1619,8 +1619,8 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     [".btn-primary", ".btn-secondary", ".btn-danger", ".field-label", ".field-error",
      ".chip {", ".panel,", ".table-pro", ".toast {", ".page-title", ".section-title", ".panel-pad"]
       .every((t) => css.includes(t)));
-  check("master: shared class constants use Stitch component system",
-    uiSrc.includes("export const STITCH") && uiSrc.includes("#4338CA")
+  check("bw-restore: shared class constants monochrome",
+    uiSrc.includes("export const STITCH") && uiSrc.includes("#111111")
     && uiSrc.includes("btnPrimary") && uiSrc.includes("cardCls")
     && uiSrc.includes("inputCls") && uiSrc.includes("chipCls"));
   const lum = (hex) => {
@@ -1815,8 +1815,8 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
   check("bw: greeting fallback never single-letter/Me; recommended eligible-only",
     app.includes("rawFirst.length >= 2") && app.includes("eligible only — never recommend")
     && !app.includes("?? byBenefit[0]"));
-  check("master: mobile nav Home/Wallet/AI FAB/Offers/Profile",
-    app.includes("master-ai-fab") && app.includes('goView("cards")'));
+  check("bw-restore: mobile nav Home/Cards/Offers/Finder/Profile, no AI centre FAB",
+    !app.includes("master-ai-fab") && app.includes("Restored black+white mobile bottom nav") && app.includes("finderNav"));
   check("bw: Hindi parity for new strings",
     app.includes("हर कार्ड का पूरा लाभ लें।") && app.includes("केवल सत्यापित")
     && app.includes("फ़ाइंडर"));
@@ -1848,8 +1848,8 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     && !landingFix.includes("border-[var(--gold)]")
     && !app.includes('stopColor="#d4af37"')
     && css.includes(".ref-nav-active { box-shadow: inset 2px 0 0 var(--text); }"));
-  check("master: avatar indigo gradient (no hash-colour)",
-    uiFix.includes("#4338CA") && !uiFix.includes("hashColor("));
+  check("bw-restore: avatar monochrome gradient (no hash-colour)",
+    uiFix.includes("#111111") && !uiFix.includes("hashColor("));
   check("bw-fix: sidebar All Offers badge shows LIVE count, not catalogue total",
     app.includes("const liveOfferCount = ctx.catalogueLoading ? null : liveCatalogueOffers(ctx.allCatalogue).length")
     && app.includes("badge: liveOfferCount")

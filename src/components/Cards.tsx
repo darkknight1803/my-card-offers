@@ -73,7 +73,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
   });
   const compareBox = (c: Rec) => (
     <label className="mt-2 flex items-center gap-2 text-sm text-[var(--dim)]">
-      <input type="checkbox" aria-label={`Compare ${c.data.bank} ${c.data.name}`} className="h-5 w-5 accent-[#4338CA]"
+      <input type="checkbox" aria-label={`Compare ${c.data.bank} ${c.data.name}`} className="h-5 w-5 accent-[#111111]"
         checked={compare.includes(c.id)}
         onChange={() => setCompare(compare.includes(c.id) ? compare.filter((x) => x !== c.id) : [...compare.slice(-1), c.id])} />
       Compare
@@ -95,8 +95,8 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
 
   return (
     <div className="cards-screen min-w-0 space-y-5 text-[var(--text)]">
-      <header className="page-header cards-page-header on-gradient rounded-[24px] bg-[linear-gradient(135deg,#4338CA,#7C3AED)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
-        <h1 className="page-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-extrabold tracking-tight text-white">{ctx.t("myCards")}</h1>
+      <header className="page-header cards-page-header on-gradient rounded-[24px] bg-[linear-gradient(135deg,#111111,#2B2B2B)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
+        <h1 className="page-title font-['Fraunces',Manrope,system-ui,sans-serif] font-extrabold tracking-tight text-white">{ctx.t("myCards")}</h1>
         <div className="page-header-actions cards-header-actions flex flex-wrap items-center gap-2">
           <button type="button" className={`${btnGhost} cards-compare-action`} disabled={compare.length !== 2} onClick={() => setShowCompare(true)}>
             <ArrowLeftRight size={16} /> Compare{compare.length ? ` (${compare.length}/2)` : ""}
@@ -122,16 +122,16 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                   if (v === "all") { setFType("all"); setFBank("all"); setFNetwork("all"); setCardQuery(""); }
                   else setFType(v);
                 }}
-                className={`${chipCls} min-h-11 border px-4 ${pressed ? "border-transparent bg-[#4338CA] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{label}</button>
+                className={`${chipCls} min-h-11 border px-4 ${pressed ? "border-transparent bg-[#111111] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{label}</button>
               );
             })}
             {banks.map((b) => (
               <button key={b} type="button" aria-pressed={fBank === b} onClick={() => setFBank(fBank === b ? "all" : b)}
-                className={`${chipCls} min-h-11 border px-4 ${fBank === b ? "border-transparent bg-[#4338CA] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{b}</button>
+                className={`${chipCls} min-h-11 border px-4 ${fBank === b ? "border-transparent bg-[#111111] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{b}</button>
             ))}
             {networks.map((n) => (
               <button key={n} type="button" aria-pressed={fNetwork === n} onClick={() => setFNetwork(fNetwork === n ? "all" : n)}
-                className={`${chipCls} min-h-11 border px-4 ${fNetwork === n ? "border-transparent bg-[#4338CA] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{n}</button>
+                className={`${chipCls} min-h-11 border px-4 ${fNetwork === n ? "border-transparent bg-[#111111] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{n}</button>
             ))}
           </div>
         </div>
@@ -233,7 +233,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                     aria-label={`${c.data.bank} ${c.data.name}`}
                     className="carousel-dot flex h-11 min-w-11 items-center justify-center rounded-full"
                     onClick={() => bringToFront(c.id)}>
-                    <span aria-hidden className={`carousel-dot-mark block h-2 rounded-full ${frontCard?.id === c.id ? "w-7 bg-[linear-gradient(90deg,#4338CA,#7C3AED)]" : "w-2 bg-[var(--border-strong)]"}`} />
+                    <span aria-hidden className={`carousel-dot-mark block h-2 rounded-full ${frontCard?.id === c.id ? "w-7 bg-[linear-gradient(90deg,#111111,#2B2B2B)]" : "w-2 bg-[var(--border-strong)]"}`} />
                   </button>
                 ))}
               </div>
@@ -254,12 +254,12 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="flex flex-wrap items-center gap-2 font-bold text-[var(--text)]">
                 {d.nickname ? <>{d.nickname} <span className="font-medium text-[var(--dim)]">· {d.bank} {d.name}</span></> : <>{d.bank} {d.name}</>}
-                <span className={`${chipCls} bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white`}>{ctx.t("selectedCard")}</span>
+                <span className={`${chipCls} bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white`}>{ctx.t("selectedCard")}</span>
               </h2>
               <div className="flex items-center gap-2">
                 <button type="button" aria-pressed={isFav}
                   aria-label={`${ctx.t("favouriteCard")}: ${d.bank} ${d.name}`}
-                  className={`flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition ${isFav ? "border-transparent bg-[#FFB020] text-[var(--text)]" : "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--dim)]"}`}
+                  className={`flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition ${isFav ? "border-transparent bg-[#D6B878] text-[var(--text)]" : "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--dim)]"}`}
                   onClick={() => ctx.patchPrefs({
                     favouriteCardIds: toggleFavourite(ctx.prefs.favouriteCardIds, sel.id),
                   })}>
@@ -283,7 +283,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                         ?.querySelector(`[data-card-id="${c.id}"]`)
                         ?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", inline: "center", block: "nearest" });
                     }}>
-                    <span aria-hidden className={`carousel-dot-mark block h-2 rounded-full ${sel.id === c.id ? "w-7 bg-[linear-gradient(90deg,#4338CA,#7C3AED)]" : "w-2 bg-[var(--border-strong)]"}`} />
+                    <span aria-hidden className={`carousel-dot-mark block h-2 rounded-full ${sel.id === c.id ? "w-7 bg-[linear-gradient(90deg,#111111,#2B2B2B)]" : "w-2 bg-[var(--border-strong)]"}`} />
                   </button>
                 ))}
               </div>
@@ -485,7 +485,7 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
             <div className={`${cardCls} p-4`}>
               <p className="text-[var(--dim)]">Credit limit used</p>
               <p className="font-bold text-[var(--text)]">{money(d.creditUsed ?? 0, ctx.cur, ctx.hideBal)} / {money(d.creditLimit ?? 0, ctx.cur, ctx.hideBal)}</p>
-              <div className="mt-2"><Progress value={d.creditUsed ?? 0} max={d.creditLimit ?? 1} color={d.creditLimit && d.creditUsed / d.creditLimit > 0.7 ? "#C93A2E" : "#4338CA"} /></div>
+              <div className="mt-2"><Progress value={d.creditUsed ?? 0} max={d.creditLimit ?? 1} color={d.creditLimit && d.creditUsed / d.creditLimit > 0.7 ? "#C93A2E" : "#111111"} /></div>
             </div>
           </>
         )}
@@ -519,7 +519,7 @@ function CardDetail({ rec, ctx, onClose }: { rec: Rec; ctx: AppCtx; onClose: () 
             <div key={i} className="py-2">
               <div className="flex flex-wrap justify-between gap-2 text-sm"><span className="text-[var(--text)]">{b.label}</span>
                 <span className="font-semibold text-[var(--dim)]">{b.total - b.used} of {b.total} left</span></div>
-              <div className="mt-1"><Progress value={b.total - b.used} max={b.total} color="#7C3AED" /></div>
+              <div className="mt-1"><Progress value={b.total - b.used} max={b.total} color="#2B2B2B" /></div>
             </div>
           ))}
       </div>

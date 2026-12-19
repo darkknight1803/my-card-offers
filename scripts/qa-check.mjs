@@ -1144,10 +1144,11 @@ feature("BlackWhitePremium");
   }
   check("no ivory/emerald/coral primary in final layer",
     !/#FFF8EC|#FFFDF8|#F1E3C8|#E8D8B9|#063F35|#0B6B5A|#DDEEE3|#FF6B4A|#FFEDE9|#AE3115|#14201C|#E3D4B8|#0A1F1A|#FFB59F|#8FD8C0/i.test(layer));
-  check("gold only as tiny discount-badge accent in final layer",
-    (layer.match(/#D6B878/g) || []).length <= 2
-    && layer.includes("--bw-gold-badge: #D6B878")
-    && layer.includes(".brand-discount-badge { background: var(--bw-gold-badge); color: #080909; }"));
+  const restore = css.slice(css.indexOf("BLACK + WHITE PREMIUM RESTORE"));
+  check("gold only as tiny discount-badge accent in restore layer",
+    restore.includes("--bw-gold-badge:#D6B878")
+    && restore.includes(".brand-discount-badge{background:var(--bw-gold-badge);color:#080909}")
+    && !restore.includes("#4338CA"));
   check("verified stays green in both themes",
     layer.includes("--bw-verified: #4ADE80") && layer.includes("--bw-verified-bg: #0E2A1A")
     && layer.includes("--bw-verified-light: #14632F")
@@ -1691,9 +1692,9 @@ feature("RealPersonFixes");
   check("black-white polish: focus-visible + wrap/clip guards in CSS",
     css.includes("focus-visible") && (css.includes("overflow-wrap") || css.includes("word-break")));
   const polish = css.slice(css.indexOf("BW POLISH layer"));
-  check("bw polish final layer, palette unchanged (no new hues/gold)",
-    css.indexOf("BW POLISH layer") > css.indexOf("BUGFIX layer")
-    && !/#D6B878|#FFF8EC|#063F35|#0B6B5A|#FF6B4A/i.test(polish));
+  check("bw restore final layer after polish, no Fresh Fintech hues",
+    css.indexOf("BLACK + WHITE PREMIUM RESTORE") > css.indexOf("BW POLISH layer")
+    && !/#4338CA|#7C3AED|#F3F5FF|Plus Jakarta/i.test(css.slice(css.indexOf("BLACK + WHITE PREMIUM RESTORE"))));
   check("bw polish contrast/nav/dialog/focus/mobile",
     polish.includes("--bw-dim-strong: color-mix(in srgb, var(--dim) 80%, var(--text))")
     && polish.includes('.glass-nav button[aria-current="page"]')
@@ -2364,7 +2365,7 @@ feature("FinderForm");
   check("checkbox rows clear FAB: right padding mobile, box shrink-0, text min-w-0",
     (tools.match(/finder-check flex min-h-11 items-start/g) ?? []).length === 2
     && (tools.match(/pr-16/g) ?? []).length >= 2
-    && (tools.match(/accent-\[#4338CA\]/g) ?? []).length >= 2
+    && (tools.match(/accent-\[#111111\]/g) ?? []).length >= 2
     && layer.includes(".finder-check > input"));
 }
 
@@ -2665,15 +2666,15 @@ feature("SeoPwaWatchlist");
 }
 
 
-feature("MasterStitchPlatform");
+feature("BlackWhiteRestorePlatform");
 {
   const css=readFileSync(join(root,"src/index.css"),"utf8");
   const app=readFileSync(join(root,"src/App.tsx"),"utf8");
   const offers=readFileSync(join(root,"src/components/Offers.tsx"),"utf8");
   const seo=readFileSync(join(root,"scripts/generate-seo-pages.mjs"),"utf8");
   const notif=readFileSync(join(root,"src/lib/notifications.ts"),"utf8");
-  check("master identity tokens + fonts", ["#4338CA","#7C3AED","#00B894","#FF6B5E","#FFB020","#F3F5FF","#131A3A","Plus Jakarta Sans"].every(x=>css.includes(x)||app.includes(x)));
-  check("master mobile nav AI centre FAB", app.includes("master-ai-fab"));
+  check("black-white identity tokens + fonts, no Fresh Fintech palette", ["#080909","#fafaf8","#f4f4f2","Fraunces","Manrope","BLACK + WHITE PREMIUM RESTORE"].every(x=>css.includes(x)) && !css.includes("#4338CA") && !css.includes("Plus Jakarta Sans"));
+  check("restored mobile nav Home/Cards/Offers/Finder/Profile, no AI centre FAB", !app.includes("master-ai-fab") && app.includes("finderNav") && app.includes("Restored black+white mobile bottom nav"));
   check("worked voting local-only Hindi", offers.includes("OFFER_VOTE_KEY") && readFileSync(join(root,"src/lib/feedback.ts"),"utf8").includes("mco-offer-votes-v1") && offers.includes("काम किया"));
   check("SEO static pages real offers sitemap", seo.includes("sitemap") && seo.includes("262")===false || seo.includes("live"));
   check("notifications honest unconfigured senders", notif.includes("configured: false")||notif.includes("configured:false"));

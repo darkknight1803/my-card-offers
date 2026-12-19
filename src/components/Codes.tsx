@@ -29,7 +29,7 @@ export function Codes({ code }: { code: string }) {
         const n = raw.length;
         const rects: ReactNode[] = [];
         raw.forEach((row, y) => row.forEach((cell, x) => {
-          if (cell) rects.push(<rect key={`${x}-${y}`} x={x} y={y} width={1.02} height={1.02} fill="#131A3A" />);
+          if (cell) rects.push(<rect key={`${x}-${y}`} x={x} y={y} width={1.02} height={1.02} fill="#111111" />);
         }));
         setQr(<svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} className="h-auto w-[min(13rem,72vw)] max-w-full" role="img" aria-label="QR code for checkout"><rect x={-2} y={-2} width={n + 4} height={n + 4} fill="#fff" />{rects}</svg>);
       } catch { setQr(null); }
@@ -42,7 +42,7 @@ export function Codes({ code }: { code: string }) {
         ? <div className="skeleton aspect-square w-[min(13rem,72vw)] max-w-full rounded-[24px]" aria-label="Loading QR code" />
         : qr}
       <svg ref={svgRef} className="h-auto max-w-full rounded-[16px] bg-white" role="img" aria-label="Barcode for checkout" />
-      <p className="max-w-full break-all rounded-full border-2 border-dashed border-[#C7CDF5] bg-[#F3F5FF] px-5 py-2.5 text-center font-['JetBrains_Mono',ui-monospace,monospace] text-lg font-bold tracking-widest text-[#4338CA] min-[480px]:text-xl">{code}</p>
+      <p className="max-w-full break-all rounded-full border-2 border-dashed border-[#D8D5CC] bg-[#F4F4F2] px-5 py-2.5 text-center font-['JetBrains_Mono',ui-monospace,monospace] text-lg font-bold tracking-widest text-[#111111] min-[480px]:text-xl">{code}</p>
     </div>
   );
 }

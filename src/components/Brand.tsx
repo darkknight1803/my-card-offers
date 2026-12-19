@@ -19,7 +19,7 @@ function luminance(hex: string): number {
   const f = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   return 0.2126 * f(r ?? 0) + 0.7152 * f(g ?? 0) + 0.0722 * f(b ?? 0);
 }
-const onColour = (hex: string) => (luminance(hex) > 0.42 ? "#131A3A" : "#ffffff");
+const onColour = (hex: string) => (luminance(hex) > 0.42 ? "#111111" : "#ffffff");
 
 export interface BrandVisualProps {
   /** Free-text merchant/bank/network name to resolve, e.g. "Reliance Digital". */
@@ -77,7 +77,7 @@ export function BrandLogo(props: BrandVisualProps) {
     }
     return (
       <span role="img" aria-label={label} title={props.name ?? undefined}
-        className={`brand-sticker brand-sticker--fallback inline-flex max-w-full items-center justify-center rounded-full bg-[linear-gradient(135deg,#4338CA,#7C3AED)] px-2.5 font-extrabold text-white ${props.className ?? ""}`}
+        className={`brand-sticker brand-sticker--fallback inline-flex max-w-full items-center justify-center rounded-full bg-[linear-gradient(135deg,#111111,#2B2B2B)] px-2.5 font-extrabold text-white ${props.className ?? ""}`}
         style={{ height: h, minWidth: h, fontSize: FONT[size] }}>
         {brandFallbackInitials(props.name)}
       </span>
@@ -171,7 +171,7 @@ export function NetworkLogo({ name, brand, brands, size = "md", className }: Bra
   }
   return (
     <span role="img" aria-label={label} title={entry?.brandName ?? name ?? undefined}
-      className={`brand-sticker brand-sticker--network inline-flex max-w-full items-center justify-center rounded-full border border-[var(--border)] bg-white px-3 py-1 text-[#131A3A] ${className ?? ""}`}
+      className={`brand-sticker brand-sticker--network inline-flex max-w-full items-center justify-center rounded-full border border-[var(--border)] bg-white px-3 py-1 text-[#111111] ${className ?? ""}`}
       style={{ minHeight: h, fontSize: fs }}>
       {mark}
     </span>
@@ -183,10 +183,10 @@ export function BrandHero(props: BrandVisualProps & { subtitle?: string }) {
   const brand = resolve(props);
   return (
     <div className={`brand-hero flex flex-wrap items-center gap-3 rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[0_12px_32px_-18px_rgba(67,56,202,0.35)] ${props.className ?? ""}`}
-      style={{ ["--brand-glow" as string]: brand?.brandColour ?? "#7C3AED" } as CSSProperties}>
+      style={{ ["--brand-glow" as string]: brand?.brandColour ?? "#2B2B2B" } as CSSProperties}>
       <BrandSticker {...props} size="xl" />
       <div className="min-w-0">
-        <p className="break-words [overflow-wrap:anywhere] font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] text-lg font-extrabold tracking-tight text-[var(--text)]">{brand?.brandName ?? props.name}</p>
+        <p className="break-words [overflow-wrap:anywhere] font-['Fraunces',Manrope,system-ui,sans-serif] text-lg font-extrabold tracking-tight text-[var(--text)]">{brand?.brandName ?? props.name}</p>
         <p className="break-words [overflow-wrap:anywhere] text-sm text-[var(--dim)]">
           {props.subtitle ?? brand?.category ?? ""}
         </p>
@@ -221,21 +221,21 @@ export interface BrandOfferCardProps {
  *  perforation, tear-off code stub, verified stamp. Text wordmarks only. */
 export function BrandOfferCard(p: BrandOfferCardProps) {
   const brand = merchantBrand(p.merchant, p.brands);
-  const bandFg = onColour(brand?.brandColour ?? "#4338CA");
+  const bandFg = onColour(brand?.brandColour ?? "#111111");
   return (
     <article className={`brand-offer-card offer-ticket offer-ticket--featured flex min-w-0 flex-col overflow-hidden rounded-[28px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-[0_18px_40px_-20px_rgba(67,56,202,0.5)] ${p.className ?? ""}`}
-      style={{ ["--ticket-brand" as string]: brand?.brandColour ?? "#4338CA",
-        ["--ticket-brand-2" as string]: brand?.secondaryColour ?? "#7C3AED" } as CSSProperties}>
+      style={{ ["--ticket-brand" as string]: brand?.brandColour ?? "#111111",
+        ["--ticket-brand-2" as string]: brand?.secondaryColour ?? "#2B2B2B" } as CSSProperties}>
       <div className="ticket-band flex flex-wrap items-center gap-3 bg-[linear-gradient(135deg,var(--ticket-brand),var(--ticket-brand-2))] p-4" style={{ color: bandFg }}>
         <BrandSticker name={p.merchant} kind="merchant" brands={p.brands} size="lg" />
         <div className="min-w-0 flex-1">
-          <h3 className="ticket-merchant break-words font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] text-lg font-extrabold leading-tight tracking-tight">{p.merchant}</h3>
+          <h3 className="ticket-merchant break-words font-['Fraunces',Manrope,system-ui,sans-serif] text-lg font-extrabold leading-tight tracking-tight">{p.merchant}</h3>
         </div>
-        {p.expiryLabel && <span className="ticket-countdown inline-flex min-h-8 items-center rounded-full bg-[#FFB020] px-3 py-1 text-xs font-extrabold text-[#131A3A]">{p.expiryLabel}</span>}
+        {p.expiryLabel && <span className="ticket-countdown inline-flex min-h-8 items-center rounded-full bg-[#D6B878] px-3 py-1 text-xs font-extrabold text-[#111111]">{p.expiryLabel}</span>}
       </div>
       <div className="ticket-body flex flex-1 flex-col gap-3 p-4">
         <div className="ticket-hero">
-          {p.discountLabel && <p className="ticket-discount font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] text-[28px] font-extrabold leading-none tracking-tight text-[var(--accent)]">{p.discountLabel}</p>}
+          {p.discountLabel && <p className="ticket-discount font-['Fraunces',Manrope,system-ui,sans-serif] text-[28px] font-extrabold leading-none tracking-tight text-[var(--accent)]">{p.discountLabel}</p>}
           <p className="ticket-title mt-1.5 break-words font-semibold leading-snug text-[var(--text)]">{p.headline}</p>
           {p.verified && p.verificationLabel && (
             <span className="ticket-stamp mt-2 inline-flex min-h-8 items-center rounded-full bg-[var(--good)]/15 px-3 py-1 text-xs font-extrabold text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/40" aria-label={p.verificationLabel}>✓ {p.verificationLabel}</span>
@@ -245,7 +245,7 @@ export function BrandOfferCard(p: BrandOfferCardProps) {
           {p.bank && <BankLogo name={p.bank} brands={p.brands} size="sm" />}
           {p.network && <NetworkLogo name={p.network} brands={p.brands} size="sm" />}
           {p.verificationLabel && !p.verified && (
-            <span className="brand-verify inline-flex min-h-8 items-center rounded-full bg-[#FFB020]/20 px-3 py-1 text-xs font-extrabold text-[var(--warn)] ring-1 ring-inset ring-[#FFB020]/60">{p.verificationLabel}</span>
+            <span className="brand-verify inline-flex min-h-8 items-center rounded-full bg-[#D6B878]/20 px-3 py-1 text-xs font-extrabold text-[var(--warn)] ring-1 ring-inset ring-[#D6B878]/60">{p.verificationLabel}</span>
           )}
         </div>
         {(p.eligibleLabel || p.minSpendLabel || p.maxBenefitLabel || p.channelLabel) && (

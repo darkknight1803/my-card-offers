@@ -24,8 +24,8 @@ export function HelpScreen({ ctx }: { ctx: AppCtx }) {
   ];
   return (
     <div className="min-w-0 space-y-5 rounded-[28px] bg-[var(--bg)] p-3 font-[Inter,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
-      <header className="rounded-[24px] bg-[linear-gradient(135deg,#4338CA,#7C3AED)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5">
-        <h1 className="page-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-extrabold tracking-tight text-white">{ctx.t("help")}</h1>
+      <header className="rounded-[24px] bg-[linear-gradient(135deg,#111111,#2B2B2B)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5">
+        <h1 className="page-title font-['Fraunces',Manrope,system-ui,sans-serif] font-extrabold tracking-tight text-white">{ctx.t("help")}</h1>
         <p className="mt-1 text-sm font-medium text-white/85">{ctx.t("tagline")}</p>
       </header>
       <section className={`${cardCls} panel-pad`} aria-label="Help and FAQ">
@@ -119,10 +119,10 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
 
   return (
     <div className="min-w-0 space-y-5 rounded-[28px] bg-[var(--bg)] p-3 font-[Inter,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
-      <header className="page-header profile-page-header flex-wrap rounded-[24px] bg-[linear-gradient(135deg,#4338CA,#7C3AED)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
+      <header className="page-header profile-page-header flex-wrap rounded-[24px] bg-[linear-gradient(135deg,#111111,#2B2B2B)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
         <Avatar name={s.user?.name || ""} size={60} />
         <div className="min-w-0 flex-1">
-          <h1 className="page-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-extrabold tracking-tight text-white">{s.user?.name || "Your wallet"}</h1>
+          <h1 className="page-title font-['Fraunces',Manrope,system-ui,sans-serif] font-extrabold tracking-tight text-white">{s.user?.name || "Your wallet"}</h1>
           <p className="text-sm font-medium text-white/85">{ctx.cloud ? "Synced to your private Supabase account · no bank login" : "Stored only on this device · no bank login"}</p>
         </div>
         {s.sampleData && <span className={`${chipCls} demo-pill`}>Demo data</span>}
@@ -132,7 +132,7 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
       <section className={`${cardCls} panel-pad`} aria-label={ctx.t("offerAssistant")}>
         <button type="button" onClick={() => ctx.goView("offerAssistant")} aria-label={ctx.t("aiAssistantOpen")}
           className="ai-entry-profile flex min-h-11 w-full items-center gap-4 text-left">
-          <span className="flex shrink-0 items-center justify-center rounded-[16px] bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white" style={{ width: 48, height: 48 }} aria-hidden><Sparkles size={24} /></span>
+          <span className="flex shrink-0 items-center justify-center rounded-[16px] bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white" style={{ width: 48, height: 48 }} aria-hidden><Sparkles size={24} /></span>
           <span className="min-w-0 flex-1">
             <span className="block font-bold text-[var(--text)]">{ctx.t("offerAssistant")} · {ctx.t("aiAddOffer")}</span>
             <span className="mt-0.5 block text-sm text-[var(--dim)]">{ctx.t("aiAssistantSub")}</span>
@@ -195,7 +195,7 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
           {[...new Map(ctx.profiles.map((p) => [p.id, p] as const)).values()].map((p) => (
             <button key={p.id} type="button" aria-pressed={s.activeProfileId === p.id}
               onClick={() => { ctx.patchSettings({ activeProfileId: p.id }); ctx.toast(`Switched to ${p.data.name}`); }}
-              className={`flex min-h-11 items-center gap-2 rounded-full border px-4 py-2.5 font-semibold ${s.activeProfileId === p.id ? "border-transparent bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)] ring-2 ring-inset ring-white/40" : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
+              className={`flex min-h-11 items-center gap-2 rounded-full border px-4 py-2.5 font-semibold ${s.activeProfileId === p.id ? "border-transparent bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)] ring-2 ring-inset ring-white/40" : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
               <span className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: p.data.color }}>{avatarInitials(String(p.data.name ?? ""))}</span>
               {p.data.name}
             </button>
@@ -469,7 +469,7 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
         </div>
         <div className="mt-4 border-t border-[var(--border)] pt-4">
           {!confirmDelete
-            ? <button type="button" className="inline-flex min-h-11 items-center rounded-full border border-[#FF6B5E]/60 bg-[#FF6B5E]/10 px-4 py-2.5 font-bold text-[var(--bad)]" onClick={() => setConfirmDelete(true)}>
+            ? <button type="button" className="inline-flex min-h-11 items-center rounded-full border border-[#B42318]/60 bg-[#B42318]/10 px-4 py-2.5 font-bold text-[var(--bad)]" onClick={() => setConfirmDelete(true)}>
                 {s.sampleData ? "Delete demo data & start fresh" : "Delete all data from this device"}
               </button>
             : (

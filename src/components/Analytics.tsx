@@ -1,7 +1,7 @@
 // Route-level chunk (lazy-loaded from App).
 import { BankLogo, BrandBadge } from "./Brand";
 import { CountUp, Empty, Row, btnPrimary, cardCls, labelCls, spotlightMove } from "./ui";
-const STITCH_CAT_COLORS = ["#4338CA", "#7C3AED", "#00B894", "#FF6B5E", "#FFB020", "#38BDF8", "#A5B4FC"];
+const STITCH_CAT_COLORS = ["#111111", "#2B2B2B", "#00B894", "#B42318", "#D6B878", "#6B7280", "#A8A49A"];
 import { fmtDate } from "../lib/format";
 import { daysLeft, pointsValue } from "../lib/logic";
 import { savingsJourney } from "../lib/savingsJourney";
@@ -55,7 +55,7 @@ export function SavingsJourneySection({ ctx }: { ctx: AppCtx }) {
         {([["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"], ["annual", "Annual"]] as const).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={period === key}
             onClick={() => setPeriod(key)}
-            className={`inline-flex min-h-11 items-center rounded-full border px-4 text-xs font-semibold ${period === key ? "border-transparent bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)] ring-2 ring-inset ring-white/40" : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
+            className={`inline-flex min-h-11 items-center rounded-full border px-4 text-xs font-semibold ${period === key ? "border-transparent bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)] ring-2 ring-inset ring-white/40" : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
             {label}
           </button>
         ))}
@@ -183,11 +183,11 @@ export function Analytics({ ctx }: { ctx: AppCtx }) {
     <div className="min-w-0 space-y-5 rounded-[28px] bg-[var(--bg)] p-3 font-[Inter,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
       <SavingsJourneySection ctx={ctx} />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="section-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-bold tracking-tight text-[var(--text)]">Savings tracker</h2>
+        <h2 className="section-title font-['Fraunces',Manrope,system-ui,sans-serif] font-bold tracking-tight text-[var(--text)]">Savings tracker</h2>
         <div className="flex flex-wrap gap-1 rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-1 min-[560px]:rounded-full" role="group" aria-label="Savings tracker date range">
           {([[30, "30d"], [90, "90d"], [365, "1y"], [36500, "All"]] as const).map(([days, label]) => (
             <button key={label} type="button" aria-pressed={range === days} onClick={() => setRange(days)}
-              className={`min-h-11 flex-1 basis-[calc(25%-0.25rem)] rounded-full px-3 py-2.5 text-sm font-bold ${range === days ? "bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white shadow ring-2 ring-inset ring-white/40" : "text-[var(--dim)] hover:bg-[var(--surface2)] hover:text-[var(--text)]"}`}>{label}</button>
+              className={`min-h-11 flex-1 basis-[calc(25%-0.25rem)] rounded-full px-3 py-2.5 text-sm font-bold ${range === days ? "bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow ring-2 ring-inset ring-white/40" : "text-[var(--dim)] hover:bg-[var(--surface2)] hover:text-[var(--text)]"}`}>{label}</button>
           ))}
         </div>
       </div>
@@ -200,11 +200,11 @@ export function Analytics({ ctx }: { ctx: AppCtx }) {
         ].map(([label, value, color]) => (
           <div key={label} className={`${cardCls} p-4`}>
             <p className="text-xs font-semibold uppercase tracking-wide text-[var(--dim)]">{label}</p>
-            <p className="font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] tracking-tight mt-1 text-[30px] font-semibold" style={{ color }}>{value}</p>
+            <p className="font-['Fraunces',Manrope,system-ui,sans-serif] tracking-tight mt-1 text-[30px] font-semibold" style={{ color }}>{value}</p>
           </div>
         ))}
       </div>
-      {lostWallet > 0 && <p className="rounded-[24px] border border-[#FF6B5E]/50 bg-[#FF6B5E]/10 px-4 py-3 text-sm font-medium text-[var(--bad)]">{money(lostWallet, ctx.cur, ctx.hideBal)} of gift-card/coupon/voucher balance expired unused. Expiry reminders are on by default in this app.</p>}
+      {lostWallet > 0 && <p className="rounded-[24px] border border-[#B42318]/50 bg-[#B42318]/10 px-4 py-3 text-sm font-medium text-[var(--bad)]">{money(lostWallet, ctx.cur, ctx.hideBal)} of gift-card/coupon/voucher balance expired unused. Expiry reminders are on by default in this app.</p>}
       <div className="grid gap-5 lg:grid-cols-2">
         <section className={`${cardCls} p-4 min-[480px]:p-5`} aria-label="Monthly savings trend">
           <h3 className="mb-3 font-bold text-[var(--text)]">Monthly trend</h3>

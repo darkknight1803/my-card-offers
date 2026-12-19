@@ -551,7 +551,7 @@ function AdminResearchCentre({ ctx }: { ctx: AppCtx }) {
 function AdminBrandManager({ ctx }: { ctx: AppCtx }) {
   const [query, setQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState({ name: "", aliases: "", category: "Shopping & Electronics", colour: "#7C3AED", logoUrl: "", active: true });
+  const [form, setForm] = useState({ name: "", aliases: "", category: "Shopping & Electronics", colour: "#2B2B2B", logoUrl: "", active: true });
   const overrides: BrandOverride[] = Array.isArray(ctx.settings.brandOverrides) ? ctx.settings.brandOverrides : [];
   const saveOverrides = (next: BrandOverride[]) => ctx.patchSettings({ brandOverrides: next });
   const list = ctx.brands.filter((b) =>
@@ -596,7 +596,7 @@ function AdminBrandManager({ ctx }: { ctx: AppCtx }) {
       ctx.toast(`Brand added: ${name}`);
     }
     setEditingId(null);
-    setForm({ name: "", aliases: "", category: "Shopping & Electronics", colour: "#7C3AED", logoUrl: "", active: true });
+    setForm({ name: "", aliases: "", category: "Shopping & Electronics", colour: "#2B2B2B", logoUrl: "", active: true });
   };
   const previewBrand: BrandEntry = {
     brandId: "preview", brandName: form.name.trim() || "Your Brand",
@@ -628,7 +628,7 @@ function AdminBrandManager({ ctx }: { ctx: AppCtx }) {
         <Field label={ctx.t("brandColour")}>
           <span className="flex items-center gap-2">
             <input aria-label={ctx.t("brandColour")} type="color" className="h-11 w-14 shrink-0 rounded-[20px] border border-[var(--border)] bg-transparent"
-              value={/^#[0-9a-fA-F]{6}$/.test(form.colour) ? form.colour : "#7C3AED"}
+              value={/^#[0-9a-fA-F]{6}$/.test(form.colour) ? form.colour : "#2B2B2B"}
               onChange={(e) => setForm({ ...form, colour: e.target.value })} />
             <input aria-label={`${ctx.t("brandColour")} hex`} className={inputCls} value={form.colour}
               onChange={(e) => setForm({ ...form, colour: e.target.value })} />

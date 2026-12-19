@@ -21,7 +21,7 @@ function iso(daysFromNow: number): string {
 
 export function buildSeed(): { records: SeedRecord[]; settings: Record<string, unknown> } {
   const records: SeedRecord[] = [
-    { id: "profile-demo", kind: "profile", data: { name: "Demo", color: "#4338ca" } },
+    { id: "profile-demo", kind: "profile", data: { name: "Demo", color: "#111111" } },
     {
       id: "card-demo-hdfc", kind: "card",
       data: {

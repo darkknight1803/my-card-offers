@@ -461,9 +461,9 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
 
   return (
     <div className="min-w-0 space-y-5 rounded-[28px] bg-[var(--bg)] p-3 font-[Inter,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
-      <header className="oa-header page-header flex flex-wrap items-center gap-2 rounded-[24px] bg-[linear-gradient(135deg,#4338CA,#7C3AED)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5">
+      <header className="oa-header page-header flex flex-wrap items-center gap-2 rounded-[24px] bg-[linear-gradient(135deg,#111111,#2B2B2B)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5">
         <div className="oa-header-text w-full min-w-0 flex flex-wrap items-center gap-2">
-          <h1 className="page-title flex w-full min-w-0 items-center gap-2 font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-extrabold tracking-tight text-white"><Bot size={28} className="shrink-0" /> <span className="min-w-0">{t.title}</span></h1>
+          <h1 className="page-title flex w-full min-w-0 items-center gap-2 font-['Fraunces',Manrope,system-ui,sans-serif] font-extrabold tracking-tight text-white"><Bot size={28} className="shrink-0" /> <span className="min-w-0">{t.title}</span></h1>
           <p className="oa-subtitle mt-1 w-full text-sm font-medium leading-relaxed text-white/85">
             URL, screenshot, PDF or pasted text → extraction → duplicate check → save privately or
             submit to the community. Unverified offers are never auto-published.
@@ -482,7 +482,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Offer Assistant sections">
         {([["chat", language === "hi" ? "आयात / चैट" : "Import / Chat"], ["mine", t.myAiOffers], ...(canModerate ? [["moderation", t.moderation] as const] : [])] as const).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={section === key}
-            className={`oa-section-tab inline-flex min-h-11 flex-1 basis-[calc(50%-0.25rem)] items-center justify-center rounded-full border px-4 text-xs font-semibold min-[560px]:basis-auto ${section === key ? "oa-section-tab-active border-transparent bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white ring-2 ring-inset ring-white/40" : "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--accent)] hover:text-[var(--text)]"}`}
+            className={`oa-section-tab inline-flex min-h-11 flex-1 basis-[calc(50%-0.25rem)] items-center justify-center rounded-full border px-4 text-xs font-semibold min-[560px]:basis-auto ${section === key ? "oa-section-tab-active border-transparent bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white ring-2 ring-inset ring-white/40" : "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--accent)] hover:text-[var(--text)]"}`}
             onClick={() => setSection(key)}>{label}</button>
         ))}
       </div>
@@ -497,7 +497,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
               <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--border)]">
                 {m.role === "assistant" ? <Bot size={16} /> : <User size={16} />}
               </span>
-              <p className={`max-w-[85%] rounded-[24px] px-3.5 py-2.5 text-sm leading-relaxed ${m.role === "user" ? "bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white" : "bg-[var(--surface2)] text-[var(--text)]"}`}>{m.text}</p>
+              <p className={`max-w-[85%] rounded-[24px] px-3.5 py-2.5 text-sm leading-relaxed ${m.role === "user" ? "bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white" : "bg-[var(--surface2)] text-[var(--text)]"}`}>{m.text}</p>
             </div>
           ))}
           {busy && <p className="anim-chat-assistant flex items-center gap-2 text-sm text-[var(--dim)]"><Loader2 size={16} className="animate-spin" /> {busy} <span className="typing-dots" aria-hidden><span /><span /><span /></span></p>}
@@ -524,7 +524,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
                     ? <img src={URL.createObjectURL(f)} alt={f.name} className="h-16 w-16 rounded-[20px] object-cover" />
                     : <span className="flex h-16 w-16 items-center justify-center rounded-[20px] bg-[var(--surface2)]"><FileText size={24} /></span>}
                   <button type="button" aria-label={`Remove ${f.name}`}
-                    className="absolute -right-1.5 -top-1.5 flex min-h-6 min-w-6 items-center justify-center rounded-full bg-[#FF6B5E] p-0.5 text-[#131A3A]"
+                    className="absolute -right-1.5 -top-1.5 flex min-h-6 min-w-6 items-center justify-center rounded-full bg-[#B42318] p-0.5 text-white"
                     onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}><X size={14} /></button>
                 </span>
               ))}
@@ -736,7 +736,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
                     {trends.map((d) => (
                       <li key={d.date} className="flex items-center gap-2 text-xs">
                         <span className="w-20 shrink-0 tabular-nums text-[var(--dim)]">{d.date.slice(5)}</span>
-                        <span className="h-3 rounded-full bg-[linear-gradient(90deg,#4338CA,#7C3AED)]" style={{ width: `${Math.round((d.total / max) * 45)}%`, minWidth: d.total ? 6 : 0 }} />
+                        <span className="h-3 rounded-full bg-[linear-gradient(90deg,#111111,#2B2B2B)]" style={{ width: `${Math.round((d.total / max) * 45)}%`, minWidth: d.total ? 6 : 0 }} />
                         <span className="tabular-nums font-semibold">{d.total}</span>
                         <span className="text-[var(--dim)]">
                           {Object.entries(d.byStatus).filter(([, n]) => n > 0)

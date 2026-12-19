@@ -13,13 +13,13 @@ import { Star, Trash2, X } from "lucide-react";
    label is ever navy-on-navy or white-on-white; only gradient/amber/
    coral action surfaces keep fixed colours with contrasting text. */
 export const STITCH = {
-  indigo: "#4338CA", violet: "#7C3AED", mint: "#00B894", coral: "#FF6B5E",
-  amber: "#FFB020", periwinkle: "#F3F5FF", navy: "#131A3A", white: "#FFFFFF",
-  gradient: "linear-gradient(135deg,#4338CA 0%,#7C3AED 100%)",
+  indigo: "#111111", violet: "#2B2B2B", mint: "#00B894", coral: "#B42318",
+  amber: "#D6B878", periwinkle: "#F4F4F2", navy: "#111111", white: "#FFFFFF",
+  gradient: "linear-gradient(135deg,#111111 0%,#2B2B2B 100%)",
 } as const;
 export const cardCls = "panel min-w-0 rounded-[24px]! border! border-[var(--border)]! bg-[var(--surface)]! text-[var(--text)] shadow-[0_12px_32px_-18px_rgba(67,56,202,0.35)]";
-export const btnPrimary = "btn btn-primary min-h-11 rounded-full! bg-[linear-gradient(135deg,#4338CA,#7C3AED)]! px-5 font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] font-bold text-white! shadow-[0_10px_24px_-12px_rgba(67,56,202,0.85)]";
-export const btnDanger = "btn btn-danger min-h-11 rounded-full! bg-[#FF6B5E]! px-5 font-bold text-[#131A3A]!";
+export const btnPrimary = "btn btn-primary min-h-11 rounded-full! bg-[linear-gradient(135deg,#111111,#2B2B2B)]! px-5 font-['Fraunces',Manrope,system-ui,sans-serif] font-bold text-white! shadow-[0_10px_24px_-12px_rgba(67,56,202,0.85)]";
+export const btnDanger = "btn btn-danger min-h-11 rounded-full! bg-[#B42318]! px-5 font-bold text-white!";
 export const btnGhost = "btn btn-secondary min-h-11 rounded-full! border! border-[var(--border-strong)]! bg-[var(--surface)]! px-5 font-semibold text-[var(--accent)]!";
 export const inputCls = "field min-h-11 w-full min-w-0 rounded-[16px]! border! border-[var(--border-strong)]! bg-[var(--surface)]! px-4 text-[var(--text)]! placeholder:text-[var(--dim)] focus:border-[var(--accent)]! focus:outline-none focus:ring-4 focus:ring-[var(--accent)]/25";
 export const labelCls = "field-label mb-1.5 block text-[13px] font-semibold text-[var(--text)]";
@@ -107,7 +107,7 @@ export function SegTabs<T extends string>({ options, value, onChange, label, cla
     <div className={`seg-tabs flex max-w-full flex-wrap gap-1 rounded-[24px] border border-[var(--border)] bg-[var(--surface2)] p-1 min-[560px]:rounded-full ${className}`} role="tablist" aria-label={label}>
       {uniqueOptions.map(([key, text]) => (
         <button key={key} type="button" role="tab" aria-selected={value === key} onClick={() => onChange(key)}
-          className={`seg-tab min-h-11 min-w-0 flex-1 basis-[calc(50%-0.25rem)] break-words rounded-full px-3 py-2.5 text-center text-[13px] font-bold leading-tight transition min-[560px]:basis-0 sm:px-4 sm:text-sm ${value === key ? "bg-[linear-gradient(135deg,#4338CA,#7C3AED)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.9)] ring-2 ring-inset ring-white/40" : "text-[var(--dim)] hover:bg-[var(--surface)] hover:text-[var(--text)]"}`}>
+          className={`seg-tab min-h-11 min-w-0 flex-1 basis-[calc(50%-0.25rem)] break-words rounded-full px-3 py-2.5 text-center text-[13px] font-bold leading-tight transition min-[560px]:basis-0 sm:px-4 sm:text-sm ${value === key ? "bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.9)] ring-2 ring-inset ring-white/40" : "text-[var(--dim)] hover:bg-[var(--surface)] hover:text-[var(--text)]"}`}>
           {text}
         </button>
       ))}
@@ -135,7 +135,7 @@ export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
   const initials = avatarInitials(name);
   return (
     <span aria-hidden className="flex shrink-0 items-center justify-center rounded-full font-bold text-white shadow-[0_8px_20px_-10px_rgba(124,58,237,0.9)]"
-      style={{ width: size, height: size, background: "linear-gradient(135deg,#4338CA,#7C3AED)", fontSize: size * 0.36 }}>
+      style={{ width: size, height: size, background: "linear-gradient(135deg,#111111,#2B2B2B)", fontSize: size * 0.36 }}>
       {initials}
     </span>
   );
@@ -144,7 +144,7 @@ export function Toggle({ label, checked, onChange }: { label: string; checked: b
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
       className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full">
-      <span aria-hidden className={`toggle-track-stitch relative block h-7 w-12 rounded-full transition-colors ${checked ? "bg-[linear-gradient(135deg,#4338CA,#7C3AED)]" : "bg-[var(--surface-3)] ring-1 ring-inset ring-[var(--border-strong)]"}`}>
+      <span aria-hidden className={`toggle-track-stitch relative block h-7 w-12 rounded-full transition-colors ${checked ? "bg-[linear-gradient(135deg,#111111,#2B2B2B)]" : "bg-[var(--surface-3)] ring-1 ring-inset ring-[var(--border-strong)]"}`}>
         <span className={`toggle-knob-stitch absolute top-1 h-5 w-5 rounded-full bg-white shadow ring-1 ring-black/15 transition-all ${checked ? "left-[26px]" : "left-1"}`} />
       </span>
     </button>
@@ -189,11 +189,11 @@ export function Sheet({ title, onClose, children, wide }: { title: string; onClo
   // bottom nav (later siblings) painted over its controls. Theme tokens
   // still apply: data-theme is mirrored onto <html> by App.
   return createPortal(
-    <div className="sheet-backdrop anim-backdrop fixed inset-0 z-50 flex items-end justify-center bg-[#131A3A]/55 backdrop-blur-[2px] sm:items-center" role="dialog" aria-modal="true" aria-label={title}
+    <div className="sheet-backdrop anim-backdrop fixed inset-0 z-50 flex items-end justify-center bg-[#111111]/55 backdrop-blur-[2px] sm:items-center" role="dialog" aria-modal="true" aria-label={title}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={`anim-sheet sheet-panel max-h-[92dvh] w-full min-w-0 overflow-x-clip overflow-y-auto rounded-t-[28px] border-t border-[var(--border)] bg-[var(--bg)] text-[var(--text)] p-4 min-[480px]:p-5 pb-safe shadow-2xl sm:rounded-[24px] sm:border ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"}`}>
         <div className="mb-4 flex items-start justify-between gap-3">
-          <h2 className="sheet-title font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] tracking-tight min-w-0 flex-1 text-xl font-semibold text-[var(--text)]">{title}</h2>
+          <h2 className="sheet-title font-['Fraunces',Manrope,system-ui,sans-serif] tracking-tight min-w-0 flex-1 text-xl font-semibold text-[var(--text)]">{title}</h2>
           <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--accent)]"><X size={18} /></button>
         </div>
         {children}
@@ -240,13 +240,13 @@ export function Empty({ icon, title, sub, action }: { icon: ReactNode; title: st
           <path d="M4 22 C 34 2, 66 2, 96 22" fill="none" stroke="currentColor" strokeWidth="1.2" opacity=".55" />
         </svg>
       </span>
-      <p className="font-['Plus_Jakarta_Sans',Inter,system-ui,sans-serif] tracking-tight mt-5 text-lg font-semibold text-[var(--text)]">{title}</p>
+      <p className="font-['Fraunces',Manrope,system-ui,sans-serif] tracking-tight mt-5 text-lg font-semibold text-[var(--text)]">{title}</p>
       <p className="max-w-xs text-sm text-[var(--dim)]">{sub}</p>
       {action}
     </div>
   );
 }
-export function Progress({ value, max, color = "linear-gradient(90deg,#4338CA,#7C3AED)" }: { value: number; max: number; color?: string }) {
+export function Progress({ value, max, color = "linear-gradient(90deg,#111111,#2B2B2B)" }: { value: number; max: number; color?: string }) {
   const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
   return (
     <div className="h-2.5 overflow-hidden rounded-full bg-[var(--surface-3)]" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
@@ -263,8 +263,8 @@ export function SwipeRow({ onSwipeRight, onSwipeLeft, children }: { onSwipeRight
           to peek past the card corners as a duplicate delete/star. */}
       <div aria-hidden className="absolute inset-0 flex items-center justify-between bg-[var(--surface2)] px-4 text-[var(--text)]"
         style={{ opacity: dx === 0 ? 0 : 1, pointerEvents: "none" }}>
-        <span className="rounded-full bg-[#FFB020] p-2 text-[#131A3A]"><Star size={16} /></span>
-        <span className="rounded-full bg-[#FF6B5E] p-2 text-[#131A3A]"><Trash2 size={16} /></span>
+        <span className="rounded-full bg-[#D6B878] p-2 text-[#111111]"><Star size={16} /></span>
+        <span className="rounded-full bg-[#B42318] p-2 text-white"><Trash2 size={16} /></span>
       </div>
       <div style={{ transform: `translateX(${dx}px)` }} className="relative touch-pan-y transition-transform duration-150"
         onTouchStart={(e) => { start.current = e.touches[0]?.clientX ?? null; }}

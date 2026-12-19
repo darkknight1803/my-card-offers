@@ -18,10 +18,10 @@ export type CardVisualSize = "sm" | "md" | "lg";
 const SIZE_WIDTH: Record<CardVisualSize, string> = { sm: "160px", md: "320px", lg: "420px" };
 
 const CHIP_GRADIENTS: Record<ChipStyle, [string, string, string]> = {
-  gold: ["#FFE3A3", "#FFB020", "#D98A00"],
+  gold: ["#FFE3A3", "#D6B878", "#D98A00"],
   silver: ["#f4f6f8", "#c7ccd4", "#8a929c"],
   dark: ["#4a4a4a", "#262626", "#101010"],
-  pale: ["#FFF3D6", "#FFD98A", "#FFB020"],
+  pale: ["#FFF3D6", "#FFD98A", "#D6B878"],
 };
 
 export function ChipMark({ style, widthCqw = 13 }: { style: ChipStyle; widthCqw?: number }) {
@@ -225,7 +225,7 @@ export function CardVisual({
           transform: "perspective(900px) rotateX(var(--cv-rx, 0deg)) rotateY(var(--cv-ry, 0deg))",
           transition: "transform .22s cubic-bezier(.22,1,.36,1)",
           touchAction: "pan-y",
-          fontFamily: "'Plus Jakarta Sans', Inter, system-ui, sans-serif",
+          fontFamily: "'Fraunces', Manrope, system-ui, sans-serif",
         }}
       >
         {photoUrl && !photoFailed ? (
@@ -271,7 +271,7 @@ export function CardVisual({
                 whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
               }}>{bank}</div>
               <div style={{
-                fontFamily: "'Plus Jakarta Sans', Inter, system-ui, sans-serif",
+                fontFamily: "'Fraunces', Manrope, system-ui, sans-serif",
                 fontSize: small ? "6.4cqw" : "5.6cqw", fontWeight: 800, lineHeight: 1.15, letterSpacing: "-.01em",
                 marginTop: "1cqw", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
               }}>{name}</div>
@@ -414,7 +414,7 @@ export function FlippableCardVisual({ flipped, onFlip, flipLabel, back, ...props
         aria-pressed={flipped}
         aria-label={flipLabel}
         onClick={onFlip}
-        className="card-flip-button mx-auto mt-2 flex min-h-11 max-w-full items-center justify-center break-words [overflow-wrap:anywhere] rounded-full border border-[#C7CDF5] bg-white px-4 text-xs font-bold text-[#4338CA]"
+        className="card-flip-button mx-auto mt-2 flex min-h-11 max-w-full items-center justify-center break-words [overflow-wrap:anywhere] rounded-full border border-[#D8D5CC] bg-white px-4 text-xs font-bold text-[#111111]"
       >
         {flipLabel.split("·")[0]?.trim() || flipLabel}
       </button>

@@ -1114,8 +1114,8 @@ export function offerValue(d: D): string {
 export function ticketBrandStyle(merchant: string, brands?: BrandEntry[]): CSSProperties {
   const b = matchBrand(merchant, { kind: "merchant", brands });
   return {
-    ["--ticket-brand" as string]: b?.brandColour ?? "#4338ca",
-    ["--ticket-brand-2" as string]: b?.secondaryColour ?? "#131a3a",
+    ["--ticket-brand" as string]: b?.brandColour ?? "#111111",
+    ["--ticket-brand-2" as string]: b?.secondaryColour ?? "#111111",
   } as CSSProperties;
 }
 export function TicketPerforation() {
@@ -2111,7 +2111,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
 
   return (
     <div className="space-y-5">
-      {/* Master hero band: indigo→violet gradient, fanned cards over palette waves */}
+      {/* Hero band: black premium, fanned cards over palette waves */}
       <header className="ref-hero ref-panel dashboard-hero anim-rise px-5 py-6 sm:px-7">
         <span aria-hidden className="hero-glow" />
         <span aria-hidden className="hero-sweep absolute inset-y-0 left-0 w-1/2" />
@@ -2119,8 +2119,8 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
           <defs>
             <linearGradient id="refWave" x1="0" y1="0" x2="1" y2="0">
               <stop offset="0" stopColor="#00B894" stopOpacity="0" />
-              <stop offset=".55" stopColor="#38BDF8" stopOpacity=".65" />
-              <stop offset="1" stopColor="#FF6B5E" stopOpacity=".8" />
+              <stop offset=".55" stopColor="#6B7280" stopOpacity=".65" />
+              <stop offset="1" stopColor="#B42318" stopOpacity=".8" />
             </linearGradient>
           </defs>
           <path d="M420 300 C 650 60, 880 330, 1200 40" fill="none" stroke="url(#refWave)" strokeWidth="2" />
@@ -3697,7 +3697,7 @@ export function App() {
       }
       const records = [...byId.values()];
       if (!records.some((r) => r.kind === "profile")) {
-        records.push({ id: "profile-main", kind: "profile", data: { name: cloud.profile?.displayName || "Me", color: "#4338ca" }, deletedAt: null, updatedAt: new Date().toISOString() });
+        records.push({ id: "profile-main", kind: "profile", data: { name: cloud.profile?.displayName || "Me", color: "#111111" }, deletedAt: null, updatedAt: new Date().toISOString() });
       }
       const mergedSettings: D = {
         ...DEFAULT_SETTINGS, ...cloud.settings,
@@ -3999,13 +3999,13 @@ export function App() {
   ];
   const pageTitle = sidebarGroups.flatMap((g) => g.items).find((i) => i.active)?.label
     ?? (tab === "wallet" ? ctx.t("wallet") : ctx.t("dashboard"));
-  // Master mobile bottom nav: Home · Wallet · AI FAB (centre) · Offers ·
-  // Profile. Cards/Tools stay reachable via Home panels, search and the
-  // desktop rail; the AI centre button opens the existing assistant route.
+  // Restored black+white mobile bottom nav: Home · Cards · Offers ·
+  // Finder · Profile (pre-Fresh-Fintech layout).
   const nav: { key: Tab; label: string; icon: ReactNode }[] = [
     { key: "home", label: ctx.t("home"), icon: <Home size={20} /> },
-    { key: "wallet", label: ctx.t("wallet"), icon: <Wallet size={20} /> },
+    { key: "cards", label: ctx.t("cards"), icon: <CreditCard size={20} /> },
     { key: "offers", label: ctx.t("offers"), icon: <Ticket size={20} /> },
+    { key: "tools", label: ctx.t("finderNav"), icon: <Sparkles size={20} /> },
     { key: "profile", label: ctx.t("profile"), icon: <User size={20} /> },
   ];
 
@@ -4021,7 +4021,7 @@ export function App() {
           <span className="intro-logo intro-sweep"><CreditCard size={44} /></span>
           <p className="intro-name text-[30px] font-bold tracking-tight text-white">My Card Offers</p>
           <span className="intro-hairline" />
-          <p className="intro-tag text-[15px] font-medium text-[#f3f5ff]">{ctx.t("brandTagline")}</p>
+          <p className="intro-tag text-[15px] font-medium text-[#F4F4F2]">{ctx.t("brandTagline")}</p>
         </div>
       )}
       {!online && (
@@ -4064,7 +4064,7 @@ export function App() {
               const profileId = "profile-main";
               mutate(async () => {
                 await api.continueAsGuest(); setSession(api.session());
-                await api.upsertRecord({ id: profileId, kind: "profile", data: { name: name || "Me", color: "#4338ca" } });
+                await api.upsertRecord({ id: profileId, kind: "profile", data: { name: name || "Me", color: "#111111" } });
                 await api.saveSettings({
                   settings: {
                     ...settings, onboarded: true, sampleData: false, activeProfileId: profileId,
@@ -4109,7 +4109,7 @@ export function App() {
                 const fresh = await api.getState();
                 if (!fresh.settings?.onboarded) {
                   const profileId = "profile-main";
-                  await api.upsertRecord({ id: profileId, kind: "profile", data: { name: res.user.name || name || "Me", color: "#4338ca" } });
+                  await api.upsertRecord({ id: profileId, kind: "profile", data: { name: res.user.name || name || "Me", color: "#111111" } });
                   await api.saveSettings({
                     settings: {
                       ...DEFAULT_SETTINGS, onboarded: true, sampleData: false,
@@ -4466,23 +4466,11 @@ export function App() {
           </button>
           <nav aria-label="Main" className="bottom-nav fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 lg:hidden">
             <div className="relative mx-auto grid max-w-lg grid-cols-5 glass-nav rounded-2xl border p-1.5 pb-safe">
-              {(nav.some((n) => n.key === tab) || tab === "assistant") && (
+              {nav.some((n) => n.key === tab) && (
                 <span aria-hidden className="nav-indicator absolute left-1.5 top-1.5 h-[3px] rounded-full"
-                  style={{ width: "calc((100% - 0.75rem) / 5)", transform: `translateX(${(tab === "assistant" ? 2 : nav.findIndex((n) => n.key === tab) + (nav.findIndex((n) => n.key === tab) >= 2 ? 1 : 0)) * 100}%)` }} />
+                  style={{ width: "calc((100% - 0.75rem) / 5)", transform: `translateX(${nav.findIndex((n) => n.key === tab) * 100}%)` }} />
               )}
-              {nav.slice(0, 2).map((n) => (
-                <button key={n.key} type="button" aria-current={tab === n.key ? "page" : undefined} onClick={() => goTab(n.key)}
-                  className={`relative z-10 flex min-w-0 flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition-colors duration-300 ${tab === n.key ? "text-[var(--accent)]" : "text-[var(--dim)]"}`}>
-                  <span key={String(tab === n.key)} className={tab === n.key ? "anim-pop flex" : "flex"}>{n.icon}</span> <span className="max-w-full truncate">{n.label}</span>
-                </button>
-              ))}
-              <button type="button" aria-label={ctx.t("aiAssistantOpen")}
-                aria-current={tab === "assistant" ? "page" : undefined}
-                onClick={() => ctx.goView("offerAssistant")}
-                className="master-ai-fab relative z-10 mx-auto flex h-14 w-14 flex-col items-center justify-center gap-0 text-[10px] font-extrabold leading-none">
-                <Sparkles size={22} aria-hidden /> AI
-              </button>
-              {nav.slice(2).map((n) => (
+              {nav.map((n) => (
                 <button key={n.key} type="button" aria-current={tab === n.key ? "page" : undefined} onClick={() => goTab(n.key)}
                   className={`relative z-10 flex min-w-0 flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition-colors duration-300 ${tab === n.key ? "text-[var(--accent)]" : "text-[var(--dim)]"}`}>
                   <span key={String(tab === n.key)} className={tab === n.key ? "anim-pop flex" : "flex"}>{n.icon}</span> <span className="max-w-full truncate">{n.label}</span>
@@ -4608,7 +4596,7 @@ function AddCardForm({ ctx, onClose, onAdded }: {
   const [error, setError] = useState("");
   const [dupId, setDupId] = useState<string | null>(null);
   const [customCardDesign, setCustomCardDesign] = useState<CardDesignConfig>(() =>
-    customDesign({ primaryColor: "#4338ca", secondaryColor: "#7c3aed" }));
+    customDesign({ primaryColor: "#111111", secondaryColor: "#2B2B2B" }));
   const previewDesign: CardDesignConfig = picked
     ? designForCatalogCard(picked)
     : custom

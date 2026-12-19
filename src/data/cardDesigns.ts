@@ -106,7 +106,7 @@ export const HAND_DESIGNS: Record<string, CardDesignConfig> = {
   "hdfc-bank-infinia": d("#1a1a1a", "#000000", { texture: "metallic", accentColor: GOLD, tier: "Super Premium", note: "matte black metal, gold foil accents" }),
   "hdfc-bank-diners-club-black": d("#101010", "#2b2b2b", { texture: "metallic", chipStyle: "silver", accentColor: "#c0c0c0", tier: "Super Premium", note: "black metal, silver detailing" }),
   "hdfc-bank-regalia-gold": d("#8a6d2f", "#3d2f10", { texture: "metallic", pattern: "arc", tier: "Premium", note: "antique gold metallic, dark bronze edge" }),
-  "hdfc-bank-millennia": d("#2563eb", "#7c3aed", { pattern: "waves", accentColor: "#93c5fd", tier: "Mid", note: "blue-to-violet gradient, wave pattern" }),
+  "hdfc-bank-millennia": d("#2563eb", "#2B2B2B", { pattern: "waves", accentColor: "#93c5fd", tier: "Mid", note: "blue-to-violet gradient, wave pattern" }),
   "hdfc-bank-moneyback-plus": d("#0b3d91", "#061f4d", { pattern: "diagonal", accentColor: "#7dd3fc", tier: "Entry", note: "deep HDFC blue, diagonal sheen" }),
   "hdfc-bank-swiggy-hdfc": d("#fc8019", "#7a3403", { pattern: "dots", accentColor: "#ffffff", tier: "Co-brand", note: "Swiggy orange co-brand" }),
   "hdfc-bank-tata-neu-infinity": d("#2b1055", "#0f0524", { texture: "metallic", pattern: "rings", accentColor: "#a78bfa", tier: "Co-brand", note: "deep Tata Neu purple, ring motif" }),
@@ -127,7 +127,7 @@ export const HAND_DESIGNS: Record<string, CardDesignConfig> = {
   "axis-bank-ace": d("#101828", "#000000", { texture: "metallic", pattern: "arc", tier: "Mid", note: "near-black with gold arc" }),
   "axis-bank-magnus": d("#4a0e18", "#1c040a", { texture: "metallic", pattern: "grid", tier: "Premium", note: "burgundy metal, gold detailing" }),
   "axis-bank-airtel-axis": d("#e40000", "#5c0000", { pattern: "arc", accentColor: "#ffffff", tier: "Co-brand", note: "Airtel red co-brand" }),
-  "axis-bank-my-zone": d("#7c3aed", "#db2777", { pattern: "waves", accentColor: "#fbcfe8", tier: "Entry", note: "violet-to-pink youth gradient" }),
+  "axis-bank-my-zone": d("#2B2B2B", "#db2777", { pattern: "waves", accentColor: "#fbcfe8", tier: "Entry", note: "violet-to-pink youth gradient" }),
   // Kotak
   "kotak-mahindra-bank-league-platinum": d("#c7ccd4", "#7d8590", { texture: "metallic", textColor: "#1c2330", chipStyle: "silver", accentColor: "#c8102e", tier: "Entry", note: "platinum silver metallic, Kotak red accent" }),
   "kotak-mahindra-bank-myntra-kotak": d("#ff3f6c", "#a4133c", { pattern: "dots", accentColor: "#ffffff", tier: "Co-brand", note: "Myntra pink co-brand" }),
@@ -154,7 +154,7 @@ export const HAND_DESIGNS: Record<string, CardDesignConfig> = {
   // Extra pick-list cards (19 Dec 2026) — hand-matched colourways
   "hdfc-bank-diners-club-privilege": d("#123a6d", "#071a33", { texture: "metallic", chipStyle: "silver", accentColor: "#c0c0c0", tier: "Premium", note: "Diners deep blue, silver detailing" }),
   "hdfc-bank-freedom": d("#1d6fb8", "#0b3d91", { pattern: "waves", accentColor: "#7dd3fc", tier: "Entry", note: "HDFC blue freedom design" }),
-  "hdfc-bank-pixel-play": d("#7c3aed", "#db2777", { pattern: "dots", accentColor: "#fbcfe8", tier: "Mid", note: "Pixel playful violet-pink gradient" }),
+  "hdfc-bank-pixel-play": d("#2B2B2B", "#db2777", { pattern: "dots", accentColor: "#fbcfe8", tier: "Mid", note: "Pixel playful violet-pink gradient" }),
   "hdfc-bank-pixel-go": d("#2563eb", "#06b6d4", { pattern: "dots", accentColor: "#a5f3fc", tier: "Entry", note: "Pixel Go blue-cyan gradient" }),
   "hdfc-bank-indianoil-hdfc": d("#f58220", "#8a3c05", { pattern: "arc", accentColor: "#ffffff", tier: "Co-brand", note: "IndianOil orange co-brand" }),
   "hdfc-bank-marriott-bonvoy-hdfc": d("#1c1c22", "#000000", { texture: "metallic", accentColor: "#c9a24b", tier: "Premium", note: "Marriott dark premium, gold accent" }),
