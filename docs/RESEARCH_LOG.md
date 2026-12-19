@@ -370,3 +370,74 @@ Utkarsh/Equitas existing offers.
 DCB/priceless pages truncated/blank. **Database changes:** none in
 Supabase (no legitimate service credentials; owner migration pending) —
 catalogue-only + seed regenerated.
+
+## Cycle 7 — 2026-12-19 (scheduled 09:22 IST: Jan–Mar 2027 refresh rotation)
+
+**Trigger:** scheduled autonomous research job.
+**Method:** 3 parallel sweeps, official sources only for verification
+(secondary discovery only): (A) HDFC/ICICI/Axis/SBI Card/Kotak + expiring-soon
+re-verification; (B) IndusInd/IDFC/AU/RBL/YES/Federal/Amex/HSBC/StanChart/
+DBS/BOBCARD/Canara/PNB + under-covered PSU banks (Bank of Maharashtra, IOB,
+Punjab & Sind, UCO, Central, BOI, Indian, Union, IDBI); (C) Visa/Mastercard/
+RuPay/Diners + merchant offer pages. Deduped against the 222-offer catalogue.
+
+**Results:** 52 candidates returned across sweeps (13 + 26 + 13) · **41 verified
+and inserted** · catalogue 222 → **263 offers** (262 live + 1 expired
+auto-hidden). 22 brand-registry entries added. Seed regenerated
+(259 cards + 263 offers).
+
+### Inserted (41)
+HDFC (till Mar 2027, thin official pages, min/cap/code not stated where noted):
+BCBG additional 5%/₹2,000, KLIKK 25%, The Tea Trove up to 15%, Head Turners
+up to 40%, Calcutta Chai Co. up to 35%. Axis DocOnline up to 32% (Mar 2027),
+Axis Cleartrip MyZone/Neo 7% flights / 18% hotels (Nov 2027, frequency
+clause conflict flagged). SBI Card: ClearTax 75% (Mar 2027), Kore Mobiles
+up to ₹8,500, KBM Electronics up to ₹6,500, Gujarat Mobile up to ₹8,000
+(Jan 2027 slabs). IndusInd (Jan 2027): Toothsi ₹20,000, Tata CLiQ Fashion
+12%, Pepperfry 10%/₹1,600 + 5%/₹11,000 (two official variants), FabHotels
+25%, Yatra intl up to ₹4,000, Flipkart 10%/₹750 (12–20 Dec). RBL EazyDiner
+10%/₹500 (Dec). HSBC BookMyShow Saturday BOGO ₹250 (Dec 2026). Amex:
+Sandoz 10%/15% (Dec), Platinum dining — Oberoi 15%, Armani Caffè 20%
+(Jun 2027), Massive 25%, First Fiddle 25% (Feb 2027), Olive 15%,
+Shangri-La 25% (Jan 2027). IDFC ixigo intl hotels EMI 18%/₹5,000 (Dec),
+IDFC AJIO debit 10%/₹1,000 (Jan 2027). DBS Spark BookMyShow BOGO ₹200
+(Jul 2027). IOB ixigo domestic 15%/₹1,500 (Dec, first IOB offer).
+Bandhan BookMyShow BOGO Elite ₹500 + RuPay Platinum ₹150 (Mar 2027, first
+Bandhan offers). Visa Arigato consultation 10% + tests 20%, Visa IGP 20%
+(Mar 2027). Mastercard Apollo Pharmacy up to 15% (Mar 2027), Mastercard
+APAC Golf 25% (Jan 2027). IDBI EazyDiner credit 15%/₹1,000 + debit
+10%/₹750 (Mar 2027, split to avoid cap over-claim). Kotak Tata CLiQ Luxury
+12.5%/₹2,500 code TCLKOTAK extended to 31 Mar 2027 per merchant T&C
+(Kotak listing still shows 31 Dec 2026 — conflict flagged in terms;
+existing combined Fashion+Luxury entry retained).
+
+### Expiring-soon re-verification
+Kotak Myntra (20 Dec), SBI Cleartrip SBICC (23 Dec, SBIEMI variant to
+31 Dec already in terms), ICICI Apple (26 Dec) — all UNCHANGED on official
+sources, no extensions. BOBCARD Swiggy BOBCARD100 (27 Dec) could NOT be
+officially re-confirmed (no page found on bobcard.co.in; secondary sources
+unchanged; a different BoB debit Instamart offer exists — not conflated).
+Re-verification pending; entry retained with its stated expiry.
+
+### Held / rejected (11 returned candidates held, plus sweep-level rejects)
+Held: ICICI Surat Diamond 20% (select/targeted cardholders), Kotak
+MakeMyTrip up to 15%/₹20,000 (thin listing, "Select" cards undefined),
+SBI Lotte Duty Free SGD 30 (foreign-currency flat amount schema cannot
+model honestly in ₹), IndusInd Audible/Spotify trials + Apollo 24|7 fixed
+price (trial/fixed-price, not a discount; Apollo credit-vs-debit conflict),
+IndusInd AJIO 20% (credit-vs-debit + frequency conflict), IndusInd
+Cleartrip 10% (cap ₹100 as stated — suspicious, re-verify), Federal
+District (debit-vs-credit conflict, still), DBS Vantage BookMyShow
+(scope/frequency contradictions), Visa Activation Voucher ₹50 (merchant
+list not stated), Amex Indian Accent complimentary wine (no ₹ value).
+Sweep-level held/rejected: evergreen benefits with no validity (IOB
+BigBasket/Zepto/Swiggy/Instamart, EazyDiner PayEazy undated offers),
+eligible-cards-not-stated (Amex Lalit/Rejuve/Truefitt), secondary-only
+(AU/YES/HSBC/PNB/Canara/Indian Bank claims), RuPay Tata CLiQ Luxury (still
+no dates/code/min), Diners (no dated India consumer offer), expired/
+targeted/corporate-only items. Duplicates prevented across all sweeps
+(existing merchant+issuer combos not re-inserted).
+
+**Errors:** none — no 429s or blocked domains in any sweep.
+**Database changes:** none in Supabase (no legitimate service credentials;
+owner migration pending) — catalogue-only + seed regenerated.

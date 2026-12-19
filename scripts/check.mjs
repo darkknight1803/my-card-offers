@@ -311,8 +311,8 @@ check("bank-wide SBI offer applies to SBI Card credit",
     && grouped[0].items[0].expiry === "2026-12-20" && grouped[1].month === "2027-01");
   const share = logic.shareOfferText({ merchant: "Zepto", title: "Flat ₹100 off", code: "ZEPINDCC", validTill: "2026-12-31", sourceUrl: "https://example.bank.in/offer" });
   check("share text has code/expiry/source", share.includes("ZEPINDCC") && share.includes("2026-12-31") && share.includes("https://example.bank.in/offer"));
-  check("catalogue expanded to 222 offers (202 + 20 cycle-6 thin-coverage rotation)",
-    cat.CATALOGUE.length === 222
+  check("catalogue expanded to 263 offers (222 + 41 cycle-7 scheduled research)",
+    cat.CATALOGUE.length === 263
     && new Set(cat.CATALOGUE.map((o) => o.id)).size === cat.CATALOGUE.length
     && cat.CATALOGUE.every((o) => o.verified && o.sourceUrl.startsWith("https://") && o.lastVerified));
   const canara = cat.CATALOGUE.find((o) => o.id === "canara-zomato-2026");
@@ -727,8 +727,9 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("intro: session flag, 1.6s cap, settings toggle",
     appSrc.includes("mco-intro-seen") && appSrc.includes("setTimeout(finish, 1600)")
     && appSrc.includes("introEnabled"));
-  check("dashboard finder: prominent question + existing engine",
-    appSrc.includes("whichCardToday") && appSrc.includes("<BestCardFinder ctx={ctx} prominent />"));
+  check("finder flagship: hero CTA + tools engine (compact homepage, spec 2026-12-19)",
+    appSrc.includes('ctx.t("findMyBestCard")') && appSrc.includes("<BestCardFinder ctx={ctx} />")
+    && appSrc.includes('ctx.t("heroHeading")'));
   const ds = readFileSync(join(root, "docs/DESIGN_SYSTEM.md"), "utf8");
   check("design system doc present", ds.includes("Motion tokens") && ds.includes("Honesty rules"));
 }
@@ -1162,8 +1163,9 @@ check("bank-wide SBI offer applies to SBI Card credit",
     && appSrc.includes('showMore: "Show more"') && appSrc.includes('showLess: "कम दिखाएं"'));
   check("polish: offer hierarchy (gold badge + details chips + bottom verification)",
     (appSrc.match(/brand-discount-badge/g) ?? []).length >= 3
-    && appSrc.includes("Max discount {money(offer.maxBenefit")
-    && appSrc.includes("Min spend {money(offer.minSpend")
+    && appSrc.includes("Max discount ${money(offer.maxBenefit")
+    && appSrc.includes("Min spend ${money(offer.minSpend")
+    && appSrc.includes("Max discount not stated")
     && !appSrc.includes("<dt className=\"font-semibold\">Exclusions / terms</dt>"));
   check("polish: EMI wider layout + animated result summary",
     appSrc.includes("lg:grid-cols-5") && appSrc.includes("lg:col-span-3")
@@ -1623,7 +1625,7 @@ check("bank-wide SBI offer applies to SBI Card credit",
   check("split: catalogue data array lives in catalogueData.ts only",
     !/export const CATALOGUE\s*:/.test(catSrc)
     && /export const CATALOGUE\s*:/.test(catDataSrc)
-    && cat.CATALOGUE.length === 222);
+    && cat.CATALOGUE.length === 263);
   check("split: App dynamically imports catalogue data, never statically",
     appSrc.includes('import("./data/catalogueData")')
     && !/from\s+"\.\/data\/catalogueData"/.test(appSrc)
@@ -1756,6 +1758,48 @@ check("bank-wide SBI offer applies to SBI Card credit",
   const rowUlt = mapping.adminOfferToRow({ id: "o1", data: { merchant: "M", title: "t", sourceUrl: "https://x.bank.in/a", confidence: 0.9, merchantId: "m" } }, { ultimateSchema: true });
   check("ultimate: mapping gates new columns behind migrated schema",
     !("confidence" in rowPlain) && rowUlt.confidence === 0.9 && rowUlt.merchant_id === "m");
+}
+
+/* ---- Premium Black & White redesign (2026-12-19) ---- */
+{
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  check("bw: black/white tokens dominant, gold sparing accent only",
+    css.includes("--bw-black: #080909") && css.includes("--bw-white: #fafaf8")
+    && css.includes("--bg: #080909") && css.includes("--text: #fafaf8")
+    && css.includes(".btn-primary, .btn-glow") && css.includes("background: var(--text) !important")
+    && css.includes(".hero-glow { display: none; }"));
+  check("bw: safe-area + 44px targets + overflow guards + responsive breakpoints",
+    css.includes("env(safe-area-inset-top)") && css.includes("min-height: 44px")
+    && css.includes("overflow-x: clip") && css.includes("@media (max-width: 374px)")
+    && css.includes("@media (min-width: 1440px)"));
+  check("bw: homepage spec hero/onboarding/4 tiles, no duplicate hero search/bell",
+    app.includes('heroHeading: "Make every card count."')
+    && app.includes("Discover hidden benefits, compare rewards and maximise every purchase.")
+    && app.includes('unlockBenefits: "Unlock your card benefits"')
+    && app.includes('aria-label="Summary" className="grid grid-cols-2 gap-3 xl:grid-cols-4"')
+    && !app.includes('aria-label="Search" onClick={openSearch}'));
+  check("bw: greeting fallback never single-letter/Me; recommended eligible-only",
+    app.includes("rawFirst.length >= 2") && app.includes("eligible only — never recommend")
+    && !app.includes("?? byBenefit[0]"));
+  check("bw: mobile nav Home/Cards/Offers/Finder/Profile",
+    app.includes('{ key: "tools", label: ctx.t("finderNav")'));
+  check("bw: Hindi parity for new strings",
+    app.includes("हर कार्ड का पूरा लाभ लें।") && app.includes("केवल सत्यापित")
+    && app.includes("फ़ाइंडर"));
+  const synth = [
+    { ...cat.CATALOGUE[0], id: "bw-credit", eligibleCards: "HDFC Bank Credit Cards only" },
+    { ...cat.CATALOGUE[0], id: "bw-debit", eligibleCards: "YES Grandeur Debit Card" },
+    { ...cat.CATALOGUE[0], id: "bw-both", eligibleCards: "HDFC Bank Credit and Debit Cards" },
+  ];
+  const creditOnly = offerFilters.filterCatalogueOffers(synth, { cardType: "Credit" }, [], "2026-12-19").map((o) => o.id);
+  const debitOnly = offerFilters.filterCatalogueOffers(synth, { cardType: "Debit" }, [], "2026-12-19").map((o) => o.id);
+  check("bw: credit/debit filter respects verified eligibility wording",
+    JSON.stringify(creditOnly) === JSON.stringify(["bw-credit", "bw-both"])
+    && JSON.stringify(debitOnly) === JSON.stringify(["bw-debit", "bw-both"]));
+  const verifiedOnly = offerFilters.filterCatalogueOffers(cat.CATALOGUE, { verifiedOnly: true }, [], "2026-12-19");
+  check("bw: verified-only filter", verifiedOnly.length > 0
+    && verifiedOnly.every((o) => o.verified !== false && o.sourceUrl));
 }
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
