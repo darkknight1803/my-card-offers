@@ -29,6 +29,8 @@ transpile("src/lib/offerFilters.ts", "offerFilters.mjs", (s) => s.replace("../da
 transpile("src/lib/insights.ts", "insights.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("./logic", "./logic.mjs").replace("./finder", "./finder.mjs"));
 transpile("src/services/api.ts", "api.mjs", (s) => s.replace("../data/sampleData", "./sampleData.mjs").replace("../lib/logic", "./logic.mjs"));
 transpile("src/lib/offerImport.ts", "offerImport.mjs");
+transpile("src/lib/communityOffers.ts", "communityOffers.mjs",
+  (x) => x.replace("../data/catalogue", "./catalogue.mjs").replace("./offerImport", "./offerImport.mjs"));
 transpile("src/services/supabaseMapping.ts", "supabaseMapping.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("../data/cardCatalog", "./cardCatalog.mjs"));
 
 const catH = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
@@ -41,6 +43,7 @@ const insights = await import(pathToFileURL(join(tmp, "insights.mjs")).href);
 const cardsCat = await import(pathToFileURL(join(tmp, "cardCatalog.mjs")).href);
 const mapping = await import(pathToFileURL(join(tmp, "supabaseMapping.mjs")).href);
 const oi = await import(pathToFileURL(join(tmp, "offerImport.mjs")).href);
+const co = await import(pathToFileURL(join(tmp, "communityOffers.mjs")).href);
 const { validateBackup } = await import(pathToFileURL(join(tmp, "api.mjs")).href);
 
 const features = new Map();
@@ -679,6 +682,99 @@ feature("OfferImporter");
   check("import stats: counts by status",
     oi.importStats([{ status: "published", createdAt: "2026-12-01" }, { status: "draft", createdAt: "2026-12-02" },
       { status: "failed", createdAt: "2026-11-02" }], new Date("2026-12-19")).publishedThisMonth === 1);
+}
+
+
+/* ===== Personal Offers + Community + Moderation (My Card AI v2) ===== */
+feature("CommunityOffers");
+{
+  const ext = oi.extractOfferFromText(
+    "HDFC Bank Credit Card offer: Get 10% instant discount up to Rs 1,500 on Amazon. Minimum transaction value of Rs 5,000. Valid till 31 December 2026. Debit cards excluded.",
+    { today: TODAY }).offer;
+  const biz = { name: "BizPower", bank: "HDFC Bank", type: "Credit", network: "Visa" };
+  const debit = { name: "Millennia Debit", bank: "HDFC Bank", type: "Debit", network: "Visa" };
+  check("eligibility Q&A: credit card eligible, debit card refused, reasons cite terms",
+    co.checkEligibility(ext, biz).verdict === "eligible"
+    && co.checkEligibility(ext, debit).verdict === "not-eligible");
+  const vague = { ...ext, bank: null, cardType: null, eligibleCards: null };
+  check("eligibility Q&A: unstated eligibility stays unknown, never assumed",
+    co.checkEligibility(vague, biz).verdict === "unknown");
+  const answer = co.answerAssistantQuestion("Is this applicable to my BizPower card?",
+    { draft: ext, catalogue: [], userCards: [biz, debit] });
+  check("chat Q&A: named card answered from extracted fields",
+    /BizPower: appears eligible/.test(answer) && !/Millennia/.test(answer), answer);
+  check("chat Q&A: save prompt offers private vs community",
+    /privately/.test(co.answerAssistantQuestion("Save this offer", { draft: ext, catalogue: [], userCards: [] })));
+  check("chat Q&A: duplicate query reports match + diffs, no overwrite",
+    /similar catalogue/.test(co.answerAssistantQuestion("Find duplicate offers",
+      { draft: ext, catalogue: [{ id: "x1", merchant: "Amazon", title: "10% off at Amazon with HDFC Bank", issuer: "HDFC Bank", code: "", validTill: "2027-01-31", sourceUrl: "", discountValue: 10 }], userCards: [] })));
+
+  const po = (id, owner, status) => ({ id, ownerKey: owner, offer: ext, verificationStatus: status,
+    manuallyChecked: false, sourceSessionId: null, createdAt: "2026-12-19", updatedAt: "2026-12-19" });
+  const personal = [po("p1", "user-a", "pending-verification"), po("p2", "user-b", "verified")];
+  check("personal isolation: owner sees only own offers",
+    co.personalOffersFor(personal, "user-a").length === 1
+    && co.personalStats(personal, "user-b").verified === 1
+    && co.personalStats(personal, "user-a").unverified === 1);
+  const checked = co.setManuallyChecked(personal[0], true);
+  check("manual check never upgrades official verification",
+    checked.manuallyChecked === true && checked.verificationStatus === "pending-verification");
+
+  const sub = (id, by, status = "submitted") => ({ id, submittedBy: by, offer: ext,
+    verificationStatus: "pending-verification", status, duplicateOf: null, duplicateDiffs: [],
+    reviewReason: null, reviewedBy: null, infoRequest: null, infoResponse: null,
+    createdAt: "2026-12-19", updatedAt: "2026-12-19" });
+  check("transitions: legal allowed, terminal/illegal refused",
+    co.canTransition("submitted", "approved") && co.canTransition("needs-more-info", "submitted")
+    && !co.canTransition("approved", "rejected") && !co.canTransition("withdrawn", "submitted"));
+  const selfApprove = co.moderateSubmission(sub("s1", "mod-1"), "approve", "mod-1");
+  check("moderation: self-approval blocked", !selfApprove.ok && /own submission/.test(selfApprove.error));
+  const noReason = co.moderateSubmission(sub("s2", "user-a"), "reject", "mod-1");
+  check("moderation: reject without reason refused", !noReason.ok);
+  const approved = co.moderateSubmission(sub("s3", "user-a"), "approve", "mod-1", { now: "2026-12-19T00:00:00Z" });
+  check("moderation: independent approve works + audit log written",
+    approved.ok && approved.submission.status === "approved"
+    && approved.log.previousStatus === "submitted" && approved.log.newStatus === "approved");
+  const info = co.moderateSubmission(sub("s4", "user-a"), "request-info", "mod-1", { reason: "Upload full T&C" });
+  const responded = co.submitterTransition(info.submission, "respond-info", "user-a", { response: "T&C attached" });
+  const stranger = co.submitterTransition(info.submission, "respond-info", "user-b", { response: "hi" });
+  check("community: info request → submitter response → back to submitted; stranger blocked",
+    info.ok && responded.ok && responded.submission.status === "submitted" && !stranger.ok);
+  const withdrawn = co.submitterTransition(sub("s5", "user-a"), "withdraw", "user-a");
+  check("community: withdraw works, approved cannot withdraw",
+    withdrawn.ok && !co.submitterTransition(approved.submission, "withdraw", "user-a").ok);
+
+  // Finder source handling: unverified personal excluded by default,
+  // included (never verified) on opt-in; only approved community included.
+  const subs = [approved.submission, sub("s6", "user-a", "submitted"), sub("s7", "user-a", "rejected")];
+  const def = co.finderOffersFromCommunity(personal, subs, "user-a");
+  const optIn = co.finderOffersFromCommunity(personal, subs, "user-a", { includeUnverifiedPersonal: true });
+  check("finder sources: default = approved community only; opt-in adds unverified personal (verified:false)",
+    def.length === 1 && def[0].origin === "community"
+    && optIn.length === 2 && optIn.some((o) => o.origin === "personal" && o.verified === false),
+    JSON.stringify(optIn.map((o) => [o.id, o.origin, o.verified])));
+  const converted = co.extractedToCatalogue(ext, { id: "personal-p1", origin: "personal", verified: false });
+  check("finder conversion: exact credit-only wording preserved for strict matching",
+    /Credit Cards only\. Debit cards excluded/.test(converted.eligibleCards)
+    && converted.discountValue === 10 && converted.maxBenefit === 1500);
+  const opts = finder.rankPaymentOptions(
+    { amount: 10000, merchant: "Amazon", channel: "online" },
+    [{ id: "c1", kind: "card", data: { name: "BizPower", bank: "HDFC Bank", type: "Credit", network: "Visa" } },
+     { id: "c2", kind: "card", data: { name: "Millennia Debit", bank: "HDFC Bank", type: "Debit", network: "Visa" } }],
+    optIn, [], {});
+  const creditOpt = opts.find((o) => o.id === "c1");
+  const debitOpt = opts.find((o) => o.id === "c2");
+  check("finder: personal offer counts for credit (conditional, source badge), never for debit",
+    creditOpt.sourceKind === "personal" && creditOpt.unverified === true
+    && creditOpt.guaranteedSavings === 0 && creditOpt.conditionalSavings > 0
+    && debitOpt.offerId === undefined,
+    JSON.stringify([creditOpt.sourceKind, creditOpt.guaranteedSavings, creditOpt.conditionalSavings, debitOpt.offerId]));
+  check("stats: contribution + moderation counts",
+    co.contributionStats(subs, "user-a").approved === 1
+    && co.moderationStats(subs).pending === 1 && co.moderationStats(subs).rejected === 1);
+  check("sync mapping: rows carry no client-asserted owner",
+    !("owner_user_id" in co.personalOfferToRow(personal[0]))
+    && !("submitted_by" in co.submissionToRow(subs[0])));
 }
 
 /* ================= Summary ================= */

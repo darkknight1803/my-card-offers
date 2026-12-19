@@ -353,12 +353,21 @@ export function findDuplicates(o: ExtractedOffer, catalogue: CatalogueLike[]): D
     if (o.bank && norm(c.issuer).includes(norm(o.bank).slice(0, 6))) score += 0.15;
     if (o.promoCode && c.code && o.promoCode.toUpperCase() === c.code.toUpperCase()) score += 0.3;
     if (o.endDate && c.validTill) { if (o.endDate === c.validTill) score += 0.1; else diffs.push(`validity ${o.endDate} vs existing ${c.validTill}`); }
-    const titleWords = new Set(norm(o.title).match(/.{4,}/g) ?? []);
-    if (o.title && c.title && norm(o.title).slice(0, 24) === norm(c.title).slice(0, 24)) score += 0.2;
-    void titleWords;
+    if (o.title && c.title) {
+      if (norm(o.title).slice(0, 24) === norm(c.title).slice(0, 24)) score += 0.2;
+      else {
+        const words = (t: string) => new Set(t.toLowerCase().split(/[^a-z0-9%]+/)
+          .filter((w) => w.length > 2 && !["the", "with", "off", "offer", "bank", "card", "cards"].includes(w)));
+        const a = words(o.title), b = words(c.title);
+        const shared = [...a].filter((w) => b.has(w)).length;
+        if (a.size && shared / a.size >= 0.5) score += 0.15;
+      }
+    }
     const val = o.discountPercent ?? o.discountFlat ?? o.cashbackAmount;
-    if (val !== null && c.discountValue !== undefined && val !== c.discountValue)
-      diffs.push(`benefit ${val} vs existing ${c.discountValue}`);
+    if (val !== null && c.discountValue !== undefined) {
+      if (val === c.discountValue) score += 0.1;
+      else diffs.push(`benefit ${val} vs existing ${c.discountValue}`);
+    }
     if (score >= 0.45) out.push({ id: c.id, title: c.title, score: Math.round(score * 100) / 100, diffs });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, 5);

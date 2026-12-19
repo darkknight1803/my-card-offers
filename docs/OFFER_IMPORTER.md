@@ -70,3 +70,70 @@ conflicting 10% vs 5%, flat+both, stats. Plus `npm run check`, `tsc`, build.
   dashboard aggregates come with it.
 - Extraction is deterministic pattern matching — complex slab tables land in
   Terms for human review; confidence guides review, it does not verify.
+
+## v2 — Personal Offers + Community Contribution + Moderation (2026-12-19)
+Branding: **My Card AI — Offer Assistant**. Quick actions add My Personal
+Offers / Community Submissions / Import History / Add Manually; camera/gallery
+upload (`capture="environment"`, JPG/PNG/WEBP/PDF). Deterministic chat Q&A
+(`src/lib/communityOffers.ts`): eligibility vs the user's saved cards
+("Is this applicable to my BizPower?") citing extracted fields — unknown
+stays unknown, never assumed from bank name; explain terms; duplicate query;
+save-destination prompt.
+
+- **Personal Offers**: save private under the owner's key (cloud user id/email
+  or guest-local), edit/delete/source/verification status, manual add
+  (bank/merchant/SMS/email/targeted), search/filter in **My AI Offers**.
+  "Manually checked" is a personal flag only — it never changes official
+  verification status. Listing helpers filter strictly by owner.
+- **Community submissions**: Submit → Submitted / Under Review / Needs More
+  Info / Approved / Rejected / Duplicate / Withdrawn, with progress tracking,
+  withdraw, and respond-to-info-request. Submissions never publish directly;
+  high-confidence duplicates are marked Duplicate with diffs (save a personal
+  copy or submit changed terms as an update; existing offer never overwritten).
+- **Moderation Centre**: admin-gated (signed-in non-admins never see it;
+  signed-out/local shows a clearly labelled on-device demo queue). Stats,
+  submission detail (source, extracted terms, verification, duplicate match),
+  approve / reject-with-reason / request-info / edit-and-approve /
+  flag-duplicate, audit log. **Self-approval is blocked** in logic and by a
+  database trigger. Approved offers enter the shared catalogue view with
+  their verification label via the existing admin catalogue path.
+- **Best Card Finder**: personal/community/catalogue source badges; approved
+  community offers included; verified personal included; unverified personal
+  only behind an explicit opt-in toggle and always conditional, never
+  guaranteed. Exact credit/debit wording is preserved in conversion so a
+  credit-only personal offer never matches a debit card (QA-locked; this also
+  fixed a catalogue type-parser edge: "Credit Cards only. Debit cards
+  excluded." now parses credit-only).
+- **My AI Offers dashboard**: personal stats (total/verified/unverified/
+  expired), contribution stats, import history with retry for failed imports.
+- Privacy notice shown at preview: "Personal offers are private to your
+  account. Community submissions are reviewed by authorised moderators
+  before becoming publicly available."
+
+### Database v2 (code only)
+`supabase/migration-2026-12-offer-community.sql`: additive `personal_offers`,
+`community_offer_submissions`, `offer_moderation_logs`, indexes, RLS
+(personal strictly owner-only incl. no admin read; submissions owner-read +
+moderator review; insert only as self in `submitted` status so direct
+publishing is impossible), guard triggers (immutable ownership, legal
+transitions only, moderator-only review, self-approval blocked, manual-check
+cannot upgrade verification), private bucket owner-prefix object policies.
+Client sync mapping (`personalOfferToRow`/`submissionToRow`) never asserts an
+owner — `auth.uid()` defaults + RLS own that. Until the owner runs both
+migrations, personal/submission data is on-device (localStorage, per-owner
+filtered) and moderation is a local queue — labelled as such in the UI.
+
+### Tests v2
+`npm run test:qa` → CommunityOffers section (18 checks): eligibility Q&A
+(credit eligible / debit refused / unknown stays unknown), chat save/duplicate
+answers, personal isolation, manual-check invariant, transition legality,
+self-approval block, reject-reason requirement, info-request round trip,
+withdraw rules, Finder source handling (default vs opt-in, conditional never
+guaranteed, debit exclusion), stats, sync-mapping owner safety. Plus
+`npm run check` wiring/RLS assertions, `tsc`, build.
+
+### Still requires owner configuration
+AI vision + server URL fetch (Edge Function deploy + `AI_API_KEY`), running
+both migrations for cross-device personal offers / real community moderation,
+and moderator role assignment in Supabase. None of these are claimed working
+until deployed and verified.

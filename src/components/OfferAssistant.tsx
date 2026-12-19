@@ -7,15 +7,25 @@
 // never fakes OCR results. Nothing auto-publishes as verified.
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle, BadgeCheck, Bot, Check, ClipboardPaste, FileText, Globe,
-  History, ImagePlus, Link2, Loader2, RefreshCw, Search, Send, Sparkles,
-  Trash2, Upload, User, X,
+  AlertTriangle, BadgeCheck, Bot, Camera, Check, ClipboardPaste, FileText, Globe,
+  History, ImagePlus, Link2, Loader2, Lock, MessageCircleQuestion, PenLine,
+  RefreshCw, Search, Send, ShieldCheck, Sparkles, Trash2, Upload, User, Users, X,
 } from "lucide-react";
 import {
   NOT_SPECIFIED, compareExtractions, extractOfferFromText, findDuplicates,
   importStats, validateImportUrl, type DuplicateMatch, type ExtractedOffer,
   type ExtractionResult,
 } from "../lib/offerImport";
+import {
+  LS_MODLOGS, LS_PERSONAL, LS_SUBMISSIONS, answerAssistantQuestion,
+  contributionStats, finderOffersFromCommunity, loadCommunitySubmissions,
+  loadModerationLogs, loadPersonalOffers, moderateSubmission, moderationStats,
+  personalOffersFor, personalStats,
+  setManuallyChecked, submissionToRow, submissionsFor, submitterTransition,
+  type CommunitySubmission, type ModerationAction, type ModerationLogEntry,
+  type PersonalOffer, type UserCardLike,
+} from "../lib/communityOffers";
+import { emptyOffer } from "../lib/offerImport";
 import { btnGhost, btnPrimary, cardCls, chipCls, inputCls } from "./ui";
 import { offerImportInvoke } from "../services/supabase";
 import type { CatalogueOffer } from "../data/catalogue";
@@ -55,16 +65,24 @@ interface Props {
   catalogue: CatalogueOffer[];
   language: string;
   cloudRole: "user" | "admin" | null;
+  /** Owner identity for private data: cloud user id/email or guest-local. */
+  userKey?: string;
+  userCards?: UserCardLike[];
+  isAdmin?: boolean;
   onApprove: (offer: ExtractedOffer, status: string) => void;
   toast: (m: string) => void;
 }
+function saveList(key: string, v: unknown[]) {
+  try { localStorage.setItem(key, JSON.stringify(v.slice(0, 300))); } catch { /* quota */ }
+}
+void finderOffersFromCommunity; void submissionToRow;
 
 const L = {
   en: {
-    title: "Offer Assistant",
-    welcome: "Hey! Share an offer webpage, screenshot, PDF or offer text. I'll extract the details, check eligibility and prepare it for your offers catalogue.",
+    title: "My Card AI — Offer Assistant",
+    welcome: "Welcome to My Card AI! Share any bank or merchant offer through a screenshot, website URL, PDF or text. I'll extract the offer details, check eligibility, detect duplicates and help you save it.",
     extractWeb: "Extract from Website", uploadShot: "Upload Screenshot",
-    paste: "Paste Offer Details", review: "Review Pending Offers",
+    paste: "Paste Offer Details", review: "Import History", personal: "My Personal Offers", community: "Community Submissions", manual: "Add Manually", ask: "Ask about this offer…", savePersonal: "Save to My Personal Offers", submitCommunity: "Submit to Community", privacy: "Personal offers are private to your account. Community submissions are reviewed by authorised moderators before becoming publicly available.", myAiOffers: "My AI Offers", moderation: "Moderation Centre",
     urlPh: "Paste offer webpage URL…", extract: "Extract Offer",
     textPh: "Paste offer text / terms here…", send: "Extract from text",
     drop: "Drag & drop screenshots or a PDF here, or tap to choose",
@@ -74,10 +92,10 @@ const L = {
     edit: "Edit Details", reject: "Reject Offer",
   },
   hi: {
-    title: "ऑफ़र असिस्टेंट",
+    title: "My Card AI — ऑफ़र असिस्टेंट",
     welcome: "नमस्ते! ऑफ़र वेबपेज, स्क्रीनशॉट, PDF या ऑफ़र टेक्स्ट भेजें। मैं विवरण निकालकर, पात्रता जाँचकर, आपके ऑफ़र कैटलॉग के लिए तैयार करूँगा।",
     extractWeb: "वेबसाइट से निकालें", uploadShot: "स्क्रीनशॉट अपलोड करें",
-    paste: "ऑफ़र विवरण पेस्ट करें", review: "लंबित ऑफ़र देखें",
+    paste: "ऑफ़र विवरण पेस्ट करें", review: "आयात इतिहास", personal: "मेरे निजी ऑफ़र", community: "समुदाय सबमिशन", manual: "मैन्युअल जोड़ें", ask: "इस ऑफ़र के बारे में पूछें…", savePersonal: "मेरे निजी ऑफ़र में सहेजें", submitCommunity: "समुदाय को भेजें", privacy: "निजी ऑफ़र केवल आपके खाते के लिए हैं। समुदाय सबमिशन सार्वजनिक होने से पहले अधिकृत मॉडरेटर द्वारा समीक्षित होते हैं।", myAiOffers: "मेरे AI ऑफ़र", moderation: "मॉडरेशन केंद्र",
     urlPh: "ऑफ़र वेबपेज URL पेस्ट करें…", extract: "ऑफ़र निकालें",
     textPh: "ऑफ़र टेक्स्ट / शर्तें यहाँ पेस्ट करें…", send: "टेक्स्ट से निकालें",
     drop: "स्क्रीनशॉट या PDF यहाँ ड्रैग करें, या चुनने के लिए टैप करें",
@@ -88,7 +106,7 @@ const L = {
   },
 };
 
-export default function OfferAssistant({ catalogue, language, cloudRole, onApprove, toast }: Props) {
+export default function OfferAssistant({ catalogue, language, cloudRole, userKey = "guest-local", userCards = [], isAdmin = false, onApprove, toast }: Props) {
   const t = language === "hi" ? L.hi : L.en;
   const [msgs, setMsgs] = useState<Msg[]>([{ id: 0, role: "assistant", text: t.welcome }]);
   const [url, setUrl] = useState("");
@@ -102,6 +120,18 @@ export default function OfferAssistant({ catalogue, language, cloudRole, onAppro
   const [histQ, setHistQ] = useState("");
   const [histFilter, setHistFilter] = useState("all");
   const [showHistory, setShowHistory] = useState(false);
+  const [section, setSection] = useState<"chat" | "mine" | "moderation">("chat");
+  const [personal, setPersonal] = useState<PersonalOffer[]>(() => loadPersonalOffers());
+  const [submissions, setSubmissions] = useState<CommunitySubmission[]>(() => loadCommunitySubmissions());
+  const [modLogs, setModLogs] = useState<ModerationLogEntry[]>(() => loadModerationLogs());
+  const [question, setQuestion] = useState("");
+  const [personalQ, setPersonalQ] = useState("");
+  const [infoDraft, setInfoDraft] = useState<Record<string, string>>({});
+  const [reasonDraft, setReasonDraft] = useState<Record<string, string>>({});
+  const canModerate = isAdmin || cloudRole === null; // local demo queue when signed out
+  useEffect(() => { saveList(LS_PERSONAL, personal); }, [personal]);
+  useEffect(() => { saveList(LS_SUBMISSIONS, submissions); }, [submissions]);
+  useEffect(() => { saveList(LS_MODLOGS, modLogs); }, [modLogs]);
   const [drag, setDrag] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const idRef = useRef(1);
@@ -199,17 +229,71 @@ export default function OfferAssistant({ catalogue, language, cloudRole, onAppro
       + "I won't fake OCR results. Meanwhile, paste the offer text below and I'll extract everything deterministically — or complete the preview manually after pasting the headline terms.");
   };
 
-  const approve = () => {
+  const verificationOf = () => result?.status === "expired" ? "expired" as const
+    : result?.sourceTier.startsWith("official") ? "partially-verified" as const
+    : "pending-verification" as const;
+  const savePersonal = () => {
     if (!draft) return;
-    if (!draft.title || !draft.merchant) { toast("Add at least a title and merchant before approving"); return; }
-    const status = result?.sourceTier.startsWith("official") ? "partially-verified" : "pending-verification";
-    onApprove(draft, status);
-    setSessions((prev) => prev.map((s, i) => i === 0 ? { ...s, status: "published", offer: draft, approvedBy: cloudRole === "admin" ? "admin" : "you (local)" } : s));
-    say("assistant",
-      cloudRole === "admin"
-        ? "Approved and added to your catalogue view as partially verified (official source). Cloud publishing to all users still goes through the admin catalogue flow — it is not marked fully Verified until checked against official terms."
-        : "Approved and added to your catalogue view on this device, labelled by its verification status — not as a verified public offer. Publishing to all users needs the Supabase admin role.");
+    if (!draft.title || !draft.merchant) { toast("Add at least a title and merchant before saving"); return; }
+    const now = new Date().toISOString();
+    setPersonal((prev) => [{
+      id: `po-${Date.now()}`, ownerKey: userKey, offer: draft,
+      verificationStatus: verificationOf(), manuallyChecked: false,
+      sourceSessionId: sessions[0]?.id ?? null, createdAt: now, updatedAt: now,
+    }, ...prev]);
+    say("assistant", "Saved to My Personal Offers — private to your account, with its verification label. It will not appear in anyone else's account or the public catalogue. Unverified personal offers join Best Card Finder only if you opt in there, and never as guaranteed savings.");
     setDraft(null); setResult(null); setDupes([]);
+  };
+  const submitCommunity = () => {
+    if (!draft) return;
+    if (!draft.title || !draft.merchant) { toast("Add at least a title and merchant before submitting"); return; }
+    const now = new Date().toISOString();
+    const isDupe = dupes.length > 0 && dupes[0].score >= 0.75;
+    setSubmissions((prev) => [{
+      id: `cs-${Date.now()}`, submittedBy: userKey, offer: draft,
+      verificationStatus: verificationOf(),
+      status: isDupe ? "duplicate" : "submitted",
+      duplicateOf: dupes[0]?.id ?? null, duplicateDiffs: dupes[0]?.diffs ?? [],
+      reviewReason: isDupe ? "Matches an existing catalogue offer — submit as an update with changed terms, or save a personal copy." : null,
+      reviewedBy: null, infoRequest: null, infoResponse: null,
+      createdAt: now, updatedAt: now,
+    }, ...prev]);
+    say("assistant", isDupe
+      ? "This looks like a duplicate of an existing catalogue offer, so it is marked Duplicate instead of entering moderation. Save a personal copy, or edit the changed terms and submit as a possible update — the existing offer is never overwritten automatically."
+      : "Submitted to the community for review. It will appear in the shared catalogue only after a moderator approves it — submissions never publish directly. Track progress under Community Submissions.");
+    setDraft(null); setResult(null); setDupes([]);
+  };
+  const askQuestion = () => {
+    if (!question.trim()) return;
+    say("user", question.trim());
+    say("assistant", answerAssistantQuestion(question, { draft, catalogue, userCards }));
+    setQuestion("");
+  };
+  const manualAdd = () => {
+    const o = emptyOffer();
+    setDraft(o);
+    setResult({ offer: o, fieldConfidence: {}, confidence: 0, missing: ["title", "bank", "merchant", "cardType", "endDate", "benefit value"],
+      warnings: ["Manual entry — unverified until checked against an official source."], status: "needs-review", sourceTier: "unknown", sanitisedText: "" });
+    setDupes([]);
+    say("assistant", "Manual entry: fill the preview (bank/merchant/SMS/email/targeted offers welcome), then save privately or submit to the community. Leave unknown fields blank — they stay “Not specified”.");
+  };
+  const applyModeration = (sub: CommunitySubmission, action: ModerationAction) => {
+    const moderatorId = isAdmin ? `admin:${userKey}` : "local-demo-moderator";
+    const res = moderateSubmission(sub, action, moderatorId, { reason: reasonDraft[sub.id], editedOffer: draft ?? undefined });
+    if (!res.ok) { toast(res.error ?? "Moderation action refused"); return; }
+    setSubmissions((prev) => prev.map((x) => x.id === sub.id ? res.submission : x));
+    if (res.log) setModLogs((prev) => [res.log!, ...prev]);
+    if (res.submission.status === "approved") {
+      onApprove(res.submission.offer, res.submission.verificationStatus);
+      toast("Approved — added to the shared catalogue view with its verification label");
+    } else toast(`Submission ${res.submission.status}`);
+  };
+  const applySubmitter = (sub: CommunitySubmission, action: "withdraw" | "respond-info") => {
+    const res = submitterTransition(sub, action, userKey, { response: infoDraft[sub.id] });
+    if (!res.ok) { toast(res.error ?? "Action refused"); return; }
+    setSubmissions((prev) => prev.map((x) => x.id === sub.id ? res.submission : x));
+    if (res.log) setModLogs((prev) => [res.log!, ...prev]);
+    toast(action === "withdraw" ? "Submission withdrawn" : "Response sent — back in the moderation queue");
   };
   const saveDraft = () => {
     if (!draft) return;
@@ -263,8 +347,8 @@ export default function OfferAssistant({ catalogue, language, cloudRole, onAppro
       <header>
         <h1 className="page-title flex items-center gap-2"><Bot size={26} /> {t.title}</h1>
         <p className="mt-1 text-sm text-[var(--dim)]">
-          URL, screenshot, PDF or pasted text → extraction → duplicate check → your approval → catalogue.
-          Unverified offers are never auto-published.
+          URL, screenshot, PDF or pasted text → extraction → duplicate check → save privately or
+          submit to the community. Unverified offers are never auto-published.
         </p>
       </header>
 
@@ -272,9 +356,21 @@ export default function OfferAssistant({ catalogue, language, cloudRole, onAppro
         <button type="button" className={chipCls} onClick={() => document.getElementById("oa-url")?.focus()}><Globe size={14} /> {t.extractWeb}</button>
         <button type="button" className={chipCls} onClick={() => fileRef.current?.click()}><ImagePlus size={14} /> {t.uploadShot}</button>
         <button type="button" className={chipCls} onClick={() => document.getElementById("oa-text")?.focus()}><ClipboardPaste size={14} /> {t.paste}</button>
-        <button type="button" className={chipCls} onClick={() => { setShowHistory(true); setHistFilter("pending"); }}><History size={14} /> {t.review} ({stats.pending})</button>
+        <button type="button" className={chipCls} onClick={() => setSection("mine")}><Lock size={14} /> {t.personal}</button>
+        <button type="button" className={chipCls} onClick={() => setSection("mine")}><Users size={14} /> {t.community}</button>
+        <button type="button" className={chipCls} onClick={manualAdd}><PenLine size={14} /> {t.manual}</button>
+        <button type="button" className={chipCls} onClick={() => { setSection("chat"); setShowHistory(true); setHistFilter("all"); }}><History size={14} /> {t.review} ({sessions.length})</button>
+        {canModerate && <button type="button" className={chipCls} onClick={() => setSection("moderation")}><ShieldCheck size={14} /> {t.moderation}</button>}
       </div>
 
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Offer Assistant sections">
+        {([["chat", t.title], ["mine", t.myAiOffers], ...(canModerate ? [["moderation", t.moderation] as const] : [])] as const).map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={section === key}
+            className={`${chipCls} ${section === key ? "bg-[var(--text)] text-[var(--bg)]" : ""}`}
+            onClick={() => setSection(key)}>{label}</button>
+        ))}
+      </div>
+      {section === "chat" && (<>
       <section className={`${cardCls} panel-pad`} aria-label="Offer Assistant chat"
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
         onDragLeave={() => setDrag(false)}
@@ -293,7 +389,7 @@ export default function OfferAssistant({ catalogue, language, cloudRole, onAppro
 
         <div className={`mt-4 rounded-2xl border border-dashed p-4 text-center text-sm text-[var(--dim)] ${drag ? "border-[var(--text)]" : "border-[var(--border)]"}`}>
           <Upload size={18} className="mx-auto mb-1" /> {t.drop}
-          <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple className="sr-only"
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" multiple className="sr-only"
             aria-label="Upload offer screenshots or PDF"
             onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ""; }} />
           {files.length > 0 && (
@@ -327,6 +423,18 @@ export default function OfferAssistant({ catalogue, language, cloudRole, onAppro
           onClick={() => { say("user", text.slice(0, 160) + (text.length > 160 ? "…" : "")); fromText(text, sessionStorage.getItem("mco-import-source-url")); }}>
           <Send size={15} /> {t.send}
         </button>
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <label className="sr-only" htmlFor="oa-ask">{t.ask}</label>
+          <input id="oa-ask" className={`${inputCls} flex-1`} placeholder={t.ask} value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") askQuestion(); }} />
+          <button type="button" className={btnGhost} onClick={askQuestion}>
+            <MessageCircleQuestion size={15} /> Ask
+          </button>
+          <button type="button" className={btnGhost} onClick={() => fileRef.current?.click()}>
+            <Camera size={15} /> Camera / gallery
+          </button>
+        </div>
       </section>
 
       {draft && result && (
@@ -382,19 +490,138 @@ export default function OfferAssistant({ catalogue, language, cloudRole, onAppro
             <textarea className={`${inputCls} mt-1 min-h-24 w-full`} value={draft.terms ?? ""}
               onChange={(e) => setDraft({ ...draft, terms: e.target.value || null })} /></label>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" className={btnPrimary} onClick={approve}><Check size={15} /> {t.approve}</button>
+            <button type="button" className={btnPrimary} onClick={savePersonal}><Lock size={15} /> {t.savePersonal}</button>
+            <button type="button" className={btnPrimary} onClick={submitCommunity}><Users size={15} /> {t.submitCommunity}</button>
             <button type="button" className={btnGhost} onClick={saveDraft}>{t.draft}</button>
             <button type="button" className={btnGhost} disabled={!!busy} onClick={() => void verifyAgain()}><RefreshCw size={14} /> {t.verifyAgain}</button>
             <button type="button" className={btnGhost} onClick={() => document.querySelector<HTMLInputElement>("[aria-label='Extracted offer preview'] input")?.focus()}>{t.edit}</button>
             <button type="button" className={btnGhost} onClick={reject}><Trash2 size={14} /> {t.reject}</button>
           </div>
-          <p className="mt-2 text-xs text-[var(--dim)]">
-            {cloudRole === "admin"
-              ? "Admin account: approval adds it to your catalogue view; publish to all users via the Admin catalogue flow after official verification."
-              : "Approval adds it to your catalogue view on this device with its verification label. Publishing to all users needs the Supabase admin role."}
-          </p>
+          <p className="mt-2 flex gap-1.5 text-xs text-[var(--dim)]"><Lock size={13} className="mt-0.5 shrink-0" /> {t.privacy}</p>
         </section>
       )}
+
+
+      </>)}
+      {section === "mine" && (() => {
+        const ps = personalStats(personal, userKey);
+        const cs = contributionStats(submissions, userKey);
+        const mine = personalOffersFor(personal, userKey)
+          .filter((x) => !personalQ || `${x.offer.title ?? ""} ${x.offer.merchant ?? ""} ${x.offer.bank ?? ""}`.toLowerCase().includes(personalQ.toLowerCase()));
+        const mySubs = submissionsFor(submissions, userKey);
+        return (
+          <section className={`${cardCls} panel-pad`} aria-label="My AI Offers">
+            <h2 className="font-bold text-[var(--text)]">{t.myAiOffers}</h2>
+            <p className="mt-1 text-sm text-[var(--dim)]">{t.privacy} Stored on this device under your account key until the Supabase migration is run.</p>
+            <div className="mt-3 grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
+              {([["Personal offers", ps.total], ["Verified", ps.verified], ["Unverified", ps.unverified], ["Expired", ps.expired]] as const)
+                .map(([label, n]) => <div key={label}><p className="text-xl font-bold tabular-nums">{n}</p><p className="text-xs text-[var(--dim)]">{label}</p></div>)}
+            </div>
+            <h3 className="mt-5 font-semibold">{t.personal}</h3>
+            <input className={`${inputCls} mt-2 w-full`} placeholder="Search personal offers…" value={personalQ}
+              onChange={(e) => setPersonalQ(e.target.value)} aria-label="Search personal offers" />
+            {mine.length === 0 && <p className="mt-2 text-sm text-[var(--dim)]">No personal offers yet — extract one in chat or add manually.</p>}
+            <ul className="mt-2 divide-y divide-[var(--border)]">
+              {mine.map((x) => (
+                <li key={x.id} className="py-3 text-sm">
+                  <p className="font-medium">{x.offer.title ?? "Untitled"} <span className={chipCls}>{x.verificationStatus}</span>
+                    {x.manuallyChecked && <span className={chipCls}>manually checked</span>}</p>
+                  <p className="text-xs text-[var(--dim)]">{x.offer.merchant ?? "—"} · {x.offer.bank ?? "—"} · valid till {x.offer.endDate ?? "not specified"}
+                    {x.offer.sourceUrl ? <> · <a className="underline" href={x.offer.sourceUrl} target="_blank" rel="noreferrer noopener">source</a></> : ""}</p>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    <button type="button" className={btnGhost} onClick={() => {
+                      setSection("chat"); setDraft({ ...x.offer });
+                      setResult({ offer: x.offer, fieldConfidence: {}, confidence: 0, missing: [], warnings: ["Editing a personal offer — saving creates an updated copy; delete the old one if you don't want both."], status: x.verificationStatus, sourceTier: "unknown", sanitisedText: x.offer.terms ?? "" });
+                    }}>Edit</button>
+                    <button type="button" className={btnGhost} onClick={() => setPersonal((prev) => prev.map((y) => y.id === x.id ? setManuallyChecked(y, !y.manuallyChecked) : y))}>
+                      {x.manuallyChecked ? "Unmark checked" : "Mark manually checked"}</button>
+                    <button type="button" className={btnGhost} onClick={() => setPersonal((prev) => prev.filter((y) => y.id !== x.id))}>
+                      <Trash2 size={14} /> Delete</button>
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--dim)]">Manual check never changes official verification status.</p>
+                </li>
+              ))}
+            </ul>
+            <h3 className="mt-5 font-semibold">{t.community} ({cs.total})</h3>
+            <p className="text-xs text-[var(--dim)]">Pending {cs.pending} · Approved {cs.approved} · Rejected {cs.rejected} · Needs info {cs.needsInfo} · Duplicate {cs.duplicate}</p>
+            {mySubs.length === 0 && <p className="mt-2 text-sm text-[var(--dim)]">No community submissions yet.</p>}
+            <ul className="mt-2 divide-y divide-[var(--border)]">
+              {mySubs.map((x) => (
+                <li key={x.id} className="py-3 text-sm">
+                  <p className="font-medium">{x.offer.title ?? "Untitled"} <span className={chipCls}>{x.status}</span> <span className={chipCls}>{x.verificationStatus}</span></p>
+                  <p className="text-xs text-[var(--dim)]">Submitted {new Date(x.createdAt).toLocaleString("en-IN")}
+                    {x.reviewReason ? ` · Moderator: ${x.reviewReason}` : ""}
+                    {x.infoRequest ? ` · Info requested: ${x.infoRequest}` : ""}</p>
+                  {x.status === "needs-more-info" && (
+                    <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                      <input className={`${inputCls} flex-1`} placeholder="Your response to the moderator…"
+                        value={infoDraft[x.id] ?? ""} onChange={(e) => setInfoDraft({ ...infoDraft, [x.id]: e.target.value })}
+                        aria-label="Response to moderator" />
+                      <button type="button" className={btnPrimary} onClick={() => applySubmitter(x, "respond-info")}>Send response</button>
+                    </div>
+                  )}
+                  {["submitted", "under-review", "needs-more-info"].includes(x.status) && (
+                    <button type="button" className={`${btnGhost} mt-2`} onClick={() => applySubmitter(x, "withdraw")}>Withdraw</button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })()}
+      {section === "moderation" && canModerate && (() => {
+        const ms = moderationStats(submissions);
+        const queue = submissions.filter((x) => ["submitted", "under-review", "needs-more-info"].includes(x.status));
+        return (
+          <section className={`${cardCls} panel-pad`} aria-label="Moderation Centre">
+            <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><ShieldCheck size={17} /> {t.moderation}</h2>
+            <p className="mt-1 text-sm text-[var(--dim)]">
+              {isAdmin ? "Admin moderation queue (this device until the Supabase migration + RLS are live)."
+                : "Local demo queue — on this device only, not real community moderation. Signed-in non-admin users never see this; production moderation is moderator-only via RLS."}
+              {" "}You cannot approve your own submission.
+            </p>
+            <div className="mt-3 grid grid-cols-3 gap-3 text-center sm:grid-cols-6">
+              {([["Total", ms.total], ["Pending", ms.pending], ["Needs info", ms.needsInfo], ["Approved", ms.approved], ["Rejected", ms.rejected], ["Duplicates", ms.duplicate]] as const)
+                .map(([label, n]) => <div key={label}><p className="text-xl font-bold tabular-nums">{n}</p><p className="text-xs text-[var(--dim)]">{label}</p></div>)}
+            </div>
+            {queue.length === 0 && <p className="mt-3 text-sm text-[var(--dim)]">Queue is empty — no submissions awaiting review.</p>}
+            <ul className="mt-2 divide-y divide-[var(--border)]">
+              {queue.map((x) => (
+                <li key={x.id} className="py-3 text-sm">
+                  <p className="font-medium">{x.offer.title ?? "Untitled"} <span className={chipCls}>{x.status}</span> <span className={chipCls}>{x.verificationStatus}</span>
+                    {x.demo && <span className={chipCls}>demo</span>}</p>
+                  <p className="text-xs text-[var(--dim)]">By {x.submittedBy} · {x.offer.merchant ?? "—"} · {x.offer.bank ?? "—"} · valid till {x.offer.endDate ?? "not specified"}
+                    {x.offer.sourceUrl ? <> · <a className="underline" href={x.offer.sourceUrl} target="_blank" rel="noreferrer noopener">source</a></> : " · no source URL"}
+                    {x.duplicateOf ? ` · duplicate match ${x.duplicateOf}${x.duplicateDiffs.length ? ` (${x.duplicateDiffs.join("; ")})` : ""}` : ""}</p>
+                  {x.offer.terms && <p className="mt-1 line-clamp-3 text-xs text-[var(--dim)]">{x.offer.terms}</p>}
+                  {x.infoResponse && <p className="mt-1 text-xs">Submitter response: {x.infoResponse}</p>}
+                  <input className={`${inputCls} mt-2 w-full`} placeholder="Reason (required for reject / request info)…"
+                    value={reasonDraft[x.id] ?? ""} onChange={(e) => setReasonDraft({ ...reasonDraft, [x.id]: e.target.value })}
+                    aria-label="Moderation reason" />
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button type="button" className={btnGhost} onClick={() => applyModeration(x, "start-review")}>Start review</button>
+                    <button type="button" className={btnPrimary} onClick={() => applyModeration(x, "approve")}><Check size={14} /> Approve</button>
+                    <button type="button" className={btnGhost} onClick={() => applyModeration(x, "edit-approve")}>Edit &amp; approve (uses preview edits)</button>
+                    <button type="button" className={btnGhost} onClick={() => applyModeration(x, "request-info")}>Request info</button>
+                    <button type="button" className={btnGhost} onClick={() => applyModeration(x, "flag-duplicate")}>Flag duplicate</button>
+                    <button type="button" className={btnGhost} onClick={() => applyModeration(x, "reject")}>Reject</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {modLogs.length > 0 && (
+              <>
+                <h3 className="mt-5 font-semibold">Audit log</h3>
+                <ul className="mt-1 space-y-1 text-xs text-[var(--dim)]">
+                  {modLogs.slice(0, 20).map((l) => (
+                    <li key={l.id}>{new Date(l.createdAt).toLocaleString("en-IN")} · {l.action} · {l.previousStatus ?? "—"} → {l.newStatus} · by {l.moderatorId}{l.reason ? ` · ${l.reason}` : ""}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+        );
+      })()}
 
       <section className={`${cardCls} panel-pad`} aria-label="Import statistics">
         <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><BadgeCheck size={17} /> Import stats <span className="text-xs font-medium text-[var(--dim)]">(this device)</span></h2>
@@ -435,6 +662,13 @@ export default function OfferAssistant({ catalogue, language, cloudRole, onAppro
                     </span>
                   </span>
                   <span className={chipCls}>{s.status}</span>
+                  {s.status === "failed" && (
+                    <button type="button" className={btnGhost} onClick={() => {
+                      setSection("chat");
+                      if (s.sourceUrl) { setUrl(s.sourceUrl); say("assistant", "Retry ready — tap Extract Offer, or paste the page content/screenshot if fetching is still blocked. Your earlier upload is kept on this device."); }
+                      else say("assistant", "Retry: re-upload the screenshot/PDF or paste the offer text — vision needs the backend AI key, text extraction works now.");
+                    }}>Retry</button>
+                  )}
                   {s.offer && s.status !== "published" && (
                     <button type="button" className={btnGhost} onClick={() => {
                       setDraft({ ...s.offer! });

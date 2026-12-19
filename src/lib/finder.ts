@@ -108,6 +108,8 @@ export interface FinderOption {
   reasons: string[];
   nearMiss?: { shortfall: number; potentialSaving: number; offerLabel: string };
   offerId?: string;
+  /** Source of the counted offer for badges (catalogue/personal/community). */
+  sourceKind?: "catalogue" | "personal" | "community";
 }
 
 /** App record shape (src/services/api.ts WalletRecord), kept structural. */
@@ -468,6 +470,11 @@ export function rankPaymentOptions(
     if (best) {
       const { offer, value } = best;
       opt.offerId = offer.id;
+      opt.sourceKind = offer.origin ?? "catalogue";
+      if (opt.sourceKind !== "catalogue")
+        opt.reasons.push(opt.sourceKind === "personal"
+          ? "Personal offer (private to you)"
+          : "Community offer (moderator-approved)");
       const unverified = offer.verified === false
         || (offer.status !== undefined && offer.status !== "verified");
       if (unverified) opt.unverified = true;

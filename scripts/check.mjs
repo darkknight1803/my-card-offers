@@ -1921,7 +1921,24 @@ check("bank-wide SBI offer applies to SBI Card credit",
   const mig = readFileSync(join(root, "supabase/migration-2026-12-offer-import.sql"), "utf8");
   check("importer: nav + #offer-assistant route + lazy component",
     app.includes('"offer-assistant": { tab: "assistant" }') && app.includes("OfferAssistant")
-    && app.includes('offerAssistant: "Offer Assistant"') && app.includes("ऑफ़र असिस्टेंट"));
+    && app.includes('offerAssistant: "My Card AI"') && assistant.includes("My Card AI — Offer Assistant")
+    && assistant.includes("मेरे निजी ऑफ़र"));
+  const community = readFileSync(join(root, "src/lib/communityOffers.ts"), "utf8");
+  const mig2 = readFileSync(join(root, "supabase/migration-2026-12-offer-community.sql"), "utf8");
+  check("community: personal private + submit never publishes + privacy notice",
+    assistant.includes("Save to My Personal Offers") && assistant.includes("Submit to Community")
+    && assistant.includes("Personal offers are private to your account")
+    && community.includes("personalOffersFor"));
+  check("community: moderation self-approve blocked + audit + transitions",
+    community.includes("cannot approve your own submission")
+    && community.includes("SUBMISSION_TRANSITIONS") && assistant.includes("Moderation Centre"));
+  check("community: finder source badges + unverified personal opt-in toggle",
+    app.includes("includeUnverifiedPersonal") && app.includes("Personal offer")
+    && app.includes("Community offer") && community.includes("finderOffersFromCommunity"));
+  check("community: migration v2 RLS owner/moderator + self-approval trigger, additive",
+    mig2.includes("personal_offers_own") && mig2.includes("is_moderator")
+    && mig2.includes("moderators cannot approve their own submission")
+    && mig2.includes("guard_community_submission") && !/drop table/i.test(mig2));
   check("importer: never auto-publishes verified (verified:false + status label)",
     app.includes('importedVia: "offer-assistant"') && assistant.includes("never auto-published"));
   check("importer: honest vision fallback, no fake OCR",

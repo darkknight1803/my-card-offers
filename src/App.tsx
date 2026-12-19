@@ -90,6 +90,9 @@ import {
 import { Codes } from "./components/Codes";
 const OfferAssistant = lazy(() => import("./components/OfferAssistant"));
 import type { ExtractedOffer } from "./lib/offerImport";
+import {
+  finderOffersFromCommunity, loadCommunitySubmissions, loadPersonalOffers,
+} from "./lib/communityOffers";
 
 /* ------------------------------------------------------------------ types */
 type D = Record<string, any>;
@@ -159,7 +162,7 @@ const STR: Record<string, Record<string, string>> = {
     bestCardFinder: "Best Card Finder", emiCalculator: "EMI Calculator",
     rewardPoints: "Reward Points", savingsAnalytics: "Savings Analytics",
     notifications: "Notifications", settingsProfile: "Settings / Profile", help: "Help", admin: "Admin",
-    offerAssistant: "Offer Assistant",
+    offerAssistant: "My Card AI",
     tagline: "Your cards, offers and savings — all in one place",
     findBestCard: "Find Best Card", recommendedOffers: "Recommended Offers",
     bestDeals: "Best Deals", recentActivity: "Recent Activity", quickTools: "Quick Tools",
@@ -292,7 +295,7 @@ const STR: Record<string, Record<string, string>> = {
     bestCardFinder: "सर्वश्रेष्ठ कार्ड खोजक", emiCalculator: "EMI कैलकुलेटर",
     rewardPoints: "रिवॉर्ड पॉइंट्स", savingsAnalytics: "बचत विश्लेषण",
     notifications: "सूचनाएं", settingsProfile: "सेटिंग्स / प्रोफ़ाइल", help: "सहायता", admin: "एडमिन",
-    offerAssistant: "ऑफ़र असिस्टेंट",
+    offerAssistant: "My Card AI",
     tagline: "आपके कार्ड, ऑफ़र और बचत — सब एक जगह",
     findBestCard: "सर्वश्रेष्ठ कार्ड खोजें", recommendedOffers: "अनुशंसित ऑफ़र",
     bestDeals: "सर्वश्रेष्ठ डील", recentActivity: "हाल की गतिविधि", quickTools: "त्वरित टूल्स",
@@ -2185,6 +2188,13 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
     ? "GST must be between 0% and 100%." : "";
   const [methodFilter, setMethodFilter] = useState<"all" | PaymentMethodKind>("all");
   const [stackCoupon, setStackCoupon] = useState(false);
+  const [includeUnverifiedPersonal, setIncludeUnverifiedPersonal] = useState(false);
+  const ownerKey = ctx.account?.id || ctx.account?.email || "guest-local";
+  const finderCatalogue = useMemo(() => [
+    ...ctx.allCatalogue.filter((o) => isCatalogueLive(o)),
+    ...finderOffersFromCommunity(loadPersonalOffers(), loadCommunitySubmissions(), ownerKey,
+      { includeUnverifiedPersonal }).filter((o) => isCatalogueLive(o)),
+  ], [ctx.allCatalogue, ownerKey, includeUnverifiedPersonal]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmOpt, setConfirmOpt] = useState<FinderOption | null>(null);
   const [actualSaving, setActualSaving] = useState("");
@@ -2201,12 +2211,12 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
           fee: fee || undefined, gstPercentOnFees: fee > 0 ? gstPct : undefined,
           methods: methodFilter === "all" ? undefined : [methodFilter],
         },
-        activeCards, ctx.allCatalogue.filter((o) => isCatalogueLive(o)), ctx.wallet,
+        activeCards, finderCatalogue, ctx.wallet,
         { savedOffers: ctx.offers, stackCoupon },
       );
     } catch { return []; }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [amount, merchant, category, channel, fee, gstPct, methodFilter, stackCoupon, ctx.cards, ctx.wallet, ctx.offers, ctx.allCatalogue]);
+  }, [amount, merchant, category, channel, fee, gstPct, methodFilter, stackCoupon, ctx.cards, ctx.wallet, ctx.offers, finderCatalogue]);
   const eligible = options.filter((o) => o.eligible);
   const nearMisses = options.filter((o) => !o.eligible && o.nearMiss);
   const comparison = useMemo(() => compareWinner(options), [options]);
@@ -2215,11 +2225,11 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
     ? ctx.cards.find((c) => c.id === winner.id.replace(/-upi$/, "")) : undefined;
   const categoryBest = useMemo(() => (amount > 0 ? bestByCategory(
     SMART_CATEGORIES, amount, activeCards,
-    ctx.allCatalogue.filter((o) => isCatalogueLive(o)), ctx.wallet,
+    finderCatalogue, ctx.wallet,
     { savedOffers: ctx.offers },
   ) : []),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [amount, ctx.cards, ctx.wallet, ctx.offers, ctx.allCatalogue]);
+  [amount, ctx.cards, ctx.wallet, ctx.offers, finderCatalogue]);
   const merchantNames = useMemo(() => [...new Set([
     ...ctx.allCatalogue.map((o) => o.merchant),
     ...ctx.wallet.map((w) => String(w.data.brand ?? "")),
@@ -2260,6 +2270,12 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
       )}
       {o.unverified && (
         <span className={`${chipCls} bg-red-500/10 text-[var(--bad)]`}>{ctx.t("notVerified")}</span>
+      )}
+      {o.sourceKind === "personal" && (
+        <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>Personal offer</span>
+      )}
+      {o.sourceKind === "community" && (
+        <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>Community offer</span>
       )}
     </p>
   );
@@ -2469,6 +2485,11 @@ function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: b
           <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={stackCoupon}
             onChange={(e) => setStackCoupon(e.target.checked)} />
           My wallet coupon stacks with the card offer (only if terms allow)
+        </label>
+        <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-[var(--text)]">
+          <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={includeUnverifiedPersonal}
+            onChange={(e) => setIncludeUnverifiedPersonal(e.target.checked)} />
+          Include my unverified personal offers (conditional, never guaranteed)
         </label>
         <button type="button" className={`${btnPrimary} min-h-11 px-7`} onClick={findBestDeal}>
           <Sparkles size={16} /> {ctx.t("findBestDeal")}
@@ -6347,6 +6368,12 @@ export function App() {
               <Suspense fallback={<div className="skeleton h-64 rounded-2xl" aria-label="Loading Offer Assistant" />}>
                 <OfferAssistant catalogue={ctx.allCatalogue} language={settings.language ?? "en"}
                   cloudRole={cloudUser ? cloudRole : null} toast={toast}
+                  userKey={cloudUser?.id ?? cloudUser?.email ?? "guest-local"}
+                  isAdmin={isAdmin}
+                  userCards={ctx.cards.filter(cardIsActive).map((c) => ({
+                    name: String(c.data.name ?? ""), bank: String(c.data.bank ?? ""),
+                    type: String(c.data.type ?? ""), network: String(c.data.network ?? ""),
+                  }))}
                   onApprove={(offer: ExtractedOffer, status: string) => {
                     ctx.save("adminOffer", uid("imported-offer"), {
                       merchant: offer.merchant ?? "", title: offer.title ?? "", category: offer.category ?? "Other",

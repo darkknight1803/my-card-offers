@@ -77,6 +77,9 @@ export interface CatalogueOffer {
   exclusions?: string;
   onlineOnly?: boolean;
   offlineOnly?: boolean;
+  /** Provenance for Finder badges: bundled/admin catalogue (default),
+   *  the user's private personal offer, or an approved community offer. */
+  origin?: "catalogue" | "personal" | "community";
 }
 
 export const CATALOGUE_VERIFIED_ON = "2026-12-18";
@@ -172,7 +175,7 @@ export function offerCardTypes(offer: Pick<CatalogueOffer, "eligibleCards">): ("
   // Main-subject type (named before any exclusion marker, e.g. "All SBI
   // Credit Cards excluding Corporate… Credit Cards") stays eligible even
   // though a subtype of it is excluded.
-  const head = s.split(/[;()]/)[0] ?? "";
+  const head = s.split(/[;().]/)[0] ?? "";
   const headExclusion = head.search(/\b(?:not|no|excluding|excl\.?|ineligible|excluded)\b/);
   const headMain = headExclusion >= 0 ? head.slice(0, headExclusion) : head;
   const main = { Credit: /\bcredit\b|charge cards?\b/.test(headMain), Debit: /\bdebit\b/.test(headMain) };
