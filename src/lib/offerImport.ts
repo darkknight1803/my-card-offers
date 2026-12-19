@@ -292,9 +292,22 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
   set("perUserLimit", grab(text, /\b(per\s*(?:user|card|customer)[^.]{0,50})/i), 0.65);
   set("transactionLimit", grab(text, /\b(max(?:imum)?\s*\d+\s*transactions?[^.]{0,40})/i), 0.65);
   set("additionalCharges", grab(text, /\b((?:processing fee|convenience fee|charges?)[^.]{0,60})/i), 0.6);
-  set("exclusions", grab(text, /\b((?:not applicable|excluded|exclusions?|does not apply)[^.]{0,120})/i), 0.7);
+  // Exclusions: keep the whole clause incl. its subject ("Debit cards
+  // excluded", not just "excluded").
+  const exclClause = text.split(/(?<=[.;])\s+|,\s+(?=[A-Z])/)
+    .map((s) => s.trim().replace(/[.;]+$/, ""))
+    .find((s) => /\b(excluded|not applicable|does not apply|not eligible)\b/i.test(s) && s.length <= 160);
+  set("exclusions", exclClause ?? grab(text, /\b((?:not applicable|exclusions?)[^.]{0,120})/i), 0.75);
   set("restrictions", grab(text, /\b((?:new users? only|existing users? only|first\s*(?:order|transaction)\s*only)[^.]{0,60})/i), 0.7);
   set("eligibleCards", grab(text, /\b((?:eligible|applicable)\s*(?:on|for|to)?\s*[^.]{0,100}?(?:cards?|cardholders?)[^.]{0,40})/i), 0.65);
+  if (!o.eligibleCards && o.bank && (o.cardType === "credit" || o.cardType === "debit" || o.cardType === "both")) {
+    // Generic wording like "HDFC Bank credit cards:" — eligibility is the
+    // bank's cards of that type generally, NOT specific variants (none named).
+    const generic = new RegExp(
+      `${o.bank.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")}\\s+(credit|debit)(?:\\s+and\\s+(credit|debit))?\\s+cards?\\b(?!\\s+(?:excluded|not eligible))`, "i");
+    const gm = text.match(generic);
+    if (gm) set("eligibleCards", `${o.bank} ${gm[2] ? `${gm[1].toLowerCase()} and ${gm[2].toLowerCase()}` : gm[1].toLowerCase()} cards`, 0.8);
+  }
   set("excludedCards", grab(text, /\b((?:corporate|commercial|business|debit|credit)[^.]{0,50}?(?:excluded|not eligible)[^.]{0,30})/i), 0.7);
   if (/\bemi\b/i.test(text)) set("emiEligible", !/emi[^.]{0,30}\b(not|excluded)\b/i.test(text), 0.75);
   if (/registration|activate|enrol/i.test(text)) set("activationRequired", true, 0.7);
@@ -368,7 +381,15 @@ export function findDuplicates(o: ExtractedOffer, catalogue: CatalogueLike[]): D
       if (val === c.discountValue) score += 0.1;
       else diffs.push(`benefit ${val} vs existing ${c.discountValue}`);
     }
-    if (score >= 0.45) out.push({ id: c.id, title: c.title, score: Math.round(score * 100) / 100, diffs });
+    // Anchor rule: a duplicate warning needs a merchant, promo-code or
+    // source-URL match. Bank/title/benefit/date similarity alone must never
+    // warn across different merchants.
+    const merchantMatch = !!o.merchant && norm(o.merchant) === norm(c.merchant);
+    const codeMatch = !!o.promoCode && !!c.code && o.promoCode.toUpperCase() === c.code.toUpperCase();
+    const sourceMatch = !!o.sourceUrl && !!c.sourceUrl && o.sourceUrl === c.sourceUrl;
+    const crossMerchant = !!o.merchant && !!c.merchant && !merchantMatch && !codeMatch && !sourceMatch;
+    if (!crossMerchant && (merchantMatch || codeMatch || sourceMatch) && score >= 0.45)
+      out.push({ id: c.id, title: c.title, score: Math.round(score * 100) / 100, diffs });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, 5);
 }
@@ -390,9 +411,11 @@ export function importStats(sessions: { status: string; createdAt: string }[], n
   const month = now.toISOString().slice(0, 7);
   return {
     total: sessions.length,
-    extracted: sessions.filter((s) => ["extracted", "pending-verification", "partially-verified", "needs-review", "verified", "published", "draft"].includes(s.status)).length,
+    // A session flagged "duplicate" was still extracted and is still a
+    // pending preview awaiting the user's decision — count it in both.
+    extracted: sessions.filter((s) => ["extracted", "pending-verification", "partially-verified", "needs-review", "verified", "published", "draft", "duplicate", "expired"].includes(s.status)).length,
     verified: sessions.filter((s) => s.status === "verified" || s.status === "published").length,
-    pending: sessions.filter((s) => ["pending-verification", "needs-review", "partially-verified", "draft"].includes(s.status)).length,
+    pending: sessions.filter((s) => ["pending-verification", "needs-review", "partially-verified", "draft", "duplicate"].includes(s.status)).length,
     duplicates: sessions.filter((s) => s.status === "duplicate").length,
     failed: sessions.filter((s) => s.status === "failed" || s.status === "rejected").length,
     publishedThisMonth: sessions.filter((s) => s.status === "published" && s.createdAt.startsWith(month)).length,

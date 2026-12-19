@@ -682,6 +682,25 @@ feature("OfferImporter");
   check("import stats: counts by status",
     oi.importStats([{ status: "published", createdAt: "2026-12-01" }, { status: "draft", createdAt: "2026-12-02" },
       { status: "failed", createdAt: "2026-11-02" }], new Date("2026-12-19")).publishedThisMonth === 1);
+  // Live-test quirks (exact text Krish pasted).
+  const live = oi.extractOfferFromText(
+    "HDFC Bank credit cards: 10% instant discount up to Rs 500 on Amazon, minimum spend Rs 2,000, valid till 31 Dec 2026, promo code HDFC10. Debit cards excluded.",
+    { today: TODAY });
+  check("live text: exclusions keep subject, eligible generic wording, core fields",
+    live.offer.exclusions === "Debit cards excluded"
+    && live.offer.eligibleCards === "HDFC Bank credit cards"
+    && live.offer.cardType === "credit" && live.offer.merchant === "Amazon"
+    && live.offer.discountPercent === 10 && live.offer.maxDiscount === 500
+    && live.offer.minSpend === 2000 && live.offer.endDate === "2026-12-31"
+    && live.offer.promoCode === "HDFC10", JSON.stringify(live.offer));
+  const crossDup = oi.findDuplicates(live.offer, [
+    { id: "y1", merchant: "Flipkart", title: "10% off at Flipkart with HDFC Bank", issuer: "HDFC Bank", code: "", validTill: "2026-12-31", sourceUrl: "", discountValue: 10 },
+  ]);
+  check("live text: no cross-merchant duplicate warning (bank/title/benefit/date only)",
+    crossDup.length === 0, JSON.stringify(crossDup));
+  const liveStats = oi.importStats([{ status: "duplicate", createdAt: "2026-12-19" }], new Date("2026-12-19"));
+  check("live text: duplicate-flagged pending preview counts as extracted + pending",
+    liveStats.extracted === 1 && liveStats.pending === 1 && liveStats.duplicates === 1, JSON.stringify(liveStats));
 }
 
 
