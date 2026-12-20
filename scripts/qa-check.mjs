@@ -3085,6 +3085,18 @@ feature("BrandLogos");
     && layer.includes("-webkit-text-fill-color:var(--text)")
     && layer.includes("color:var(--text)!important")
     && layer.includes(".gold-text") && layer.includes(".brand-sticker__logo"));
+  const app = read("src/App.tsx"), landing = read("src/components/Landing.tsx"), tools = read("src/components/Tools.tsx");
+  check("logos: no double merchant name beside brand pill (single logo+name)",
+    brand.includes('<h3 className="ticket-merchant sr-only">{p.merchant}</h3>')
+    && !brand.includes("ticket-merchant break-words")
+    && app.includes('<h3 className="ticket-merchant sr-only">{offer.merchant}</h3>')
+    && app.includes('<h3 className="ticket-merchant sr-only">{d.merchant}</h3>')
+    && app.includes('<h3 className="merchant-heading sr-only">{o.merchant}</h3>')
+    && app.includes('<span className="sr-only">{recommended.merchant}</span>')
+    && landing.includes('<span className="sr-only">{o.merchant}</span>')
+    && landing.includes('<span className="sr-only">{chip}</span>')
+    && !landing.includes("{row.merchant} · {row.offer.title}")
+    && tools.includes('<span className="sr-only">{m}</span>'));
 }
 
 /* ================= Summary ================= */

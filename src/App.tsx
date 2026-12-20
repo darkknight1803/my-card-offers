@@ -1150,7 +1150,7 @@ export function OfferCard({ rec, ctx, selectable, selected, onSelect, index = 0 
         )}
         <BrandSticker name={String(d.merchant)} kind="merchant" brands={ctx.brands} size="lg" />
         <div className="min-w-0 flex-1">
-          <h3 className="ticket-merchant">{d.merchant}</h3>
+          <h3 className="ticket-merchant sr-only">{d.merchant}</h3>
           <p className="ticket-band-sub">{d.category}{d.bank ? ` · ${d.bank}` : ""}</p>
         </div>
         <span className={`ticket-countdown ${badge.cls}`}>{used ? "Used" : notStarted ? `Starts ${fmtDate(d.startDate)}` : badge.label}</span>
@@ -1259,7 +1259,7 @@ export function CatalogueCard({ offer, ctx, index = 0 }: { offer: CatalogueOffer
       <div className="ticket-band">
         <BrandSticker name={offer.merchant} kind="merchant" brands={ctx.brands} size="lg" />
         <div className="min-w-0 flex-1">
-          <h3 className="ticket-merchant">{offer.merchant}</h3>
+          <h3 className="ticket-merchant sr-only">{offer.merchant}</h3>
           <p className="ticket-band-sub">{offer.category} · {offer.issuer}</p>
         </div>
         <span className={`ticket-countdown ${badge.cls}`}>{live ? badge.label : "Expired"}</span>
@@ -1413,7 +1413,7 @@ export function WalletCard({ rec, ctx, index = 0 }: { rec: Rec; ctx: AppCtx; ind
         <BrandSticker name={String(d.brand)} kind="merchant" brands={ctx.brands} size="lg" />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="font-display text-base font-semibold text-[var(--text)]">{d.brand}</h3>
+            <h3 className="sr-only">{d.brand}</h3>
             <span className={`${chipCls} ${badge.cls}`}>{statusLabel} · {badge.label}</span>
           </div>
           <p className="text-sm text-[var(--dim)]">{d.kind2 === "gift" ? "Gift card" : d.kind2 === "voucher" ? "Voucher" : "Coupon"} · {d.category}{d.expiry ? ` · Till ${fmtDate(d.expiry)}` : " · No expiry"}</p>
@@ -2315,7 +2315,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2">
-                    <span className="text-base font-bold text-[var(--text)]">{recommended.merchant}</span>
+                    <span className="sr-only">{recommended.merchant}</span>
                     <span className={`${chipCls} ref-verified`}><BadgeCheck size={14} /> {ctx.t("verified")}</span>
                   </p>
                   <p className="mt-0.5 text-[15px] font-semibold leading-snug text-[var(--text)]">{recommended.title}</p>
@@ -2368,7 +2368,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
                   <article key={o.id} style={stagger(i)} className="ref-panel ref-tile anim-stagger w-[78%] shrink-0 snap-start p-4 sm:w-[46%] xl:w-auto">
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="shrink-0"><BrandSticker name={o.merchant} kind="merchant" brands={ctx.brands} size="sm" /></span>
-                      <h3 className="merchant-heading min-w-0 font-bold leading-tight text-[var(--text)]">{o.merchant}</h3>
+                      <h3 className="merchant-heading sr-only">{o.merchant}</h3>
                     </div>
                     <p className="mt-2.5 line-clamp-2 min-h-[44px] text-[15px] font-semibold leading-snug text-[var(--text)]">{o.title}</p>
                     <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--dim)]"><BankLogo name={o.issuer} brands={ctx.brands} size="sm" /><span className="min-w-0 break-words">{o.eligibleCards}</span>{o.minSpend != null ? <span>Min {money(o.minSpend, ctx.cur)}</span> : <span>Min spend not stated</span>}<span>{o.channel === "offline" || o.offlineOnly ? "Offline" : o.channel === "online" || o.onlineOnly ? "Online" : "Online / offline"}</span></p>

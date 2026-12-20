@@ -346,7 +346,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
               className={`inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold ${canonicalMerchantName(merchant) === canonicalMerchantName(m) ? "border-transparent bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow-[0_8px_20px_-10px_rgba(0,0,0,0.8)] ring-2 ring-inset ring-white/40" : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
               {chip.isFavourite && <Star size={14} fill="currentColor" aria-hidden />}
               <BrandBadge name={m} kind="merchant" brands={ctx.brands} showName={false} />
-              <span className="min-w-0 break-words [overflow-wrap:anywhere]">{m}</span>
+              <span className="sr-only">{m}</span>
               {chip.count > 0 ? ` · ${chip.count}×` : ""}
             </button>
           ); })}

@@ -200,7 +200,6 @@ export function BrandHero(props: BrandVisualProps & { subtitle?: string }) {
       style={{ ["--brand-glow" as string]: brand?.brandColour ?? "#2B2B2B" } as CSSProperties}>
       <BrandSticker {...props} size="xl" />
       <div className="min-w-0">
-        <p className="break-words [overflow-wrap:anywhere] font-['Fraunces',Manrope,system-ui,sans-serif] text-lg font-extrabold tracking-tight text-[var(--text)]">{brand?.brandName ?? props.name}</p>
         <p className="break-words [overflow-wrap:anywhere] text-sm text-[var(--dim)]">
           {props.subtitle ?? brand?.category ?? ""}
         </p>
@@ -242,9 +241,8 @@ export function BrandOfferCard(p: BrandOfferCardProps) {
         ["--ticket-brand-2" as string]: brand?.secondaryColour ?? "#2B2B2B" } as CSSProperties}>
       <div className="ticket-band flex flex-wrap items-center gap-3 bg-[linear-gradient(135deg,var(--ticket-brand),var(--ticket-brand-2))] p-4" style={{ color: bandFg }}>
         <BrandSticker name={p.merchant} kind="merchant" brands={p.brands} size="lg" />
-        <div className="min-w-0 flex-1">
-          <h3 className="ticket-merchant break-words font-['Fraunces',Manrope,system-ui,sans-serif] text-lg font-extrabold leading-tight tracking-tight">{p.merchant}</h3>
-        </div>
+        <h3 className="ticket-merchant sr-only">{p.merchant}</h3>
+        <span aria-hidden className="min-w-0 flex-1" />
         {p.expiryLabel && <span className="ticket-countdown inline-flex min-h-8 items-center rounded-full bg-[#D6B878] px-3 py-1 text-xs font-extrabold text-[#111111]">{p.expiryLabel}</span>}
       </div>
       <div className="ticket-body flex flex-1 flex-col gap-3 p-4">

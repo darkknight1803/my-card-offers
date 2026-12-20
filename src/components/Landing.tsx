@@ -223,7 +223,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                   chip === activeBank
                     ? "border-[var(--border-strong)] bg-[var(--surface2)] text-[var(--accent)]"
                     : "border-[var(--border)] text-[var(--dim)] hover:border-[var(--border-strong)]/60 hover:text-[var(--text)]"}`}>
-                <span className="inline-flex items-center gap-2"><BankLogo name={chip} size="sm" />{chip}</span>
+                <span className="inline-flex items-center gap-2"><BankLogo name={chip} size="sm" /><span className="sr-only">{chip}</span></span>
               </button>
             ))}
           </div>
@@ -271,8 +271,9 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                   <BrandSticker name={o.merchant} kind="merchant" size="md" className="lp-live-brand" />
                   <span className="brand-discount-badge lp-live-badge min-w-0">{offerValue(o)}</span>
                 </span>
-                <span className="mt-2 flex items-center gap-1.5 text-[15px] font-bold text-[var(--text)]">
-                  {o.merchant} <BadgeCheck size={16} className="shrink-0 text-[var(--accent)]" aria-label={t("verified")} />
+                <span className="mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-[var(--dim)]">
+                  <span className="sr-only">{o.merchant}</span>
+                  <BadgeCheck size={16} className="shrink-0 text-[var(--accent)]" aria-label={t("verified")} /> {t("verified")}
                 </span>
                 <span className="mt-1 block text-[13px] leading-snug text-[var(--dim)]">{o.title}</span><span className="mt-1 block text-[11px] font-medium text-[var(--dim)]">{landingOfferTermsLabel(o)}</span>
                 <span className="mt-3 flex flex-wrap items-center gap-1.5">
@@ -333,8 +334,9 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                     <button type="button" onClick={() => onAction("offers")} className="brand-row flex w-full items-start gap-3 py-3.5 text-left">
                       <BrandBadge name={o.merchant} kind="merchant" showName={false} />
                       <span className="min-w-0 flex-1 truncate">
-                        <span className="flex min-w-0 items-center gap-1.5 font-semibold text-[var(--text)]">
-                          {o.merchant} <BadgeCheck size={14} className="shrink-0 text-[var(--accent)]" aria-label={t("verified")} />
+                        <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-[var(--dim)]">
+                          <span className="sr-only">{o.merchant}</span>
+                          <BadgeCheck size={14} className="shrink-0 text-[var(--accent)]" aria-label={t("verified")} /> {t("verified")}
                         </span>
                         <span className="mt-1 flex min-w-0 items-center gap-2 text-[13px] text-[var(--dim)]">
                           <BankLogo name={o.issuer} size="sm" /> {expiryLabel(o)}
@@ -418,7 +420,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                     <span className="block truncate font-semibold text-[var(--text)]">{row.label}</span>
                     <span className="brand-row mt-1 flex min-w-0 items-center gap-2 text-[13px] text-[var(--dim)]">
                       <BrandBadge name={row.merchant} kind="merchant" showName={false} />
-                      <span className="min-w-0 flex-1 truncate">{row.merchant} · {row.offer.title}</span>
+                      <span className="min-w-0 flex-1 truncate">{row.offer.title}</span>
                     </span>
                   </span>
                   <span className="shrink-0 text-right">
