@@ -4,7 +4,7 @@
 
 export const LANDING_STR: Record<string, Record<string, string>> = {
   en: {
-    navOffers: "Offers", navBest: "Best Card", navWallet: "Gift Cards", navFaq: "FAQ",
+    navOffers: "Offers", navBest: "Best Card", navWallet: "Gift Cards", navFaq: "FAQ", navTools: "Money tools",
     signIn: "Sign in", openApp: "Open app", addMyCard: "Add my card",
     eyebrow: "Verified offers for Indian cards",
     heroLine1: "Your Cards. Your Benefits. Your Money.",
@@ -69,7 +69,7 @@ export const LANDING_STR: Record<string, Record<string, string>> = {
     product: "Product", legal: "Legal", privacy: "Privacy", terms: "Terms",
   },
   hi: {
-    navOffers: "ऑफ़र", navBest: "सर्वश्रेष्ठ कार्ड", navWallet: "गिफ्ट कार्ड", navFaq: "सवाल-जवाब",
+    navOffers: "ऑफ़र", navBest: "सर्वश्रेष्ठ कार्ड", navWallet: "गिफ्ट कार्ड", navFaq: "सवाल-जवाब", navTools: "मनी टूल्स",
     signIn: "साइन इन", openApp: "ऐप खोलें", addMyCard: "मेरा कार्ड जोड़ें",
     eyebrow: "भारतीय कार्डों के सत्यापित ऑफ़र",
     heroLine1: "आपके कार्ड। आपके लाभ। आपका पैसा।",

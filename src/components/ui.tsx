@@ -6,19 +6,19 @@ import { Component, useEffect, useRef, useState, type CSSProperties, type Pointe
 import { createPortal } from "react-dom";
 import { Star, Trash2, X } from "lucide-react";
 
-/* Stitch identity (Master surfaces): Indigo/Violet gradient actions,
-   periwinkle ground + navy ink in light theme, navy ground +
-   periwinkle ink in dark theme. Shared surfaces use theme tokens
+/* Black + white premium identity (Fresh Fintech palette cancelled
+   2026-12-19): matte black / charcoal / warm white, Fraunces +
+   Manrope. Shared surfaces use theme tokens
    (--bg/--surface/--surface2/--text/--dim/--border/--accent) so no
-   label is ever navy-on-navy or white-on-white; only gradient/amber/
-   coral action surfaces keep fixed colours with contrasting text. */
+   label is ever dark-on-dark or white-on-white; only semantic
+   green/amber/red and the gold discount badge keep fixed colours. */
 export const STITCH = {
-  indigo: "#111111", violet: "#2B2B2B", mint: "#00B894", coral: "#B42318",
+  indigo: "#111111", violet: "#2B2B2B", mint: "#14632F", coral: "#B42318",
   amber: "#D6B878", periwinkle: "#F4F4F2", navy: "#111111", white: "#FFFFFF",
   gradient: "linear-gradient(135deg,#111111 0%,#2B2B2B 100%)",
 } as const;
-export const cardCls = "panel min-w-0 rounded-[24px]! border! border-[var(--border)]! bg-[var(--surface)]! text-[var(--text)] shadow-[0_12px_32px_-18px_rgba(67,56,202,0.35)]";
-export const btnPrimary = "btn btn-primary min-h-11 rounded-full! bg-[linear-gradient(135deg,#111111,#2B2B2B)]! px-5 font-['Fraunces',Manrope,system-ui,sans-serif] font-bold text-white! shadow-[0_10px_24px_-12px_rgba(67,56,202,0.85)]";
+export const cardCls = "panel min-w-0 rounded-[24px]! border! border-[var(--border)]! bg-[var(--surface)]! text-[var(--text)] shadow-[0_12px_32px_-18px_rgba(0,0,0,0.35)]";
+export const btnPrimary = "btn btn-primary min-h-11 rounded-full! bg-[linear-gradient(135deg,#111111,#2B2B2B)]! px-5 font-['Fraunces',Manrope,system-ui,sans-serif] font-bold text-white! shadow-[0_10px_24px_-12px_rgba(0,0,0,0.85)]";
 export const btnDanger = "btn btn-danger min-h-11 rounded-full! bg-[#B42318]! px-5 font-bold text-white!";
 export const btnGhost = "btn btn-secondary min-h-11 rounded-full! border! border-[var(--border-strong)]! bg-[var(--surface)]! px-5 font-semibold text-[var(--accent)]!";
 export const inputCls = "field min-h-11 w-full min-w-0 rounded-[16px]! border! border-[var(--border-strong)]! bg-[var(--surface)]! px-4 text-[var(--text)]! placeholder:text-[var(--dim)] focus:border-[var(--accent)]! focus:outline-none focus:ring-4 focus:ring-[var(--accent)]/25";
@@ -98,7 +98,7 @@ export function Reveal({ children, className }: { children: ReactNode; className
 }
 /** Segmented pill tabs. Wraps (never squeezes/clips) at 320-414px:
     each tab keeps a 44px target and a readable basis, selected tab is
-    the Indigo->Violet gradient pill. Same API/handlers as before. */
+    the black (light) / white (dark) pill. Same API/handlers as before. */
 export function SegTabs<T extends string>({ options, value, onChange, label, className = "" }: {
   options: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void; label: string; className?: string;
 }) {
@@ -107,7 +107,7 @@ export function SegTabs<T extends string>({ options, value, onChange, label, cla
     <div className={`seg-tabs flex max-w-full flex-wrap gap-1 rounded-[24px] border border-[var(--border)] bg-[var(--surface2)] p-1 min-[560px]:rounded-full ${className}`} role="tablist" aria-label={label}>
       {uniqueOptions.map(([key, text]) => (
         <button key={key} type="button" role="tab" aria-selected={value === key} onClick={() => onChange(key)}
-          className={`seg-tab min-h-11 min-w-0 flex-1 basis-[calc(50%-0.25rem)] break-words rounded-full px-3 py-2.5 text-center text-[13px] font-bold leading-tight transition min-[560px]:basis-0 sm:px-4 sm:text-sm ${value === key ? "bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.9)] ring-2 ring-inset ring-white/40" : "text-[var(--dim)] hover:bg-[var(--surface)] hover:text-[var(--text)]"}`}>
+          className={`seg-tab min-h-11 min-w-0 flex-1 basis-[calc(50%-0.25rem)] break-words rounded-full px-3 py-2.5 text-center text-[13px] font-bold leading-tight transition min-[560px]:basis-0 sm:px-4 sm:text-sm ${value === key ? "bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow-[0_8px_20px_-10px_rgba(0,0,0,0.9)] ring-2 ring-inset ring-white/40" : "text-[var(--dim)] hover:bg-[var(--surface)] hover:text-[var(--text)]"}`}>
           {text}
         </button>
       ))}
@@ -134,7 +134,7 @@ export function avatarInitials(name: string): string {
 export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
   const initials = avatarInitials(name);
   return (
-    <span aria-hidden className="flex shrink-0 items-center justify-center rounded-full font-bold text-white shadow-[0_8px_20px_-10px_rgba(124,58,237,0.9)]"
+    <span aria-hidden className="flex shrink-0 items-center justify-center rounded-full font-bold text-white shadow-[0_8px_20px_-10px_rgba(0,0,0,0.9)]"
       style={{ width: size, height: size, background: "linear-gradient(135deg,#111111,#2B2B2B)", fontSize: size * 0.36 }}>
       {initials}
     </span>

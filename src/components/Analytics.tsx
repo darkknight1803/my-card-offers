@@ -1,7 +1,7 @@
 // Route-level chunk (lazy-loaded from App).
 import { BankLogo, BrandBadge } from "./Brand";
 import { CountUp, Empty, Row, btnPrimary, cardCls, labelCls, spotlightMove } from "./ui";
-const STITCH_CAT_COLORS = ["#111111", "#2B2B2B", "#00B894", "#B42318", "#D6B878", "#6B7280", "#A8A49A"];
+const STITCH_CAT_COLORS = ["#111111", "#2B2B2B", "#4A4A46", "#6B7280", "#8A8A84", "#A8A49A", "#C9C6BC"];
 import { fmtDate } from "../lib/format";
 import { daysLeft, pointsValue } from "../lib/logic";
 import { savingsJourney } from "../lib/savingsJourney";
@@ -55,7 +55,7 @@ export function SavingsJourneySection({ ctx }: { ctx: AppCtx }) {
         {([["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"], ["annual", "Annual"]] as const).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={period === key}
             onClick={() => setPeriod(key)}
-            className={`inline-flex min-h-11 items-center rounded-full border px-4 text-xs font-semibold ${period === key ? "border-transparent bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)] ring-2 ring-inset ring-white/40" : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
+            className={`inline-flex min-h-11 items-center rounded-full border px-4 text-xs font-semibold ${period === key ? "border-transparent bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow-[0_8px_20px_-10px_rgba(0,0,0,0.8)] ring-2 ring-inset ring-white/40" : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
             {label}
           </button>
         ))}
@@ -180,7 +180,7 @@ export function Analytics({ ctx }: { ctx: AppCtx }) {
   }, [range, ctx.savings]);
 
   return (
-    <div className="min-w-0 space-y-5 rounded-[28px] bg-[var(--bg)] p-3 font-[Inter,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
+    <div className="min-w-0 space-y-5 rounded-[28px] bg-[var(--bg)] p-3 font-[Manrope,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
       <SavingsJourneySection ctx={ctx} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="section-title font-['Fraunces',Manrope,system-ui,sans-serif] font-bold tracking-tight text-[var(--text)]">Savings tracker</h2>

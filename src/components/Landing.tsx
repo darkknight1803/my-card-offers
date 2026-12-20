@@ -1,6 +1,6 @@
-// Landing page — Master design (Stitch 14271367301467966216): deep
-// indigo/violet gradient, mint/coral/amber/sky accents, periwinkle ground,
-// white rounded cards, pill chips. Lazy-loaded from
+// Landing page — black + white premium (matte black / charcoal /
+// warm white, Fraunces + Manrope; Fresh Fintech palette cancelled
+// 2026-12-19), rounded cards, pill chips. Lazy-loaded from
 // App.tsx so returning users don't pay for it. Every number and offer on
 // this page is computed from the real catalogue at runtime.
 
@@ -204,8 +204,8 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                     <BrandSticker name={o.merchant} kind="merchant" size="sm" />
                     <BadgeCheck size={14} className="shrink-0 text-[var(--accent)]" aria-label={t("verified")} />
                   </p>
-                  <p className="mt-1.5 flex items-center gap-2">
-                    <span className="brand-discount-badge">{offerValue(o)}</span>
+                  <p className="mt-1.5 flex min-w-0 items-center gap-2">
+                    <span className="brand-discount-badge min-w-0">{offerValue(o)}</span>
                   </p>
                   <p className="mt-1.5 flex items-center gap-2 text-[11px] font-medium text-[var(--dim)]">
                     <BankLogo name={o.issuer} size="sm" /> {expiryLabel(o)}
@@ -267,9 +267,9 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
             {ticker.map((o) => (
               <button key={o.id} type="button" onClick={() => onAction("offers")}
                 className="lp-ticket-card glass-card w-[240px] shrink-0 snap-start rounded-3xl border border-[var(--border)] p-4 text-left transition hover:border-[var(--border-strong)]/60">
-                <span className="flex items-center justify-between gap-2">
-                  <BrandSticker name={o.merchant} kind="merchant" size="md" />
-                  <span className="brand-discount-badge">{offerValue(o)}</span>
+                <span className="flex min-w-0 items-center justify-between gap-2">
+                  <BrandSticker name={o.merchant} kind="merchant" size="md" className="min-w-0" />
+                  <span className="brand-discount-badge min-w-0">{offerValue(o)}</span>
                 </span>
                 <span className="mt-2 flex items-center gap-1.5 text-[15px] font-bold text-[var(--text)]">
                   {o.merchant} <BadgeCheck size={16} className="shrink-0 text-[var(--accent)]" aria-label={t("verified")} />
@@ -630,6 +630,12 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
               <li><a className="inline-flex min-h-9 items-center hover:text-[var(--accent)]" href="#lp-offers">{t("navOffers")}</a></li>
               <li><a className="inline-flex min-h-9 items-center hover:text-[var(--accent)]" href="#lp-best">{t("navBest")}</a></li>
               <li><a className="inline-flex min-h-9 items-center hover:text-[var(--accent)]" href="#lp-wallet">{t("navWallet")}</a></li>
+              <li>
+                <button type="button" onClick={() => onAction("tools")}
+                  className="inline-flex min-h-9 items-center hover:text-[var(--accent)]">
+                  {t("navTools")}
+                </button>
+              </li>
               <li><a className="inline-flex min-h-9 items-center hover:text-[var(--accent)]" href="#lp-faq">{t("navFaq")}</a></li>
             </ul>
           </nav>

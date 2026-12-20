@@ -460,8 +460,8 @@ export default function OfferAssistant({ catalogue, language, cloudRole, userKey
   );
 
   return (
-    <div className="min-w-0 space-y-5 rounded-[28px] bg-[var(--bg)] p-3 font-[Inter,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
-      <header className="oa-header page-header flex flex-wrap items-center gap-2 rounded-[24px] bg-[linear-gradient(135deg,#111111,#2B2B2B)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5">
+    <div className="min-w-0 space-y-5 rounded-[28px] bg-[var(--bg)] p-3 font-[Manrope,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
+      <header className="oa-header page-header flex flex-wrap items-center gap-2 rounded-[24px] bg-[linear-gradient(135deg,#111111,#2B2B2B)] p-4 shadow-[0_16px_36px_-18px_rgba(0,0,0,0.8)] min-[480px]:p-5">
         <div className="oa-header-text w-full min-w-0 flex flex-wrap items-center gap-2">
           <h1 className="page-title flex w-full min-w-0 items-center gap-2 font-['Fraunces',Manrope,system-ui,sans-serif] font-extrabold tracking-tight text-white"><Bot size={28} className="shrink-0" /> <span className="min-w-0">{t.title}</span></h1>
           <p className="oa-subtitle mt-1 w-full text-sm font-medium leading-relaxed text-white/85">

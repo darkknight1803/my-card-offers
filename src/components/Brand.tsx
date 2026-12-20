@@ -86,7 +86,7 @@ export function BrandLogo(props: BrandVisualProps) {
   const fg = onColour(brand.brandColour);
   return (
     <span role="img" aria-label={label} title={brand.brandName}
-      className={`brand-sticker inline-flex max-w-full items-center justify-center gap-1.5 rounded-full px-3 py-1 font-extrabold shadow-[0_8px_20px_-12px_rgba(19,26,58,0.7)] ring-1 ring-inset ring-white/25 ${props.className ?? ""}`}
+      className={`brand-sticker inline-flex max-w-full items-center justify-center gap-1.5 rounded-full px-3 py-1 font-extrabold shadow-[0_8px_20px_-12px_rgba(0,0,0,0.7)] ring-1 ring-inset ring-white/25 ${props.className ?? ""}`}
       style={{
         minHeight: h, fontSize: FONT[size], color: fg,
         background: `linear-gradient(135deg, ${brand.brandColour}, ${brand.secondaryColour})`,
@@ -182,7 +182,7 @@ export function NetworkLogo({ name, brand, brands, size = "md", className }: Bra
 export function BrandHero(props: BrandVisualProps & { subtitle?: string }) {
   const brand = resolve(props);
   return (
-    <div className={`brand-hero flex flex-wrap items-center gap-3 rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[0_12px_32px_-18px_rgba(67,56,202,0.35)] ${props.className ?? ""}`}
+    <div className={`brand-hero flex flex-wrap items-center gap-3 rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[0_12px_32px_-18px_rgba(0,0,0,0.35)] ${props.className ?? ""}`}
       style={{ ["--brand-glow" as string]: brand?.brandColour ?? "#2B2B2B" } as CSSProperties}>
       <BrandSticker {...props} size="xl" />
       <div className="min-w-0">
@@ -223,7 +223,7 @@ export function BrandOfferCard(p: BrandOfferCardProps) {
   const brand = merchantBrand(p.merchant, p.brands);
   const bandFg = onColour(brand?.brandColour ?? "#111111");
   return (
-    <article className={`brand-offer-card offer-ticket offer-ticket--featured flex min-w-0 flex-col overflow-hidden rounded-[28px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-[0_18px_40px_-20px_rgba(67,56,202,0.5)] ${p.className ?? ""}`}
+    <article className={`brand-offer-card offer-ticket offer-ticket--featured flex min-w-0 flex-col overflow-hidden rounded-[28px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-[0_18px_40px_-20px_rgba(0,0,0,0.5)] ${p.className ?? ""}`}
       style={{ ["--ticket-brand" as string]: brand?.brandColour ?? "#111111",
         ["--ticket-brand-2" as string]: brand?.secondaryColour ?? "#2B2B2B" } as CSSProperties}>
       <div className="ticket-band flex flex-wrap items-center gap-3 bg-[linear-gradient(135deg,var(--ticket-brand),var(--ticket-brand-2))] p-4" style={{ color: bandFg }}>

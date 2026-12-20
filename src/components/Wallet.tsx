@@ -61,8 +61,8 @@ export function WalletScreen({ ctx }: { ctx: AppCtx }) {
   const wishlist = [...new Map(ctx.wishlist.map((w) =>
     [brandKey(String(w.data.brand ?? "")), w] as const)).values()];
   return (
-    <div className="min-w-0 space-y-4 rounded-[28px] bg-[var(--bg)] p-3 font-[Inter,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
-      <header className="page-header wallet-page-header rounded-[24px] bg-[linear-gradient(135deg,#111111,#2B2B2B)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
+    <div className="min-w-0 space-y-4 rounded-[28px] bg-[var(--bg)] p-3 font-[Manrope,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
+      <header className="page-header wallet-page-header rounded-[24px] bg-[linear-gradient(135deg,#111111,#2B2B2B)] p-4 shadow-[0_16px_36px_-18px_rgba(0,0,0,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
         <div className="min-w-0 flex-1">
           <h1 className="page-title font-['Fraunces',Manrope,system-ui,sans-serif] font-extrabold tracking-tight text-white">{ctx.t("wallet")}</h1>
           <p className="text-sm font-medium text-white/85"><CountUp value={totalBalance} format={(n) => money(n, ctx.cur, ctx.hideBal)} /> spendable now{expiredBalanceAll > 0 ? ` · ${money(expiredBalanceAll, ctx.cur, ctx.hideBal)} expired excluded` : ""}</p>
@@ -110,7 +110,7 @@ export function WalletScreen({ ctx }: { ctx: AppCtx }) {
         <div className="flex flex-wrap gap-2" role="group" aria-label={`Filter ${tab === "gift" ? "gift cards" : `${tab}s`} by status`}>
           {([["all", "All"], ["active", "Active"], ["used", "Used"], ["expired", "Expired"]] as const).map(([v, label]) => (
             <button key={v} type="button" aria-pressed={couponStatus === v} onClick={() => setCouponStatus(v)}
-              className={`inline-flex min-h-11 items-center rounded-full border px-4 text-xs font-semibold ${couponStatus === v ? "border-transparent bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)] ring-2 ring-inset ring-white/40" : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
+              className={`inline-flex min-h-11 items-center rounded-full border px-4 text-xs font-semibold ${couponStatus === v ? "border-transparent bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow-[0_8px_20px_-10px_rgba(0,0,0,0.8)] ring-2 ring-inset ring-white/40" : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
               {label} ({ctx.wallet.filter((w) => w.data.kind2 === tab && (v === "all" || couponState(w) === v)).length})
             </button>
           ))}

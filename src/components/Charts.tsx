@@ -5,12 +5,12 @@ import {
 } from "recharts";
 
 const tooltipStyle = {
-  background: "#FFFFFF", border: "1px solid #E1E5FF", borderRadius: 16,
+  background: "#FFFFFF", border: "1px solid #E3E1DA", borderRadius: 16,
   color: "#111111", fontSize: 13, fontWeight: 600,
   fontFamily: "'Fraunces', Manrope, system-ui, sans-serif",
-  boxShadow: "0 12px 32px -16px rgba(67,56,202,0.35)",
+  boxShadow: "0 12px 32px -16px rgba(0,0,0,0.35)",
 };
-const axisTick = { fill: "#5B6285", fontSize: 12, fontFamily: "Inter, system-ui, sans-serif" };
+const axisTick = { fill: "#5C5C58", fontSize: 12, fontFamily: "Manrope, system-ui, sans-serif" };
 const chartMotion = () => typeof window === "undefined" || !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Stored amounts are INR; never symbol-swap to a non-INR currency.
 // Hide-balances masks axis ticks AND tooltips — a chart must not leak
@@ -31,7 +31,7 @@ export function MonthlyBar({ data, cur, hideBal }: { data: { month: string; save
             <stop offset="100%" stopColor="#111111" />
           </linearGradient>
         </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="#E1E5FF" vertical={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke="#E3E1DA" vertical={false} />
         <XAxis dataKey="month" tick={axisTick} />
         <YAxis tick={axisTick} width={44} tickFormatter={fmt(cur, hideBal)} />
         <Tooltip formatter={fmt(cur, hideBal)} contentStyle={tooltipStyle} cursor={{ fill: "#F4F4F2", opacity: 0.7 }} />
@@ -47,16 +47,16 @@ export function MonthlyLine({ data, cur, hideBal }: { data: { month: string; sav
         <defs>
           <linearGradient id="mcoStitchArea" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#2B2B2B" stopOpacity={0.42} />
-            <stop offset="100%" stopColor="#00B894" stopOpacity={0.04} />
+            <stop offset="100%" stopColor="#111111" stopOpacity={0.04} />
           </linearGradient>
         </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="#E1E5FF" vertical={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke="#E3E1DA" vertical={false} />
         <XAxis dataKey="month" tick={axisTick} axisLine={false} tickLine={false} />
         <YAxis tick={axisTick} width={44} axisLine={false} tickLine={false} tickFormatter={fmt(cur, hideBal)} />
         <Tooltip formatter={fmt(cur, hideBal)} contentStyle={tooltipStyle} cursor={{ stroke: "#111111", strokeOpacity: 0.45 }} />
         <Area type="monotone" dataKey="saved" name="Saved" stroke="#111111" strokeWidth={3}
           fill="url(#mcoStitchArea)" dot={{ r: 3.5, fill: "#FFFFFF", stroke: "#2B2B2B", strokeWidth: 2 }}
-          activeDot={{ r: 5, fill: "#00B894", stroke: "#FFFFFF", strokeWidth: 2 }}
+          activeDot={{ r: 5, fill: "#111111", stroke: "#FFFFFF", strokeWidth: 2 }}
           animationDuration={900} animationEasing="ease-out" isAnimationActive={chartMotion()} />
       </AreaChart>
     </ResponsiveContainer></div>
@@ -80,11 +80,11 @@ export function MerchantBar({ data, cur, hideBal }: { data: { name: string; valu
       <BarChart data={data} layout="vertical" margin={{ top: 4, right: 12, bottom: 0, left: 0 }}>
         <defs>
           <linearGradient id="mcoMerchantGrad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#B42318" />
-            <stop offset="100%" stopColor="#D6B878" />
+            <stop offset="0%" stopColor="#2B2B2B" />
+            <stop offset="100%" stopColor="#111111" />
           </linearGradient>
         </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="#E1E5FF" horizontal={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke="#E3E1DA" horizontal={false} />
         <XAxis type="number" tick={axisTick} tickFormatter={fmt(cur, hideBal)} />
         <YAxis type="category" dataKey="name" tick={axisTick} width={76} tickFormatter={(v: string) => (String(v).length > 12 ? `${String(v).slice(0, 11)}…` : String(v))} />
         <Tooltip formatter={fmt(cur, hideBal)} contentStyle={tooltipStyle} cursor={{ fill: "#F4F4F2", opacity: 0.5 }} />

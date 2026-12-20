@@ -38,7 +38,7 @@ export interface LandingGateInput {
 export const APP_ROUTE_HASHES = new Set([
   "home", "dashboard", "cards", "offers", "bank-offers", "shopping-offers",
   "merchant-offers", "saved-offers", "wallet", "gift-cards", "coupons",
-  "vouchers", "wallet-history", "tools", "finder", "emi", "points",
+  "vouchers", "wallet-history", "tools", "money-tools", "finder", "emi", "points",
   "rewards", "insights", "compare", "milestones", "subscriptions",
   "lounge", "insurance", "spend-controls", "analytics", "transactions",
   "profile", "settings", "family", "help", "admin", "offer-assistant",
@@ -59,6 +59,9 @@ export function shouldShowLanding(g: LandingGateInput): boolean {
   if (g.dismissed) return false;
   if (APP_ROUTE_HASHES.has(g.hash.replace(/^#\/?/, "").replace(/\/+$/, "").split(/[?#]/)[0]!.toLowerCase())) return false;
   if (g.hash === "#landing") return true;
+  // Landing in-page anchors revisit the landing page at that section.
+  const anchor = g.hash.replace(/^#\/?/, "").replace(/\/+$/, "").split(/[?#]/)[0]!.toLowerCase();
+  if (anchor === "landing-top" || anchor.startsWith("lp-")) return true;
   if (g.cloud) return false;
   return !(g.onboarded && g.loggedIn);
 }

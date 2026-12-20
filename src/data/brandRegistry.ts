@@ -252,6 +252,14 @@ export const BRAND_REGISTRY: BrandEntry[] = [
   b("arigato-healthcare", "Arigato Healthcare", "Arigato Healthcare", ["arigato healthcare"], "merchant", "Health", "https://www.visa.co.in", "#111111", "#C9A227", "AH"),
   b("indian-overseas-bank", "Indian Overseas Bank", "Indian Overseas Bank", ["indian overseas bank"], "bank", "Bank", "https://www.iob.bank.in", "#111111", "#C9A227", "IO"),
   b("mastercard-golf", "Mastercard APAC Golf", "Mastercard APAC Golf", ["mastercard apac golf"], "merchant", "Entertainment", "https://specials.priceless.com", "#111111", "#C9A227", "MG"),
+  b("nnoni", "Nnoni", "Nnoni", ["nnoni"], "merchant", "Shopping", "https://www.hdfc.bank.in", "#111111", "#C9A227", "NN"),
+  b("dr-pauls", "Dr.Pauls", "Dr.Pauls", ["dr pauls", "drpauls"], "merchant", "Health", "https://www.hdfc.bank.in", "#111111", "#C9A227", "DP"),
+  b("vishal-furnishings", "Vishal Furnishings", "Vishal Furnishings", ["vishal furnishings"], "merchant", "Home", "https://www.hdfc.bank.in", "#111111", "#C9A227", "VF"),
+  b("ganpati-mobiles", "Ganpati Mobiles", "Ganpati Mobiles", ["ganpati mobiles"], "merchant", "Shopping & Electronics", "https://www.sbicard.com", "#111111", "#C9A227", "GM"),
+  b("surat-diamond", "Surat Diamond", "Surat Diamond", ["surat diamond"], "merchant", "Shopping", "https://suratdiamond.com", "#111111", "#C9A227", "SD"),
+  b("fnp", "FnP", "FnP", ["fnp", "ferns n petals", "ferns and petals"], "merchant", "Shopping", "https://www.bobcard.co.in", "#111111", "#C9A227", "FP"),
+  b("hongs-kitchen", "Hong's Kitchen", "Hong's Kitchen", ["hongs kitchen", "hong kitchen"], "merchant", "Food", "https://www.visa.co.in", "#111111", "#C9A227", "HK"),
+  b("deutsche-bank", "Deutsche Bank", "Deutsche Bank", ["deutsche bank", "deutsche"], "bank", "Bank", "https://www.deutsche.bank.in", "#0018A8", "#111111", "DB"),
 ];
 
 export const BRAND_CATEGORIES = [...new Set(BRAND_REGISTRY.map((x) => x.category))].sort();

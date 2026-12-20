@@ -67,14 +67,14 @@ export async function renderCardPng(input: CardExportInput): Promise<Blob> {
   const tx = pad + 56;
   ctx.fillStyle = d.textColor;
   ctx.textBaseline = "top";
-  ctx.font = "600 30px Inter, system-ui, sans-serif";
+  ctx.font = "600 30px Manrope, system-ui, sans-serif";
   ctx.globalAlpha = 0.92;
   ctx.fillText(input.bank.toUpperCase(), tx, pad + 48);
   ctx.globalAlpha = 1;
-  ctx.font = "600 52px Georgia, 'Playfair Display', serif";
+  ctx.font = "600 52px Georgia, 'Fraunces', serif";
   ctx.fillText(input.name, tx, pad + 92);
   if (input.nickname) {
-    ctx.font = "400 28px Inter, system-ui, sans-serif";
+    ctx.font = "400 28px Manrope, system-ui, sans-serif";
     ctx.globalAlpha = 0.78;
     ctx.fillText(input.nickname, tx, pad + 156);
     ctx.globalAlpha = 1;
@@ -101,19 +101,19 @@ export async function renderCardPng(input: CardExportInput): Promise<Blob> {
   ctx.font = "500 42px ui-monospace, Menlo, monospace";
   ctx.fillText(maskedDigits(input.last4 ?? "", input.hideDetails), tx, digitsY);
   if (input.expiry) {
-    ctx.font = "400 27px Inter, system-ui, sans-serif";
+    ctx.font = "400 27px Manrope, system-ui, sans-serif";
     ctx.globalAlpha = 0.82;
     ctx.fillText(`VALID THRU  ${input.hideDetails ? "••/••" : input.expiry}`, tx, digitsY + 58);
     ctx.globalAlpha = 1;
   }
-  ctx.font = "italic 800 48px Inter, system-ui, sans-serif";
+  ctx.font = "italic 800 48px Manrope, system-ui, sans-serif";
   ctx.textAlign = "right";
   ctx.fillText(input.network.toUpperCase(), pad + cw - 56, pad + ch - 108);
   ctx.textAlign = "left";
 
   // Illustrative note strip
   ctx.fillStyle = "#b8b2a4";
-  ctx.font = "400 24px Inter, system-ui, sans-serif";
+  ctx.font = "400 24px Manrope, system-ui, sans-serif";
   ctx.fillText(ILLUSTRATIVE_NOTE, pad + 8, H + 18);
 
   return new Promise((resolve, reject) => {

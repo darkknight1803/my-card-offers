@@ -151,6 +151,7 @@ const HASH_ROUTES: Record<string, HashRoute> = {
   vouchers: { tab: "wallet", walletView: "voucher" },
   "wallet-history": { tab: "wallet", walletView: "history" },
   tools: { tab: "tools", toolsView: "finder" },
+  "money-tools": { tab: "tools", toolsView: "emi", scrollId: "money-tools" },
   finder: { tab: "tools", toolsView: "finder" },
   emi: { tab: "tools", toolsView: "emi", scrollId: "tool-emi" },
   points: { tab: "tools", toolsView: "points", scrollId: "tool-points" },
@@ -2118,9 +2119,9 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
         <svg aria-hidden className="ref-waves" viewBox="0 0 1200 320" preserveAspectRatio="none">
           <defs>
             <linearGradient id="refWave" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#00B894" stopOpacity="0" />
+              <stop offset="0" stopColor="#FAFAF8" stopOpacity="0" />
               <stop offset=".55" stopColor="#6B7280" stopOpacity=".65" />
-              <stop offset="1" stopColor="#B42318" stopOpacity=".8" />
+              <stop offset="1" stopColor="#FAFAF8" stopOpacity=".8" />
             </linearGradient>
           </defs>
           <path d="M420 300 C 650 60, 880 330, 1200 40" fill="none" stroke="url(#refWave)" strokeWidth="2" />
@@ -3266,6 +3267,9 @@ export function App() {
       const h = window.location.hash;
       const name0 = hashRouteName(h);
       if (name0 === "landing") { setHash("#landing"); return; } // landing gating reads hash state
+      // Landing in-page anchors (#lp-offers, #landing-top, …): native
+      // anchor scroll already happened; never toast/normalise these.
+      if (name0 === "landing-top" || name0.startsWith("lp-")) { setHash(h); return; }
       if (name0 === "card-design-preview") { setHash("#card-design-preview"); setTab("profile"); setLastNav("profile"); return; }
       const authMode = authModeForHash(h);
       if (authMode) {
@@ -3891,7 +3895,8 @@ export function App() {
       writeHash("#profile", true); setTab("profile"); setLastNav("profile");
       setToastState({ msg: "You're already signed in — showing your profile" });
     } else if (!locked && h && h !== "#" && !authMode && !parseHashRoute(h)
-      && hashRouteName(h) !== "landing" && hashRouteName(h) !== "card-design-preview") {
+      && hashRouteName(h) !== "landing" && hashRouteName(h) !== "card-design-preview"
+      && hashRouteName(h) !== "landing-top" && !hashRouteName(h).startsWith("lp-")) {
       // Initial unknown hash: say so once, then land in-app users on
       // their current route and guests on the landing.
       if (unknownHashRef.current !== h) {
@@ -3914,7 +3919,12 @@ export function App() {
     else if (action === "add") setForm({ kind: "card" });
     else if (action === "offers") goTab("offers");
     else if (action === "wallet") goTab("wallet");
-    else if (action === "tools") goTab("home"); // money tools live on the dashboard
+    else if (action === "tools") {
+      // Money tools live on the Tools tab (MoneyTools section).
+      pendingScrollRef.current = "money-tools";
+      setToolsView("emi"); setTab("tools"); writeHash("#money-tools");
+      scrollToPending();
+    }
   };
   const handleLandingAction = (action: LandingAction) => {
     const inApp = !!cloudUser || (!!settings.onboarded && !!session.loggedIn);

@@ -343,7 +343,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
           {finderMerchantChips(ctx.prefs.favouriteMerchants, top, 8).map((chip) => { const m = chip.name; return (
             <button key={canonicalMerchantName(m)} type="button" onClick={() => setMerchant(m)}
               aria-pressed={canonicalMerchantName(merchant) === canonicalMerchantName(m)}
-              className={`inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold ${canonicalMerchantName(merchant) === canonicalMerchantName(m) ? "border-transparent bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)] ring-2 ring-inset ring-white/40" : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
+              className={`inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold ${canonicalMerchantName(merchant) === canonicalMerchantName(m) ? "border-transparent bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow-[0_8px_20px_-10px_rgba(0,0,0,0.8)] ring-2 ring-inset ring-white/40" : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
               {chip.isFavourite && <Star size={14} fill="currentColor" aria-hidden />}
               <BrandBadge name={m} kind="merchant" brands={ctx.brands} showName={false} />
               <span className="min-w-0 break-words [overflow-wrap:anywhere]">{m}</span>
@@ -402,7 +402,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
         {!winner && options.some(o=>o.matchedHint) && (<div className="mt-4 rounded-[24px] bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]" role="status">{options.filter(o=>o.matchedHint).slice(0,3).map(o=><p key={o.id}>{o.label}: {o.matchedHint!.count} verified offer(s) match this card — enter merchant/category (e.g. {o.matchedHint!.merchant}) to count one. Best potential {money(o.matchedHint!.potentialSaving, ctx.cur, ctx.hideBal)}.</p>)}</div>)}
         {winner && comparison ? (
           <>
-            <div className="winner-panel m-result mt-5 rounded-[24px] border border-[var(--border-strong)] bg-[linear-gradient(135deg,var(--surface2),var(--surface))] p-4 shadow-[0_16px_36px_-20px_rgba(67,56,202,0.55)] min-[480px]:p-5"
+            <div className="winner-panel m-result mt-5 rounded-[24px] border border-[var(--border-strong)] bg-[linear-gradient(135deg,var(--surface2),var(--surface))] p-4 shadow-[0_16px_36px_-20px_rgba(0,0,0,0.55)] min-[480px]:p-5"
               aria-label={ctx.t("bestPaymentMethod")}>
               <p className="eyebrow text-[var(--accent)]">{ctx.t("bestPaymentMethod")}</p>
               <div className="mt-3 grid items-center gap-5 sm:grid-cols-[1fr_auto]">
@@ -599,7 +599,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
               .map(({ category: cat, best }) => (
               <button key={cat} type="button" onClick={() => setCategory(cat)}
                 aria-pressed={category === cat}
-                className={`w-[62%] shrink-0 snap-start rounded-[24px] p-4 text-left transition sm:w-[38%] lg:w-auto ${category === cat ? "bg-[var(--surface)] ring-2 ring-inset ring-[var(--accent)] shadow-[0_12px_28px_-16px_rgba(67,56,202,0.6)]" : "bg-[var(--surface2)] ring-1 ring-inset ring-[var(--border)]"}`}>
+                className={`w-[62%] shrink-0 snap-start rounded-[24px] p-4 text-left transition sm:w-[38%] lg:w-auto ${category === cat ? "bg-[var(--surface)] ring-2 ring-inset ring-[var(--accent)] shadow-[0_12px_28px_-16px_rgba(0,0,0,0.6)]" : "bg-[var(--surface2)] ring-1 ring-inset ring-[var(--border)]"}`}>
                 <p className="text-[13px] font-semibold text-[var(--dim)]">{cat}</p>
                 {best ? (
                   <>
@@ -729,7 +729,7 @@ export function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
   const grouped = groupByExpiryMonth([...new Map(timelineItems.map((i) =>
     [`${i.kind}-${i.label}-${i.expiry}`, i] as const)).values()]).slice(0, 4);
   return (
-    <section aria-label="Money tools" className="min-w-0 space-y-4 rounded-[28px] bg-[var(--bg)] p-3 font-[Inter,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
+    <section id="money-tools" aria-label="Money tools" className="min-w-0 scroll-mt-24 space-y-4 rounded-[28px] bg-[var(--bg)] p-3 font-[Manrope,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
       <h2 className="flex items-center gap-2 font-['Fraunces',Manrope,system-ui,sans-serif] tracking-tight text-xl font-semibold tracking-tight text-[var(--text)]">
         <Calculator size={18} className="text-[var(--accent)]" /> Money tools
       </h2>
@@ -890,7 +890,7 @@ export function MoneyTools({ ctx, focus }: { ctx: AppCtx; focus?: ToolsView }) {
                       <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-[var(--surface-3)]" aria-hidden>
                         <span className="m-progress block h-full rounded-full" style={{
                           width: `${Math.max(4, Math.min(100, 100 - Math.max(0, daysLeft(item.expiry)) * 2))}%`,
-                          background: daysLeft(item.expiry) <= 7 ? "#B42318" : daysLeft(item.expiry) <= 30 ? "#D6B878" : "#00B894",
+                          background: daysLeft(item.expiry) <= 7 ? "#B42318" : daysLeft(item.expiry) <= 30 ? "#D6B878" : "#1A7F4B",
                         }} />
                       </span>
                     </span>

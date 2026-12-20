@@ -41,8 +41,8 @@ export function OfferVote({ offerId, hindi, merchant }: { offerId: string; hindi
     <div className="offer-vote rounded-[20px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 text-[var(--text)]" role="group" aria-label={L.q}>
       <p className="text-sm font-bold text-[var(--text)]">{L.q}</p>
       <div className="mt-2 flex flex-wrap gap-2">
-        {btn("worked", L.worked, <ThumbsUp size={16} aria-hidden />, "border-transparent bg-[#00B894] text-[#111111] shadow-[0_8px_20px_-10px_rgba(0,184,148,0.9)]")}
-        {btn("didnt", L.didnt, <ThumbsDown size={16} aria-hidden />, "border-transparent bg-[#B42318] text-[#111111] shadow-[0_8px_20px_-10px_rgba(255,107,94,0.9)]")}
+        {btn("worked", L.worked, <ThumbsUp size={16} aria-hidden />, "border-transparent bg-[#14632F] text-white shadow-[0_8px_20px_-10px_rgba(0,0,0,0.55)]")}
+        {btn("didnt", L.didnt, <ThumbsDown size={16} aria-hidden />, "border-transparent bg-[#B42318] text-white shadow-[0_8px_20px_-10px_rgba(0,0,0,0.55)]")}
       </div>
       <p className="mt-2 text-xs leading-relaxed text-[var(--dim)]" aria-live="polite">{L.note}</p>
     </div>
@@ -231,7 +231,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
 
   return (
     <div className="offers-screen min-w-0 space-y-4 text-[var(--text)]">
-      <header className="page-header offers-page-header on-gradient rounded-[24px] bg-[linear-gradient(135deg,#111111,#2B2B2B)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
+      <header className="page-header offers-page-header on-gradient rounded-[24px] bg-[linear-gradient(135deg,#111111,#2B2B2B)] p-4 shadow-[0_16px_36px_-18px_rgba(0,0,0,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
         <h1 className="page-title font-['Fraunces',Manrope,system-ui,sans-serif] font-extrabold tracking-tight text-white">{tab === "mine" ? ctx.t("savedOffers")
             : fSourceType === "bank" ? ctx.t("bankOffers")
             : fSourceType === "merchant" ? ctx.t("merchantOffers")
@@ -247,14 +247,14 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
       <div className="flex flex-wrap gap-1 rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-1 min-[560px]:rounded-full" role="tablist" aria-label="Offer sections">
         {([["discover", ctx.catalogueLoading && ctx.allCatalogue.length === 0 ? `${ctx.t("verifiedOffers")} (loading…)` : `${ctx.t("verifiedOffers")} (${liveCatalogueOffers(ctx.allCatalogue).length} live)`], ["mine", `${ctx.t("myOffers")} (${ctx.offers.length})`]] as const).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => chooseTab(key)}
-            className={`min-h-11 min-w-0 flex-1 basis-[calc(50%-0.25rem)] break-words rounded-full px-3 py-2.5 text-sm font-bold leading-tight transition min-[560px]:basis-0 ${tab === key ? "bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.9)]" : "text-[var(--dim)]"}`}>
+            className={`min-h-11 min-w-0 flex-1 basis-[calc(50%-0.25rem)] break-words rounded-full px-3 py-2.5 text-sm font-bold leading-tight transition min-[560px]:basis-0 ${tab === key ? "bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow-[0_8px_20px_-10px_rgba(0,0,0,0.9)]" : "text-[var(--dim)]"}`}>
             {label}
           </button>
         ))}
       </div>
 
       {tab === "discover" && (
-        <p className="rounded-[24px] border border-[var(--border)] border-l-4 border-l-[#00B894] bg-[var(--surface)] px-4 py-3 text-sm leading-relaxed text-[var(--text)]">
+        <p className="rounded-[24px] border border-[var(--border)] border-l-4 border-l-[#111111] bg-[var(--surface)] px-4 py-3 text-sm leading-relaxed text-[var(--text)]">
           <BadgeCheck size={16} className="mr-1 inline text-[#007A5E]" />
           {ctx.catalogueLoading
             ? ctx.allCatalogue.length > 0 ? "Refreshing verified offers — showing the last verified catalogue meanwhile." : "Loading verified offers…"
@@ -296,7 +296,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
             {["all", ...CATEGORIES.filter((c) => ctx.allCatalogue.some((o) => o.category === c))].map((c) => (
               <button key={c} type="button" aria-pressed={fCategory === c} onClick={() => chooseCategory(c)}
-                className={`${chipCls} m-chip min-h-11 border px-4 ${fCategory === c ? "border-transparent bg-[#111111] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
+                className={`${chipCls} m-chip min-h-11 border px-4 ${fCategory === c ? "border-transparent bg-[#111111] text-white shadow-[0_8px_20px_-10px_rgba(0,0,0,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
                 {c === "all" ? "All categories" : c}
               </button>
             ))}

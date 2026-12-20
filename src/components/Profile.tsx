@@ -23,8 +23,8 @@ export function HelpScreen({ ctx }: { ctx: AppCtx }) {
     ["An offer looks wrong or expired. What can I do?", "Use \"Report wrong/expired\" on the offer, or suggest a new offer from the Offers tab. Reports land in the admin review queue."],
   ];
   return (
-    <div className="min-w-0 space-y-5 rounded-[28px] bg-[var(--bg)] p-3 font-[Inter,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
-      <header className="rounded-[24px] bg-[linear-gradient(135deg,#111111,#2B2B2B)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5">
+    <div className="min-w-0 space-y-5 rounded-[28px] bg-[var(--bg)] p-3 font-[Manrope,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
+      <header className="rounded-[24px] bg-[linear-gradient(135deg,#111111,#2B2B2B)] p-4 shadow-[0_16px_36px_-18px_rgba(0,0,0,0.8)] min-[480px]:p-5">
         <h1 className="page-title font-['Fraunces',Manrope,system-ui,sans-serif] font-extrabold tracking-tight text-white">{ctx.t("help")}</h1>
         <p className="mt-1 text-sm font-medium text-white/85">{ctx.t("tagline")}</p>
       </header>
@@ -118,8 +118,8 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
   const seenSourceUrls = new Set<string>();
 
   return (
-    <div className="min-w-0 space-y-5 rounded-[28px] bg-[var(--bg)] p-3 font-[Inter,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
-      <header className="page-header profile-page-header flex-wrap rounded-[24px] bg-[linear-gradient(135deg,#111111,#2B2B2B)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
+    <div className="min-w-0 space-y-5 rounded-[28px] bg-[var(--bg)] p-3 font-[Manrope,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
+      <header className="page-header profile-page-header flex-wrap rounded-[24px] bg-[linear-gradient(135deg,#111111,#2B2B2B)] p-4 shadow-[0_16px_36px_-18px_rgba(0,0,0,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
         <Avatar name={s.user?.name || ""} size={60} />
         <div className="min-w-0 flex-1">
           <h1 className="page-title font-['Fraunces',Manrope,system-ui,sans-serif] font-extrabold tracking-tight text-white">{s.user?.name || "Your wallet"}</h1>
@@ -195,7 +195,7 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
           {[...new Map(ctx.profiles.map((p) => [p.id, p] as const)).values()].map((p) => (
             <button key={p.id} type="button" aria-pressed={s.activeProfileId === p.id}
               onClick={() => { ctx.patchSettings({ activeProfileId: p.id }); ctx.toast(`Switched to ${p.data.name}`); }}
-              className={`flex min-h-11 items-center gap-2 rounded-full border px-4 py-2.5 font-semibold ${s.activeProfileId === p.id ? "border-transparent bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)] ring-2 ring-inset ring-white/40" : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
+              className={`flex min-h-11 items-center gap-2 rounded-full border px-4 py-2.5 font-semibold ${s.activeProfileId === p.id ? "border-transparent bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow-[0_8px_20px_-10px_rgba(0,0,0,0.8)] ring-2 ring-inset ring-white/40" : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
               <span className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: p.data.color }}>{avatarInitials(String(p.data.name ?? ""))}</span>
               {p.data.name}
             </button>

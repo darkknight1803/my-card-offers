@@ -221,7 +221,7 @@ export function CardVisual({
           overflow: "hidden",
           background: bg,
           color: design.textColor,
-          boxShadow: "0 24px 44px -20px rgba(67,56,202,.55), inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 1px rgba(255,255,255,.14)",
+          boxShadow: "0 24px 44px -20px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 1px rgba(255,255,255,.14)",
           transform: "perspective(900px) rotateX(var(--cv-rx, 0deg)) rotateY(var(--cv-ry, 0deg))",
           transition: "transform .22s cubic-bezier(.22,1,.36,1)",
           touchAction: "pan-y",
@@ -254,7 +254,7 @@ export function CardVisual({
         {/* Glossy shine following the pointer */}
         <div aria-hidden className="card-visual-shine" style={{
           position: "absolute", inset: 0, pointerEvents: "none",
-          background: "radial-gradient(420px circle at var(--cv-mx, 72%) var(--cv-my, 16%), rgba(255,255,255,.30), rgba(124,58,237,.14) 34%, transparent 52%), radial-gradient(60% 80% at 100% 100%, rgba(0,184,148,.20), transparent 60%), radial-gradient(50% 70% at 0% 100%, rgba(255,107,94,.16), transparent 60%)",
+          background: "radial-gradient(420px circle at var(--cv-mx, 72%) var(--cv-my, 16%), rgba(255,255,255,.30), rgba(255,255,255,.08) 34%, transparent 52%), radial-gradient(60% 80% at 100% 100%, rgba(255,255,255,.10), transparent 60%)",
         }} />
 
         <div style={{
@@ -382,7 +382,7 @@ export function FlippableCardVisual({ flipped, onFlip, flipLabel, back, ...props
             borderRadius: "6.5cqw", overflow: "hidden",
             background: `linear-gradient(${props.design.gradientDirection}deg, ${props.design.secondaryColor}, ${props.design.primaryColor})`,
             color: props.design.textColor,
-            boxShadow: "0 24px 44px -20px rgba(67,56,202,.55), inset 0 0 0 1px rgba(255,255,255,.14)",
+            boxShadow: "0 24px 44px -20px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.14)",
             padding: "6cqw 6.5cqw", display: "flex", flexDirection: "column",
           }}
         >

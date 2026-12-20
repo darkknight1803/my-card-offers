@@ -1012,7 +1012,7 @@ feature("RouteReachability");
   const featureRoutes = new Set(searchIdx.FEATURE_SEARCH_ENTRIES.map((f) => f.route));
   // Aliases resolve to a covered canonical screen (same tab/sub-view).
   const aliases = {
-    dashboard: "home", "gift-cards": "wallet",
+    dashboard: "home", "gift-cards": "wallet", "money-tools": "tools",
     rewards: "points", transactions: "analytics", settings: "profile",
     assistant: "offer-assistant",
   };
@@ -2679,6 +2679,29 @@ feature("BlackWhiteRestorePlatform");
   check("SEO static pages real offers sitemap", seo.includes("sitemap") && seo.includes("262")===false || seo.includes("live"));
   check("notifications honest unconfigured senders", notif.includes("configured: false")||notif.includes("configured:false"));
   check("baseline doc present", readFileSync(join(root,"docs/BASELINE_2026-12-19.md"),"utf8").includes("674"));
+  // 2026-12-20 leftover sweep: no cancelled-palette glow/shadow literals
+  // anywhere in src or index.html (brand colours live in src/data).
+  const compSrc = [app, offers, readFileSync(join(root,"src/components/Landing.tsx"),"utf8"),
+    readFileSync(join(root,"src/components/ui.tsx"),"utf8"),
+    readFileSync(join(root,"index.html"),"utf8")].join("\n");
+  check("no indigo/violet/teal glow literals in css/components/index",
+    !/rgba\((67,56,202|124,58,237|43,35,128|0,184,148|14,165,233)/.test(css + compSrc)
+    && !/#00B894|#0ea5e9|#7df0d4|#b9c2ff|#d3b8ff|#252f66|#0b1026/i.test(css + compSrc)
+    && !css.includes("Plus+Jakarta") && !compSrc.includes("font-[Inter"));
+  check("restore layer: black nav, charcoal toast, neutral winner/pressed",
+    css.includes(".lp-nav{background:#080909!important")
+    && css.includes('[data-theme="dark"] .toast{background:#191b1b!important}')
+    && css.includes(".lp-winner{background:var(--surface2)!important")
+    && css.includes('[data-theme="dark"] .lp-root button[aria-pressed="true"]'));
+  check("long discount pill shrinks/wraps inside its card",
+    css.includes(".brand-discount-badge{flex:0 1 auto;min-width:0;max-width:100%")
+    && compSrc.includes('brand-discount-badge min-w-0'));
+  check("#money-tools route + landing anchors recognised, footer entry wired",
+    app.includes('"money-tools": { tab: "tools", toolsView: "emi", scrollId: "money-tools" }')
+    && app.includes('name0.startsWith("lp-")')
+    && readFileSync(join(root,"src/lib/landing.ts"),"utf8").includes('"money-tools"')
+    && readFileSync(join(root,"src/components/Tools.tsx"),"utf8").includes('id="money-tools"')
+    && compSrc.includes('t("navTools")'));
 }
 
 

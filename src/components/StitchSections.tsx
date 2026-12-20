@@ -99,7 +99,7 @@ export default function StitchSections(p: StitchSectionsProps) {
     );
 
   return (
-    <div className="min-w-0 space-y-6 rounded-[28px] bg-[var(--bg)] p-3 font-[Inter,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
+    <div className="min-w-0 space-y-6 rounded-[28px] bg-[var(--bg)] p-3 font-[Manrope,system-ui,sans-serif] text-[var(--text)] min-[480px]:p-5">
       <Section icon={<GitCompareArrows size={18} />} title={p.t("cardComparison")}
         sub="Your own cards side by side. Fees, limits and point values appear only where you entered them — blank means not verified, never guessed.">
         {rows.length === 0
@@ -148,7 +148,7 @@ export default function StitchSections(p: StitchSectionsProps) {
             realised across {miles.recordCount} {miles.recordCount === 1 ? "entry" : "entries"}
           </span>
         </p>
-        <div className="mt-3 h-3 overflow-hidden rounded-full bg-[var(--surface-3)] [&>span]:block [&>span]:h-full [&>span]:rounded-full [&>span]:bg-[linear-gradient(90deg,#00B894,#111111,#2B2B2B)]" role="progressbar" aria-valuemin={0} aria-valuemax={100}
+        <div className="mt-3 h-3 overflow-hidden rounded-full bg-[var(--surface-3)] [&>span]:block [&>span]:h-full [&>span]:rounded-full [&>span]:bg-[linear-gradient(90deg,#111111,#2B2B2B)]" role="progressbar" aria-valuemin={0} aria-valuemax={100}
           aria-valuenow={Math.round(miles.progress * 100)}
           aria-label={miles.next ? (p.hideBal ? "Progress to next savings milestone, amounts hidden" : `Progress to ${money(miles.next, p.cur)} milestone`) : "All milestones reached"}>
           <span style={{ width: `${Math.round(miles.progress * 100)}%` }} />

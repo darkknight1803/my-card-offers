@@ -441,3 +441,82 @@ targeted/corporate-only items. Duplicates prevented across all sweeps
 **Errors:** none — no 429s or blocked domains in any sweep.
 **Database changes:** none in Supabase (no legitimate service credentials;
 owner migration pending) — catalogue-only + seed regenerated.
+
+## Cycle 8 — 2026-12-20 (scheduled 09:22 IST: Jan–Mar 2027 refresh rotation)
+
+**Trigger:** scheduled autonomous research job.
+**Method:** 3 parallel sweeps, official sources only for verification
+(secondary discovery only): (A) HDFC/ICICI/Axis/SBI Card/Kotak +
+expiring-soon re-verification; (B) IndusInd/IDFC/AU/RBL/YES/Federal/Amex/
+HSBC/StanChart/DBS/BOBCARD/Canara/PNB + under-covered PSU/SFB/regional
+banks; (C) Visa/Mastercard/RuPay/Diners + merchant offer pages. Deduped
+against the 263-offer catalogue. Deutsche Bank and BOBCARD listing entries
+re-opened and confirmed directly before insertion.
+
+**Results:** ~55 candidates returned across sweeps · **20 verified and
+inserted** · catalogue 263 → **283 offers** (282 live on 2026-12-19 basis;
+1 expired auto-hidden; Kotak Myntra + IndusInd Flipkart expire 2026-12-20
+and auto-hide after today). 8 brand-registry entries added (Nnoni, Dr.Pauls,
+Vishal Furnishings, Ganpati Mobiles, Surat Diamond, FnP, Hong's Kitchen,
+Deutsche Bank). Seed regenerated (259 cards + 283 offers). Quality audit
+regenerated: 0 high-severity issues.
+
+### Inserted (20)
+HDFC (till 31 Mar 2027, thin official pages, min/cap/code not stated):
+Nnoni up to 10%, Dr.Pauls up to 50%, Vishal Furnishings up to 10%, AJIO Luxe
+additional 10% (non-EMI variant, distinct from Dec-31 EMI/min-spend
+variants). Axis Swiggy food up to ₹150 min ₹600 Saturdays Amex-network
+AMEX150 (Mar 2027; found by two sweeps, inserted once). SBI Card Ganpati
+Mobiles up to ₹5,000 min ₹15,000 (4 Jan 2027, EMI/No-EMI split as stated).
+IndusInd Flipkart EMI 10% up to ₹4,250 min ₹4,990 (31 Dec 2026, distinct
+from non-EMI) and Cleartrip flat 10% up to ₹100 cap as stated (Jan 2027).
+BOBCARD: Surat Diamond flat ₹1,000 min ₹3,000 BOBCARD1000 (29 Mar 2027),
+Yatra flat ₹4,000 Visa Infinite VISAINFINITE (Jan 2027), Lifestyle flat
+₹500 min ₹2,499 RuPay RUPAYINS500 (Jul 2027), FnP flat 20% min ₹1,299 Visa
+VISAFNP20 (Dec 2026). Bank of Baroda Debit Swiggy Instamart 20% up to ₹125
+min ₹499 Fri–Sun (27 Dec 2026, code not stated; distinct from BOBCARD
+credit). Visa District Play 50% up to ₹300 VISAPLAY (Jun 2027), Visa Hong's
+Kitchen flat ₹120 min ₹399 VISA120 (Mar 2027). ICICI BookMyShow BOGO up to
+₹500 selected cards with ₹25,000 quarterly spend gate (Mar 2027). Deutsche
+Bank Debit (all, till 31 Dec 2026, first Deutsche offers): Tata CLiQ Fashion
+20% up to ₹2,000 DBCLIQ20, Tata CLiQ Luxury 20% up to ₹3,000 DBLUX20,
+EazyDiner Infinite 25% up to ₹1,500 DBIDC1500 + Signature 25% up to ₹750
+DBSDC750 (split to avoid cap over-claim).
+
+### Expiring-soon re-verification (5 checked, all unchanged, lastVerified bumped)
+Kotak Myntra (20 Dec, expires today, not extended), IndusInd Flipkart
+(20 Dec, expires today, EMI/non-EMI clause conflict persists), SBI
+Cleartrip SBICC (23 Dec, SBIEMI variant to 31 Dec already in terms), ICICI
+Apple (26 Dec), BOBCARD Swiggy BOBCARD100 (27 Dec — now officially
+confirmed on bobcard.co.in listing + official T&C PDF, resolving cycle 7's
+pending re-verification; terms match catalogue exactly). No Dec-31
+extensions found in any sweep.
+
+### Held / rejected
+Held: Kotak MakeMyTrip Select up to 15%/₹20,000 (listing vs older T&C date
+conflict), Kotak TravelXP + MakeMyTrip EMI variant (thin), Axis Senco Gold
+(conflicting official dates + "Offer Expired"), SBI international
+foreign-currency/corporate offers, HDFC Karma flat-price stays, IndusInd
+AJIO 20% (credit-vs-debit conflict), IndusInd Apollo 24|7 fixed price +
+Audible/Spotify trials, Amex Lalit (eligible cards not stated), Visa
+ClearTax commercial-only, Visa Activation Voucher (merchant not stated),
+Flipkart Travel all-bank-cards (generic eligibility), RuPay Tata CLiQ
+Luxury (still no dates/code/min), Mastercard HealthKart/Avis/Apollo
+ProHealth (no clear/conflicting official terms), BOBCARD Swiggy Instamart
+credit (₹175 vs BOBCARD75 mismatch), BOBCARD HP/JBL/Senco-type/Paytm
+(listing-only thin), IDBI JioMart (2026-vs-2027 date conflict), J&K ixigo /
+Central EazyDiner / SIB EazyDiner / UCO BookMyShow (no official bank page),
+Federal District/FirstCry/Zepto + YES Apollo (no validity in official
+text), EaseMyTrip ICICI EMI, ICICI AJIO/District EMI (secondary only),
+Visa JBL commercial, Diners (no dated India consumer offer).
+Rejected expired: Kotak MakeMyTrip Oct-2025 T&C terms, Kotak Unstoppable
+Tour pre-sale window, Axis Senco diamond page, Myntra EORS bank legs
+(ended 20 Dec, no cap/min). Duplicates prevented across sweeps incl. Axis
+Swiggy + HDFC AJIO Luxe (found twice, inserted once) and Canara/RuPay
+District (already in catalogue as network offer).
+
+**Errors:** none — no 429s. Visa District Play/JBL and Mastercard priceless
+pages returned blank shells in text fetch; District Play evidence from the
+official Visa search index, JBL held.
+**Database changes:** none in Supabase (no legitimate service credentials;
+owner migration pending) — catalogue-only + seed regenerated.

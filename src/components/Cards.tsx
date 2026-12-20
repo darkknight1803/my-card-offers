@@ -95,7 +95,7 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
 
   return (
     <div className="cards-screen min-w-0 space-y-5 text-[var(--text)]">
-      <header className="page-header cards-page-header on-gradient rounded-[24px] bg-[linear-gradient(135deg,#111111,#2B2B2B)] p-4 shadow-[0_16px_36px_-18px_rgba(67,56,202,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
+      <header className="page-header cards-page-header on-gradient rounded-[24px] bg-[linear-gradient(135deg,#111111,#2B2B2B)] p-4 shadow-[0_16px_36px_-18px_rgba(0,0,0,0.8)] min-[480px]:p-5 flex flex-col items-stretch gap-3 min-[560px]:flex-row min-[560px]:flex-wrap min-[560px]:items-center min-[560px]:justify-between">
         <h1 className="page-title font-['Fraunces',Manrope,system-ui,sans-serif] font-extrabold tracking-tight text-white">{ctx.t("myCards")}</h1>
         <div className="page-header-actions cards-header-actions flex flex-wrap items-center gap-2">
           <button type="button" className={`${btnGhost} cards-compare-action`} disabled={compare.length !== 2} onClick={() => setShowCompare(true)}>
@@ -122,16 +122,16 @@ export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; 
                   if (v === "all") { setFType("all"); setFBank("all"); setFNetwork("all"); setCardQuery(""); }
                   else setFType(v);
                 }}
-                className={`${chipCls} min-h-11 border px-4 ${pressed ? "border-transparent bg-[#111111] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{label}</button>
+                className={`${chipCls} min-h-11 border px-4 ${pressed ? "border-transparent bg-[#111111] text-white shadow-[0_8px_20px_-10px_rgba(0,0,0,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{label}</button>
               );
             })}
             {banks.map((b) => (
               <button key={b} type="button" aria-pressed={fBank === b} onClick={() => setFBank(fBank === b ? "all" : b)}
-                className={`${chipCls} min-h-11 border px-4 ${fBank === b ? "border-transparent bg-[#111111] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{b}</button>
+                className={`${chipCls} min-h-11 border px-4 ${fBank === b ? "border-transparent bg-[#111111] text-white shadow-[0_8px_20px_-10px_rgba(0,0,0,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{b}</button>
             ))}
             {networks.map((n) => (
               <button key={n} type="button" aria-pressed={fNetwork === n} onClick={() => setFNetwork(fNetwork === n ? "all" : n)}
-                className={`${chipCls} min-h-11 border px-4 ${fNetwork === n ? "border-transparent bg-[#111111] text-white shadow-[0_8px_20px_-10px_rgba(67,56,202,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{n}</button>
+                className={`${chipCls} min-h-11 border px-4 ${fNetwork === n ? "border-transparent bg-[#111111] text-white shadow-[0_8px_20px_-10px_rgba(0,0,0,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>{n}</button>
             ))}
           </div>
         </div>

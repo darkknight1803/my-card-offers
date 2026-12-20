@@ -37,7 +37,7 @@ export function Codes({ code }: { code: string }) {
     return () => { cancelled = true; };
   }, [code]);
   return (
-    <div className="flex min-w-0 flex-col items-center gap-5 rounded-[28px] border border-[#E1E5FF] bg-white px-4 py-6 shadow-[0_16px_40px_-22px_rgba(67,56,202,0.5)]">
+    <div className="flex min-w-0 flex-col items-center gap-5 rounded-[28px] border border-[var(--border)] bg-white px-4 py-6 shadow-[0_16px_40px_-22px_rgba(0,0,0,0.5)]">
       {qr === undefined
         ? <div className="skeleton aspect-square w-[min(13rem,72vw)] max-w-full rounded-[24px]" aria-label="Loading QR code" />
         : qr}
