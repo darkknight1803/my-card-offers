@@ -1679,9 +1679,9 @@ feature("RealPersonFixes");
   check("currency INR only honest note, no USD/EUR/GBP options",
     app.includes("Amounts are stored in Indian rupees")
     && !app.includes('value: "USD"') && !app.includes('value: "EUR"'));
-  check("route/hash/tab sync + invalid hash normalize + featured dedupe",
+  check("route/hash/tab sync + invalid hash normalize + basic grid",
     app.includes("setOffersView") && app.includes("parseHashRoute")
-    && (app.includes("discoverRest") && app.includes("featured")));
+    && app.includes("offer-basic-grid"));
   check("code button aria is Copy merchant code",
     app.includes("label={`Copy ${offer.merchant} code`}")
     && !app.includes('label="Code copied"'));
@@ -1723,7 +1723,7 @@ feature("OfferTicket");
   check("ticket code stub copy + no-code state, actions preserved",
     app.includes("ticket-code") && app.includes("No code needed")
     && app.includes("saveCatalogueOffer") && app.includes("markOfferUsed")
-    && app.includes("openReport") && offers.includes("code={o.code"));
+    && app.includes("openReport") && offers.includes("offer-detail-code"));
   check("ticket CSS: brand band, dashed perforation, notches, grid, stamp, hover, reduced motion",
     layer.includes("--ticket-brand") && layer.includes("border-top: 2px dashed")
     && layer.includes(".ticket-notch") && layer.includes("grid-template-columns: 1fr 1fr")
@@ -1760,14 +1760,10 @@ feature("OfferTicket");
   check("Signature Legend eligible + credit in all named forms",
     sigForms.every((o) => o.eligibleCards === "IndusInd Bank Signature Legend" && o.cardType === "credit"),
     JSON.stringify(sigForms.map((o) => [o.eligibleCards, o.cardType])));
-  check("featured mobile: 85vw card, band wraps, countdown own row, no vertical squeeze",
-    offers.includes("featured-offer-card") && !offers.includes("w-[280px]")
-    && layer.includes("width: min(85vw, 320px)")
-    && layer.includes(".ticket-band { flex-wrap: wrap; height: auto")
-    && layer.includes("flex: 1 1 7.5rem")
-    && layer.includes(".ticket-countdown { order: 10; flex: 1 1 100%")
-    && layer.includes("writing-mode: horizontal-tb")
-    && layer.includes(".offer-ticket--featured { padding: 0; height: auto; }"));
+  check("basic grid mobile: 2-col cards, no vertical squeeze",
+    offers.includes("offer-basic-grid") && offers.includes("BasicOfferCard")
+    && css.includes(".offer-basic-grid{display:grid;grid-template-columns:repeat(2")
+    && layer.includes("writing-mode: horizontal-tb"));
   check("header opaque + title scroll clearance (no white curve over Profile/AI title)",
     layer.includes(".sticky-appbar") && layer.includes("background: var(--bg)")
     && layer.includes("backdrop-filter: none")
@@ -1862,9 +1858,8 @@ feature("BrowserFixAIWallet");
     && !app.includes("toast(`${label}: ${text}`)") && !app.includes("catch { toast(text); }"));
 
   // 13 featured actions copy/save/official (+report) in the stub.
-  check("featured card actions: copy code, save, official page, report",
-    brand.includes("actions?: ReactNode") && brand.includes("ticket-actions")
-    && offers.includes("actions={(() => {") && offers.includes("Copy code")
+  check("detail actions: copy code, save, official page, report",
+    offers.includes("OfferDetailSheet") && offers.includes("offer-detail-code")
     && offers.includes("ctx.saveCatalogueOffer(o)") && offers.includes("officialPage")
     && offers.includes("ctx.openReport(o)"));
   // 13 share toast visible on success/cancel/copy; toast centred w/o animation.
@@ -2427,8 +2422,8 @@ feature("RetestTimeline");
     app.includes("goViewOffer") && app.includes("highlightId: offer.id")
     && offers.includes("offer-ticket--highlight") && app.includes("cardIsOwned(c) && catalogueMatchesCard"));
   // 6 duplicates District chip + AJIO featured/rest
-  check("duplicates: District chip canonical dedupe; featured excluded from rest even with query",
-    tools.includes("canonicalMerchantName(m)") && offers.includes("const discoverRest = discover.filter((o) => !featuredIds.has(o.id));")
+  check("duplicates: District chip canonical dedupe; single basic grid list",
+    tools.includes("canonicalMerchantName(m)") && offers.includes("discover.slice(0, visibleCount)")
     && tools.includes("!ctx.offers.some((s) => s.data.catalogueId === o.id"));
   // 7 dialog buttons + wallet tab
   check("dialog sticky submit + sheet actions wrap; wallet tabs equal nowrap",
@@ -3097,6 +3092,33 @@ feature("BrandLogos");
     && landing.includes('<span className="sr-only">{chip}</span>')
     && !landing.includes("{row.merchant} · {row.offer.title}")
     && tools.includes('<span className="sr-only">{m}</span>'));
+}
+
+feature("OfferGridDetail");
+{
+  const read = (rel) => readFileSync(join(root, rel), "utf8");
+  const offers = read("src/components/Offers.tsx");
+  const css = read("src/index.css");
+  check("grid: explore categories chips + 2-col basic cards, tap opens detail",
+    offers.includes("Explore categories") && offers.includes("offer-basic-grid")
+    && offers.includes("BasicOfferCard") && offers.includes("onOpen={() => setDetailId(o.id)}")
+    && css.includes(".offer-basic-grid{display:grid;grid-template-columns:repeat(2"));
+  check("grid: basic card = visual+single logo+discount+title only",
+    offers.includes("offer-basic-visual") && offers.includes("offer-basic-logo")
+    && offers.includes("offer-basic-discount") && offers.includes("offer-basic-title")
+    && !offers.includes("BrandOfferCard"));
+  check("detail: hero, valid till, details, redeem, terms, code, source, CTA",
+    offers.includes("OfferDetailSheet") && offers.includes("Offer Details")
+    && offers.includes("How to redeem") && offers.includes("Terms and Conditions")
+    && offers.includes("offer-detail-code") && offers.includes("Official page")
+    && offers.includes("offer-detail-cta") && offers.includes('role="dialog"'));
+  check("real images: Unsplash category photos labelled, larger favicon logo, fallback",
+    offers.includes("categoryImage") && offers.includes("Category photo · Unsplash")
+    && offers.includes('size="lg"') && offers.includes('size="xl"')
+    && read("src/data/categoryImages.ts").includes("images.unsplash.com")
+    && css.includes(".offer-basic-photo") && css.includes(".offer-detail-photo"));
+  check("detail: no orange CTA copy, black-white premium",
+    !offers.includes("#F97316") && !css.slice(css.lastIndexOf("Basic offer grid")).includes("orange"));
 }
 
 /* ================= Summary ================= */

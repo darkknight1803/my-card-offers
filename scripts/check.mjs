@@ -1595,7 +1595,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
       { merchant: "IXIGO" }, [], "2026-12-18").length === 2);
   check("offers: unlimited catalogue renders incrementally, no hard cap",
     appSrc.includes("const [visibleCount, setVisibleCount] = useState(24)")
-    && appSrc.includes("discoverRest.slice(0, visibleCount)")
+    && appSrc.includes("discover.slice(0, visibleCount)")
     && appSrc.includes("Show more offers"));
   check("greeting: night label wired en+hi, local time used",
     appSrc.includes('night: "goodNight"') && appSrc.includes('goodNight: "Good Night"')
@@ -1638,7 +1638,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     && cr("#14120c", "#d4af37") >= 4.5);
   const iconSizes = [...(appSrc + landingSrc).matchAll(/size=\{(\d+)\}/g)].map((m) => Number(m[1]));
   check("pro: icon scale unified (14/16/18/20/24 + display sizes)",
-    iconSizes.every((n) => [12, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 28, 32, 36, 44, 60].includes(n)));
+    iconSizes.every((n) => [12, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 28, 32, 36, 44, 60, 92, 170].includes(n)));
   check("master: radius scale rounded cards (16-28px only)",
     !/rounded-\[(?:8|10)px\]/.test(appSrc + landingSrc));
   check("pro: print styles + focus ring + reduced-motion intact",

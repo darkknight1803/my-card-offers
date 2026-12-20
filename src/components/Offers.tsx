@@ -1,15 +1,17 @@
 // Route-level chunk (lazy-loaded from App).
-import { BrandOfferCard } from "./Brand";
+import { BrandSticker } from "./Brand";
 import { Empty, SwipeRow, btnGhost, btnPrimary, cardCls, chipCls, inputCls, labelCls } from "./ui";
-import { catalogueMatchesCard, latestCatalogueVerifiedOn, offerCardTypes } from "../data/catalogue";
+import { catalogueMatchesCard, latestCatalogueVerifiedOn, offerCardTypes, type CatalogueOffer } from "../data/catalogue";
+import { matchBrand } from "../lib/brandMatch";
+import { categoryImage } from "../data/categoryImages";
 import { CATEGORIES, fmtDate, money, todayISO } from "../lib/format";
 import { daysLeft, expiringSoonSummary } from "../lib/logic";
-import { catalogueDuplicateKey, filterCatalogueOffers, merchantFilterOptions } from "../lib/offerFilters";
+import { filterCatalogueOffers, merchantFilterOptions } from "../lib/offerFilters";
 import { isFollowing, toggleFollow, type FollowKind } from "../lib/watchlist";
 import { OFFER_VOTE_EVENT, OFFER_VOTE_KEY, offerVoteFor, parseOfferVotes, toggleOfferVote, type OfferVoteValue } from "../lib/feedback";
-import { BadgeCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Eye, Flag, Pin, Plus, Search, Sparkles, ThumbsDown, ThumbsUp, Ticket, X } from "lucide-react";
+import { ArrowLeft, BadgeCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Eye, Flag, GraduationCap, HeartPulse, Home, MonitorSmartphone, Pin, Plane, Plus, Receipt, Search, Share2, Shirt, ShoppingBag, ShoppingBasket, Sparkles, Ticket, Tv, UtensilsCrossed, Fuel, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { cardIsActive, cardIsOwned, copyText, liveCatalogueOffers, matchedCatalogueOffers, plural, issuerFilterOptions, issuerMatchesFilter, networkFilterOptions, offerValue, OfferCard, CatalogueCard, type AppCtx, type D, type Rec } from "../App";
+import { cardIsActive, cardIsOwned, copyText, liveCatalogueOffers, matchedCatalogueOffers, plural, issuerFilterOptions, issuerMatchesFilter, networkFilterOptions, offerValue, OfferCard, type AppCtx, type D, type Rec } from "../App";
 function readVotes() { try { return parseOfferVotes(localStorage.getItem(OFFER_VOTE_KEY)); } catch { return {}; } }
 export function OfferVote({ offerId, hindi, merchant }: { offerId: string; hindi: boolean; merchant?: string }) {
   const [vote, setVote] = useState<OfferVoteValue | null>(() => offerVoteFor(readVotes(), offerId));
@@ -49,6 +51,151 @@ export function OfferVote({ offerId, hindi, merchant }: { offerId: string; hindi
   );
 }
 
+
+/* Basic offer card (screenshot pattern, black+white premium): real
+   category photo (Unsplash, labelled) + single larger brand logo
+   (official-domain favicon, wordmark fallback), discount + title only.
+   Tap -> full detail. No fake merchant offer imagery, no copied
+   merchant artwork; photo error falls back to gradient + icon. */
+const CATEGORY_ICON: Record<string, typeof Plane> = {
+  Travel: Plane, Food: UtensilsCrossed, Shopping: ShoppingBag, Fashion: Shirt,
+  Groceries: ShoppingBasket, Entertainment: Tv, Electronics: MonitorSmartphone,
+  Home: Home, Fuel: Fuel, Health: HeartPulse, Bills: Receipt,
+  Subscriptions: Tv, Education: GraduationCap, Other: Ticket,
+};
+function offerVisualStyle(o: CatalogueOffer, ctx: AppCtx) {
+  const b = matchBrand(o.merchant, { kind: "merchant", brands: ctx.brands });
+  return { background: `linear-gradient(140deg,#0a0a0a 0%,${b?.brandColour ?? "#2B2B2B"} 130%)` };
+}
+function OfferCategoryPhoto({ offer: o, className }: { offer: CatalogueOffer; className: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (<>
+    <img className={className} src={categoryImage(o.category)} alt="" aria-hidden
+      loading="lazy" decoding="async" referrerPolicy="no-referrer"
+      onError={() => setFailed(true)} />
+    <span className="offer-photo-credit">Category photo · Unsplash</span>
+  </>);
+}
+function validLabel(o: CatalogueOffer) {
+  if (!o.validTill) return "No end date stated";
+  const d = daysLeft(o.validTill);
+  return d < 0 ? `Expired ${fmtDate(o.validTill)}` : `Valid till ${fmtDate(o.validTill)}`;
+}
+export function BasicOfferCard({ offer: o, ctx, onOpen, matched }: { offer: CatalogueOffer; ctx: AppCtx; onOpen: () => void; matched?: boolean }) {
+  const Icon = CATEGORY_ICON[o.category] ?? Ticket;
+  const live = !o.validTill || daysLeft(o.validTill) >= 0;
+  const soon = live && o.validTill != null && daysLeft(o.validTill) <= 7;
+  return (
+    <button type="button" id={`offer-${o.id}`} data-offer-id={o.id} onClick={onOpen}
+      aria-label={`View offer details: ${o.merchant}, ${o.title}`}
+      className={`offer-basic-card anim-stagger ${ctx.offersPreset.highlightId === o.id ? "offer-ticket--highlight" : ""}`}>
+      <span className="offer-basic-visual-wrap">
+        <span className="offer-basic-visual" style={offerVisualStyle(o, ctx)}>
+          <OfferCategoryPhoto offer={o} className="offer-basic-photo" />
+          <Icon aria-hidden className="offer-basic-visual-icon" size={92} strokeWidth={0.9} />
+          <span className="offer-basic-category">{o.category}</span>
+          {o.verified && live && <span className="offer-basic-verified"><BadgeCheck size={14} /> {ctx.t("verified")}</span>}
+          <span className="offer-basic-discount">{offerValue(o as unknown as D)}</span>
+        </span>
+        <span className="offer-basic-logo"><BrandSticker name={o.merchant} kind="merchant" brands={ctx.brands} size="lg" /></span>
+      </span>
+      <span className="offer-basic-body">
+        <span className="offer-basic-title">{o.title}</span>
+        <span className="offer-basic-meta">{o.issuer}</span>
+        <span className={`offer-basic-expiry${soon ? " is-soon" : ""}`}>
+          <CalendarDays size={14} aria-hidden /> {validLabel(o)}
+          {soon && o.validTill ? ` · ${daysLeft(o.validTill) === 0 ? "today" : `${daysLeft(o.validTill)}d left`}` : ""}
+        </span>
+        <span className="offer-basic-footer">
+          <span className="offer-basic-chip">{matched ? "Matches your card" : o.minSpend != null ? `Min ${money(o.minSpend, ctx.cur)}` : "View terms"}</span>
+          <span className="offer-basic-cta">Details <ChevronRight size={14} aria-hidden /></span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
+export function OfferDetailSheet({ offer: o, ctx, onClose }: { offer: CatalogueOffer; ctx: AppCtx; onClose: () => void }) {
+  const hindi = ctx.settings.language === "hi";
+  const Icon = CATEGORY_ICON[o.category] ?? Ticket;
+  const live = !o.validTill || daysLeft(o.validTill) >= 0;
+  const alreadySaved = ctx.offers.some((x) => x.data.catalogueId === o.id && x.data.status !== "used");
+  const following = isFollowing(ctx.prefs.follows, "merchant", o.merchant);
+  const channel = o.channel === "offline" || o.offlineOnly ? "Offline" : o.channel === "online" || o.onlineOnly ? "Online" : "Online / offline";
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+  }, [onClose]);
+  const L = hindi
+    ? { details: "ऑफ़र विवरण", redeem: "कैसे इस्तेमाल करें", terms: "नियम और शर्तें", valid: "मान्य" }
+    : { details: "Offer Details", redeem: "How to redeem", terms: "Terms and Conditions", valid: "Valid" };
+  const meta: [string, string][] = [
+    ["Eligible", o.eligibleCards], ["Min spend", o.minSpend != null ? money(o.minSpend, ctx.cur) : "Not stated"],
+    ["Max benefit", o.maxBenefit != null ? money(o.maxBenefit, ctx.cur) : "Not stated"],
+    ["Channel", channel], ["Issuer", o.issuer],
+    ["Last verified", o.lastVerified ? fmtDate(o.lastVerified) : "Not stated"],
+  ];
+  return (
+    <div className="offer-detail-overlay" role="dialog" aria-modal="true" aria-label={`${o.merchant} offer details`}>
+      <div className="offer-detail-sheet">
+        <div className="offer-detail-hero" style={offerVisualStyle(o, ctx)}>
+          <OfferCategoryPhoto offer={o} className="offer-detail-photo" />
+          <Icon aria-hidden className="offer-basic-visual-icon" size={170} strokeWidth={0.8} />
+          <button type="button" className="offer-detail-iconbtn offer-detail-back" aria-label="Back to offers" onClick={onClose}><ArrowLeft size={20} /></button>
+          <button type="button" className="offer-detail-iconbtn offer-detail-share" aria-label={`Share ${o.merchant} offer`}
+            onClick={() => void copyText(`${o.merchant}: ${o.title} — ${o.sourceUrl}`, ctx.toast, "Offer link copied")}><Share2 size={18} /></button>
+          <span className="offer-detail-category">{o.category}{o.verified && live ? " · Verified" : ""}</span>
+          <span className="offer-detail-discount">{offerValue(o as unknown as D)}</span>
+          <span className="offer-detail-logo"><BrandSticker name={o.merchant} kind="merchant" brands={ctx.brands} size="xl" /></span>
+        </div>
+        <div className="offer-detail-content">
+          <h2 className="offer-detail-title">{o.title}</h2>
+          <p className="offer-detail-valid"><CalendarDays size={16} /> {o.validTill ? `${L.valid} till ${fmtDate(o.validTill)}${live && daysLeft(o.validTill) <= 7 ? ` · ${daysLeft(o.validTill) === 0 ? "expires today" : `${daysLeft(o.validTill)} days left`}` : ""}` : "No end date stated on source"}
+            {o.verified && <span className="offer-basic-verified offer-detail-verified"><BadgeCheck size={14} /> {ctx.t("verified")}</span>}</p>
+          <div className="offer-detail-grid">
+            {meta.map(([k, v]) => <div key={k} className="ticket-meta"><span className="ticket-meta-label">{k}</span><span className="ticket-meta-value">{v}</span></div>)}
+          </div>
+          <h3 className="offer-detail-h">{L.details} <span aria-hidden>✦</span></h3>
+          <p className="offer-detail-p">{o.title}. Eligible: {o.eligibleCards}.{o.minSpend != null ? ` Minimum spend ${money(o.minSpend, ctx.cur)}.` : ""}{o.maxBenefit != null ? ` Maximum benefit ${money(o.maxBenefit, ctx.cur)}.` : ""}</p>
+          <h3 className="offer-detail-h">{L.redeem} <span aria-hidden>✦</span></h3>
+          <ol className="offer-detail-steps">
+            <li>Open the official offer page below and check the exact steps there.</li>
+            <li>{o.code ? <>Apply promo code <strong>{o.code}</strong> at checkout.</> : "No promo code is listed for this offer."}</li>
+            <li>Pay with an eligible card: {o.eligibleCards}.</li>
+          </ol>
+          {o.code && (
+            <button type="button" className="offer-detail-code" aria-label={`Copy ${o.merchant} code`}
+              onClick={() => void copyText(o.code, ctx.toast, "Code copied")}>
+              <span>Promo code</span><strong>{o.code} <Copy size={15} /></strong>
+            </button>
+          )}
+          <h3 className="offer-detail-h">{L.terms} <span aria-hidden>✦</span></h3>
+          <p className="offer-detail-p">{o.terms}</p>
+          {o.timing && <p className="offer-detail-p">Timing: {o.timing}</p>}
+          <p className="offer-detail-p">Source: <a href={o.sourceUrl} target="_blank" rel="noreferrer" className="font-semibold underline">Official page</a>
+            {" "}· Last verified {o.lastVerified ? fmtDate(o.lastVerified) : "not stated"}. Offers can change — re-check before paying.</p>
+          <div className="offer-detail-actions">
+            <button type="button" className={following ? btnPrimary : btnGhost} aria-pressed={following}
+              onClick={() => ctx.patchPrefs({ follows: toggleFollow(ctx.prefs.follows, "merchant", o.merchant, todayISO()) })}>
+              <Eye size={16} /> {following ? ctx.t("following") : ctx.t("follow")} {o.merchant}</button>
+            <button type="button" className={btnGhost} onClick={() => ctx.openReport(o)}><Flag size={16} /> {ctx.t("reportWrong")}</button>
+          </div>
+          <OfferVote offerId={o.id} merchant={o.merchant} hindi={hindi} />
+          <div className="offer-detail-cta">
+            {live && <button type="button" className={alreadySaved ? btnGhost : btnPrimary} aria-pressed={alreadySaved}
+              onClick={() => ctx.saveCatalogueOffer(o)}>{alreadySaved ? <><Check size={16} /> {ctx.t("saved")} · Unsave</> : <><Plus size={16} /> {ctx.t("saveToMyOffers")}</>}</button>}
+            <a href={o.sourceUrl} target="_blank" rel="noreferrer" className={`${btnPrimary} offer-detail-cta-main`}>
+              <ExternalLink size={16} /> {ctx.t("officialPage")}</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function OffersScreen({ ctx }: { ctx: AppCtx }) {
   const [tab, setTab] = useState<"discover" | "mine">("discover");
   const [query, setQuery] = useState("");
@@ -76,6 +223,8 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
   const [expiringOnly, setExpiringOnly] = useState(false);
   const [sort, setSort] = useState("expiry");
   const [view, setView] = useState<"list" | "calendar">("list");
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const detailOffer = detailId ? ctx.allCatalogue.find((o) => o.id === detailId) ?? null : null;
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   // Sidebar presets (Saved / Bank / Shopping offers) land here pre-filtered.
@@ -199,25 +348,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
     ctx.setOffersView({ tab, sourceType: fSourceType === "all" ? undefined : fSourceType,
       category: next === "all" ? undefined : next });
   };
-  const featured = useMemo(() => {
-    const seen = new Set<string>();
-    return discover.filter((o) => {
-      const key = catalogueDuplicateKey(o);
-      if (seen.has(o.id) || seen.has(key)) return false;
-      seen.add(o.id); seen.add(key);
-      return true;
-    }).slice(0, 6);
-  }, [discover]);
-  const featuredIds = new Set(featured.map((o) => o.id));
-  const discoverRest = discover.filter((o) => !featuredIds.has(o.id));
-  useEffect(() => {
-    const id = ctx.offersPreset.highlightId;
-    if (!id) return;
-    const t = window.setTimeout(() => {
-      document.getElementById(`offer-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 350);
-    return () => window.clearTimeout(t);
-  }, [ctx.offersPreset.highlightId, ctx.offersPreset.nonce, discover.length]);
+  useEffect(() => { if (ctx.offersPreset.highlightId) setDetailId(ctx.offersPreset.highlightId); }, [ctx.offersPreset.highlightId, ctx.offersPreset.nonce]);
   const bulk = (action: "favorite" | "used" | "delete") => {
     for (const id of selected) {
       const rec = ctx.offers.find((o) => o.id === id);
@@ -293,13 +424,23 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
 
       {tab === "discover" ? (
         <>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
-            {["all", ...CATEGORIES.filter((c) => ctx.allCatalogue.some((o) => o.category === c))].map((c) => (
+          <div className="offer-explore-head">
+            <div>
+              <h2 className="section-title">Explore categories</h2>
+              <p className="offer-explore-sub">{liveCatalogueOffers(ctx.allCatalogue).length} live verified offers · tap a card for full details</p>
+            </div>
+          </div>
+          <div className="offer-cat-row no-scrollbar" role="group" aria-label="Explore categories">
+            {["all", ...CATEGORIES.filter((c) => ctx.allCatalogue.some((o) => o.category === c))].map((c) => {
+              const count = c === "all" ? liveCatalogueOffers(ctx.allCatalogue).length
+                : liveCatalogueOffers(ctx.allCatalogue).filter((o) => o.category === c).length;
+              return (
               <button key={c} type="button" aria-pressed={fCategory === c} onClick={() => chooseCategory(c)}
-                className={`${chipCls} m-chip min-h-11 border px-4 ${fCategory === c ? "border-transparent bg-[#111111] text-white shadow-[0_8px_20px_-10px_rgba(0,0,0,0.8)]" : "border-[var(--border)] text-[var(--dim)]"}`}>
-                {c === "all" ? "All categories" : c}
+                className={`offer-cat-chip${fCategory === c ? " is-active" : ""}`}>
+                {c === "all" ? "All" : c}<span className="offer-cat-count">{count}</span>
               </button>
-            ))}
+              );
+            })}
           </div>
           <div className="offers-filter-grid grid grid-cols-1 min-[480px]:grid-cols-2 gap-2 sm:grid-cols-4">
             <label className="block"><span className={labelCls}>Bank / network</span>
@@ -417,63 +558,6 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
             )}
             <p className="mt-2 text-xs text-[var(--dim)]">{ctx.t("inAppOnlyNote")}</p>
           </section>
-      {tab === "discover" && featured.length > 0 && (
-        <section aria-label="Featured offers">
-          <div className="mb-2 flex items-baseline justify-between gap-3">
-            <h2 className="section-title">Featured offers</h2>
-            <span className="rail-hint text-xs font-semibold text-[var(--dim)]" aria-hidden>Swipe for more →</span>
-          </div>
-        <div className="featured-offer-row rail-fade no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-3 lg:mx-0 lg:px-0" aria-label="Featured brand offers">
-          {featured.map((o) => (
-            <div key={`feat-${o.id}`} id={`offer-${o.id}`}
-              className={`featured-offer-wrap flex shrink-0 snap-start flex-col ${ctx.offersPreset.highlightId === o.id ? "offer-ticket--highlight" : ""}`}>
-            <BrandOfferCard className="featured-offer-card h-full"
-              merchant={o.merchant} headline={o.title}
-              discountLabel={offerValue(o as unknown as D)}
-              bank={o.issuer} code={o.code || undefined}
-              eligibleLabel={o.eligibleCards}
-              minSpendLabel={o.minSpend != null ? money(o.minSpend, ctx.cur) : "Not stated"}
-              maxBenefitLabel={o.maxBenefit != null ? money(o.maxBenefit, ctx.cur) : "Not stated"}
-              channelLabel={o.channel === "offline" || o.offlineOnly ? "Offline" : o.channel === "online" || o.onlineOnly ? "Online" : "Online / offline"}
-              expiryLabel={o.validTill ? `${daysLeft(o.validTill) === 0 ? "Expires today" : daysLeft(o.validTill) === 1 ? "1 day left" : `${daysLeft(o.validTill)} days left`} · till ${fmtDate(o.validTill)}` : "No end date stated"}
-              verificationLabel={o.verified ? ctx.t("verified") : ctx.t("notVerified")}
-              verified={o.verified} brands={ctx.brands}
-              actions={(() => {
-                const alreadySaved = ctx.offers.some((x) => x.data.catalogueId === o.id && x.data.status !== "used");
-                const live = !o.validTill || daysLeft(o.validTill) >= 0;
-                return (<>
-                  <button type="button" className={btnPrimary} aria-label={`View ${o.merchant} deal`}
-                    onClick={() => ctx.goViewOffer(o)}>
-                    {ctx.t("viewDeal")}
-                  </button>
-                  {o.code && (
-                    <button type="button" className={btnGhost} aria-label={`Copy ${o.merchant} code`}
-                      onClick={() => void copyText(o.code, ctx.toast, "Code copied")}>
-                      <Copy size={16} /> Copy code
-                    </button>
-                  )}
-                  {live && (
-                    <button type="button" className={alreadySaved ? btnGhost : btnPrimary}
-                      aria-pressed={alreadySaved}
-                      aria-label={alreadySaved ? `Remove ${o.merchant} offer from my offers` : `Save ${o.merchant} offer to my offers`}
-                      onClick={() => ctx.saveCatalogueOffer(o)}>
-                      {alreadySaved ? <><Check size={16} /> {ctx.t("saved")} · Unsave</> : <><Plus size={16} /> {ctx.t("saveToMyOffers")}</>}
-                    </button>
-                  )}
-                  <a href={o.sourceUrl} target="_blank" rel="noreferrer" className={btnGhost}
-                    aria-label={`Official page for ${o.merchant} offer`}>
-                    <ExternalLink size={16} /> {ctx.t("officialPage")}
-                  </a>
-                  <button type="button" className={btnGhost} aria-label={`Report ${o.merchant} offer`}
-                    onClick={() => ctx.openReport(o)}><Flag size={16} /> {ctx.t("reportWrong")}</button>
-                </>);
-              })()} />
-              <div className="mt-2"><OfferVote offerId={o.id} merchant={o.merchant} hindi={ctx.settings.language === "hi"} /></div>
-            </div>
-          ))}
-        </div>
-        </section>
-      )}
           {ctx.catalogueLoading && discover.length === 0
             ? <div aria-label="Loading verified offers"><p className="mb-2 text-sm font-semibold text-[var(--dim)]" role="status">Loading verified offers…</p><div className="grid gap-3 lg:grid-cols-2">
                 {[1, 2, 3, 4].map((i) => <div key={i} className="skeleton h-36 rounded-[24px]" />)}
@@ -487,23 +571,20 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                   : undefined} />
             : <>
                 <p className="text-sm text-[var(--dim)]" aria-live="polite">
-                  {"Showing "}{featured.length + Math.min(visibleCount, discoverRest.length)}{" of "}
+                  {"Showing "}{Math.min(visibleCount, discover.length)}{" of "}
                   {plural(discover.length, "offer", "offers")}
-                  {featured.length > 0 ? ` (including ${featured.length} featured)` : ""}
                   {fExpiryMonth ? ` · expiring in ${fExpiryMonth}` : ""}
+                  {" · tap an offer for full details"}
                 </p>
-                <div className="grid gap-3 lg:grid-cols-2">
-                  {discoverRest.slice(0, visibleCount).map((o, i) => (
-                    <div key={o.id} className="flex min-w-0 flex-col gap-2">
-                      <CatalogueCard offer={o} ctx={ctx} index={i} />
-                      <OfferVote offerId={o.id} merchant={o.merchant} hindi={ctx.settings.language === "hi"} />
-                    </div>
+                <div className="offer-basic-grid">
+                  {discover.slice(0, visibleCount).map((o) => (
+                    <BasicOfferCard key={o.id} offer={o} ctx={ctx} matched={matchedIds.has(o.id)} onOpen={() => setDetailId(o.id)} />
                   ))}
                 </div>
-                {visibleCount < discoverRest.length && (
+                {visibleCount < discover.length && (
                   <button type="button" className={`${btnGhost} mx-auto flex min-h-11`}
                     onClick={() => setVisibleCount((n) => n + 24)}>
-                    Show more offers ({discoverRest.length - visibleCount} remaining)
+                    Show more offers ({discover.length - visibleCount} remaining)
                   </button>
                 )}
               </>}
@@ -573,6 +654,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
           )}
         </>
       )}
+      {detailOffer && <OfferDetailSheet offer={detailOffer} ctx={ctx} onClose={() => setDetailId(null)} />}
     </div>
   );
 }
