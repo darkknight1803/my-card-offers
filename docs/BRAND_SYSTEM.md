@@ -2,34 +2,38 @@
 
 ## Legal approach (binding)
 
-My Card Offers does **not** download, hotlink, copy or AI-generate official
-merchant/bank logo artwork. Brands are identified with premium **text-based
-wordmark stickers**: the brand name set in its recognisable brand colour(s)
-on a refined tile, inside the luxury black-and-gold shell. This is nominative
-identification (naming the merchant/bank an offer belongs to), the same
-approach already used by `CardVisual`. Brand colours appear only in the
-sticker / carefully selected brand elements; offer stickers are black with a
-gold discount badge; bank/network identity sits alongside.
+My Card Offers identifies merchants/banks **nominatively** — naming the
+brand an offer belongs to. No logo artwork is downloaded, copied, stored
+in the repo or AI-generated. Each brand pill shows the brand's own
+**favicon loaded at runtime directly from its official domain**
+(`https://<official-host>/favicon.ico`, derived from the registry
+`officialWebsite` by `brandFaviconUrl`) in a white circular tile beside
+the brand name — the same identification a browser tab makes.
+
+Brands whose registry website is the issuing bank/network's offer page
+rather than their own domain (audited 2026-12-20, listed in
+`NO_OWN_DOMAIN` in `src/data/brandRegistry.ts` — e.g. Klikk, Kore
+Mobiles, Sandoz) get **no favicon**, so a merchant never wears a bank's
+logo; they keep the text wordmark sticker. Any favicon load error also
+falls back to the wordmark — a broken image can never appear. Images use
+`loading="lazy"` and `referrerPolicy="no-referrer"`; CSP `img-src https:`
+already permits them.
 
 Network marks (Visa italic wordmark text, Mastercard overlapping circles,
-RuPay text + swoosh, Amex boxed text, Diners circles) are the existing simple
-representations from `CardVisual`, reused in `NetworkLogo`.
+RuPay text + swoosh, Amex boxed text, Diners circles) are the existing
+simple representations from `CardVisual`, reused in `NetworkLogo`.
 
 ## How to add an officially licensed logo
 
 1. Obtain the asset from the brand's official media/press resources or as an
    approved partner asset, and confirm the licence covers this use.
-2. Host it yourself (e.g. in `public/brands/`) or use the licensed URL —
-   never hotlink an asset you have no right to use.
+2. Host it yourself (e.g. in `public/brands/`) or use the licensed URL.
 3. In **Admin → Brand registry**, edit the brand and paste the https
-   `logoUrl`. It renders undistorted (`object-fit: contain`) with alt text,
-   and automatically falls back to the wordmark sticker if the image fails —
-   a broken image can never appear.
+   `logoUrl`. It wins over the favicon, renders undistorted
+   (`object-fit: contain`) with alt text, and falls back to the
+   favicon/wordmark if the image fails.
 4. Respect the brand's guidelines: do not stretch, recolour or place the
    logo on clashing backgrounds.
-
-By default every registry entry has **no** `logoUrl` (enforced by
-`npm run check`).
 
 ## Architecture
 

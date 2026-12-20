@@ -2,14 +2,17 @@
 // SMART BRAND IDENTITY REGISTRY
 // ----------------------------------------------------------------------------
 // Central registry of merchants, banks and card networks recognised by
-// My Card Offers. LEGAL APPROACH (binding): no official logo artwork is
-// downloaded, hotlinked, copied or AI-generated. Brands render as premium
-// TEXT-BASED wordmark stickers — the brand name in its recognisable brand
-// colour(s) on a refined tile (nominative identification, same approach as
-// CardVisual). `logoUrl` exists so an admin can later attach an OFFICIALLY
-// LICENSED asset; when present it renders undistorted with alt text and an
-// onError fallback to the wordmark (never a broken image). By default every
-// logoUrl is undefined — see docs/BRAND_SYSTEM.md.
+// My Card Offers. LEGAL APPROACH (binding): nominative identification only.
+// No logo artwork is downloaded, copied, stored in this repo or AI-generated.
+// Each brand pill shows the brand's own favicon, loaded at runtime directly
+// from its OFFICIAL domain (`https://<official-host>/favicon.ico`, derived
+// from `officialWebsite` by `brandFaviconUrl` below) beside the brand name —
+// the same identification a browser tab makes. Brands whose registry website
+// is the ISSUER's offer page rather than their own domain (see
+// NO_OWN_DOMAIN) get no favicon, so a merchant never wears a bank's logo.
+// Any image error falls back to the text wordmark sticker (never a broken
+// image). `logoUrl` remains for an admin-attached OFFICIALLY LICENSED asset,
+// which wins over the favicon. See docs/BRAND_SYSTEM.md.
 // ============================================================================
 
 export type BrandKind = "merchant" | "bank" | "network";
@@ -263,6 +266,52 @@ export const BRAND_REGISTRY: BrandEntry[] = [
 ];
 
 export const BRAND_CATEGORIES = [...new Set(BRAND_REGISTRY.map((x) => x.category))].sort();
+
+/**
+ * Brands with no domain of their own in the registry: `officialWebsite` is
+ * empty, a generic category, or the issuing bank/network's offer page
+ * (audited 2026-12-20 — e.g. Klikk/Kore Mobiles/Sandoz offers live on
+ * HDFC/SBI Card/Amex pages). Deriving a favicon for these would show the
+ * WRONG company's logo, so they keep the text wordmark sticker.
+ */
+export const NO_OWN_DOMAIN: ReadonlySet<string> = new Set([
+  // No website / generic categories.
+  "intune", "gola-sizzlers", "duty-free", "lunch-box", "my-nori",
+  "utility-bills", "grocery-merchants",
+  // SBI Card offer-page merchants.
+  "digi1", "poojara-telecom", "go-mobile", "kore-mobiles", "kbm-electronics",
+  "gujarat-mobile", "ganpati-mobiles",
+  // HDFC Bank offer-page merchants.
+  "klikk", "the-tea-trove", "head-turners", "calcutta-chai-co", "nnoni",
+  "dr-pauls", "vishal-furnishings",
+  // Other issuer/network offer-page merchants.
+  "doconline", "toothsi", "sandoz", "armani-caffe", "massive-restaurants",
+  "first-fiddle", "olive-bar-kitchen", "arigato-healthcare", "hongs-kitchen",
+  "fnp", "courtly", "mastercard-golf",
+]);
+
+/**
+ * Official-domain favicon for a brand, e.g. Flipkart →
+ * https://www.flipkart.com/favicon.ico, HDFC Bank →
+ * https://www.hdfcbank.com/favicon.ico. Returns undefined when the brand
+ * has no own domain (wordmark fallback) or the website is not https.
+ * Nothing is stored locally; the browser loads it from the brand itself.
+ */
+export function brandFaviconUrl(entry: BrandEntry | null | undefined): string | undefined {
+  if (!entry || NO_OWN_DOMAIN.has(entry.brandId)) return undefined;
+  try {
+    const url = new URL(entry.officialWebsite);
+    if (url.protocol !== "https:" || !url.hostname.includes(".")) return undefined;
+    return `https://${url.hostname}/favicon.ico`;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Logo image to render: admin licensed asset first, else official favicon. */
+export function brandLogoSrc(entry: BrandEntry | null | undefined): string | undefined {
+  return entry?.logoUrl || brandFaviconUrl(entry);
+}
 
 /** Merge admin overrides/custom brands over the bundled registry (pure). */
 export function applyBrandOverrides(

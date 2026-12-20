@@ -1,11 +1,12 @@
 // Smart Brand Identity components.
-// LEGAL: premium TEXT-BASED wordmark stickers (brand name in recognisable
-// brand colours on a refined tile) — no copied/hotlinked/AI-generated logo
-// artwork. If an admin attaches an officially licensed `logoUrl`, it renders
-// undistorted with alt text and falls back to the wordmark on error, so a
-// broken image can never appear. See docs/BRAND_SYSTEM.md.
+// LEGAL: nominative identification only. The brand pill shows the brand's
+// own favicon loaded at runtime from its official domain (nothing copied or
+// stored) beside the brand name on a brand-colour tile; an admin-attached
+// officially licensed `logoUrl` wins over the favicon. Any image error
+// falls back to the text wordmark sticker, so a broken image can never
+// appear. See docs/BRAND_SYSTEM.md.
 import { useState, type CSSProperties, type ReactNode } from "react";
-import type { BrandEntry, BrandKind } from "../data/brandRegistry";
+import { brandFaviconUrl, type BrandEntry, type BrandKind } from "../data/brandRegistry";
 import { bankBrand, brandFallbackInitials, matchBrand, merchantBrand, networkBrand } from "../lib/brandMatch";
 
 export type BrandSize = "sm" | "md" | "lg" | "xl";
@@ -42,21 +43,23 @@ function resolve(p: BrandVisualProps): BrandEntry | null {
   return matchBrand(p.name, { brands: p.brands });
 }
 
-/** Core wordmark tile. Known brand → brand-colour wordmark; unknown → initials. */
+/** Core brand tile. Known brand → official favicon + name on brand colours;
+ *  image error / no own domain → text wordmark; unknown → initials. */
 export function BrandLogo(props: BrandVisualProps) {
   const size = props.size ?? "md";
   const brand = resolve(props);
-  const [imgFailed, setImgFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const h = HEIGHT[size];
   const label = props.label ?? `${brand?.brandName ?? props.name ?? "Brand"} logo`;
-  if (brand?.logoUrl && !imgFailed) {
+  const favicon = brandFaviconUrl(brand);
+  if (brand?.logoUrl && failedSrc !== brand.logoUrl) {
     return (
       <span role="img" aria-label={label} title={brand.brandName}
         className={`brand-sticker brand-sticker--img inline-flex max-w-full items-center justify-center overflow-hidden rounded-full border border-[var(--border)] bg-white px-2.5 ${props.className ?? ""}`}
         style={{ height: h, ["--brand-glow" as string]: brand.brandColour } as CSSProperties}>
-        <img src={brand.logoUrl} alt={label} loading="lazy" decoding="async"
+        <img src={brand.logoUrl} alt={label} loading="lazy" decoding="async" referrerPolicy="no-referrer"
           style={{ height: h - 10, width: "auto", maxWidth: h * 3.4, objectFit: "contain", display: "block" }}
-          onError={() => setImgFailed(true)} />
+          onError={() => setFailedSrc(brand.logoUrl ?? null)} />
       </span>
     );
   }
@@ -84,6 +87,8 @@ export function BrandLogo(props: BrandVisualProps) {
     );
   }
   const fg = onColour(brand.brandColour);
+  const showFavicon = !!favicon && failedSrc !== favicon;
+  const logoTile = Math.max(16, h - 10);
   return (
     <span role="img" aria-label={label} title={brand.brandName}
       className={`brand-sticker inline-flex max-w-full items-center justify-center gap-1.5 rounded-full px-3 py-1 font-extrabold shadow-[0_8px_20px_-12px_rgba(0,0,0,0.7)] ring-1 ring-inset ring-white/25 ${props.className ?? ""}`}
@@ -92,7 +97,16 @@ export function BrandLogo(props: BrandVisualProps) {
         background: `linear-gradient(135deg, ${brand.brandColour}, ${brand.secondaryColour})`,
         ["--brand-glow" as string]: brand.brandColour,
       } as CSSProperties}>
-      <span aria-hidden className="brand-sticker__dot" style={{ background: brand.secondaryColour }} />
+      {showFavicon ? (
+        <span aria-hidden className="brand-sticker__logo inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-inset ring-black/10"
+          style={{ width: logoTile, height: logoTile }}>
+          <img src={favicon} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+            style={{ width: logoTile - 4, height: logoTile - 4, objectFit: "contain", display: "block" }}
+            onError={() => setFailedSrc(favicon ?? null)} />
+        </span>
+      ) : (
+        <span aria-hidden className="brand-sticker__dot" style={{ background: brand.secondaryColour }} />
+      )}
       <span className="brand-sticker__word min-w-0 whitespace-normal break-words text-center leading-tight [overflow-wrap:anywhere]">{brand.displayName}</span>
     </span>
   );

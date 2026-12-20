@@ -39,6 +39,7 @@ transpile("src/lib/landing.ts", "landing.mjs", (s) => s.replace("../data/catalog
 transpile("src/lib/dashboard.ts", "dashboard.mjs", (s) => s.replace("./logic", "./logic.mjs"));
 transpile("src/lib/format.ts", "format.mjs", (s) => s.replace("./logic", "./logic.mjs"));
 transpile("src/lib/feedback.ts", "feedback.mjs");
+transpile("src/data/brandRegistry.ts", "brandRegistry.mjs");
 transpile("src/services/supabaseMapping.ts", "supabaseMapping.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("../data/cardCatalog", "./cardCatalog.mjs"));
 
 const catH = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
@@ -60,6 +61,7 @@ const landing = await import(pathToFileURL(join(tmp, "landing.mjs")).href);
 const dashboard = await import(pathToFileURL(join(tmp, "dashboard.mjs")).href);
 const format = await import(pathToFileURL(join(tmp, "format.mjs")).href);
 const feedback = await import(pathToFileURL(join(tmp, "feedback.mjs")).href);
+const brandReg = await import(pathToFileURL(join(tmp, "brandRegistry.mjs")).href);
 const { validateBackup } = await import(pathToFileURL(join(tmp, "api.mjs")).href);
 
 const features = new Map();
@@ -3036,6 +3038,53 @@ feature("Contrast");
   check("contrast: no text-[#131A3A]/[#5B6285] outside documented light surfaces",
     navyViolations.length === 0,
     `${navyViolations.length} remaining: ${navyViolations.slice(0, 8).join(", ")}`);
+}
+
+/* ===== BrandLogos: official-domain favicons + discount contrast ===== */
+feature("BrandLogos");
+{
+  const read = (rel) => readFileSync(join(root, rel), "utf8");
+  const byId = new Map(brandReg.BRAND_REGISTRY.map((b) => [b.brandId, b]));
+  const fav = (id) => brandReg.brandFaviconUrl(byId.get(id));
+  check("logos: merchant favicons from official domains",
+    fav("flipkart") === "https://www.flipkart.com/favicon.ico"
+    && fav("myntra") === "https://www.myntra.com/favicon.ico"
+    && fav("amazon") === "https://www.amazon.in/favicon.ico"
+    && fav("swiggy") === "https://www.swiggy.com/favicon.ico"
+    && fav("zomato") === "https://www.zomato.com/favicon.ico");
+  check("logos: bank favicons from official domains",
+    fav("hdfc-bank") === "https://www.hdfcbank.com/favicon.ico"
+    && fav("kotak") === "https://www.kotak.com/favicon.ico"
+    && fav("sbi-card") === "https://www.sbicard.com/favicon.ico"
+    && fav("axis-bank") === "https://www.axisbank.com/favicon.ico");
+  check("logos: issuer-page merchants never wear a bank logo",
+    ["klikk", "kore-mobiles", "sandoz", "toothsi", "doconline", "fnp",
+     "digi1", "poojara-telecom", "intune", "utility-bills"]
+      .every((id) => fav(id) === undefined));
+  const withLogo = brandReg.BRAND_REGISTRY.filter((b) => brandReg.brandFaviconUrl(b));
+  check("logos: most brands covered, every favicon is https official host",
+    withLogo.length >= 140
+    && withLogo.every((b) => brandReg.brandFaviconUrl(b)
+      === `https://${new URL(b.officialWebsite).hostname}/favicon.ico`),
+    `${withLogo.length}/${brandReg.BRAND_REGISTRY.length}`);
+  check("logos: no copied assets stored, licensed logoUrl wins",
+    brandReg.BRAND_REGISTRY.every((b) => !b.logoUrl)
+    && brandReg.brandLogoSrc({ ...byId.get("myntra"), logoUrl: "https://example.com/l.png" })
+      === "https://example.com/l.png"
+    && brandReg.brandLogoSrc(byId.get("myntra")) === fav("myntra"));
+  const brand = read("src/components/Brand.tsx");
+  check("logos: pill shows favicon tile + name, error falls back to wordmark",
+    brand.includes("brand-sticker__logo") && brand.includes("brandFaviconUrl(brand)")
+    && brand.includes("onError={() => setFailedSrc(favicon")
+    && brand.includes('referrerPolicy="no-referrer"')
+    && brand.includes("brand-sticker__word") && brand.includes("brand.displayName"));
+  const css = read("src/index.css");
+  const layer = css.slice(css.lastIndexOf("merchant/bank logos"));
+  check("discount: featured 10% headline solid theme text, no black gradient clip",
+    layer.includes(".offer-ticket--featured .ticket-discount")
+    && layer.includes("-webkit-text-fill-color:var(--text)")
+    && layer.includes("color:var(--text)!important")
+    && layer.includes(".gold-text") && layer.includes(".brand-sticker__logo"));
 }
 
 /* ================= Summary ================= */

@@ -4768,3 +4768,17 @@ body:has([data-theme="light"]){background:#f4f4f2}
   .lp-live-card{width:min(248px,86vw)}
   .lp-live-card .lp-live-badge{margin-left:0}
 }
+
+/* --- 2026-12-20 merchant/bank logos + featured discount contrast -------
+   Brand pills now carry the brand's official-domain favicon in a white
+   circular tile beside the name (text wordmark fallback on error).
+   The featured "10% off" headline was black-on-black: it used the black
+   --m-grad as gradient-clipped text over the dark ticket body. Discount
+   headlines and .gold-text are solid theme text in both themes. */
+.brand-sticker__logo{flex:none;line-height:0}
+.brand-sticker__logo img{border-radius:999px}
+.offer-ticket--featured .ticket-discount,.ticket-discount{
+  background:none!important;-webkit-background-clip:initial;background-clip:initial;
+  -webkit-text-fill-color:var(--text);color:var(--text)!important}
+.gold-text{background:none!important;-webkit-background-clip:initial;
+  background-clip:initial;-webkit-text-fill-color:var(--accent);color:var(--accent)}
