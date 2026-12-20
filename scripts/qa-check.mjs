@@ -2696,6 +2696,18 @@ feature("BlackWhiteRestorePlatform");
   check("long discount pill shrinks/wraps inside its card",
     css.includes(".brand-discount-badge{flex:0 1 auto;min-width:0;max-width:100%")
     && compSrc.includes('brand-discount-badge min-w-0'));
+  check("mobile Live right now: no mask black block, Cleartrip label not squeezed",
+    compSrc.includes('className="lp-live-rail snap-row')
+    && !compSrc.includes('className="snap-row rail-fade')
+    && compSrc.includes('className="lp-live-card-head"')
+    && compSrc.includes('className="lp-live-brand"')
+    && css.includes(".lp-live-rail{")
+    && css.includes("-webkit-mask-image:none;mask-image:none")
+    && css.includes(".lp-live-card .lp-live-brand{")
+    && css.includes("flex:0 0 auto;max-width:100%;min-width:max-content")
+    && css.includes(".lp-live-card-head{")
+    && css.includes("flex-wrap:wrap")
+    && css.includes("width:min(260px,84vw)"));
   check("#money-tools route + landing anchors recognised, footer entry wired",
     app.includes('"money-tools": { tab: "tools", toolsView: "emi", scrollId: "money-tools" }')
     && app.includes('name0.startsWith("lp-")')

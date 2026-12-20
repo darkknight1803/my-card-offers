@@ -4734,3 +4734,37 @@ body:has([data-theme="light"]){background:#f4f4f2}
   flex:0 1 auto;min-width:0;max-width:100%}
 .lp-ticket-card,.lp-ticket{min-width:0}
 .lp-nav svg{color:inherit}
+
+/* --- 2026-12-20 mobile Live right now carousel screenshot fix -------
+   The rail fade mask turned the peeking next card into a black block
+   on mobile, and the long discount badge shared one flex row with the
+   brand sticker, shrinking "Cleartrip" to "Cle…". This rail therefore
+   has no mask, cards keep their themed surface, the brand sticker
+   keeps its natural width, and the discount badge wraps below it
+   instead of squeezing the merchant name. */
+.lp-live-rail{
+  -webkit-mask-image:none;mask-image:none;
+  scroll-padding-inline:1rem;padding-right:1rem;
+}
+.lp-live-card{
+  width:min(260px,84vw);min-width:0;overflow:hidden;
+  background:var(--surface);color:var(--text);
+}
+.lp-live-card-head{
+  display:flex;flex-wrap:wrap;align-items:center;
+  justify-content:space-between;gap:.5rem;min-width:0;
+}
+.lp-live-card .lp-live-brand{
+  flex:0 0 auto;max-width:100%;min-width:max-content;
+}
+.lp-live-card .lp-live-brand .brand-sticker__word{
+  white-space:nowrap;overflow:visible;text-overflow:clip;
+}
+.lp-live-card .lp-live-badge{
+  flex:0 1 auto;min-width:0;max-width:100%;margin-left:auto;
+  white-space:normal;overflow-wrap:break-word;text-align:center;
+}
+@media (max-width:380px){
+  .lp-live-card{width:min(248px,86vw)}
+  .lp-live-card .lp-live-badge{margin-left:0}
+}

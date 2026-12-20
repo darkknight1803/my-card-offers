@@ -263,13 +263,13 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
           {sectionTitle(t("verified"), t("tickerTitle"))}
           <p className="-mt-5 mb-6 text-[15px] text-[var(--dim)]">{t("tickerSub")}</p>
           <p className="rail-hint mb-2 text-right text-xs font-semibold text-[var(--dim)]" aria-hidden>Swipe for more →</p>
-          <div className="snap-row rail-fade no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0">
+          <div className="lp-live-rail snap-row no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0">
             {ticker.map((o) => (
               <button key={o.id} type="button" onClick={() => onAction("offers")}
-                className="lp-ticket-card glass-card w-[240px] shrink-0 snap-start rounded-3xl border border-[var(--border)] p-4 text-left transition hover:border-[var(--border-strong)]/60">
-                <span className="flex min-w-0 items-center justify-between gap-2">
-                  <BrandSticker name={o.merchant} kind="merchant" size="md" className="min-w-0" />
-                  <span className="brand-discount-badge min-w-0">{offerValue(o)}</span>
+                className="lp-ticket-card lp-live-card glass-card shrink-0 snap-start rounded-3xl border border-[var(--border)] p-4 text-left transition hover:border-[var(--border-strong)]/60">
+                <span className="lp-live-card-head">
+                  <BrandSticker name={o.merchant} kind="merchant" size="md" className="lp-live-brand" />
+                  <span className="brand-discount-badge lp-live-badge min-w-0">{offerValue(o)}</span>
                 </span>
                 <span className="mt-2 flex items-center gap-1.5 text-[15px] font-bold text-[var(--text)]">
                   {o.merchant} <BadgeCheck size={16} className="shrink-0 text-[var(--accent)]" aria-label={t("verified")} />
