@@ -3198,6 +3198,13 @@ feature("OfferGridDetail");
     && read("src/App.tsx").includes("unique-login-card") && read("src/App.tsx").includes("Caps Lock is ON")
     && read("src/App.tsx").includes("Show password") && read("src/App.tsx").includes("pwScore")
     && css.includes("LIGHT DIALOG SWEEP 2"));
+  check("landing panels: privacy/final noir band + white type, no white-on-white",
+    css.includes("LANDING PANEL CONTRAST FIX")
+    && css.includes(".lp-root[data-lp-theme] .hero-panel,")
+    && css.includes(".lp-root[data-lp-theme] .master-final h2")
+    && css.includes(".lp-root[data-lp-theme] .master-final .master-ghost")
+    && read("src/components/landingStrings.ts").includes("We never see your card.")
+    && read("src/components/landingStrings.ts").includes("Your next purchase could cost less."));
   check("detail: demo orange CTA approved everywhere (no stray #F97316)",
     !offers.includes("#F97316") && css.includes("DEMO THEME EVERYWHERE"));
 }

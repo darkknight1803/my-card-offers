@@ -5240,3 +5240,33 @@ body:has([data-theme="light"]){background:#f4f1e9!important;color:#141310}
 [data-theme="light"] .sheet-panel .text-white,[data-theme="light"] .palette-panel .text-white{color:#141310!important}
 [data-theme="light"] .unique-login-card,[data-theme="light"] .unique-login-card p{color:#f5f2ea!important}
 [data-theme="light"] .help-page-header p,[data-theme="light"] .page-header p{color:inherit}
+
+/* LANDING PANEL CONTRAST FIX (2026-12-21): privacy ("We never see
+   your card") + final CTA ("Your next purchase could cost less")
+   rendered white-on-white in Noir — the inverted panel background
+   (var(--text) cream, high-specificity lp rule) won, while later
+   global hero layers forced white type. Both panels are now noir
+   contrast bands with white type in every landing theme
+   (Noir/Paper/Volt) and app dark/light mode, matching hero bands. */
+.lp-root[data-lp-theme] .hero-panel,
+.lp-root[data-lp-theme] .master-final{
+  background:linear-gradient(135deg,#0a0a0a,#1c1c1c 60%,#2a1408)!important;
+  color:#f5f2ea!important;border:1px solid #262626!important}
+.lp-root[data-lp-theme] .hero-panel h2,
+.lp-root[data-lp-theme] .master-final h2{
+  color:#f5f2ea!important;-webkit-text-fill-color:#f5f2ea}
+.lp-root[data-lp-theme] .hero-panel p,
+.lp-root[data-lp-theme] .master-final p{
+  color:rgba(245,242,234,.88)!important;opacity:1}
+.lp-root[data-lp-theme] .hero-panel > span:not(.hero-glint){
+  color:#ff4d00!important;border-color:rgba(245,242,234,.35)!important}
+.lp-root[data-lp-theme] .hero-panel p svg{color:#ff4d00!important}
+.lp-root[data-lp-theme] .hero-panel p{border-top-color:rgba(245,242,234,.25)!important}
+.lp-root[data-lp-theme] .master-final > svg{color:#ff4d00!important}
+.lp-root[data-lp-theme] .master-final .master-ghost{
+  color:#f5f2ea!important;border:1px solid rgba(245,242,234,.45)!important;
+  background:transparent!important}
+.lp-root[data-lp-theme] .master-final .master-ghost:hover{
+  border-color:#ff4d00!important;color:#ff8a50!important}
+.lp-root[data-lp-theme] .master-final .btn-glow{
+  background:#ff4d00!important;color:#1a0d00!important}
