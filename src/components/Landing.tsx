@@ -12,12 +12,10 @@ import {
 } from "lucide-react";
 import { isCatalogueLive, type CatalogueOffer } from "../data/catalogue";
 import { CARD_CATALOG } from "../data/cardCatalog";
-import { designForCatalogCard } from "../data/cardDesigns";
-import { CardVisual } from "./CardVisual";
 import { BankLogo, BrandBadge, BrandSticker, NetworkLogo } from "./Brand";
 import { landingT } from "./landingStrings";
 import {
-  bestCardDemo, landingBankChips, landingStats, offersForIssuer,
+  bestCardDemo, landingBankChips, landingStats,
   tickerOffers, landingShowcase, landingOfferValue, landingOfferTermsLabel, type DemoCard,
 } from "../lib/landing";
 import { daysLeft } from "../lib/logic";
@@ -121,9 +119,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
   const stats = useMemo(() => landingStats(offers), [offers]);
   const ticker = useMemo(() => dedupeOffers(tickerOffers(offers)), [offers]);
   const chips = useMemo(() => [...new Set(landingBankChips(offers))], [offers]);
-  const [bank, setBank] = useState<string>("");
-  const activeBank = bank || chips[0] || "";
-  const heroTickets = useMemo(() => dedupeOffers(offersForIssuer(offers, activeBank)), [offers, activeBank]);
+  const [fanOrder, setFanOrder] = useState(0);
   const [filter, setFilter] = useState("All");
   const [bestCat, setBestCat] = useState("Any");
   const [bestAmt, setBestAmt] = useState(5000);
@@ -134,17 +130,14 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
     [offers, bestCat, bestAmt, userCards],
   );
 
-  const heroCard = useMemo(() => {
-    const byBank = CARD_CATALOG.filter((c) => c.type === "Credit" && !c.placeholder && c.bank === activeBank);
-    const byNetwork = CARD_CATALOG.filter(
-      (c) => c.type === "Credit" && !c.placeholder && c.networks.some((n) => n.toLowerCase() === activeBank.toLowerCase()),
-    );
-    const pool = byBank.length ? byBank : byNetwork;
-    return pool.find((c) => /super premium|premium/i.test(c.tier)) ?? pool[0] ?? CARD_CATALOG[0]!;
-  }, [activeBank]);
+  const fanCards = useMemo(() => ["HDFC Bank", "Axis Bank", "ICICI Bank"].map((bank) =>
+    CARD_CATALOG.find((c) => c.bank === bank && c.type === "Credit" && !c.placeholder)
+    ?? CARD_CATALOG.find((c) => c.type === "Credit" && !c.placeholder)!), []);
+  const totalOffers = useMemo(() => dedupeOffers(offers).length, [offers]);
+  const soonest = useMemo(() => ticker.find((o) => o.validTill), [ticker]);
 
   const live = useMemo(() => tickerOffers(offers, undefined, 100), [offers]);
-  const showcase = landingShowcase(offers, filter, [...ticker.map((o) => o.id), ...heroTickets.map((o) => o.id)]).slice(0, 4);
+  const showcase = landingShowcase(offers, filter, ticker.map((o) => o.id)).slice(0, 4);
   // Counts use the full live catalogue (same source as stats.liveOffers),
   // never the capped ticker list above.
   const allLive = useMemo(() => offers.filter((o) => isCatalogueLive(o)), [offers]);
@@ -206,102 +199,72 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
       </header>
 
       {/* ---------------------------------------------------------- hero */}
-      <section id="landing-top" className="lp-hero relative overflow-hidden pt-12 text-left sm:pt-16">
-        <p aria-hidden className="lp-dotted pointer-events-none absolute inset-x-0 top-10 select-none text-left font-display text-[26vw] font-bold leading-none tracking-tight sm:text-[190px]">
-          OFFERS
-        </p>
-        <div className="relative">
-          <p className="lp-seq eyebrow text-[var(--accent)]" style={{ animationDelay: ".15s" }}>{t("eyebrow")}</p>
-          {/* Phase 3 cinematic lines: line 1 as the gold kicker above the
-              headline, line 2 directly under it (dashboard hero reuses
-              line 2 as its tagline — no duplicated headline). */}
-          <p className="lp-seq mt-3 text-[13px] font-bold uppercase tracking-[.22em] text-[var(--accent)]" style={{ animationDelay: ".25s" }}>
-            {t("heroLine1")}
-          </p>
-          <h1 className="lp-hero-title lp-seq font-display mt-4 max-w-3xl text-[46px] font-semibold leading-[1.04] text-[var(--text)] sm:text-[76px]" style={{ animationDelay: ".35s" }}>
-            <span className="sr-only">{t("heroA")} {t("heroB")} {t("heroSuffix")}</span>
-            <span aria-hidden>{t("heroA")} <RotatingWord words={[t("rotate1"), t("rotate2"), t("rotate3"), t("rotate4")]} />{t("heroSuffix") ? <> {t("heroSuffix")}</> : null}</span>
-          </h1>
-          <p className="lp-hero-line2 lp-seq font-display mt-4 max-w-xl text-[20px] font-bold text-[var(--accent)] sm:text-[24px]" style={{ animationDelay: ".48s" }}>
-            {t("heroLine2")}
-          </p>
-          <p className="lp-hero-sub lp-seq mt-5 max-w-xl text-[16px] leading-relaxed text-[var(--dim)]" style={{ animationDelay: ".55s" }}>
-            {t("heroSub")}
-          </p>
-          <div className="lp-hero-ctas lp-seq mt-8 flex flex-wrap items-center gap-3" style={{ animationDelay: ".75s" }}>
-            <button type="button" onClick={() => onAction("add")}
-              className="btn-glow inline-flex min-h-12 items-center rounded-full px-8 text-[15px] font-bold">
-              {t("heroCta")}
-            </button>
-            <a href="#lp-offers"
-              className="inline-flex min-h-12 items-center rounded-full border border-[var(--border-strong)]/50 px-7 text-[15px] font-semibold text-[var(--text)] transition hover:border-[var(--border-strong)]">
-              {t("heroGhost")}
-            </a>
-          </div>
-          <p className="lp-trust lp-seq mt-5 text-[13px] font-medium tabular-nums text-[var(--dim)]" style={{ animationDelay: ".9s" }}>
-            {t("trustLine", { offers: stats.liveOffers, banks: stats.issuers, date: fmtDate(stats.lastVerified) })}
-            <span className="mx-2 text-[var(--dim)]"> · </span>{t("freeLine")}
-          </p>
-          <dl className="lp-stats lp-seq mt-10 grid max-w-xl grid-cols-3 gap-4 border-y border-[var(--border)] py-5" style={{ animationDelay: "1s" }}>
-            {[
-              [stats.liveOffers, t("liveCell")],
-              [stats.issuers, t("banksCell")],
-              [stats.categories.length, t("statCats")],
-            ].map(([num, label]) => (
-              <div key={String(label)}>
-                <dd className="font-display text-[34px] font-semibold leading-none text-[var(--text)] sm:text-[42px]"><Counter value={Number(num)} /></dd>
-                <dt className="mt-1.5 text-[12px] font-semibold uppercase tracking-[.08em] text-[var(--dim)]">{label}</dt>
-              </div>
-            ))}
-          </dl>
-
-          {/* Master gradient stage */}
-          <div className="lp-stage relative mx-auto mt-12 max-w-xl pb-10 pt-6">
-            <span aria-hidden className="lp-horizon" />
-            <span aria-hidden className="lp-dust" />
-            <div className="lp-card-wrap lp-card-rise relative mx-auto w-[min(420px,88vw)]">
-              <CardVisual
-                design={designForCatalogCard(heroCard)}
-                bank={heroCard.bank} name={heroCard.name}
-                network={heroCard.networks[0] ?? "Visa"} type={heroCard.type}
-                last4="" size="lg" className="lp-hero-card mx-auto"
-              />
+      <section id="landing-top" className="lp-hero lp-fan-hero relative pt-10 text-left sm:pt-14">
+        <div className="lp-fan-grid">
+          <div className="relative min-w-0">
+            <p className="lp-seq lp-fan-kicker" style={{ animationDelay: ".15s" }}>
+              <span aria-hidden className="lp-fan-dot" />{stats.liveOffers} {t("liveRightNow")} · {t("updated")} {fmtDate(stats.lastVerified)}
+            </p>
+            <h1 className="lp-hero-title lp-seq font-display mt-5 text-[46px] font-semibold leading-[1.02] text-[var(--text)] sm:text-[72px]" style={{ animationDelay: ".35s" }}>
+              <span className="sr-only">{t("heroA")} {t("heroB")} {t("heroSuffix")}</span>
+              <span aria-hidden>{t("heroA")} <RotatingWord words={[t("rotate1"), t("rotate2"), t("rotate3"), t("rotate4")]} />{t("heroSuffix") ? <> {t("heroSuffix")}</> : null}</span>
+            </h1>
+            <p className="lp-hero-sub lp-seq mt-6 max-w-xl text-[16px] leading-relaxed text-[var(--dim)] sm:text-[18px]" style={{ animationDelay: ".55s" }}>
+              {t("heroSubFan")}
+            </p>
+            <div className="lp-hero-ctas lp-seq mt-8 flex flex-wrap items-center gap-3" style={{ animationDelay: ".75s" }}>
+              <button type="button" onClick={() => onAction("offers")}
+                className="btn-glow inline-flex min-h-12 items-center rounded-full px-8 text-[15px] font-bold">
+                {t("seeMyOffers")} →
+              </button>
+              <a href="#lp-how"
+                className="inline-flex min-h-12 items-center rounded-full border border-[var(--border-strong)]/50 px-7 text-[15px] font-semibold text-[var(--text)] transition hover:border-[var(--border-strong)]">
+                {t("howItWorks")}
+              </a>
             </div>
-            <div className="lp-tickets pointer-events-none absolute inset-x-0 top-2 flex items-start justify-between gap-2 sm:-inset-x-10">
-              {heroTickets.map((o, i) => (
-                <div key={o.id} className={`lp-ticket glass-card max-w-[46%] rounded-3xl border border-[var(--border)] px-3.5 py-2.5 text-left shadow-[var(--shadow-card)] ${i === 1 ? "mt-16" : ""}`}
-                  style={{ animationDelay: `${1.15 + i * 0.25}s` }}>
-                  <p className="flex items-center gap-1.5">
-                    <BrandSticker name={o.merchant} kind="merchant" size="sm" />
-                  </p>
-                  <p className="mt-1.5 flex min-w-0 items-center gap-2">
-                    <span className="brand-discount-badge min-w-0">{offerValue(o)}</span>
-                  </p>
-                  <p className="mt-1.5 flex items-center gap-2 text-[11px] font-medium text-[var(--dim)]">
-                    <BankLogo name={o.issuer} size="sm" /> {expiryLabel(o)}
-                  </p>
+            <dl className="lp-stats lp-fan-stats lp-seq mt-10 grid grid-cols-2 sm:grid-cols-4" style={{ animationDelay: "1s" }}>
+              {[
+                [totalOffers, t("offersTracked")],
+                [CARD_CATALOG.length, t("cardsCovered")],
+                [stats.issuers, t("banksCell")],
+                [stats.liveOffers, t("liveRightNow")],
+              ].map(([num, label]) => (
+                <div key={String(label)}>
+                  <dd className="font-display text-[32px] font-semibold leading-none text-[var(--text)] sm:text-[38px]"><Counter value={Number(num)} /></dd>
+                  <dt className="mt-2 text-[12px] font-medium leading-snug text-[var(--dim)]">{label}</dt>
                 </div>
               ))}
-            </div>
+            </dl>
           </div>
 
-          <div className="lp-bank-chips lp-seq flex flex-wrap items-center justify-center gap-2" style={{ animationDelay: "1.5s" }} role="group" aria-label="Bank">
-            {chips.map((chip) => (
-              <button key={chip} type="button" aria-pressed={chip === activeBank}
-                onClick={() => setBank(chip)}
-                className={`min-h-11 rounded-full border px-4 text-[13px] font-semibold transition ${
-                  chip === activeBank
-                    ? "border-[var(--border-strong)] bg-[var(--surface2)] text-[var(--accent)]"
-                    : "border-[var(--border)] text-[var(--dim)] hover:border-[var(--border-strong)]/60 hover:text-[var(--text)]"}`}>
-                <span className="inline-flex items-center gap-2"><BankLogo name={chip} size="sm" /><span className="sr-only">{chip}</span></span>
-              </button>
-            ))}
+          <div className="lp-fan-wrap lp-seq" style={{ animationDelay: ".65s" }}>
+            {soonest ? (
+              <div className="lp-fan-chip lp-fan-chip--expiry">
+                <span className="lp-fan-chip-icon"><AlarmClock size={18} /></span>
+                <span><strong>{t("expiryAlert")}</strong><small>{soonest.merchant} · {expiryLabel(soonest)}</small></span>
+              </div>
+            ) : null}
+            <button type="button" className="lp-fan" onClick={() => setFanOrder((v) => v + 1)}
+              aria-label={t("tapShuffle")}>
+              {fanCards.map((card, i) => {
+                const pos = (i - fanOrder % fanCards.length + fanCards.length) % fanCards.length;
+                return (
+                  <span key={card.id} className={`lp-fan-card lp-fan-card--${card.bank.split(" ")[0]!.toLowerCase()} lp-fan-pos-${pos}`}>
+                    <span className="lp-fan-bank">{card.bank.toUpperCase()}</span>
+                    <span aria-hidden className="lp-fan-chipmark" />
+                    <span className="lp-fan-num">•••• •••• •••• ••••</span>
+                    <span className="lp-fan-foot"><span>{t("creditCard")}</span><strong>{card.networks[0] ?? "Visa"}</strong></span>
+                  </span>
+                );
+              })}
+            </button>
+            <div className="lp-fan-chip lp-fan-chip--best">
+              <span className="lp-fan-chip-icon"><Sparkles size={18} /></span>
+              <span><strong>{t("bestCardFound")}</strong><small>{t("forPayment")}</small></span>
+            </div>
+            <p className="lp-fan-hint">{t("tapShuffle")}</p>
+            <p className="lp-fan-illustrative">{t("illustrative")}</p>
           </div>
-          <button type="button" onClick={() => onAction("offers")}
-            className="mt-4 min-h-11 text-sm font-semibold text-[var(--accent)] underline decoration-[var(--border-strong)]/50 underline-offset-4">
-            {t("seeBankOffers")} →
-          </button>
-          <p className="mt-2 text-xs text-[var(--dim)]">{t("illustrative")}</p>
         </div>
       </section>
 
@@ -356,7 +319,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
 
       {/* -------------------------------------------------- how it works */}
       <Reveal className="mt-24">
-        <section aria-label={t("howTitle")}>
+        <section id="lp-how" aria-label={t("howTitle")}>
           {sectionTitle("01 — 03", t("howTitle"))}
           <div className="lp-spine relative ml-2 space-y-0 sm:ml-6">
             {[

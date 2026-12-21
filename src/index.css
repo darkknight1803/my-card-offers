@@ -5284,3 +5284,41 @@ body:has([data-theme="light"]){background:#f4f1e9!important;color:#141310}
 [data-theme="light"] .pro-login-card h2,[data-theme="light"] .pro-login-card label{color:#141310}
 [data-theme="light"] .pro-login-hero,.pro-login-hero .unique-login-card{color:#f5f2ea!important}
 @media (prefers-reduced-motion:reduce){.pro-login-hero .unique-login-card{transition:none}}
+
+/* LANDING CARD-FAN HERO (2026-12-21, Krish preview): replaces the
+   overlapping offer-ticket stage + bank chips with the preview-style
+   shuffle wallet. Stats/chips are real catalogue values in Landing. */
+.lp-root{max-width:80rem}
+.lp-fan-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:3rem;align-items:center}
+.lp-fan-kicker{display:flex;align-items:center;gap:.6rem;font-family:var(--font-mono,monospace);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+.lp-fan-dot{width:9px;height:9px;border-radius:50%;background:#ff4d00;flex:none}
+.lp-fan-hero .lp-rotate{display:inline-block;vertical-align:bottom}
+.lp-fan-stats{border:1px solid var(--border-strong);border-radius:20px;overflow:hidden;background:var(--surface)}
+.lp-root[data-lp-theme] .lp-fan-stats>div{padding:1.15rem 1rem;border:0}
+.lp-root[data-lp-theme] .lp-fan-stats>div+div{border-left:1px solid var(--border-strong)}
+.lp-fan-wrap{position:relative;min-height:430px}
+.lp-fan{position:absolute;inset:52px 0 58px;width:100%;background:none;border:0;cursor:pointer;padding:0}
+.lp-fan-card{position:absolute;left:50%;top:50%;width:min(430px,88%);aspect-ratio:1.586;border-radius:24px;padding:26px 28px;display:flex;flex-direction:column;text-align:left;transition:transform .55s var(--ease-out,ease),opacity .4s;box-shadow:0 36px 64px -28px rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.16)}
+.lp-fan-card--hdfc{background:linear-gradient(135deg,#050505,#1d1d1d 60%,#2b2b2b);color:#f5f2ea}
+.lp-fan-card--axis{background:linear-gradient(135deg,#ff4d00,#d93a00);color:#fff7f0}
+.lp-fan-card--icici{background:linear-gradient(135deg,#fffdf7,#e9e2d2);color:#141310}
+.lp-fan-pos-0{transform:translate(-46%,-50%) rotate(-3deg);z-index:3}
+.lp-fan-pos-1{transform:translate(-58%,-56%) rotate(-11deg);z-index:2}
+.lp-fan-pos-2{transform:translate(-38%,-62%) rotate(5deg);z-index:1}
+.lp-fan-bank{font-family:var(--font-mono,monospace);letter-spacing:.28em;font-size:14px;font-weight:700}
+.lp-fan-chipmark{width:52px;height:38px;border:2px solid currentColor;border-radius:8px;opacity:.75;margin-top:44px;position:relative}
+.lp-fan-chipmark::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px solid currentColor}
+.lp-fan-num{margin-top:auto;font-family:var(--font-mono,monospace);letter-spacing:.18em;font-size:15px}
+.lp-fan-foot{display:flex;justify-content:space-between;align-items:end;margin-top:14px;font-size:12px;letter-spacing:.14em}
+.lp-fan-foot strong{font-size:22px;font-style:italic;letter-spacing:0}
+.lp-fan-chip{position:absolute;z-index:5;display:flex;gap:.7rem;align-items:center;background:#161616;color:#f5f2ea;border:1px solid #2c2c2c;border-radius:16px;padding:.75rem 1rem;box-shadow:0 24px 44px -20px rgba(0,0,0,.7)}
+.lp-fan-chip strong{display:block;font-size:14px}.lp-fan-chip small{display:block;color:#b8b2a4;font-size:12px;margin-top:2px}
+.lp-fan-chip-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#ff4d00;color:#1a0d00;flex:none}
+.lp-fan-chip--expiry{top:0;right:0}.lp-fan-chip--best{left:0;bottom:44px}
+.lp-fan-hint{position:absolute;right:0;bottom:16px;color:var(--dim);font-size:13px;text-align:right}
+.lp-fan-illustrative{position:absolute;left:0;bottom:0;color:var(--dim);font-size:11px;max-width:55%}
+.lp-root[data-lp-theme="paper"] .lp-fan-chip{background:#fffdf7;color:#141310;border-color:#ddd3bd}
+.lp-root[data-lp-theme="paper"] .lp-fan-chip small{color:#5d594f}
+@media(max-width:900px){.lp-fan-grid{grid-template-columns:1fr;gap:1rem}.lp-fan-wrap{min-height:390px;margin-top:1rem}}
+@media(max-width:640px){.lp-root[data-lp-theme] .lp-fan-stats>div:nth-child(3){border-left:0}.lp-root[data-lp-theme] .lp-fan-stats>div:nth-child(n+3){border-top:1px solid var(--border-strong)}.lp-fan-wrap{min-height:340px}.lp-fan-card{padding:20px}.lp-fan-chipmark{margin-top:26px}.lp-fan-chip{padding:.6rem .75rem}.lp-fan-hint{display:none}}
+@media(prefers-reduced-motion:reduce){.lp-fan-card{transition:none}}

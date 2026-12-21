@@ -69,6 +69,10 @@ export const LANDING_STR: Record<string, Record<string, string>> = {
     illustrative: "Illustrative card design. Your actual card may look different.",
     playTitle: "Make it yours", playSub: "Pick Noir, Paper or Volt — the whole landing page changes, headline size your way.", noir: "Noir", paper: "Paper", volt: "Volt", typeSize: "Headline size", playNote: "Landing page only — your app theme stays as you set it.", statCats: "offer categories",
     product: "Product", legal: "Legal", privacy: "Privacy", terms: "Terms",
+    liveRightNow: "live right now", updated: "Updated", offersTracked: "offers tracked", cardsCovered: "cards covered",
+    seeMyOffers: "See my offers", howItWorks: "How it works", expiryAlert: "Expiry alert", bestCardFound: "Best card found",
+    forPayment: "For this payment", tapShuffle: "Tap a card to shuffle the wallet", creditCard: "CREDIT CARD",
+    heroSubFan: "Add any Indian bank credit or debit card and instantly see its offers, coupons and benefits — with expiry dates, terms and the source, every time.",
   },
   hi: {
     navOffers: "ऑफ़र", navBest: "सर्वश्रेष्ठ कार्ड", navWallet: "गिफ्ट कार्ड", navFaq: "सवाल-जवाब", navTools: "मनी टूल्स",
@@ -136,6 +140,10 @@ export const LANDING_STR: Record<string, Record<string, string>> = {
     illustrative: "यह कार्ड डिज़ाइन केवल उदाहरण है। आपका असली कार्ड अलग दिख सकता है।",
     playTitle: "अपने हिसाब से", playSub: "Noir, Paper या Volt चुनें — पूरा लैंडिंग पेज बदल जाएगा, हेडलाइन का आकार आपके हिसाब से।", noir: "Noir", paper: "Paper", volt: "Volt", typeSize: "हेडलाइन आकार", playNote: "केवल लैंडिंग पेज — ऐप थीम आपकी सेटिंग जैसी रहेगी।", statCats: "ऑफ़र श्रेणियाँ",
     product: "प्रोडक्ट", legal: "कानूनी", privacy: "गोपनीयता", terms: "शर्तें",
+    liveRightNow: "अभी लाइव", updated: "अपडेट", offersTracked: "ऑफ़र ट्रैक किए गए", cardsCovered: "कार्ड शामिल",
+    seeMyOffers: "मेरे ऑफ़र देखें", howItWorks: "यह कैसे काम करता है", expiryAlert: "समाप्ति अलर्ट", bestCardFound: "सर्वश्रेष्ठ कार्ड मिला",
+    forPayment: "इस भुगतान के लिए", tapShuffle: "वॉलेट शफ़ल करने के लिए कार्ड टैप करें", creditCard: "क्रेडिट कार्ड",
+    heroSubFan: "कोई भी भारतीय बैंक क्रेडिट या डेबिट कार्ड जोड़ें और उसके ऑफ़र, कूपन और लाभ तुरंत देखें — समाप्ति तिथि, शर्तें और स्रोत के साथ, हर बार।",
   },
 };
 

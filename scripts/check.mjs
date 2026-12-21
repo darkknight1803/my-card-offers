@@ -491,10 +491,10 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     landingSrc.includes("landingStats") && landingSrc.includes("tickerOffers")
     && !/\b29 live\b|\b14 banks\b/.test(landingSrc));
   const cssSrc = readFileSync(join(root, "src/index.css"), "utf8");
-  check("landing mobile: opaque safe-area header, tickets below card, no overflow",
-    landingSrc.includes("lp-header") && landingSrc.includes("lp-tickets")
+  check("landing mobile: opaque safe-area header, fan hero, no overflow",
+    landingSrc.includes("lp-header") && landingSrc.includes("lp-fan-card") && !landingSrc.includes("lp-tickets")
     && cssSrc.includes("env(safe-area-inset-top")
-    && /\.lp-tickets \{ position: static/.test(cssSrc)
+    && cssSrc.includes(".lp-fan-grid")
     && /\.lp-nav \{[^}]*background: var\(--surface\)/.test(cssSrc)
     && cssSrc.includes(".lp-root { padding-left: 1rem"));
   const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
@@ -923,7 +923,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     appSrc.includes("Your Cards. Your Benefits. Your Money.")
     && appSrc.includes("Every card has hidden benefits. Discover yours.")
     && landingStrings.LANDING_STR.en.heroLine1 === "Your Cards. Your Benefits. Your Money."
-    && landingSrc.includes('t("heroLine1")') && landingSrc.includes('t("heroLine2")'));
+    && landingSrc.includes('t("heroSubFan")') && landingSrc.includes('t("tapShuffle")'));
   check("phase3/4 UI wired (intelligence, centre, palette, journey, smartest)",
     appSrc.includes("CardIntelligence") && appSrc.includes("CommandCentre")
     && appSrc.includes("CommandPalette") && appSrc.includes("SavingsJourneySection")
