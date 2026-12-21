@@ -3279,6 +3279,14 @@ feature("OfferGridDetail");
     && css.includes(".cl-wallet{height:clamp(180px,31dvh,268px)}")
     && css.includes("@media(min-width:981px) and (max-height:700px)")
     && app2.includes("cl-demo") && app2.includes("Load demo wallet"));
+  check("create account fit: register panel compact at laptop heights, demo row not cut",
+    app2.includes("cl-panel-register")
+    && css.includes("@media(min-width:981px) and (max-height:980px)")
+    && css.includes(".cl-panel-register .cl-field{margin-bottom:9px}")
+    && css.includes("creative-login .cl-panel-register .cl-input-wrap input{min-height:47px}")
+    && css.includes("@media(min-width:981px) and (max-height:640px)")
+    && css.includes("justify-content:safe center")
+    && css.includes(".cl-panel{min-height:0;overflow-y:auto"));
   check("detail: demo orange CTA approved everywhere (no stray #F97316)",
     !offers.includes("#F97316") && css.includes("DEMO THEME EVERYWHERE"));
 }

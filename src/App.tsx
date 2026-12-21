@@ -2528,7 +2528,7 @@ function Onboarding({ onLoadDemo, onAuth, onGoogle, returning, initialStep, init
             </div>
           </div>
         </section>
-        <section className="cl-panel pro-login-card">
+        <section className={`cl-panel pro-login-card ${authMode === "register" ? "cl-panel-register" : "cl-panel-login"}`}>
           <div className="cl-panel-inner">
             <div className="cl-tabs" role="tablist" aria-label="Login options">
               <span className="cl-tab-pill" style={{
