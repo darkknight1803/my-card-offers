@@ -494,7 +494,7 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
                 : <> (local account on this device; wallet isolated per user).</>}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className={btnGhost} onClick={() => void (window as any).__mcoLogout?.()}><LogOut size={16} /> Log out</button>
+              <button type="button" className={btnGhost} onClick={() => ctx.logout()}><LogOut size={16} /> Log out</button>
               <button type="button" className="font-semibold text-[var(--bad)]"
                 onClick={() => { if (window.confirm("Delete this account and all its data from this device?")) void (window as any).__mcoDeleteAccount?.(); }}>
                 Delete account
@@ -509,7 +509,7 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
               or keep using guest — everything works either way. Your wallet stays saved on this device.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className={btnGhost} onClick={() => void (window as any).__mcoLogout?.()}><LogOut size={16} /> Log out</button>
+              <button type="button" className={btnGhost} onClick={() => ctx.logout()}><LogOut size={16} /> Log out</button>
             </div>
           </>
         )}

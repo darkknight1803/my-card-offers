@@ -1973,9 +1973,11 @@ feature("BrowserFixData");
     && landing.APP_ROUTE_HASHES.has("bank-offers")
     && landing.shouldShowLanding({ onboarded: false, loggedIn: false, cloud: false, hash: "#login", dismissed: false }) === false
     && landing.shouldShowLanding({ onboarded: false, loggedIn: false, cloud: false, hash: "#family", dismissed: false }) === false);
-  check("unknown route: named in toast + normalised, #/ variants canonicalised",
+  check("unknown route + explicit sign-in never redirects to profile",
     app.includes("isn't recognised") && app.includes("hashRouteName")
-    && app.includes("already signed in"));
+    && !app.includes("already signed in")
+    && app.includes("setAuthRequested(true)")
+    && app.includes('writeHash("#login")'));
   check("sign-in field errors: per-field, aria, autocomplete, focus",
     app.includes("fieldErrors") && app.includes('id="auth-email"')
     && app.includes("aria-describedby") && app.includes('"current-password"') && app.includes('"new-password"')
@@ -2697,7 +2699,7 @@ feature("BlackWhiteRestorePlatform");
     && css.includes('[data-theme="dark"] .lp-root button[aria-pressed="true"]'));
   check("long discount pill shrinks/wraps inside its card",
     css.includes(".brand-discount-badge{flex:0 1 auto;min-width:0;max-width:100%")
-    && compSrc.includes('brand-discount-badge min-w-0'));
+    && compSrc.includes('brand-discount-badge lp-live-badge min-w-0'));
   check("mobile Live right now: no mask black block, Cleartrip label not squeezed",
     compSrc.includes('className="lp-live-rail snap-row')
     && !compSrc.includes('className="snap-row rail-fade')
@@ -3098,7 +3100,7 @@ feature("BrandLogos");
     && app.includes('<h3 className="merchant-heading sr-only">{o.merchant}</h3>')
     && app.includes('<span className="sr-only">{recommended.merchant}</span>')
     && landing.includes('<span className="sr-only">{o.merchant}</span>')
-    && landing.includes('<span className="sr-only">{chip}</span>')
+    && !landing.includes('lp-tickets') && !landing.includes('seeBankOffers')
     && !landing.includes("{row.merchant} · {row.offer.title}")
     && tools.includes('<span className="sr-only">{m}</span>'));
 }
@@ -3174,13 +3176,14 @@ feature("OfferGridDetail");
     css.includes("TEST-FAIL FIXES") && css.includes(".dashboard-hero .magnetic")
     && read("src/App.tsx").includes("...(remoteOffers ?? []), ...(bundledOffers ?? [])")
     && read("src/App.tsx").includes("relative mx-auto w-full max-w-[420px]")
-    && read("src/components/Landing.tsx").includes("mx-2")
+    && read("src/components/Landing.tsx").includes("lp-live-badge")
     && read("src/lib/offerImport.ts").includes("voucher\\s*code"));
   check("logout: header (mobile+desktop) + profile guest/signed-in, Supabase signOut",
     (read("src/App.tsx").match(/handleLogout/g) || []).length >= 4
     && read("src/App.tsx").includes('appbar-logout')
     && read("src/App.tsx").includes('cloudSignOut()')
     && read("src/App.tsx").includes('logout: "Log out"')
+    && read("src/components/Profile.tsx").includes("ctx.logout()")
     && read("src/components/Profile.tsx").includes("guest / demo wallet")
     && (read("src/components/Profile.tsx").match(/Log out/g) || []).length >= 2);
   check("desktop+light: lg split auth/offers grid + Paper light everywhere",
@@ -3212,6 +3215,18 @@ feature("OfferGridDetail");
     && read("src/services/supabase.ts").includes("cloudResetPassword")
     && read("src/services/supabase.ts").includes("resetPasswordForEmail")
     && css.includes("PROFESSIONAL LOGIN"));
+  const app2 = read("src/App.tsx"), landing2 = read("src/components/Landing.tsx");
+  check("logout regression: synchronous, no confirm, landing first, cloud after",
+    app2.includes("const handleLogout = () => {")
+    && !app2.includes('window.confirm(settings.language === "hi" ? "लॉग आउट करें?')
+    && app2.indexOf('writeHash("#landing")') < app2.indexOf("void cloudSignOut()")
+    && app2.includes("logoutRef.current = handleLogout")
+    && app2.includes("authRequested ||"));
+  check("landing fan hero: shuffle wallet + real stats + expiry/best chips, old tickets removed",
+    landing2.includes("lp-fan-card") && landing2.includes("setFanOrder") && landing2.includes("totalOffers")
+    && landing2.includes("CARD_CATALOG.length") && landing2.includes("expiryAlert") && landing2.includes("bestCardFound")
+    && !landing2.includes("heroTickets") && !landing2.includes("lp-bank-chips")
+    && css.includes("LANDING CARD-FAN HERO") && css.includes(".lp-fan-pos-0"));
   check("detail: demo orange CTA approved everywhere (no stray #F97316)",
     !offers.includes("#F97316") && css.includes("DEMO THEME EVERYWHERE"));
 }

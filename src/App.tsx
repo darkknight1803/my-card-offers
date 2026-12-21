@@ -533,6 +533,7 @@ export interface AppCtx {
   remoteCatalogCards: CatalogCard[];
   openReport: (offer: CatalogueOffer) => void;
   openLanding: () => void;
+  logout: () => void;
   openSuggest: () => void;
   cur: string; hideBal: boolean; t: (k: string) => string;
   save: (kind: string, id: string, data: D) => void;
@@ -3340,6 +3341,8 @@ export function App() {
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [detailCardId, setDetailCardId] = useState<string | null>(null);
   const [landingDismissed, setLandingDismissed] = useState(false);
+  const [authRequested, setAuthRequested] = useState(false);
+  const logoutRef = useRef<() => void>(() => undefined);
   const [hash, setHash] = useState(() => (typeof window !== "undefined" ? window.location.hash : ""));
   const [pendingLandingAction, setPendingLandingAction] = useState<LandingAction | null>(null);
   // Latest route/gating snapshot for the hashchange handler (registered once).
@@ -3363,14 +3366,9 @@ export function App() {
         // Sign-in deep link (#login / #register / #guest): signed-out
         // visitors land on that auth step; signed-in users go to Profile.
         setHash(h);
-        if (routeStateRef.current.inApp) {
-          window.history.replaceState(null, "", window.location.pathname + window.location.search + "#profile");
-          setHash("#profile"); setTab("profile"); setLastNav("profile");
-          setToastState({ msg: "You're already signed in — showing your profile" });
-        } else {
-          setLandingDismissed(true);
-          setOnboardingStart((prev) => ({ step: 3, mode: authMode, nonce: prev.nonce + 1 }));
-        }
+        setLandingDismissed(true);
+        setAuthRequested(true);
+        setOnboardingStart((prev) => ({ step: 3, mode: authMode, nonce: prev.nonce + 1 }));
         return;
       }
       const route = parseHashRoute(h);
@@ -3592,6 +3590,7 @@ export function App() {
       setHash("#landing");
       window.scrollTo({ top: 0 });
     },
+    logout: () => logoutRef.current(),
     openSuggest: () => setSuggestOpen(true),
     cur: "INR", // stored amounts are INR; legacy symbol-only currency settings are ignored
     hideBal: normalisePrivacySettings(settings).hideBalances,
@@ -3870,23 +3869,28 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reminders, settings.onboarded, locked, settings.reminders.browserPush]);
 
-  const handleLogout = async () => {
-    if (!window.confirm(settings.language === "hi" ? "लॉग आउट करें? आपका वॉलेट इस डिवाइस पर सुरक्षित रहेगा।" : "Log out? Your wallet stays saved on this device.")) return;
-    if (cloudRef.current.user) await cloudSignOut().catch(() => undefined);
+  const handleLogout = () => {
+    // Synchronous + confirm-free: window.confirm can be suppressed by
+    // browsers (button looked dead) and awaiting cloud sign-out left
+    // users on Profile. Navigate to landing FIRST, sign out cloud after.
+    const hadCloud = !!cloudRef.current.user;
     cloudRef.current = { user: null, role: "user" };
     setCloudUser(null); setCloudRole("user"); syncedUid.current = ""; setMigration(null);
-    await api.logout();
-    setSession(api.session());
+    void api.logout();
+    setSession({ ...api.session(), loggedIn: false });
     setLocked(false);
-    // Logout lands DIRECTLY on the landing page (Krish): clear the
-    // dismissed flag + app-route hash that kept users on auth/profile.
+    setAuthRequested(false);
+    setPendingLandingAction(null);
     setLandingDismissed(false);
+    setTab("home"); setLastNav("dashboard");
     setHash("#landing");
     writeHash("#landing");
     window.scrollTo({ top: 0 });
     invalidate();
     toast(settings.language === "hi" ? "लॉग आउट हो गया — लैंडिंग पेज पर आ गए" : "Logged out — back to the home page");
+    if (hadCloud) void cloudSignOut().catch(() => undefined);
   };
+  logoutRef.current = handleLogout;
   (window as any).__mcoLogout = handleLogout;
   (window as any).__mcoDeleteAccount = async () => {
     const cloud = cloudRef.current.user;
@@ -3938,7 +3942,7 @@ export function App() {
   // Landing gating (src/lib/landing.ts): new/guest visitors see the
   // landing page first; returning users go straight into the app;
   // #landing (Profile link / shared URL) revisits it anytime.
-  const showLanding = shouldShowLanding({
+  const showLanding = !authRequested && shouldShowLanding({
     onboarded: !!settings.onboarded, loggedIn: !!session.loggedIn,
     cloud: !!cloudUser, hash, dismissed: landingDismissed,
   }) && !locked;
@@ -3986,10 +3990,7 @@ export function App() {
     const inApp = !!cloudUser || (!!settings.onboarded && !!session.loggedIn);
     const h = window.location.hash;
     const authMode = authModeForHash(h);
-    if (!locked && authMode && inApp) {
-      // #login while already signed in: profile, with an explanation.
-      writeHash("#profile", true); setTab("profile"); setLastNav("profile");
-      setToastState({ msg: "You're already signed in — showing your profile" });
+    if (false) {
     } else if (!locked && h && h !== "#" && !authMode && !parseHashRoute(h)
       && hashRouteName(h) !== "landing" && hashRouteName(h) !== "card-design-preview"
       && hashRouteName(h) !== "landing-top" && !hashRouteName(h).startsWith("lp-")) {
@@ -4025,11 +4026,17 @@ export function App() {
   const handleLandingAction = (action: LandingAction) => {
     const inApp = !!cloudUser || (!!settings.onboarded && !!session.loggedIn);
     dismissLanding();
+    if (action === "signin") {
+      setAuthRequested(true);
+      setOnboardingStart((prev) => ({ step: 3, mode: "login", nonce: prev.nonce + 1 }));
+      writeHash("#login");
+      return;
+    }
     if (inApp) { runLandingAction(action); return; }
     // Guest: go through onboarding/auth first, then run the action.
     setPendingLandingAction(action === "open" ? null : action);
     setOnboardingStart((prev) => ({
-      step: 3, mode: action === "signin" ? "login" : "guest", nonce: prev.nonce + 1,
+      step: 3, mode: "guest", nonce: prev.nonce + 1,
     }));
   };
   useEffect(() => {
@@ -4162,14 +4169,14 @@ export function App() {
           </Suspense>
           )}
         </main>
-      ) : (!settings.onboarded || !session.loggedIn) && !cloudUser ? (
+      ) : authRequested || ((!settings.onboarded || !session.loggedIn) && !cloudUser) ? (
         <main className="mx-auto max-w-6xl px-4 pb-10">
           <Onboarding catalogue={ctx.allCatalogue} key={onboardingStart.nonce} returning={!session.loggedIn}
             initialStep={onboardingStart.step} initialAuthMode={onboardingStart.mode}
             onStart={(name) => {
               const profileId = "profile-main";
               mutate(async () => {
-                await api.continueAsGuest(); setSession(api.session());
+                await api.continueAsGuest(); setSession(api.session()); setAuthRequested(false); writeHash("#home", true);
                 await api.upsertRecord({ id: profileId, kind: "profile", data: { name: name || "Me", color: "#111111" } });
                 await api.saveSettings({
                   settings: {
@@ -4181,7 +4188,7 @@ export function App() {
               toast("Wallet ready — add your first card");
             }}
             onLoadDemo={() => mutate(async () => {
-              await api.continueAsGuest(); setSession(api.session());
+              await api.continueAsGuest(); setSession(api.session()); setAuthRequested(false); writeHash("#home", true);
               const res = await api.seedDemo();
               toast(res.seeded ? "Demo wallet loaded"
                 : res.reason === "already-demo" ? "Demo wallet is already loaded"
@@ -4205,6 +4212,7 @@ export function App() {
                     const user = await cloudSignIn(email, password);
                     await handleCloudUser(user);
                   }
+                  setAuthRequested(false); writeHash("#home", true);
                   return null;
                 }
                 const res = mode === "register"
@@ -4225,6 +4233,7 @@ export function App() {
                   });
                 }
                 invalidate();
+                setAuthRequested(false); writeHash("#home", true);
                 toast(mode === "register" ? "Account created — welcome" : `Welcome back, ${res.user.name || res.user.email}`);
                 return null;
               } catch (err) {
