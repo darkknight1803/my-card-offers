@@ -3272,6 +3272,13 @@ feature("OfferGridDetail");
     && app2.includes("Shuffle wallet") && app2.includes("card signs itself")
     && app2.includes("cl-flag") && app2.includes("onToggleLanguage")
     && css.includes("CREATIVE LOGIN") && css.includes(".cl-pos-0") && css.includes("Archivo"));
+  check("login one-screen fit: 100dvh shell, height-aware spacing, demo row inside viewport",
+    css.includes("LOGIN ONE-SCREEN FIT")
+    && css.includes(".creative-login{height:100dvh;max-height:100dvh;overflow:hidden;display:flex;flex-direction:column}")
+    && css.includes(".cl-shell{flex:1;min-height:0}")
+    && css.includes(".cl-wallet{height:clamp(180px,31dvh,268px)}")
+    && css.includes("@media(min-width:981px) and (max-height:700px)")
+    && app2.includes("cl-demo") && app2.includes("Load demo wallet"));
   check("detail: demo orange CTA approved everywhere (no stray #F97316)",
     !offers.includes("#F97316") && css.includes("DEMO THEME EVERYWHERE"));
 }
