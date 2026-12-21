@@ -2968,6 +2968,13 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
   const [fieldErrors, setFieldErrors] = useState<{ name?: string; email?: string; password?: string }>({});
   const [busy, setBusy] = useState(false);
   const [localOnly, setLocalOnly] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
+  // Unique login: live card preview mirrors name/email as you type.
+  const previewName = (name.trim() || email.split("@")[0]?.replace(/[._-]+/g, " ").trim() || "Your name");
+  const previewInitial = previewName.charAt(0).toUpperCase() || "M";
+  const pwScore = [password.length >= 8, /[A-Z]/.test(password), /[0-9]/.test(password), /[^A-Za-z0-9]/.test(password)].filter(Boolean).length;
+  const pwLabel = ["Too short", "Weak", "Okay", "Good", "Strong"][pwScore];
   const supabaseConfigured = isSupabaseConfigured;
   const slides = [
     { icon: <LayoutGrid size={44} />, title: "Every offer, one wallet", body: "Debit and credit card offers, gift cards and coupons — together at last, instead of scattered across bank apps and screenshots." },
@@ -3023,6 +3030,12 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
           <li>Best Card Finder ranks your cards before you pay</li>
           <li>Only the last 4 digits of a card are ever stored</li>
         </ul>
+        <div aria-hidden className="unique-login-card relative mt-8 max-w-sm rounded-3xl border border-white/20 bg-gradient-to-br from-[#1a1a1a] to-black p-5 text-white shadow-2xl transition-transform duration-300 hover:-rotate-1">
+          <div className="flex items-center justify-between"><span className="font-mono text-[11px] uppercase tracking-[.25em] text-[#ff4d00]">My Card Offers</span><span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#ff4d00] font-display text-lg font-bold text-black">{previewInitial}</span></div>
+          <p className="mt-6 font-mono text-sm tracking-[.3em] text-white/85">•••• •••• •••• ••••</p>
+          <p className="mt-4 truncate font-display text-xl font-semibold uppercase">{previewName}</p>
+          <p className="truncate text-xs text-white/60">{email.trim() || "you@example.com"}</p>
+        </div>
       </div>
       <div style={stagger(2)} className={`${cardCls} anim-stagger mt-5 p-6 lg:mt-0 lg:p-9`}>
         <SegTabs label="Sign in options" value={authMode}
@@ -3074,12 +3087,26 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
               {fieldErrors.email && <span id="auth-email-error" role="alert" className="mt-1 block text-sm font-medium text-[var(--bad)]">{fieldErrors.email}</span>}
             </Field>
             <Field label="Password">
-              <input id="auth-password" aria-label="Password" type="password" required
-                autoComplete={authMode === "register" ? "new-password" : "current-password"}
-                aria-invalid={!!fieldErrors.password} aria-describedby={fieldErrors.password ? "auth-password-error" : undefined}
-                className={inputCls} value={password}
-                onChange={(e) => { setPassword(e.target.value); setAuthError(""); setFieldErrors((f) => ({ ...f, password: undefined })); }}
-                placeholder={authMode === "register" ? "At least 8 characters" : "Your password"} />
+              <span className="relative block">
+                <input id="auth-password" aria-label="Password" type={showPassword ? "text" : "password"} required
+                  autoComplete={authMode === "register" ? "new-password" : "current-password"}
+                  aria-invalid={!!fieldErrors.password} aria-describedby={fieldErrors.password ? "auth-password-error" : undefined}
+                  className={`${inputCls} pr-12`} value={password}
+                  onKeyUp={(e) => setCapsLock(e.getModifierState?.("CapsLock") ?? false)}
+                  onKeyDown={(e) => setCapsLock(e.getModifierState?.("CapsLock") ?? false)}
+                  onChange={(e) => { setPassword(e.target.value); setAuthError(""); setFieldErrors((f) => ({ ...f, password: undefined })); }}
+                  placeholder={authMode === "register" ? "At least 8 characters" : "Your password"} />
+                <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} title={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-2 top-1/2 flex min-h-10 min-w-10 -translate-y-1/2 items-center justify-center rounded-full text-[var(--dim)]"
+                  onClick={() => setShowPassword((v) => !v)}>{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button>
+              </span>
+              {capsLock && <span role="alert" className="mt-1 block text-sm font-semibold text-[#ff4d00]">Caps Lock is ON</span>}
+              {authMode === "register" && password && (
+                <span className="mt-2 block" aria-label={`Password strength: ${pwLabel}`}>
+                  <span className="flex gap-1">{[0,1,2,3].map((i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < pwScore ? "bg-[#ff4d00]" : "bg-[var(--border)]"}`} />)}</span>
+                  <span className="mt-1 block text-xs font-semibold text-[var(--dim)]">{pwLabel} password</span>
+                </span>
+              )}
               {fieldErrors.password && <span id="auth-password-error" role="alert" className="mt-1 block text-sm font-medium text-[var(--bad)]">{fieldErrors.password}</span>}
             </Field>
             {authError && <p role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm font-medium text-[var(--bad)]">{authError}</p>}
@@ -3797,7 +3824,14 @@ export function App() {
     await api.logout();
     setSession(api.session());
     setLocked(false);
+    // Logout lands DIRECTLY on the landing page (Krish): clear the
+    // dismissed flag + app-route hash that kept users on auth/profile.
+    setLandingDismissed(false);
+    setHash("#landing");
+    writeHash("#landing");
+    window.scrollTo({ top: 0 });
     invalidate();
+    toast(settings.language === "hi" ? "लॉग आउट हो गया — लैंडिंग पेज पर आ गए" : "Logged out — back to the home page");
   };
   (window as any).__mcoLogout = handleLogout;
   (window as any).__mcoDeleteAccount = async () => {

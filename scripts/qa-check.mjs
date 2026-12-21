@@ -3187,6 +3187,17 @@ feature("OfferGridDetail");
     read("src/App.tsx").includes("lg:max-w-6xl") && read("src/App.tsx").includes("lg:grid-cols-[1.05fr_1fr]")
     && read("src/components/Offers.tsx").includes("2xl:grid-cols-6")
     && css.includes("LIGHT PAPER EVERYWHERE") && css.includes('[data-theme="light"] .sidebar{background:#fffdf7'));
+  check("light sweep: dark page headers + paper nav/sidebar/palette contrast",
+    css.includes("LIGHT WHITE-ON-WHITE SWEEP")
+    && css.includes('[data-theme="light"] .cards-page-header h1')
+    && css.includes('[data-theme="light"] .sidebar .sidebar-brand-name')
+    && css.includes('[data-theme="light"] .glass-nav button[aria-current="page"]')
+    && css.includes('[data-theme="light"] .palette-panel'));
+  check("logout->landing + unique login card/password + light dialog sweep",
+    read("src/App.tsx").includes('setLandingDismissed(false)') && read("src/App.tsx").includes('writeHash("#landing")')
+    && read("src/App.tsx").includes("unique-login-card") && read("src/App.tsx").includes("Caps Lock is ON")
+    && read("src/App.tsx").includes("Show password") && read("src/App.tsx").includes("pwScore")
+    && css.includes("LIGHT DIALOG SWEEP 2"));
   check("detail: demo orange CTA approved everywhere (no stray #F97316)",
     !offers.includes("#F97316") && css.includes("DEMO THEME EVERYWHERE"));
 }

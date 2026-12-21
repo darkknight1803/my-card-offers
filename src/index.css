@@ -5177,3 +5177,66 @@ body:has([data-theme="light"]){background:#f4f1e9!important;color:#141310}
 [data-theme="light"] .btn-secondary{background:#ece7da!important;color:#141310!important;border-color:#ddd6c6!important}
 [data-theme="light"] main h1,[data-theme="light"] main h2{color:#141310}
 [data-theme="light"] .dashboard-hero h1,[data-theme="light"] .hero-panel h1,[data-theme="light"] .oa-header h1{color:#f5f2ea!important}
+
+/* LIGHT WHITE-ON-WHITE SWEEP (2026-12-21): generic light `header`
+   rule overrode dark page-header panels (Cards/Offers/Wallet/Profile/
+   Help/AI) leaving white subtitles/buttons on Paper. Dark header bands
+   stay noir with white type; every other light surface gets dark type.
+   Preview first — not pushed without approval. */
+[data-theme="light"] .page-header.on-gradient,
+[data-theme="light"] .cards-page-header,[data-theme="light"] .offers-page-header,
+[data-theme="light"] .wallet-page-header,[data-theme="light"] .profile-page-header,
+[data-theme="light"] .oa-header{
+  background:linear-gradient(135deg,#111111,#2B2B2B)!important;color:#f5f2ea!important;border-color:#262626!important}
+[data-theme="light"] .page-header.on-gradient h1,[data-theme="light"] .cards-page-header h1,
+[data-theme="light"] .offers-page-header h1,[data-theme="light"] .wallet-page-header h1,
+[data-theme="light"] .profile-page-header h1,[data-theme="light"] .oa-header h1{color:#f5f2ea!important}
+[data-theme="light"] .wallet-page-header p,[data-theme="light"] .profile-page-header p,
+[data-theme="light"] .oa-header p{color:rgba(245,242,234,.88)!important}
+[data-theme="light"] .page-header.on-gradient .btn-ghost,
+[data-theme="light"] .cards-page-header .btn-ghost,[data-theme="light"] .offers-page-header .btn-ghost,
+[data-theme="light"] .wallet-page-header .btn-ghost,[data-theme="light"] .profile-page-header .btn-ghost{
+  color:#f5f2ea!important;border-color:rgba(245,242,234,.4)!important;background:transparent!important}
+/* Sidebar/appbar/bottom-nav on Paper: dark type, orange active */
+[data-theme="light"] .sidebar .sidebar-brand-name,[data-theme="light"] .sidebar .sidebar-brand-tagline,
+[data-theme="light"] .sidebar .sidebar-nav-label{color:#141310!important}
+[data-theme="light"] .sidebar .ref-nav-active .sidebar-nav-label{color:#1a0d00!important}
+[data-theme="light"] .sidebar button:hover{background:#ece7da!important;color:#141310!important}
+[data-theme="light"] .sidebar .ref-nav-active:hover{background:#ff4d00!important;color:#1a0d00!important}
+[data-theme="light"] .sidebar .sidebar-saver{background:#141310!important;color:#f5f2ea!important}
+[data-theme="light"] .sidebar .sidebar-saver-title,[data-theme="light"] .sidebar .sidebar-saver-sub{color:#f5f2ea!important}
+[data-theme="light"] .sticky-appbar,[data-theme="light"] .mobile-appbar{color:#141310!important}
+[data-theme="light"] .sticky-appbar button,[data-theme="light"] .mobile-appbar button{color:#141310}
+[data-theme="light"] .glass-nav button{color:#5d594f}
+[data-theme="light"] .glass-nav button[aria-current="page"]{color:#c93a00!important;background:#ece7da!important}
+[data-theme="light"] .bottom-nav .nav-indicator{background:#ff4d00!important}
+/* Panels/sheets/palette/toast/auth surfaces */
+[data-theme="light"] .palette-panel,[data-theme="light"] .sheet-panel,
+[data-theme="light"] .modal-panel,[data-theme="light"] dialog{background:#fffdf7!important;color:#141310!important}
+[data-theme="light"] .palette-panel *{color:inherit}
+[data-theme="light"] .toast{background:#141310!important;color:#f5f2ea!important}
+[data-theme="light"] .ai-entry-home,[data-theme="light"] .ai-entry-home *{color:#141310}
+[data-theme="light"] .ai-entry-home .ai-entry-sub{color:#5d594f!important}
+[data-theme="light"] .ai-entry-home .ai-entry-cta{color:#1a0d00!important}
+[data-theme="light"] main h1,[data-theme="light"] main h2,[data-theme="light"] main h3{color:#141310}
+[data-theme="light"] .dashboard-hero h1,[data-theme="light"] .dashboard-hero h2,
+[data-theme="light"] .hero-panel h1,[data-theme="light"] .bento-hero h1,
+[data-theme="light"] .master-final h2{color:#f5f2ea!important}
+[data-theme="light"] .seg-tab:not([aria-selected="true"]){color:#5d594f!important}
+[data-theme="light"] .tools-tab:not(.tools-tab-active){color:#5d594f!important;background:#fffdf7}
+[data-theme="light"] .tools-tab-active{background:#ff4d00!important;color:#1a0d00!important}
+[data-theme="light"] select option{background:#fffdf7;color:#141310}
+
+/* LIGHT DIALOG SWEEP 2 (2026-12-21): Sheets/portals render outside
+   main, so headings/labels kept dark-theme white on Paper. Force dark
+   type inside every light sheet/dialog/palette; noir hero bands and
+   the unique-login card keep white type explicitly. */
+[data-theme="light"] .sheet-panel,[data-theme="light"] .modal-panel,[data-theme="light"] .palette-panel{color:#141310!important}
+[data-theme="light"] .sheet-panel h1,[data-theme="light"] .sheet-panel h2,[data-theme="light"] .sheet-panel h3,
+[data-theme="light"] .modal-panel h1,[data-theme="light"] .modal-panel h2,
+[data-theme="light"] .palette-panel h1,[data-theme="light"] .palette-panel h2{color:#141310!important}
+[data-theme="light"] .sheet-panel label,[data-theme="light"] .sheet-panel p,
+[data-theme="light"] .palette-panel p,[data-theme="light"] .palette-panel footer{color:#3d3a33}
+[data-theme="light"] .sheet-panel .text-white,[data-theme="light"] .palette-panel .text-white{color:#141310!important}
+[data-theme="light"] .unique-login-card,[data-theme="light"] .unique-login-card p{color:#f5f2ea!important}
+[data-theme="light"] .help-page-header p,[data-theme="light"] .page-header p{color:inherit}
