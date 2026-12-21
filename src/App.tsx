@@ -26,9 +26,9 @@ import { authModeForHash, canonicalIssuers, shouldShowLanding } from "./lib/land
 import {
   AlarmClock, ArrowLeftRight, BadgeCheck, Bell, BellOff, Calculator, CalendarDays, Camera, Coins,
   Check, ChevronLeft, ChevronRight, Copy, CreditCard, Download, ExternalLink,
-  Eye, EyeOff, Gift, Heart, HelpCircle, Home, Landmark, LayoutGrid, Lock, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Pencil,
+  Eye, EyeOff, Gift, Heart, HelpCircle, Home, Landmark, LayoutGrid, Lock, LogOut, Mail, Moon, PanelLeftClose, PanelLeftOpen, Pencil,
   GripVertical, ImagePlus, Layers, Pin, Plus, RefreshCw, ScanBarcode, Search, Settings, Share2, ShieldCheck, ShoppingBag, Sparkles,
-  Star, Sun, Ticket, Trash2, TrendingUp, Upload, User, Wallet, WifiOff, X,
+  Star, Sun, Ticket, Trophy, Clock3, Trash2, TrendingUp, Upload, User, Wallet, WifiOff, X,
   ArrowRight, BarChart3, Crown, Flame, Receipt, Users, Zap,
   ArrowDown, ArrowUp, ChevronDown, Command, SlidersHorizontal, Gauge,
 } from "lucide-react";
@@ -2952,7 +2952,7 @@ export function download(name: string, content: string, type: string) {
 }
 
 /* ------------------------------------------------------------------- help */
-function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialStep, initialAuthMode, catalogue = [], theme = "dark", onToggleTheme }: {
+function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialStep, initialAuthMode, catalogue = [], theme = "dark", onToggleTheme, language = "en", onToggleLanguage }: {
   onStart: (name: string) => void; onLoadDemo: () => void;
   onAuth: (mode: "login" | "register", email: string, password: string, name: string, localOnly: boolean) => Promise<string | null>;
   onGoogle: () => Promise<string | null>;
@@ -2962,6 +2962,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
   initialStep?: number;
   initialAuthMode?: "guest" | "login" | "register";
   theme?: "dark" | "light"; onToggleTheme?: () => void;
+  language?: "en" | "hi"; onToggleLanguage?: () => void;
 }) {
   const [step, setStep] = useState(returning ? 3 : initialStep ?? 0);
   const [name, setName] = useState("");
@@ -2989,10 +2990,44 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
       categories: new Set(live.map((o) => o.category)).size };
   })();
   const [capsLock, setCapsLock] = useState(false);
+  // Creative login (Krish-approved preview, exact): shuffling wallet,
+  // card signs itself from name/email, password dots light on the card.
+  const [walletOrder, setWalletOrder] = useState([2, 1, 0]);
+  const [tilt, setTilt] = useState("");
+  const hi = language === "hi";
+  const L = hi ? {
+    eyebrow: "लाइव ऑफर", updated: "को अपडेट", h1: ["आपके", "ऑफर", "आपका", "इंतज़ार", "कर रहे हैं"],
+    sub: <>कोई भी भारतीय बैंक कार्ड जोड़ें — <strong>सिर्फ़ आख़िरी 4 अंक</strong> — और उसके सारे ऑफर देखें।</>,
+    expiryT: "समाप्ति अलर्ट", bestT: "सबसे अच्छा कार्ड मिला", bestS: "इस पेमेंट के लिए",
+    hint: "ईमेल लिखें — कार्ड पर नाम अपने आप आएगा।", shuffle: "वॉलेट बदलें",
+    trust: ["बैंक लॉगिन कभी नहीं", "सिर्फ़ आख़िरी 4 अंक सेव", "मुफ़्त · हिन्दी + English"],
+    tabs: [["login", "लॉग इन"], ["register", "खाता बनाएँ"], ["guest", "गेस्ट"]] as const,
+    titles: { login: ["वापस स्वागत है", "अपने कार्ड के ऑफर देखने के लिए साइन इन करें।", "साइन इन करें"],
+      register: ["खाता बनाएँ", "एक मिनट। आपके कार्ड, आपके ऑफर, आपका पैसा।", "खाता बनाएँ"],
+      guest: ["नमस्ते, गेस्ट", "बचत शुरू करने के लिए साइन-अप ज़रूरी नहीं।", "गेस्ट के रूप में जारी रखें"] },
+    name: "आपका नाम", email: "ईमेल", password: "पासवर्ड", remember: "मुझे याद रखें", forgot: "पासवर्ड भूल गए?",
+    guestT: "बिना खाते के देखें", or: "या", demoBtn: "डेमो वॉलेट लोड करें",
+  } : {
+    eyebrow: "live offers", updated: "Updated", h1: ["Your", "offers", "are", "waiting", "for you"],
+    sub: <>Add any Indian bank card — <strong>last 4 digits only</strong> — and see every offer it already has.</>,
+    expiryT: "Expiry alert", bestT: "Best card found", bestS: "For this payment",
+    hint: "Type your email — the card signs itself.", shuffle: "Shuffle wallet",
+    trust: ["No bank login, ever", "Only last 4 digits stored", "Free · Hindi + English"],
+    tabs: [["login", "Log in"], ["register", "Create account"], ["guest", "Guest"]] as const,
+    titles: { login: ["Welcome back", "Sign in to see offers matched to your cards.", "Sign in"],
+      register: ["Create account", "One minute. Your cards, your offers, your money.", "Create account"],
+      guest: ["Hello, guest", "No sign-up needed to start saving.", "Continue as guest"] },
+    name: "Your name", email: "Email", password: "Password", remember: "Remember me", forgot: "Forgot password?",
+    guestT: "Browse without an account", or: "Or", demoBtn: "Load demo wallet",
+  };
+  const soonestDays = (() => {
+    const ds = liveCatalogueOffers(catalogue).map((o) => daysLeft(o.validTill)).filter((d) => d >= 0);
+    return ds.length ? Math.min(...ds) : 3;
+  })();
   // Unique login: live card preview mirrors name/email as you type.
-  const previewName = (name.trim() || email.split("@")[0]?.replace(/[._-]+/g, " ").trim() || "Your name");
+  const previewName = (name.trim() || email.split("@")[0]?.replace(/[._-]+/g, " ").trim() || (hi ? "आपका नाम" : "Your name"));
   const previewInitial = previewName.charAt(0).toUpperCase() || "M";
-  const pwScore = [password.length >= 8, /[A-Z]/.test(password), /[0-9]/.test(password), /[^A-Za-z0-9]/.test(password)].filter(Boolean).length;
+  const pwScore = [password.length >= 6, password.length >= 10, /[A-Z]/.test(password) && /[a-z]/.test(password), /[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password)].filter(Boolean).length;
   const pwLabel = ["Too short", "Weak", "Okay", "Good", "Strong"][pwScore];
   const supabaseConfigured = isSupabaseConfigured;
   const slides = [
@@ -3033,173 +3068,238 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
       </div>
     );
   }
+  const tabOptions = [["login", "Log in"], ["register", "Create account"], ["guest", "Guest"]] as const;
+  const walletCards = [
+    { bank: "ICICI BANK", cls: "cl-ccard-white", badge: `${liveStats.offers} ${L.eyebrow}` },
+    { bank: "AXIS BANK", cls: "cl-ccard-orange", badge: "12% off" },
+    { bank: "HDFC BANK", cls: "cl-ccard-black", badge: `${liveStats.offers} ${L.eyebrow}` },
+  ];
+  const tickerItems = [`${liveStats.offers} live offers`, "No bank login, ever", "Last 4 digits only", "Hindi + English", `${liveStats.banks} banks & networks`, "Free forever"];
   return (
-    <div className="pro-login-shell simple-login-shell fullscreen-login-shell onboarding-shell onboarding-auth flex w-full max-w-none flex-col p-0 lg:grid lg:h-[100dvh] lg:max-w-none lg:grid-cols-2 lg:items-stretch lg:gap-0 lg:overflow-hidden lg:p-0">
-      <div className="pro-login-hero simple-login-hero relative order-2 overflow-hidden rounded-none p-7 lg:order-1 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:p-12 xl:p-16">
-        <div className="relative flex items-center justify-between">
-          <span className="flex items-center gap-2.5 font-display text-sm font-bold uppercase tracking-wide text-white">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#ff4d00] text-black"><Wallet size={18} /></span>
-            My Card Offers
-          </span>
-          {onToggleTheme && (
-            <button type="button" onClick={onToggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              title={theme === "dark" ? "Light mode" : "Dark mode"}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 text-white">
-              {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-          )}
-        </div>
-        <div className="relative my-auto py-10">
-          <h1 style={stagger(1)} className="font-display anim-stagger max-w-md text-[40px] font-bold leading-[1.05] text-white lg:text-[54px]">Your offers are <span className="text-[#ff4d00]">waiting</span> for you.</h1>
-          <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-white/70">Add any Indian bank card — last 4 digits only — and see every offer it already has.</p>
-          <div aria-hidden className="unique-login-card simple-login-card relative mt-9 max-w-sm -rotate-2 rounded-3xl border border-white/15 bg-gradient-to-br from-[#232323] to-black p-6 text-white shadow-2xl transition-transform duration-300 hover:rotate-0">
-            <div className="flex items-start justify-between">
-              <span className="font-mono text-[11px] uppercase tracking-[.25em] text-white/60">My Card Offers</span>
-              {liveStats.offers > 0 && <span className="rounded-full bg-[#ff4d00] px-3 py-1 text-xs font-bold text-black">{liveStats.offers} live offers</span>}
+    <div className="creative-login pro-login-shell simple-login-shell fullscreen-login-shell onboarding-shell onboarding-auth">
+      <div className="cl-ticker" aria-hidden="true"><div className="cl-ticker-track">
+        {[...tickerItems, ...tickerItems].map((t, i) => <span key={i}>{t} <i>✦</i></span>)}
+      </div></div>
+      <div className="cl-shell">
+        <section className="cl-hero simple-login-hero">
+          <div className="cl-ghost" aria-hidden="true">OFFERS</div>
+          <div className="cl-topbar">
+            <div className="cl-brand"><span className="cl-brand-mark"><Wallet size={20} /></span>MY CARD OFFERS</div>
+            <div className="cl-controls">
+              <button type="button" className="cl-lang-btn" onClick={onToggleLanguage} aria-label="Switch language">
+                <span className="cl-flag" aria-hidden="true"><svg viewBox="0 0 40 40"><defs><clipPath id="cl-flag-clip"><circle cx="20" cy="20" r="20" /></clipPath></defs><g clipPath="url(#cl-flag-clip)"><rect width="40" height="13.4" fill="#FF9933" /><rect y="13.4" width="40" height="13.2" fill="#ffffff" /><rect y="26.6" width="40" height="13.4" fill="#138808" /><circle cx="20" cy="20" r="5.4" fill="none" stroke="#000080" strokeWidth="1.6" /><circle cx="20" cy="20" r="1.3" fill="#000080" /><g stroke="#000080" strokeWidth="1"><path d="M20 14.6v10.8M14.6 20h10.8M16.2 16.2l7.6 7.6M23.8 16.2l-7.6 7.6" /></g></g></svg></span>
+                <span>{hi ? "हिन्दी" : "English"}</span>
+              </button>
+              {onToggleTheme && (
+                <button type="button" className="cl-theme-btn" onClick={onToggleTheme}
+                  aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
+                  {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
+                </button>
+              )}
             </div>
-            <span className="mt-8 block h-9 w-12 rounded-md bg-gradient-to-br from-[#f5d98b] to-[#c9a24b]" />
-            <p className="mt-6 font-mono text-sm tracking-[.3em] text-white/85">•••• •••• •••• {previewName ? "••••" : "••••"}</p>
-            <p className="mt-3 truncate text-sm font-semibold uppercase tracking-wide text-white/80">{previewName}</p>
           </div>
-        </div>
-        <p className="relative text-xs text-white/50">No bank login, ever · Only last 4 digits stored</p>
-      </div>
-      <div style={stagger(2)} className="panel pro-login-card anim-stagger order-1 min-h-[100dvh] min-w-0 rounded-none border-0 bg-[var(--surface)] p-6 text-[var(--text)] shadow-none lg:order-2 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:justify-center lg:overflow-y-auto lg:p-12 xl:p-16">
-        <SegTabs label="Sign in options" value={authMode}
-          onChange={(key) => { setAuthMode(key); setAuthError(""); setFieldErrors({}); }}
-          options={[["login", "Log in"], ["register", "Create account"], ["guest", "Guest"]] as const} />
-        {authMode === "guest" ? (
-          <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); onStart(name.trim()); }}>
-            <h2 className="section-title">Set up your wallet</h2>
-            <Field label="Your name (optional)">
-              <input aria-label="Your name" className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Krish" />
-            </Field>
-            <button type="submit" className={`${btnPrimary} w-full`}>Continue as guest</button>
-<p className="text-xs text-[var(--dim)]">Guest wallet lives only in this browser{supabaseConfigured ? " — it can be uploaded to your account later" : ""}. Or create an account below.</p>
-          </form>
-        ) : (
-          <form className="mt-4 space-y-4" noValidate onSubmit={async (e) => {
-            e.preventDefault();
-            // Per-field errors first (never a generic failure for a
-            // fixable typo), with focus moved to the first bad field.
-            const errs: typeof fieldErrors = {};
-            if (authMode === "register" && !name.trim()) errs.name = "Enter your name.";
-            if (!email.trim()) errs.email = "Enter your email address.";
-            else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errs.email = "That email address doesn't look valid — check it and try again.";
-            if (!password) errs.password = "Enter your password.";
-            else if (authMode === "register" && password.length < 8) errs.password = "Choose a password of at least 8 characters.";
-            setFieldErrors(errs);
-            const firstBad = errs.name ? "auth-name" : errs.email ? "auth-email" : errs.password ? "auth-password" : null;
-            if (firstBad) { document.getElementById(firstBad)?.focus(); return; }
-            try { if (rememberMe) localStorage.setItem("mco-remember-email", email.trim()); else localStorage.removeItem("mco-remember-email"); } catch { /* ignore */ }
-            setBusy(true); setAuthError("");
-            const err = await onAuth(authMode, email.trim(), password, name.trim(), localOnly);
-            setBusy(false);
-            if (err) setAuthError(friendlyAuthError(err));
-          }}>
-            <h2 className="section-title">{authMode === "login" ? "Welcome back" : "Create your account"}</h2>
-            {authMode === "register" && (
-              <Field label="Your name">
-                <input id="auth-name" aria-label="Your name" autoComplete="name" required
-                  aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "auth-name-error" : undefined}
-                  className={inputCls} value={name}
-                  onChange={(e) => { setName(e.target.value); setAuthError(""); setFieldErrors((f) => ({ ...f, name: undefined })); }} placeholder="e.g. Krish" />
-                {fieldErrors.name && <span id="auth-name-error" role="alert" className="mt-1 block text-sm font-medium text-[var(--bad)]">{fieldErrors.name}</span>}
-              </Field>
-            )}
-            <Field label="Email">
-              <input id="auth-email" aria-label="Email" type="email" autoComplete="email" required
-                aria-invalid={!!fieldErrors.email} aria-describedby={fieldErrors.email ? "auth-email-error" : undefined}
-                className={inputCls} value={email}
-                onChange={(e) => { setEmail(e.target.value); setAuthError(""); setFieldErrors((f) => ({ ...f, email: undefined })); }} placeholder="you@example.com" />
-              {fieldErrors.email && <span id="auth-email-error" role="alert" className="mt-1 block text-sm font-medium text-[var(--bad)]">{fieldErrors.email}</span>}
-            </Field>
-            <Field label="Password">
-              <span className="relative block">
-                <input id="auth-password" aria-label="Password" type={showPassword ? "text" : "password"} required
-                  autoComplete={authMode === "register" ? "new-password" : "current-password"}
-                  aria-invalid={!!fieldErrors.password} aria-describedby={fieldErrors.password ? "auth-password-error" : undefined}
-                  className={`${inputCls} pr-12`} value={password}
-                  onKeyUp={(e) => setCapsLock(e.getModifierState?.("CapsLock") ?? false)}
-                  onKeyDown={(e) => setCapsLock(e.getModifierState?.("CapsLock") ?? false)}
-                  onChange={(e) => { setPassword(e.target.value); setAuthError(""); setFieldErrors((f) => ({ ...f, password: undefined })); }}
-                  placeholder={authMode === "register" ? "At least 8 characters" : "Your password"} />
-                <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} title={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-2 top-1/2 flex min-h-10 min-w-10 -translate-y-1/2 items-center justify-center rounded-full text-[var(--dim)]"
-                  onClick={() => setShowPassword((v) => !v)}>{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button>
-              </span>
-              {capsLock && <span role="alert" className="mt-1 block text-sm font-semibold text-[#ff4d00]">Caps Lock is ON</span>}
-              {authMode === "register" && password && (
-                <span className="mt-2 block" aria-label={`Password strength: ${pwLabel}`}>
-                  <span className="flex gap-1">{[0,1,2,3].map((i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < pwScore ? "bg-[#ff4d00]" : "bg-[var(--border)]"}`} />)}</span>
-                  <span className="mt-1 block text-xs font-semibold text-[var(--dim)]">{pwLabel} password</span>
-                </span>
-              )}
-              {fieldErrors.password && <span id="auth-password-error" role="alert" className="mt-1 block text-sm font-medium text-[var(--bad)]">{fieldErrors.password}</span>}
-            </Field>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
-                <input type="checkbox" className="h-5 w-5 accent-[#ff4d00]" checked={rememberMe}
-                  onChange={(e) => { setRememberMe(e.target.checked); try { if (!e.target.checked) localStorage.removeItem("mco-remember-email"); } catch { /* ignore */ } }} />
-                Remember me
-              </label>
-              {authMode === "login" && (
-                <button type="button" className="text-sm font-semibold text-[#ff4d00] underline-offset-4 hover:underline"
-                  onClick={async () => {
-                    setResetSent(""); setAuthError("");
-                    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-                      setFieldErrors((f) => ({ ...f, email: "Enter your email above first, then tap Forgot password." }));
-                      document.getElementById("auth-email")?.focus(); return;
-                    }
-                    if (!supabaseConfigured || localOnly) {
-                      setAuthError("Email reset is available for cloud accounts. For a device-only account, log in on this device or continue as guest.");
-                      return;
-                    }
-                    setBusy(true);
-                    try { await cloudResetPassword(email.trim()); setResetSent("Reset link sent — check your inbox for " + email.trim() + "."); }
-                    catch (err) { setAuthError(friendlyAuthError(err instanceof Error ? err.message : "Could not send the reset email.")); }
-                    setBusy(false);
-                  }}>Forgot password?</button>
-              )}
+          <div className="cl-hero-copy">
+            <p className="cl-eyebrow"><span className="cl-dot" /><span>{liveStats.offers} {L.eyebrow} · {hi ? `${fmtDate(latestCatalogueVerifiedOn())} ${L.updated}` : `${L.updated} ${fmtDate(latestCatalogueVerifiedOn())}`}</span></p>
+            <h1>{L.h1[0]} <span className="cl-outline">{L.h1[1]}</span><br />{L.h1[2]} <span className="cl-waiting">{L.h1[3]}</span><br />{L.h1[4]}<span className="cl-period">.</span></h1>
+            <p className="cl-sub">{L.sub}</p>
+          </div>
+          <div className="cl-stage">
+            <div className="cl-wallet"
+              onPointerMove={(e) => { if (!window.matchMedia("(hover:hover)").matches || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return; const r = e.currentTarget.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; setTilt(`rotateY(${x * 10}deg) rotateX(${-y * 8}deg)`); }}
+              onPointerLeave={() => setTilt("")}>
+              <div className="cl-wallet-inner" style={{ transform: tilt || undefined }}>
+                {walletCards.map((card, idx) => {
+                  const pos = walletOrder.indexOf(idx);
+                  return (
+                    <button key={card.bank} type="button" aria-label={`${card.bank} card — shuffle wallet`}
+                      className={`cl-ccard unique-login-card simple-login-card ${card.cls} cl-pos-${pos}`}
+                      onClick={() => setWalletOrder((o) => [...o.slice(1), o[0]!])}>
+                      <span className="cl-ccard-top"><span className="cl-ccard-bank">{card.bank}</span><span className="cl-ccard-badge">{card.badge}</span></span>
+                      <span className="cl-chip-sim" />
+                      {card.bank === "HDFC BANK" ? (
+                        <span className="cl-ccard-num">
+                          <span className="cl-dots">{[0,1,2,3].map((i) => <i key={i} className={i < Math.min(password.length, 4) ? "lit" : ""} />)}</span>
+                          <span className="cl-dots">{[0,1,2,3].map((i) => <i key={i} />)}</span>
+                          <span className="cl-dots">{[0,1,2,3].map((i) => <i key={i} />)}</span>
+                          <span>••••</span>
+                        </span>
+                      ) : <span className="cl-ccard-num"><span>•••• •••• ••••</span><span>••••</span></span>}
+                      <span className="cl-ccard-bottom"><span className="cl-ccard-name">{previewName}</span><span className="cl-ccard-net">Visa</span></span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="cl-offer-chip cl-chip-expiry">
+                <span className="cl-ic"><Clock3 size={18} /></span>
+                <span><b>{L.expiryT}</b><small>{hi ? `कूपन ${soonestDays} दिन में खत्म` : `Coupon ends in ${soonestDays} day${soonestDays === 1 ? "" : "s"}`}</small></span>
+              </div>
+              <div className="cl-offer-chip cl-chip-best">
+                <span className="cl-ic"><Trophy size={18} /></span>
+                <span><b>{L.bestT}</b><small>{L.bestS}</small></span>
+              </div>
             </div>
-            {resetSent && <p role="status" className="rounded-xl bg-emerald-500/10 px-3 py-2 text-sm font-medium text-emerald-600">{resetSent}</p>}
-            {authError && <p role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm font-medium text-[var(--bad)]">{authError}</p>}
-            <button type="submit" disabled={busy} className={`${btnPrimary} w-full`}>
-              {busy ? "Please wait…" : authMode === "login" ? "Sign in" : "Create account"}
-            </button>
-            {supabaseConfigured && (
-              <label className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
-                <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={localOnly} onChange={(e) => { setLocalOnly(e.target.checked); setAuthError(""); }} />
-                Local-only account on this device instead (no sync)
-              </label>
+            <div className="cl-wallet-hint">
+              <button type="button" className="cl-shuffle-btn" onClick={() => setWalletOrder((o) => [...o.slice(1), o[0]!])}>
+                <RefreshCw size={15} /><span>{L.shuffle}</span>
+              </button>
+              <span>{L.hint}</span>
+            </div>
+            <div className="cl-trust">
+              <span><ShieldCheck size={16} />{L.trust[0]}</span>
+              <span><Lock size={16} />{L.trust[1]}</span>
+              <span><Check size={16} />{L.trust[2]}</span>
+            </div>
+          </div>
+        </section>
+        <section className="cl-panel pro-login-card">
+          <div className="cl-panel-inner">
+            <div className="cl-tabs" role="tablist" aria-label="Login options">
+              <span className="cl-tab-pill" style={{
+                left: `calc(${tabOptions.findIndex(([k]) => k === authMode)} * (100% - 10px) / 3 + 5px)`,
+                width: "calc((100% - 10px) / 3)",
+              }} />
+              {L.tabs.map(([key, label]) => (
+                <button key={key} type="button" role="tab" aria-selected={authMode === key}
+                  className={`cl-tab ${authMode === key ? "active" : ""}`}
+                  onClick={() => { setAuthMode(key); setAuthError(""); setFieldErrors({}); }}>{label}</button>
+              ))}
+            </div>
+            <h2>{L.titles[authMode][0]}<span className="cl-period">.</span></h2>
+            <p className="cl-form-sub">{L.titles[authMode][1]}</p>
+            {authError && authMode !== "guest" && <p role="alert" className="cl-error">{authError}</p>}
+            {authMode === "guest" ? (
+              <div>
+                <div className="cl-guest-card">
+                  <b>{L.guestT}</b>
+                  <p>{hi ? `गेस्ट के रूप में सभी ${liveStats.offers} लाइव ऑफर देखें। सिर्फ़ आख़िरी 4 अंकों से कार्ड जोड़ें — आपका वॉलेट इसी डिवाइस पर रहता है।` : `See all ${liveStats.offers} live offers as a guest. Add a card with only its last 4 digits — your wallet stays on this device.`}</p>
+                </div>
+                <button type="button" className="cl-cta" onClick={() => onStart(name.trim())}>
+                  <span>{L.titles.guest[2]}</span><ArrowRight className="cl-arrow" size={20} />
+                </button>
+              </div>
+            ) : (
+              <form noValidate onSubmit={async (e) => {
+                e.preventDefault();
+                const errs: typeof fieldErrors = {};
+                if (authMode === "register" && !name.trim()) errs.name = "Enter your name.";
+                if (!email.trim()) errs.email = "Enter your email address.";
+                else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errs.email = "That email address doesn't look valid — check it and try again.";
+                if (!password) errs.password = "Enter your password.";
+                else if (authMode === "register" && password.length < 8) errs.password = "Choose a password of at least 8 characters.";
+                setFieldErrors(errs);
+                const firstBad = errs.name ? "auth-name" : errs.email ? "auth-email" : errs.password ? "auth-password" : null;
+                if (firstBad) { document.getElementById(firstBad)?.focus(); return; }
+                try { if (rememberMe) localStorage.setItem("mco-remember-email", email.trim()); else localStorage.removeItem("mco-remember-email"); } catch { /* ignore */ }
+                setBusy(true); setAuthError("");
+                const err = await onAuth(authMode, email.trim(), password, name.trim(), localOnly);
+                setBusy(false);
+                if (err) setAuthError(friendlyAuthError(err));
+              }}>
+                {authMode === "register" && (
+                  <div className="cl-field">
+                    <label htmlFor="auth-name">{L.name}</label>
+                    <div className="cl-input-wrap"><User size={19} />
+                      <input id="auth-name" aria-label="Your name" autoComplete="name" required
+                        aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "auth-name-error" : undefined}
+                        value={name} onChange={(e) => { setName(e.target.value); setAuthError(""); setFieldErrors((f) => ({ ...f, name: undefined })); }}
+                        placeholder="Krish Agrawal" />
+                    </div>
+                    {fieldErrors.name && <span id="auth-name-error" role="alert" className="cl-field-error">{fieldErrors.name}</span>}
+                  </div>
+                )}
+                <div className="cl-field">
+                  <label htmlFor="auth-email">{L.email}</label>
+                  <div className="cl-input-wrap"><Mail size={19} />
+                    <input id="auth-email" aria-label="Email" type="email" autoComplete="email" inputMode="email" required
+                      aria-invalid={!!fieldErrors.email} aria-describedby={fieldErrors.email ? "auth-email-error" : undefined}
+                      value={email} onChange={(e) => { setEmail(e.target.value); setAuthError(""); setFieldErrors((f) => ({ ...f, email: undefined })); }}
+                      placeholder="you@example.com" />
+                  </div>
+                  {fieldErrors.email && <span id="auth-email-error" role="alert" className="cl-field-error">{fieldErrors.email}</span>}
+                </div>
+                <div className="cl-field">
+                  <label htmlFor="auth-password">{L.password}</label>
+                  <div className="cl-input-wrap"><Lock size={19} />
+                    <input id="auth-password" aria-label="Password" type={showPassword ? "text" : "password"} required
+                      autoComplete={authMode === "register" ? "new-password" : "current-password"}
+                      aria-invalid={!!fieldErrors.password} aria-describedby={fieldErrors.password ? "auth-password-error" : undefined}
+                      value={password}
+                      onKeyUp={(e) => setCapsLock(e.getModifierState?.("CapsLock") ?? false)}
+                      onKeyDown={(e) => setCapsLock(e.getModifierState?.("CapsLock") ?? false)}
+                      onChange={(e) => { setPassword(e.target.value); setAuthError(""); setFieldErrors((f) => ({ ...f, password: undefined })); }}
+                      placeholder={hi ? "आपका पासवर्ड" : "Your password"} />
+                    <button type="button" className="cl-eye" aria-label={showPassword ? "Hide password" : "Show password"}
+                      onClick={() => setShowPassword((v) => !v)}>{showPassword ? <EyeOff size={20} /> : <Eye size={20} />}</button>
+                  </div>
+                  {authMode === "register" && <div className="cl-strength" aria-label={`Password strength: ${pwLabel}`}>{[0,1,2,3].map((i) => <i key={i} className={i < pwScore ? "on" : ""} />)}</div>}
+                  {capsLock && <p role="alert" className="cl-caps">Caps Lock is ON</p>}
+                  {fieldErrors.password && <span id="auth-password-error" role="alert" className="cl-field-error">{fieldErrors.password}</span>}
+                </div>
+                <div className="cl-row">
+                  <label className="cl-remember">
+                    <input type="checkbox" checked={rememberMe}
+                      onChange={(e) => { setRememberMe(e.target.checked); try { if (!e.target.checked) localStorage.removeItem("mco-remember-email"); } catch { /* ignore */ } }} />
+                    <span>{L.remember}</span>
+                  </label>
+                  {authMode === "login" && (
+                    <button type="button" className="cl-forgot" onClick={async () => {
+                      setResetSent(""); setAuthError("");
+                      if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+                        setFieldErrors((f) => ({ ...f, email: "Enter your email above first, then tap Forgot password." }));
+                        document.getElementById("auth-email")?.focus(); return;
+                      }
+                      if (!supabaseConfigured || localOnly) {
+                        setAuthError("Email reset is available for cloud accounts. For a device-only account, log in on this device or continue as guest.");
+                        return;
+                      }
+                      setBusy(true);
+                      try { await cloudResetPassword(email.trim()); setResetSent("Reset link sent — check your inbox for " + email.trim() + "."); }
+                      catch (err) { setAuthError(friendlyAuthError(err instanceof Error ? err.message : "Could not send the reset email.")); }
+                      setBusy(false);
+                    }}>{L.forgot}</button>
+                  )}
+                </div>
+                {resetSent && <p role="status" className="cl-success-note">{resetSent}</p>}
+                <button type="submit" disabled={busy} className={`cl-cta ${busy ? "loading" : ""}`}>
+                  {busy && <span className="cl-spinner" aria-hidden="true" />}
+                  <span>{busy ? "Please wait…" : L.titles[authMode][2]}</span>
+                  {!busy && <ArrowRight className="cl-arrow" size={20} />}
+                </button>
+                {supabaseConfigured && (
+                  <label className="cl-remember" style={{ marginTop: 14 }}>
+                    <input type="checkbox" checked={localOnly} onChange={(e) => { setLocalOnly(e.target.checked); setAuthError(""); }} />
+                    <span>Local-only account on this device instead (no sync)</span>
+                  </label>
+                )}
+              </form>
             )}
-            <p className="text-xs text-[var(--dim)]">
+            {supabaseConfigured && (
+              <>
+                <div className="cl-divider"><span>{L.or}</span></div>
+                <button type="button" disabled={busy} className="cl-demo-btn" style={{ width: "100%" }}
+                  onClick={async () => { setBusy(true); setAuthError(""); const err = await onGoogle(); setBusy(false); if (err) setAuthError(friendlyAuthError(err)); }}>
+                  Continue with Google
+                </button>
+                {authError && authMode === "guest" && <p role="alert" className="cl-error" style={{ marginTop: 12 }}>{authError}</p>}
+              </>
+            )}
+            <p className="cl-legal">
               {supabaseConfigured && !localOnly
                 ? "Your wallet syncs privately and follows you across devices."
-                : "Private account on this device only. Your password is never stored in plain text."}
+                : hi ? "निजी खाता सिर्फ़ इसी डिवाइस पर। आपका पासवर्ड कभी सादे टेक्स्ट में सेव नहीं होता।" : "Private account on this device only. Your password is never stored in plain text."}
+              <br />{hi ? "जारी रखकर आप हमारी " : "By continuing you agree to our "}
+              <a href="#terms" onClick={(e) => { e.preventDefault(); document.getElementById("login-legal")?.toggleAttribute("open"); }}>{hi ? "शर्तों" : "Terms"}</a>
+              {hi ? " और " : " and "}
+              <a href="#privacy" onClick={(e) => { e.preventDefault(); document.getElementById("login-legal")?.toggleAttribute("open"); }}>{hi ? "गोपनीयता नीति" : "Privacy Policy"}</a>{hi ? " से सहमत हैं।" : "."}
             </p>
-          </form>
-        )}
-        {supabaseConfigured && (<><div aria-hidden className="pro-login-divider mt-5 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[.25em] text-[var(--dim)]"><span className="h-px flex-1 bg-[var(--border)]" />or<span className="h-px flex-1 bg-[var(--border)]" /></div>
-        <button type="button" disabled={!supabaseConfigured || busy} className={`${btnGhost} mt-4 w-full`}
-          title="Sign in with Google"
-          onClick={async () => {
-            setBusy(true); setAuthError("");
-            const err = await onGoogle();
-            setBusy(false);
-            if (err) setAuthError(friendlyAuthError(err));
-          }}>
-          Continue with Google
-        </button>
-        {authError && authMode === "guest" && <p role="alert" className="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm font-medium text-[var(--bad)]">{authError}</p>}
-</>)}
-        <p className="mt-4 text-center text-xs text-[var(--dim)]">By continuing you agree to our <a className="font-semibold text-[#ff4d00] underline-offset-4 hover:underline" href="#terms" onClick={(e)=>{e.preventDefault();document.getElementById("login-legal")?.toggleAttribute("open");}}>Terms</a> and <a className="font-semibold text-[#ff4d00] underline-offset-4 hover:underline" href="#privacy" onClick={(e)=>{e.preventDefault();document.getElementById("login-legal")?.toggleAttribute("open");}}>Privacy Policy</a>.</p>
-        <details id="login-legal" className="mt-2 text-left text-xs leading-relaxed text-[var(--dim)]"><summary className="cursor-pointer text-center font-semibold">Privacy &amp; Terms</summary><p className="mt-2"><strong>Privacy:</strong> We store only card last-4 digits — never full card number, CVV or PIN. Guest data stays in this browser. <strong>Terms:</strong> Offers are verified from official sources; final eligibility and terms are decided by the bank/brand at redemption.</p></details>
-        <div style={stagger(3)} className="anim-stagger mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-t border-[var(--border)] pt-4 text-center">
-          <p className="text-sm font-bold text-[var(--text)]">Just looking?</p>
-          <p className="text-sm text-[var(--dim)]">Sample cards, real offers. Your existing data is never cleared.</p>
-          <button type="button" className="text-sm font-bold text-[#ff4d00] underline-offset-4 hover:underline" onClick={onLoadDemo}>Load demo wallet</button>
-        </div>
+            <details id="login-legal" className="cl-legal-details"><summary>Privacy &amp; Terms</summary><p><strong>Privacy:</strong> We store only card last-4 digits — never full card number, CVV or PIN. Guest data stays in this browser. <strong>Terms:</strong> Offers are verified from official sources; final eligibility and terms are decided by the bank/brand at redemption.</p></details>
+            <div className="cl-divider"><span>{L.or}</span></div>
+            <div className="cl-demo">
+              <p>{hi ? <><b>सिर्फ़ देख रहे हैं?</b> सैंपल कार्ड, असली ऑफर। आपका मौजूदा डेटा कभी नहीं मिटता।</> : <><b>Just looking?</b> Sample cards, real offers. Your existing data is never cleared.</>}</p>
+              <button type="button" className="cl-demo-btn" onClick={onLoadDemo}>{L.demoBtn}</button>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   );
@@ -4181,7 +4281,7 @@ export function App() {
         </main>
       ) : authRequested || ((!settings.onboarded || !session.loggedIn) && !cloudUser) ? (
         <main className="auth-main w-full max-w-none p-0">
-          <Onboarding catalogue={ctx.allCatalogue} key={onboardingStart.nonce} returning={!session.loggedIn} theme={effectiveTheme} onToggleTheme={toggleTheme}
+          <Onboarding catalogue={ctx.allCatalogue} key={onboardingStart.nonce} returning={!session.loggedIn} theme={effectiveTheme} onToggleTheme={toggleTheme} language={settings.language ?? "en"} onToggleLanguage={() => ctx.patchSettings({ language: settings.language === "hi" ? "en" : "hi" })}
             initialStep={onboardingStart.step} initialAuthMode={onboardingStart.mode}
             onStart={(name) => {
               mutate(async () => {

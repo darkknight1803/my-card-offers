@@ -3188,7 +3188,7 @@ feature("OfferGridDetail");
     && read("src/components/Profile.tsx").includes("guest / demo wallet")
     && (read("src/components/Profile.tsx").match(/Log out/g) || []).length >= 2);
   check("desktop+light: lg split auth/offers grid + Paper light everywhere",
-    read("src/App.tsx").includes("fullscreen-login-shell") && read("src/App.tsx").includes("lg:grid-cols-2")
+    read("src/App.tsx").includes("fullscreen-login-shell") && css.includes(".cl-shell{display:grid;grid-template-columns:1.08fr .92fr")
     && read("src/components/Offers.tsx").includes("2xl:grid-cols-6")
     && css.includes("LIGHT PAPER EVERYWHERE") && css.includes('[data-theme="light"] .sidebar{background:#fffdf7'));
   check("light sweep: dark page headers + paper nav/sidebar/palette contrast",
@@ -3229,15 +3229,15 @@ feature("OfferGridDetail");
     && !landing2.includes("heroTickets") && !landing2.includes("lp-bank-chips")
     && css.includes("LANDING CARD-FAN HERO") && css.includes(".lp-fan-pos-0"));
   check("login polish: no dev copy, one-screen desktop, privacy/terms, title",
-    app2.includes("Sign in — My Card Offers") && app2.includes("Privacy Policy") && app2.includes("lg:h-[100dvh]")
+    app2.includes("Sign in — My Card Offers") && app2.includes("Privacy Policy") && css.includes("min-height:calc(100dvh - 34px)")
     && !app2.includes("not configured in this build") && !app2.includes(".env.example") && !app2.includes("salted hash"));
   check("simple login: waiting headline, card chip, theme toggle, sign-in, tabs order",
-    app2.includes("Your offers are") && app2.includes("simple-login-card") && app2.includes("live offers")
+    app2.includes("creative-login") && app2.includes("simple-login-card") && app2.includes("live offers")
     && app2.includes("onToggleTheme") && app2.includes('"Sign in"')
     && app2.indexOf('["login", "Log in"]') < app2.indexOf('["guest", "Guest"]')
     && !app2.includes("01 · Welcome") && css.includes("SIMPLE LOGIN"));
   check("full-screen login: edge-to-edge, no outer margins, demo inside form",
-    app2.includes("fullscreen-login-shell") && app2.includes("lg:grid-cols-2") && app2.includes("lg:gap-0")
+    app2.includes("fullscreen-login-shell") && css.includes("grid-template-columns:1.08fr .92fr") && app2.includes("cl-ticker")
     && app2.includes('<main className="auth-main w-full max-w-none p-0">')
     && !app2.includes("lg:col-span-2 lg:mt-0 lg:flex lg:items-center lg:justify-center")
     && css.includes("FULL-SCREEN LOGIN") && css.includes(".fullscreen-login-shell{width:100%"));
@@ -3252,6 +3252,12 @@ feature("OfferGridDetail");
     app2.includes('id="india-flag-circle"') && app2.includes('fill="#FF9933"')
     && app2.includes('fill="#138808"') && app2.includes('stroke="#000080"')
     && !app2.includes('linear-gradient(180deg,#f4a259'));
+  check("creative login exact: ticker/ghost/shuffle wallet/signed card/flag/hindi",
+    app2.includes("cl-ticker") && app2.includes("cl-ghost") && app2.includes("setWalletOrder")
+    && app2.includes("cl-ccard-black") && app2.includes("cl-ccard-orange") && app2.includes("cl-ccard-white")
+    && app2.includes("Shuffle wallet") && app2.includes("card signs itself")
+    && app2.includes("cl-flag") && app2.includes("onToggleLanguage")
+    && css.includes("CREATIVE LOGIN") && css.includes(".cl-pos-0") && css.includes("Archivo"));
   check("detail: demo orange CTA approved everywhere (no stray #F97316)",
     !offers.includes("#F97316") && css.includes("DEMO THEME EVERYWHERE"));
 }
