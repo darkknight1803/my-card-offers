@@ -12,7 +12,11 @@ import { validateBackup } from "../services/api";
 import { isSupabaseConfigured } from "../services/supabase";
 import { Bell, Calculator, Check, ChevronRight, Coins, Copy, Download, Gauge, Gift, Heart, HelpCircle, Landmark, Layers, Lock, LogOut, Receipt, Search, Settings, ShieldCheck, SlidersHorizontal, Sparkles, Star, Ticket, Trash2, TrendingUp, Upload, User, Wallet, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { copyText, money, plural, InstallAppRow, CardDesignPreview, download, type AppCtx, type D, type NavTarget, type Rec } from "../App";
+import { InstallAppRow, CardDesignPreview, download, type AppCtx } from "../App";
+import { copyText } from "../lib/clipboard";
+import { money, plural } from "../lib/cardHelpers";
+import type { NavTarget } from "../lib/routing";
+import type { D, Rec } from "../lib/types";
 
 export function HelpScreen({ ctx }: { ctx: AppCtx }) {
   const faqs: [string, string][] = [

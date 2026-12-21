@@ -14,7 +14,12 @@ import { finderOffersFromCommunity, loadCommunitySubmissions, loadPersonalOffers
 import { finderMerchantChips, recordMerchantSearch, toggleFavourite, topMerchants } from "../lib/prefs";
 import { keyActionFeedback } from "../lib/feedback";
 import { designForUserCard } from "../data/cardDesigns";
-import { Magnetic, StarterCardsButton, cardIsActive, cardIsOwned, cardPoints, copyText, money, offerValue, plural, type AppCtx, type Rec, type ToolsView } from "../App";
+import { StarterCardsButton, offerValue, type AppCtx } from "../App";
+import { Magnetic } from "./ui";
+import { copyText } from "../lib/clipboard";
+import { cardIsActive, cardIsOwned, cardPoints, money, plural } from "../lib/cardHelpers";
+import type { ToolsView } from "../lib/routing";
+import type { Rec } from "../lib/types";
 
 const FINDER_INPUTS_KEY = "mco-finder-inputs";
 function savedFinderInputs(): Record<string, string> {

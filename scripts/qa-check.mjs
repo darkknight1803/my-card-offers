@@ -361,7 +361,7 @@ feature("DataQuality");
 
 /* ================= i18n / copy / contrast / a11y static ================= */
 feature("I18nA11y");
-const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
 const cssSrc = readFileSync(join(root, "src/index.css"), "utf8");
 {
   const en = appSrc.match(/en: \{([\s\S]*?)\n  \},/)[1];
@@ -991,7 +991,7 @@ feature("AssistantDiscoverability");
     check(`palette "${q}" includes offer-assistant action`,
       prefs.filterPaletteActions(q, labelOf).some((a) => a.id === "offer-assistant"));
   }
-  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   for (const cls of ["ai-entry-home", "ai-entry-quicktools", "ai-entry-offers",
     "ai-entry-profile", "ai-entry-tools", "ai-entry-quickadd"]) {
     const at = app.indexOf(cls);
@@ -1010,7 +1010,7 @@ feature("AssistantDiscoverability");
 /* ============ Route reachability + feature search (audit) ============ */
 feature("RouteReachability");
 {
-  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   const hashBlock = app.match(/const HASH_ROUTES[^=]*= \{([\s\S]*?)\n\};/)[1];
   const hashes = [...hashBlock.matchAll(/(?:^|[,\n])\s*"?([a-z][a-z-]*)"?:\s*\{/g)].map((m) => m[1]);
   const featureRoutes = new Set(searchIdx.FEATURE_SEARCH_ENTRIES.map((f) => f.route));
@@ -1086,7 +1086,7 @@ feature("RouteReachability");
 /* ============ Vouchers tab (distinct from coupons/gift cards) ============ */
 feature("VouchersTab");
 {
-  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   check("wallet view + hash route are distinct voucher view",
     app.includes('type WalletView = "gift" | "coupon" | "voucher" | "history"')
     && app.includes('vouchers: { tab: "wallet", walletView: "voucher" }')
@@ -1135,7 +1135,7 @@ feature("VouchersTab");
 feature("BlackWhitePremium");
 {
   const css = readFileSync(join(root, "src/index.css"), "utf8");
-  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   const marker = "BLACK + WHITE PREMIUM identity";
   const layer = css.slice(css.indexOf(marker));
   check("black-white layer is the final identity layer",
@@ -1223,7 +1223,7 @@ feature("PremiumAnimations");
 {
   const css = readFileSync(join(root, "src/index.css"), "utf8");
   const layer = css.slice(css.indexOf("PREMIUM ANIMATION layer"));
-  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   const ui = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
   const oa = readFileSync(join(root, "src/components/OfferAssistant.tsx"), "utf8");
   const charts = readFileSync(join(root, "src/components/Charts.tsx"), "utf8");
@@ -1346,7 +1346,7 @@ feature("LightPremium");
 /* ===== Icon/tab audit fixes (exhaustive icon/tab test FAILs) ===== */
 feature("IconTabAudit");
 {
-  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   const css = readFileSync(join(root, "src/index.css"), "utf8");
   const layer = css.slice(css.indexOf("ICON/TAB AUDIT FIXES layer"));
   const ui = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
@@ -1679,7 +1679,7 @@ feature("RealPersonFixes");
     app.includes("matchedOffersForCard") && app.includes("liveCatalogueOffers")
     && app.includes("expiringSoonSummary") && app.includes("walletBalanceTotal"));
   check("currency INR only honest note, no USD/EUR/GBP options",
-    app.includes("Amounts are stored in Indian rupees")
+    (app + readFileSync(join(root, "src/lib/appStrings.ts"), "utf8")).includes("Amounts are stored in Indian rupees")
     && !app.includes('value: "USD"') && !app.includes('value: "EUR"'));
   check("route/hash/tab sync + invalid hash normalize + basic grid",
     app.includes("setOffersView") && app.includes("parseHashRoute")
@@ -1866,8 +1866,9 @@ feature("BrowserFixAIWallet");
     && offers.includes("ctx.openReport(o)"));
   // 13 share toast visible on success/cancel/copy; toast centred w/o animation.
   check("share always toasts; toast centred without animation fill",
-    app.includes('toast("Offer shared")') && app.includes('toast("Share cancelled")')
-    && app.includes('"Offer copied to share"') && app.includes("-translate-x-1/2"));
+    (app + readFileSync(join(root, "src/lib/clipboard.ts"), "utf8")).includes('toast("Offer shared")')
+    && readFileSync(join(root, "src/lib/clipboard.ts"), "utf8").includes('toast("Share cancelled")')
+    && readFileSync(join(root, "src/lib/clipboard.ts"), "utf8").includes('"Offer copied to share"') && app.includes("-translate-x-1/2"));
   // 13 report queue visible to reporter with pending status.
   check("report queue visible on Offers with pending count/status",
     offers.includes('aria-label="Your reports"')
@@ -1894,10 +1895,10 @@ feature("BrowserFixData");
   check("duplicate card: blank last4, aliases, catalogId, all family profiles",
     app.includes("canonicalCardNameKey") && app.includes("ctx.allCards")
     && app.includes("findDuplicateCard(ctx.allCards")
-    && app.includes("only") && app.includes("second physical card")
-    && app.includes('bobcard: "Bank of Baroda"') && app.includes('hdfc: "HDFC Bank"'));
+    && app.includes("only") && read("src/lib/cardHelpers.ts").includes("second physical card")
+    && read("src/lib/cardHelpers.ts").includes('bobcard: "Bank of Baroda"') && read("src/lib/cardHelpers.ts").includes('hdfc: "HDFC Bank"'));
   check("expired card: inactive for matching, labelled, past expiry rejected on add",
-    app.includes("cardIsExpired") && app.includes("!cardIsExpired(c)")
+    app.includes("cardIsExpired") && read("src/lib/cardHelpers.ts").includes("!cardIsExpired(c)")
     && app.includes("That expiry is in the past")
     && cards.includes('ctx.t("expiredCard")')
     && read("src/lib/offerFilters.ts").includes("Expired (past printed MM/YY month)")
@@ -2005,7 +2006,7 @@ feature("BrowserFixData");
     && read("src/components/Admin.tsx").includes('"Network-wide"')
     && read("src/lib/searchIndex.ts").includes("generic tier (not a named card)"));
   check("Hindi + grammar: singular expiring strip, plural helpers, no offer(s)",
-    app.includes("expiringSoonStripOne") && app.includes("समाप्त हो जाएगा")
+    app.includes("expiringSoonStripOne") && read("src/lib/appStrings.ts").includes("समाप्त हो जाएगा")
     && app.includes('ctx.t("hideBalances")') === false
     && profile.includes('ctx.t("hideBalances")')
     && !read("src/components/Offers.tsx").includes("offer(s)")
@@ -2162,7 +2163,7 @@ feature("BrowserFixFinder");
     dashCounts.offers === 1 && dashCounts.giftCards === 1 && dashCounts.coupons === 0 && dashCounts.total === 2,
     JSON.stringify(dashCounts));
   check("expiry wiring: App/Offers/notifications share lib helper, window labelled",
-    appSrc.includes("expiringSoonItemsLib") && appSrc.includes("reminder window")
+    readFileSync(join(root, "src/lib/cardHelpers.ts"), "utf8").includes("expiringSoonItemsLib") && appSrc.includes("reminder window")
     && offersSrc.includes("expiringSoonSummary") && offersSrc.includes("expiringOfferIds")
     && logicSrc.includes("isExpiringSoonRecord(r, opts.daysBefore, today)"));
 
@@ -2659,8 +2660,9 @@ feature("SeoPwaWatchlist");
     && app.includes('toggleFollow(ctx.prefs.follows, "merchant", offer.merchant')
     && watchUi.includes("weeklyDigest") && watchUi.includes("inAppOnlyNote"));
   check("watchlist i18n: Hindi key labels present",
-    app.includes('watchlist: "वॉचलिस्ट"') && app.includes('weeklyDigest: "साप्ताहिक डाइजेस्ट"')
-    && app.includes('follow: "फ़ॉलो करें"'));
+    readFileSync(join(root, "src/lib/appStrings.ts"), "utf8").includes('watchlist: "वॉचलिस्ट"')
+    && readFileSync(join(root, "src/lib/appStrings.ts"), "utf8").includes('weeklyDigest: "साप्ताहिक डाइजेस्ट"')
+    && readFileSync(join(root, "src/lib/appStrings.ts"), "utf8").includes('follow: "फ़ॉलो करें"'));
   check("docs truth: README Vercel/BW/counts, audit doc, honest test naming",
     readme.includes("my-card-offers.vercel.app") && readme.includes("black + white premium")
     && readme.includes("263 catalogue offers, 262 live") && readme.includes("259 catalog cards")
@@ -2714,7 +2716,7 @@ feature("BlackWhiteRestorePlatform");
     && css.includes("flex-wrap:wrap")
     && css.includes("width:min(260px,84vw)"));
   check("#money-tools route + landing anchors recognised, footer entry wired",
-    app.includes('"money-tools": { tab: "tools", toolsView: "emi", scrollId: "money-tools" }')
+    readFileSync(join(root, "src/lib/routing.ts"), "utf8").includes('"money-tools": { tab: "tools", toolsView: "emi", scrollId: "money-tools" }')
     && app.includes('name0.startsWith("lp-")')
     && readFileSync(join(root,"src/lib/landing.ts"),"utf8").includes('"money-tools"')
     && readFileSync(join(root,"src/components/Tools.tsx"),"utf8").includes('id="money-tools"')
@@ -3183,10 +3185,20 @@ feature("OfferGridDetail");
     (read("src/App.tsx").match(/handleLogout/g) || []).length >= 4
     && read("src/App.tsx").includes('appbar-logout')
     && read("src/App.tsx").includes('cloudSignOut()')
-    && read("src/App.tsx").includes('logout: "Log out"')
+    && read("src/lib/appStrings.ts").includes('logout: "Log out"')
     && read("src/components/Profile.tsx").includes("ctx.logout()")
     && read("src/components/Profile.tsx").includes("guest / demo wallet")
     && (read("src/components/Profile.tsx").match(/Log out/g) || []).length >= 2);
+  check("code organisation: types/routing/strings/helpers/clipboard in lib, Magnetic/CopyButton in ui",
+    read("src/lib/types.ts").includes("export interface Rec")
+    && read("src/lib/routing.ts").includes("export const HASH_ROUTES")
+    && read("src/lib/appStrings.ts").includes("export const STR")
+    && read("src/lib/cardHelpers.ts").includes("export function findDuplicateCard")
+    && read("src/lib/clipboard.ts").includes("export const copyText")
+    && read("src/components/ui.tsx").includes("export function Magnetic")
+    && read("src/components/ui.tsx").includes("export function CopyButton")
+    && !read("src/App.tsx").includes("const STR:")
+    && !read("src/App.tsx").includes("const HASH_ROUTES"));
   check("desktop+light: lg split auth/offers grid + Paper light everywhere",
     read("src/App.tsx").includes("fullscreen-login-shell") && css.includes(".cl-shell{display:grid;grid-template-columns:1.08fr .92fr")
     && read("src/components/Offers.tsx").includes("2xl:grid-cols-6")

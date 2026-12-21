@@ -6,7 +6,9 @@ import { uid } from "../lib/format";
 import { daysLeft } from "../lib/logic";
 import { Gift, Heart, Plus, Ticket, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { money, spendableWalletItems, walletBalanceTotal, WalletCard, type AppCtx, type D, type Rec } from "../App";
+import { WalletCard, type AppCtx } from "../App";
+import { money, spendableWalletItems, walletBalanceTotal } from "../lib/cardHelpers";
+import type { D, Rec } from "../lib/types";
 
 export function WalletScreen({ ctx }: { ctx: AppCtx }) {
   const tab = ctx.walletView;

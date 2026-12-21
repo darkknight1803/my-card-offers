@@ -15,7 +15,8 @@ import {
   nextRunISO, normaliseCandidate, normaliseResearchState, qualityAudit, researchStats,
   transition, validateCandidate, type OfferCandidate, type ResearchJob, type ResearchState,
 } from "../lib/research";
-import { GenericForm, download, type AppCtx, type D, type Rec } from "../App";
+import { GenericForm, download, type AppCtx } from "../App";
+import type { D, Rec } from "../lib/types";
 
 export function AdminPanel({ ctx }: { ctx: AppCtx }) {
   const cloudAdmin = ctx.cloud?.role === "admin";

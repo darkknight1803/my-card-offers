@@ -7,7 +7,9 @@ import { daysLeft, pointsValue } from "../lib/logic";
 import { savingsJourney } from "../lib/savingsJourney";
 import { Gift, TrendingUp } from "lucide-react";
 import { Suspense, useMemo, useState } from "react";
-import { cardPoints, matchedCatalogueOffers, money, ChartFallback, MonthlyLine, CategoryPie, MerchantBar, type AppCtx, type D, type Rec } from "../App";
+import { ChartFallback, MonthlyLine, CategoryPie, MerchantBar, type AppCtx } from "../App";
+import { cardPoints, matchedCatalogueOffers, money } from "../lib/cardHelpers";
+import type { D, Rec } from "../lib/types";
 
 export function SavingsJourneySection({ ctx }: { ctx: AppCtx }) {
   const [period, setPeriod] = useState<"daily" | "weekly" | "monthly" | "annual">("monthly");

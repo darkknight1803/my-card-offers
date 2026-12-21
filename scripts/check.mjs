@@ -172,9 +172,9 @@ check("Cashback SBI explicitly excluded from bank-wide SBI offer",
 check("bank-wide SBI offer applies to non-excluded SBI Card credit",
   cat.catalogueMatchesCard(yatra, { bank: "SBI Card", name: "SimplyCLICK", network: "Visa", type: "Credit" }) === true);
 
-// --- i18n parity (en/hi keys in App.tsx) -----------------------------------
+// --- i18n parity (en/hi keys in src/lib/appStrings.ts) ----------------------
 {
-  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const app = readFileSync(join(root, "src/lib/appStrings.ts"), "utf8");
   const en = app.match(/en: \{([\s\S]*?)\n  \},/)[1];
   const hi = app.match(/hi: \{([\s\S]*?)\n  \},/)[1];
   const keys = (block) => [...block.matchAll(/(\w+):/g)].map((m) => m[1]).sort();
@@ -497,7 +497,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     && cssSrc.includes(".lp-fan-grid")
     && /\.lp-nav \{[^}]*background: var\(--surface\)/.test(cssSrc)
     && cssSrc.includes(".lp-root { padding-left: 1rem"));
-  const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   check("landing privacy line not duplicated + demo amount on slider step",
     (landingSrc.match(/privacy3/g) ?? []).length === 1
     && landingSrc.includes("useState(5000)") && landingSrc.includes('t("upTo")'));
@@ -705,7 +705,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     dashboard.savingsSeries([{ date: "2026-12-02", amount: 500 }], 6, now).changePct === null);
   check("merchant initial: letter only, no logos",
     dashboard.merchantInitial("amazon") === "A" && dashboard.merchantInitial("  ") === "?");
-  const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   check("dashboard: no fake premium membership claim",
     !/Premium Member|Unlock Premium|Smart Saver Plan/.test(appSrc)
     && appSrc.includes("freePlanSub") && appSrc.includes("exploreMoneyTools"));
@@ -752,7 +752,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     css.includes("--dur-cine") && css.includes("--ease-premium")
     && css.includes(".intro-overlay") && css.includes(".m-result")
     && css.includes("prefers-reduced-motion"));
-  const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   check("intro: session flag, 1.6s cap, settings toggle",
     appSrc.includes("mco-intro-seen") && appSrc.includes("setTimeout(finish, 1600)")
     && appSrc.includes("introEnabled"));
@@ -917,7 +917,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     && (feedback.playBlip("copy"), feedback.vibrate(10), true));
 
   // Hero lines + phase 3/4 wiring in source.
-  const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   const landingSrc = readFileSync(join(root, "src/components/Landing.tsx"), "utf8");
   check("hero lines in App STR + landing strings, integrated both heroes",
     appSrc.includes("Your Cards. Your Benefits. Your Money.")
@@ -1165,7 +1165,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     && overridden.find((b) => b.brandId === "swiggy").logoUrl.startsWith("https://")
     && brandMatch.merchantBrand("DecathlonX", overridden)?.brandId === "decathlon-x");
   // Components used in key surfaces (source assertions)
-  const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   const landingSrc = readFileSync(join(root, "src/components/Landing.tsx"), "utf8");
   const brandSrc = readFileSync(join(root, "src/components/Brand.tsx"), "utf8");
   check("brand: components exported",
@@ -1181,12 +1181,12 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
   check("brand: integrated in landing (tickets/ticker/showcase/deck/strip)",
     ["BrandSticker","BrandBadge","BankLogo","NetworkLogo"].every((n) => landingSrc.includes(n)));
   check("brand: no generic merchantInitial tiles left in App",
-    !appSrc.includes("merchantInitial("));
+    ![readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n").includes("merchantInitial("));
 }
 
 // --- Offer-card redesign + page polish ----------------------------------
 {
-  const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   check("polish: expandable terms with Show More/Less i18n",
     appSrc.includes("function ExpandableTerms") && appSrc.includes('ctx.t("showMore")')
     && appSrc.includes('showMore: "Show more"') && appSrc.includes('showLess: "कम दिखाएं"'));
@@ -1286,7 +1286,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     && !schema.includes("create policy profiles_own"));
   check("audit: PIN check constraint + active+verified offers policy",
     schema.includes("check (pin = '')") && schema.includes("(status = 'active' and verified) or public.is_admin()"));
-  const appSrc2 = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const appSrc2 = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   check("audit: scroll-to-top on nav + duplicate voucher guard + stack toggle",
     appSrc2.includes('window.scrollTo({ top: 0, behavior: "auto" })')
     && appSrc2.includes("already in your wallet for this brand")
@@ -1400,7 +1400,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
   check("research: edge function locking/backoff/secret-gated, no embedded secrets",
     edge.includes("claimJob") && edge.includes("backoffMs") && edge.includes("RESEARCH_CRON_SECRET")
     && edge.includes("NOT DEPLOYED") && !/sb_secret_|service_role.{0,20}eyJ/.test(edge));
-  const appSrc3 = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const appSrc3 = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   check("research: admin centre wired with honest status wording",
     appSrc3.includes("AdminResearchCentre") && appSrc3.includes("not</strong> claimed running")
     && appSrc3.includes("INITIAL_RESEARCH_RUN"));
@@ -1566,7 +1566,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     && cat.latestCatalogueVerifiedOn([{ lastVerified: "2026-12-18" }, { lastVerified: "2027-01-05" }, { lastVerified: "" }]) === "2027-01-05"
     && cat.latestCatalogueVerifiedOn([]) === cat.CATALOGUE_VERIFIED_ON
     && cat.latestCatalogueVerifiedOn() === cat.CATALOGUE_VERIFIED_ON);
-  const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   check("banner date: offers header uses dynamic date, no stale constant in UI",
     appSrc.includes('ctx.t("offersBannerVerified").replace("{date}", fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue)))')
     && !appSrc.includes("CATALOGUE_VERIFIED_ON")
@@ -1608,7 +1608,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
 // --- professional frontend layer: tokens, components, contrast ----------
 {
   const css = readFileSync(join(root, "src/index.css"), "utf8");
-  const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   const uiSrc = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
   const landingSrc = readFileSync(join(root, "src/components/Landing.tsx"), "utf8");
   check("pro: design tokens (radius/control/type/focus/shadow scales)",
@@ -1648,7 +1648,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
 
 // --- code-splitting: lazy catalogue data + checkout-only libs -------------
 {
-  const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   const catSrc = readFileSync(join(root, "src/data/catalogue.ts"), "utf8");
   const catDataSrc = readFileSync(join(root, "src/data/catalogueData.ts"), "utf8");
   const codesSrc = readFileSync(join(root, "src/components/Codes.tsx"), "utf8");
@@ -1778,7 +1778,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     edge2.includes("secretMatches") && edge2.includes("claim_research_job")
     && edge2.includes("dead_letter") && edge2.includes("research_budget")
     && edge2.includes("NOT DEPLOYED"));
-  const appSrc4 = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const appSrc4 = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   check("ultimate: research centre priority/coverage/backlog/budget/history panels",
     appSrc4.includes("Priority queue (auto-generated") && appSrc4.includes("Coverage map")
     && appSrc4.includes("Quality backlog (ranked)") && appSrc4.includes("Budget &amp; usage")
@@ -1796,7 +1796,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
 /* ---- Premium Black & White redesign (2026-12-19) ---- */
 {
   const css = readFileSync(join(root, "src/index.css"), "utf8");
-  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   check("bw: black/white tokens dominant, gold sparing accent only",
     css.includes("--bw-black: #080909") && css.includes("--bw-white: #fafaf8")
     && css.includes("--bg: #080909") && css.includes("--text: #fafaf8")
@@ -1838,7 +1838,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
 /* Live-verification fixes: monochrome UI, live-count badge, FAB fixed */
 {
   const css = readFileSync(join(root, "src/index.css"), "utf8");
-  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   const uiFix = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
   const landingFix = readFileSync(join(root, "src/components/Landing.tsx"), "utf8");
   check("bw-fix: accent monochrome, gold only in discount badge",
@@ -1879,7 +1879,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     inactiveOpts.length > 0 && inactiveOpts.every((o) => !o.eligible && o.instantDiscount === 0));
   check("qa: EMI discount+cashback cannot exceed principal",
     logic.emiCost({ amount: 1000, annualRatePercent: 0, months: 1, discount: 1000, cashback: 1000, noCost: true }).netCost >= 0);
-  const appQa = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const appQa = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   check("qa: monochrome savings copy + CSV formula guard",
     !appQa.includes("gold savings line") && appQa.includes("formula injection"));
 }
@@ -1887,7 +1887,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
 
 /* QA 2026-12-19 App/UI: duplicates, hash routing, canonical filters, minor */
 {
-  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   const css = readFileSync(join(root, "src/index.css"), "utf8");
   const ui = readFileSync(join(root, "src/components/ui.tsx"), "utf8");
   const cv = readFileSync(join(root, "src/components/CardVisual.tsx"), "utf8");
@@ -1929,7 +1929,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
 
 /* Offer Assistant importer wiring (full engine suite: qa-check OfferImporter) */
 {
-  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   const assistant = readFileSync(join(root, "src/components/OfferAssistant.tsx"), "utf8");
   const engine = readFileSync(join(root, "src/lib/offerImport.ts"), "utf8");
   const edge = readFileSync(join(root, "supabase/functions/offer-import/index.ts"), "utf8");
@@ -1997,7 +1997,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
 
 /* Stitch redesign wiring (full logic suite: qa-check StitchRedesign) */
 {
-  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n");
+  const app = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
   const css = readFileSync(join(root, "src/index.css"), "utf8");
   const comp = readFileSync(join(root, "src/components/StitchSections.tsx"), "utf8");
   check("stitch: tokens + fonts + 44px targets in CSS layer",
@@ -2023,7 +2023,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     && css.indexOf("BLACK + WHITE PREMIUM identity") > css.indexOf("ZERO-TO-ONE identity"));
   check("black-white: no ivory/emerald/coral primary in final layer; dark default",
     !/#FFF8EC|#063F35|#FF6B4A|#0B6B5A|#DDEEE3/i.test(layer)
-    && [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8"))].join("\n").includes('theme: "dark"'));
+    && [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n").includes('theme: "dark"'));
 }
 
 /* Premium animation wiring (full suite: qa-check PremiumAnimations) */

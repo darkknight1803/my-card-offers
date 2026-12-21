@@ -12,7 +12,10 @@ import { OFFER_VOTE_EVENT, OFFER_VOTE_KEY, offerVoteFor, parseOfferVotes, toggle
 import { ArrowLeft, BadgeCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Eye, Flag, GraduationCap, HeartPulse, Home, MonitorSmartphone, Pin, Plane, Plus, Receipt, Search, Share2, Shirt, ShoppingBag, ShoppingBasket, Sparkles, Ticket, Tv, UtensilsCrossed, Fuel, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { cardIsActive, cardIsOwned, copyText, liveCatalogueOffers, matchedCatalogueOffers, plural, issuerFilterOptions, issuerMatchesFilter, networkFilterOptions, OfferCard, type AppCtx, type Rec } from "../App";
+import { OfferCard, type AppCtx } from "../App";
+import { copyText } from "../lib/clipboard";
+import { cardIsActive, cardIsOwned, liveCatalogueOffers, matchedCatalogueOffers, plural, issuerFilterOptions, issuerMatchesFilter, networkFilterOptions } from "../lib/cardHelpers";
+import type { Rec } from "../lib/types";
 function readVotes() { try { return parseOfferVotes(localStorage.getItem(OFFER_VOTE_KEY)); } catch { return {}; } }
 export function OfferVote({ offerId, hindi, merchant }: { offerId: string; hindi: boolean; merchant?: string }) {
   const [vote, setVote] = useState<OfferVoteValue | null>(() => offerVoteFor(readVotes(), offerId));

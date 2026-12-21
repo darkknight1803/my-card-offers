@@ -4,7 +4,8 @@
 
 import { Component, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Star, Trash2, X } from "lucide-react";
+import { Check, Copy, Star, Trash2, X } from "lucide-react";
+import { copyText } from "../lib/clipboard";
 
 /* Black + white premium identity (Fresh Fintech palette cancelled
    2026-12-19): matte black / charcoal / warm white, Fraunces +
@@ -312,4 +313,57 @@ export class LazyBoundary extends Component<
       </div>
     );
   }
+}
+
+/* Magnetic pull + copy-confirmation button (moved verbatim from App.tsx). */
+/** Subtle magnetic pull on desktop (fine pointer, motion allowed). */
+export function Magnetic({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const enabled = () => typeof window !== "undefined"
+    && window.matchMedia("(hover: hover) and (pointer: fine)").matches
+    && !prefersReducedMotion();
+  return (
+    <span ref={ref} className={`magnetic inline-block ${className ?? ""}`}
+      onPointerMove={(e) => {
+        const el = ref.current;
+        if (!el || !enabled()) return;
+        const r = el.getBoundingClientRect();
+        const dx = (e.clientX - (r.left + r.width / 2)) / r.width;
+        const dy = (e.clientY - (r.top + r.height / 2)) / r.height;
+        el.dataset.mag = "on";
+        el.style.transform = `translate(${dx * 6}px, ${dy * 4}px)`;
+      }}
+      onPointerLeave={() => {
+        const el = ref.current;
+        if (!el) return;
+        delete el.dataset.mag;
+        el.style.transform = "";
+      }}>
+      {children}
+    </span>
+  );
+}
+
+/** Copy button with animated check confirmation. */
+export function CopyButton({ text, toast, label, toastLabel, className, children }: {
+  text: string; toast: (m: string) => void;
+  /** Accessible action name, e.g. "Copy Swiggy code" — never "Code copied". */
+  label: string; toastLabel?: string;
+  className?: string; children?: ReactNode;
+}) {
+  const [done, setDone] = useState(false);
+  return (
+    <button type="button" aria-label={done ? `${label} — copied` : label} aria-live="polite"
+      data-copy-state={done ? "copied" : "idle"}
+      className={`${className ?? ""} ${done ? "copy-flash" : ""}`}
+      onClick={async () => {
+        await copyText(text, toast, toastLabel ?? "Copied");
+        setDone(true);
+        setTimeout(() => setDone(false), 1600);
+      }}>
+      {done
+        ? <span className="inline-flex items-center gap-1.5"><Check size={18} className="copy-done" /><span className="copy-done-label">Copied</span></span>
+        : children ?? <Copy size={18} />}
+    </button>
+  );
 }

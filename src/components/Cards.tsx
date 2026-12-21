@@ -10,7 +10,9 @@ import { pointsValue } from "../lib/logic";
 import { toggleFavourite } from "../lib/prefs";
 import { ArrowLeftRight, ArrowRight, BadgeCheck, CreditCard, Download, GripVertical, ImagePlus, Layers, Pencil, Plus, Search, Share2, Star, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { cardPoints, money, canonicalBankName, canonicalNetworkName, issuerFilterOptions, networkFilterOptions, matchedOffersForCard, cardIsExpired, StarterCardsButton, orderedCards, photoAccountKey, CardTile, OfferCard, CatalogueCard, type AppCtx, type D, type Rec } from "../App";
+import { StarterCardsButton, orderedCards, photoAccountKey, CardTile, OfferCard, CatalogueCard, type AppCtx } from "../App";
+import { cardPoints, money, canonicalBankName, canonicalNetworkName, issuerFilterOptions, networkFilterOptions, matchedOffersForCard, cardIsExpired } from "../lib/cardHelpers";
+import type { D, Rec } from "../lib/types";
 
 export function CardsScreen({ ctx, detailId, onDetailConsumed }: { ctx: AppCtx; detailId?: string | null; onDetailConsumed?: () => void }) {
   const [detail, setDetail] = useState<Rec | null>(null);
