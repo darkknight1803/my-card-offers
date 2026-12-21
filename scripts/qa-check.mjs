@@ -3159,6 +3159,13 @@ feature("OfferGridDetail");
   check("home/landing: no Verified badge on offer cards",
     !read("src/components/Landing.tsx").includes("BadgeCheck")
     && !read("src/App.tsx").includes('ref-verified`}><BadgeCheck'));
+  check("landing demo theme: Noir/Paper/Volt + Bricolage + #ff4d00 scoped to landing",
+    read("src/components/Landing.tsx").includes('data-lp-theme={lpTheme}')
+    && read("src/components/Landing.tsx").includes('"noir", "paper", "volt"')
+    && css.includes('.lp-root[data-lp-theme="noir"]') && css.includes("--bg:#0a0a0a")
+    && css.includes("#ff4d00") && css.includes("Bricolage Grotesque")
+    && read("index.html").includes("Bricolage+Grotesque")
+    && read("src/components/landingStrings.ts").includes('volt: "Volt"'));
   check("detail: no orange CTA copy, black-white premium",
     !offers.includes("#F97316") && !css.slice(css.lastIndexOf("Basic offer grid")).includes("orange"));
 }

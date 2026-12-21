@@ -67,7 +67,7 @@ export const LANDING_STR: Record<string, Record<string, string>> = {
     footerDisclaimer: "My Card Offers is not affiliated with or endorsed by any bank. Offers are subject to bank/merchant terms — always verify at checkout.",
     footerVerified: "Catalogue last verified {date} on official pages.",
     illustrative: "Illustrative card design. Your actual card may look different.",
-    playTitle: "Make it yours", playSub: "Preview the look — Noir or Paper, headline size your way. This only changes the preview below.", noir: "Noir", paper: "Paper", typeSize: "Headline size", playNote: "Preview only — your app theme stays as you set it.", statCats: "offer categories",
+    playTitle: "Make it yours", playSub: "Pick Noir, Paper or Volt — the whole landing page changes, headline size your way.", noir: "Noir", paper: "Paper", volt: "Volt", typeSize: "Headline size", playNote: "Landing page only — your app theme stays as you set it.", statCats: "offer categories",
     product: "Product", legal: "Legal", privacy: "Privacy", terms: "Terms",
   },
   hi: {
@@ -134,7 +134,7 @@ export const LANDING_STR: Record<string, Record<string, string>> = {
     footerDisclaimer: "My Card Offers किसी बैंक से संबद्ध या अनुमोदित नहीं है। ऑफ़र बैंक/मर्चेंट शर्तों के अधीन हैं — चेकआउट पर हमेशा जांच लें।",
     footerVerified: "कैटलॉग अंतिम बार {date} को आधिकारिक पेजों पर सत्यापित।",
     illustrative: "यह कार्ड डिज़ाइन केवल उदाहरण है। आपका असली कार्ड अलग दिख सकता है।",
-    playTitle: "अपने हिसाब से", playSub: "लुक देखें — Noir या Paper, हेडलाइन का आकार आपके हिसाब से। यह केवल नीचे का प्रीव्यू बदलता है।", noir: "Noir", paper: "Paper", typeSize: "हेडलाइन आकार", playNote: "केवल प्रीव्यू — ऐप थीम आपकी सेटिंग जैसी रहेगी।", statCats: "ऑफ़र श्रेणियाँ",
+    playTitle: "अपने हिसाब से", playSub: "Noir, Paper या Volt चुनें — पूरा लैंडिंग पेज बदल जाएगा, हेडलाइन का आकार आपके हिसाब से।", noir: "Noir", paper: "Paper", volt: "Volt", typeSize: "हेडलाइन आकार", playNote: "केवल लैंडिंग पेज — ऐप थीम आपकी सेटिंग जैसी रहेगी।", statCats: "ऑफ़र श्रेणियाँ",
     product: "प्रोडक्ट", legal: "कानूनी", privacy: "गोपनीयता", terms: "शर्तें",
   },
 };

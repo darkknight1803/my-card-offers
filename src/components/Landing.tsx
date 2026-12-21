@@ -1,6 +1,7 @@
-// Landing page — black + white premium (matte black / charcoal /
-// warm white, Fraunces + Manrope; Fresh Fintech palette cancelled
-// 2026-12-19), rounded cards, pill chips. Lazy-loaded from
+// Landing page — approved website-design demo theme (2026-12-21):
+// Noir #0a0a0a + #ff4d00 accent, Bricolage Grotesque uppercase
+// display, Manrope body, JetBrains Mono kickers, Noir/Paper/Volt
+// switcher scoped to .lp-root only (app theme untouched). Lazy-loaded from
 // App.tsx so returning users don't pay for it. Every number and offer on
 // this page is computed from the real catalogue at runtime.
 
@@ -126,7 +127,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
   const [filter, setFilter] = useState("All");
   const [bestCat, setBestCat] = useState("Any");
   const [bestAmt, setBestAmt] = useState(5000);
-  const [playTheme, setPlayTheme] = useState<"noir" | "paper">("noir");
+  const [lpTheme, setLpTheme] = useState<"noir" | "paper" | "volt">("noir");
   const [playType, setPlayType] = useState(40);
   const demo = useMemo(
     () => bestCardDemo(offers, bestCat, bestAmt, userCards),
@@ -164,8 +165,19 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
     </div>
   );
 
+  const themeSwitcher = (className: string) => (
+    <span className={className} role="group" aria-label={t("playTitle")}>
+      {(["noir", "paper", "volt"] as const).map((mode) => (
+        <button key={mode} type="button" aria-pressed={lpTheme === mode} onClick={() => setLpTheme(mode)}
+          className="lp-theme-btn">
+          <span aria-hidden className={`lp-theme-dot lp-theme-dot--${mode}`} />{t(mode)}
+        </button>
+      ))}
+    </span>
+  );
+
   return (
-    <div className="lp-root mx-auto w-full max-w-5xl px-4 pb-16 sm:px-6">
+    <div className="lp-root mx-auto w-full max-w-5xl px-4 pb-16 sm:px-6" data-lp-theme={lpTheme}>
       {/* ---------------------------------------------------------- nav */}
       <header className="lp-header sticky top-3 z-40 mt-3">
         <nav aria-label="Landing" className="lp-nav glass-nav flex items-center gap-1 rounded-full border py-2 pl-4 pr-2 shadow-[var(--shadow-card)]">
@@ -177,6 +189,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
           <a className="hidden min-h-11 items-center px-3 text-sm font-medium text-[var(--dim)] hover:text-[var(--text)] md:inline-flex" href="#lp-best">{t("navBest")}</a>
           <a className="hidden min-h-11 items-center px-3 text-sm font-medium text-[var(--dim)] hover:text-[var(--text)] md:inline-flex" href="#lp-wallet">{t("navWallet")}</a>
           <a className="hidden min-h-11 items-center px-3 text-sm font-medium text-[var(--dim)] hover:text-[var(--text)] md:inline-flex" href="#lp-faq">{t("navFaq")}</a>
+          {themeSwitcher("lp-theme-switch hidden lg:inline-flex")}
           <button type="button" onClick={onToggleLanguage} aria-label="Switch language / भाषा बदलें"
             className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-[var(--text)]">
             <Languages size={16} className="text-[var(--accent)]" /> {language === "hi" ? "EN" : "हिन्दी"}
@@ -645,13 +658,13 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
           {sectionTitle(t("playTitle"), t("playTitle"))}
           <p className="-mt-5 mb-6 text-[15px] text-[var(--dim)]">{t("playSub")}</p>
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("playTitle")}>
-            {(["noir", "paper"] as const).map((mode) => (
-              <button key={mode} type="button" aria-pressed={playTheme === mode} onClick={() => setPlayTheme(mode)}
+            {(["noir", "paper", "volt"] as const).map((mode) => (
+              <button key={mode} type="button" aria-pressed={lpTheme === mode} onClick={() => setLpTheme(mode)}
                 className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[13px] font-semibold transition ${
-                  playTheme === mode
+                  lpTheme === mode
                     ? "border-[var(--border-strong)] bg-[var(--surface2)] text-[var(--text)]"
                     : "border-[var(--border)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
-                <span aria-hidden className={`h-4 w-4 rounded-full border border-[var(--border-strong)] ${mode === "noir" ? "bg-black" : "bg-white"}`} />
+                <span aria-hidden className={`h-4 w-4 rounded-full border border-[var(--border-strong)] lp-theme-dot--${mode}`} />
                 {t(mode)}
               </button>
             ))}
@@ -662,7 +675,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                 className="lp-range min-w-0 flex-1" />
             </label>
           </div>
-          <div className={`lp-play lp-play--${playTheme} mt-5 overflow-hidden rounded-3xl border p-6 sm:p-8`}>
+          <div className={`lp-play lp-play--${lpTheme} mt-5 overflow-hidden rounded-3xl border p-6 sm:p-8`}>
             <p className="eyebrow">{t("eyebrow")}</p>
             <p className="font-display mt-3 font-semibold leading-[1.08]" style={{ fontSize: playType }}>
               {t("heroA")} <span className="lp-underline">{t("heroB")}</span>{t("heroSuffix") ? <> {t("heroSuffix")}</> : null}
