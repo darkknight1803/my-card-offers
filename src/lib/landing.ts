@@ -49,11 +49,11 @@ export const APP_ROUTE_HASHES = new Set([
   "create-account", "guest",
 ]);
 /** Sign-in hash -> onboarding auth mode (null for non-auth hashes). */
-export function authModeForHash(hash: string): "guest" | "login" | "register" | null {
+export function authModeForHash(hash: string): "login" | "register" | null {
   const name = hash.replace(/^#\/?/, "").replace(/\/+$/, "").split(/[?#]/)[0]!.toLowerCase();
   if (["login", "signin", "sign-in"].includes(name)) return "login";
   if (["register", "signup", "sign-up", "create-account"].includes(name)) return "register";
-  if (name === "guest") return "guest";
+  if (name === "guest") return "login"; // legacy link: Guest tab removed
   return null;
 }
 export function shouldShowLanding(g: LandingGateInput): boolean {

@@ -1963,11 +1963,11 @@ feature("BrowserFixData");
   }
 
   // 10 unknown route + sign-in hash + field errors.
-  check("auth hash functional: login/register/guest variants",
+  check("auth hash functional: login/register variants, legacy guest maps to login",
     landing.authModeForHash("#login") === "login"
     && landing.authModeForHash("#/sign-in/") === "login"
     && landing.authModeForHash("#signup") === "register"
-    && landing.authModeForHash("#guest") === "guest"
+    && landing.authModeForHash("#guest") === "login"
     && landing.authModeForHash("#offers") === null
     && landing.APP_ROUTE_HASHES.has("family")
     && landing.APP_ROUTE_HASHES.has("bank-offers")
@@ -3234,7 +3234,9 @@ feature("OfferGridDetail");
   check("simple login: waiting headline, card chip, theme toggle, sign-in, tabs order",
     app2.includes("creative-login") && app2.includes("simple-login-card") && app2.includes("live offers")
     && app2.includes("onToggleTheme") && app2.includes('"Sign in"')
-    && app2.indexOf('["login", "Log in"]') < app2.indexOf('["guest", "Guest"]')
+    && app2.indexOf('["login", "Log in"]') < app2.indexOf('["register", "Create account"]')
+    && !app2.includes('["guest", "Guest"]') && !app2.includes("Hello, guest") && !app2.includes("Continue as guest")
+    && app2.includes("Load demo wallet")
     && !app2.includes("01 · Welcome") && css.includes("SIMPLE LOGIN"));
   check("full-screen login: edge-to-edge, no outer margins, demo inside form",
     app2.includes("fullscreen-login-shell") && css.includes("grid-template-columns:1.08fr .92fr") && app2.includes("cl-ticker")
@@ -3273,9 +3275,11 @@ feature("LiveQA20261221");
   const landingSrc = read("src/components/Landing.tsx");
   const profile = read("src/components/Profile.tsx");
   const tools = read("src/components/Tools.tsx");
-  // Guest wipe: prepareGuest preserves, no previous-settings spread.
-  check("guest start uses prepareGuest, never spreads previous settings",
-    app.includes("api.prepareGuest(name)")
+  // Guest tab removed (Krish 2026-12-21); demo wallet kept. No guest
+  // start path remains, and no previous-settings spread anywhere.
+  check("guest tab removed, demo kept, no previous-settings spread",
+    !app.includes('["guest", "Guest"]') && !app.includes("Continue as guest")
+    && app.includes("api.continueAsGuest()") && app.includes("Load demo wallet")
     && !app.includes("...settings, onboarded: true, sampleData: false"));
   check("prepareGuest preserves records/profile/sampleData",
     apiSrc.includes("async prepareGuest") && apiSrc.includes("sampleData: prev.sampleData === true"));

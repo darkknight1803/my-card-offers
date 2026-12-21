@@ -5436,7 +5436,7 @@ body:has([data-theme="light"]){background:#f4f1e9!important;color:#141310}
 .cl-trust svg{color:var(--cl-orange);flex:none}
 .cl-panel{background:var(--cl-panel)!important;border-left:1px solid var(--cl-line2);padding:clamp(26px,4.5vh,52px) clamp(22px,4vw,58px) 34px;display:flex;flex-direction:column;justify-content:center;position:relative;color:var(--cl-ink)!important;border-radius:0!important;box-shadow:none!important}
 .cl-panel-inner{width:100%;max-width:520px;margin:0 auto}
-.cl-tabs{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr;background:var(--cl-bg2);border:1px solid var(--cl-line2);border-radius:999px;padding:5px;margin-bottom:30px}
+.cl-tabs{position:relative;display:grid;grid-template-columns:1fr 1fr;background:var(--cl-bg2);border:1px solid var(--cl-line2);border-radius:999px;padding:5px;margin-bottom:30px}
 [data-theme="light"] .cl-tabs{background:#f1f1f3}
 .cl-tab{position:relative;z-index:1;min-height:46px;border:0;background:transparent;color:var(--cl-muted);font-weight:800;font-size:15px;border-radius:999px;transition:color .25s;padding:0 6px;white-space:nowrap}
 .cl-tab.active{color:#fff}
@@ -5474,9 +5474,6 @@ body:has([data-theme="light"]){background:#f4f1e9!important;color:#141310}
 .cl-cta:hover .cl-arrow{transform:translateX(4px)}
 .cl-spinner{width:20px;height:20px;border-radius:50%;border:3px solid rgba(0,0,0,.25);border-top-color:#160800;animation:cl-spin .7s linear infinite;flex:none}
 @keyframes cl-spin{to{transform:rotate(360deg)}}
-.cl-guest-card{border:1.5px dashed var(--cl-line);border-radius:20px;padding:24px;margin-bottom:20px}
-.cl-guest-card b{font-family:"Archivo","Noto Sans Devanagari",sans-serif;font-size:19px;display:block;margin-bottom:8px;color:var(--cl-ink)}
-.cl-guest-card p{color:var(--cl-muted);font-weight:600;line-height:1.55;margin:0}
 .cl-legal{color:var(--cl-faint)!important;font-size:13px;font-weight:600;line-height:1.6;text-align:center;margin:20px 0 0}
 .cl-legal a{color:var(--cl-orange);font-weight:800;text-decoration:none}
 .cl-legal-details{color:var(--cl-faint);font-size:12.5px;line-height:1.6;text-align:left;margin-top:8px}

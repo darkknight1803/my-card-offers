@@ -825,11 +825,11 @@ export function friendlyAuthError(raw: string): string {
   if (/rate limit|too many requests|over_email_send_rate_limit/.test(m))
     return "Too many attempts just now — wait a minute and try again.";
   if (/network|fetch|failed to fetch|timeout/.test(m))
-    return "Couldn't reach the sign-in service — check your connection and try again. Guest mode still works on this device.";
+    return "Couldn't reach the sign-in service — check your connection and try again. You can still load the demo wallet on this device.";
   if (/provider.*not enabled|unsupported provider|oauth/.test(m))
-    return "Google sign-in isn't enabled yet — use email or guest mode for now.";
+    return "Google sign-in isn't enabled yet — use email sign-in for now.";
   if (/check your inbox/.test(m)) return raw;
-  return "Couldn't sign in just now. Check your details and try again, or continue as guest.";
+  return "Couldn't sign in just now. Check your details and try again, or load the demo wallet.";
 }
 
 
@@ -2952,21 +2952,21 @@ export function download(name: string, content: string, type: string) {
 }
 
 /* ------------------------------------------------------------------- help */
-function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialStep, initialAuthMode, catalogue = [], theme = "dark", onToggleTheme, language = "en", onToggleLanguage }: {
-  onStart: (name: string) => void; onLoadDemo: () => void;
+function Onboarding({ onLoadDemo, onAuth, onGoogle, returning, initialStep, initialAuthMode, catalogue = [], theme = "dark", onToggleTheme, language = "en", onToggleLanguage }: {
+  onLoadDemo: () => void;
   onAuth: (mode: "login" | "register", email: string, password: string, name: string, localOnly: boolean) => Promise<string | null>;
   onGoogle: () => Promise<string | null>;
   returning?: boolean;
   catalogue?: CatalogueOffer[];
-  /** Landing CTAs land directly on the auth/guest step. */
+  /** Landing CTAs land directly on the auth step. */
   initialStep?: number;
-  initialAuthMode?: "guest" | "login" | "register";
+  initialAuthMode?: "login" | "register";
   theme?: "dark" | "light"; onToggleTheme?: () => void;
   language?: "en" | "hi"; onToggleLanguage?: () => void;
 }) {
   const [step, setStep] = useState(returning ? 3 : initialStep ?? 0);
   const [name, setName] = useState("");
-  const [authMode, setAuthMode] = useState<"guest" | "login" | "register">(initialAuthMode ?? "login");
+  const [authMode, setAuthMode] = useState<"login" | "register">(initialAuthMode ?? "login");
   useEffect(() => { const prev = document.title; document.title = "Sign in — My Card Offers"; return () => { document.title = prev; }; }, []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -3001,24 +3001,22 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
     expiryT: "समाप्ति अलर्ट", bestT: "सबसे अच्छा कार्ड मिला", bestS: "इस पेमेंट के लिए",
     hint: "ईमेल लिखें — कार्ड पर नाम अपने आप आएगा।", shuffle: "वॉलेट बदलें",
     trust: ["बैंक लॉगिन कभी नहीं", "सिर्फ़ आख़िरी 4 अंक सेव", "मुफ़्त · हिन्दी + English"],
-    tabs: [["login", "लॉग इन"], ["register", "खाता बनाएँ"], ["guest", "गेस्ट"]] as const,
+    tabs: [["login", "लॉग इन"], ["register", "खाता बनाएँ"]] as const,
     titles: { login: ["वापस स्वागत है", "अपने कार्ड के ऑफर देखने के लिए साइन इन करें।", "साइन इन करें"],
-      register: ["खाता बनाएँ", "एक मिनट। आपके कार्ड, आपके ऑफर, आपका पैसा।", "खाता बनाएँ"],
-      guest: ["नमस्ते, गेस्ट", "बचत शुरू करने के लिए साइन-अप ज़रूरी नहीं।", "गेस्ट के रूप में जारी रखें"] },
+      register: ["खाता बनाएँ", "एक मिनट। आपके कार्ड, आपके ऑफर, आपका पैसा।", "खाता बनाएँ"] },
     name: "आपका नाम", email: "ईमेल", password: "पासवर्ड", remember: "मुझे याद रखें", forgot: "पासवर्ड भूल गए?",
-    guestT: "बिना खाते के देखें", or: "या", demoBtn: "डेमो वॉलेट लोड करें",
+    or: "या", demoBtn: "डेमो वॉलेट लोड करें",
   } : {
     eyebrow: "live offers", updated: "Updated", h1: ["Your", "offers", "are", "waiting", "for you"],
     sub: <>Add any Indian bank card — <strong>last 4 digits only</strong> — and see every offer it already has.</>,
     expiryT: "Expiry alert", bestT: "Best card found", bestS: "For this payment",
     hint: "Type your email — the card signs itself.", shuffle: "Shuffle wallet",
     trust: ["No bank login, ever", "Only last 4 digits stored", "Free · Hindi + English"],
-    tabs: [["login", "Log in"], ["register", "Create account"], ["guest", "Guest"]] as const,
+    tabs: [["login", "Log in"], ["register", "Create account"]] as const,
     titles: { login: ["Welcome back", "Sign in to see offers matched to your cards.", "Sign in"],
-      register: ["Create account", "One minute. Your cards, your offers, your money.", "Create account"],
-      guest: ["Hello, guest", "No sign-up needed to start saving.", "Continue as guest"] },
+      register: ["Create account", "One minute. Your cards, your offers, your money.", "Create account"] },
     name: "Your name", email: "Email", password: "Password", remember: "Remember me", forgot: "Forgot password?",
-    guestT: "Browse without an account", or: "Or", demoBtn: "Load demo wallet",
+    or: "Or", demoBtn: "Load demo wallet",
   };
   const soonestDays = (() => {
     const ds = liveCatalogueOffers(catalogue).map((o) => daysLeft(o.validTill)).filter((d) => d >= 0);
@@ -3068,7 +3066,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
       </div>
     );
   }
-  const tabOptions = [["login", "Log in"], ["register", "Create account"], ["guest", "Guest"]] as const;
+  const tabOptions = [["login", "Log in"], ["register", "Create account"]] as const;
   const walletCards = [
     { bank: "ICICI BANK", cls: "cl-ccard-white", badge: `${liveStats.offers} ${L.eyebrow}` },
     { bank: "AXIS BANK", cls: "cl-ccard-orange", badge: "12% off" },
@@ -3155,8 +3153,8 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
           <div className="cl-panel-inner">
             <div className="cl-tabs" role="tablist" aria-label="Login options">
               <span className="cl-tab-pill" style={{
-                left: `calc(${tabOptions.findIndex(([k]) => k === authMode)} * (100% - 10px) / 3 + 5px)`,
-                width: "calc((100% - 10px) / 3)",
+                left: `calc(${tabOptions.findIndex(([k]) => k === authMode)} * (100% - 10px) / 2 + 5px)`,
+                width: "calc((100% - 10px) / 2)",
               }} />
               {L.tabs.map(([key, label]) => (
                 <button key={key} type="button" role="tab" aria-selected={authMode === key}
@@ -3166,18 +3164,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
             </div>
             <h2>{L.titles[authMode][0]}<span className="cl-period">.</span></h2>
             <p className="cl-form-sub">{L.titles[authMode][1]}</p>
-            {authError && authMode !== "guest" && <p role="alert" className="cl-error">{authError}</p>}
-            {authMode === "guest" ? (
-              <div>
-                <div className="cl-guest-card">
-                  <b>{L.guestT}</b>
-                  <p>{hi ? `गेस्ट के रूप में सभी ${liveStats.offers} लाइव ऑफर देखें। सिर्फ़ आख़िरी 4 अंकों से कार्ड जोड़ें — आपका वॉलेट इसी डिवाइस पर रहता है।` : `See all ${liveStats.offers} live offers as a guest. Add a card with only its last 4 digits — your wallet stays on this device.`}</p>
-                </div>
-                <button type="button" className="cl-cta" onClick={() => onStart(name.trim())}>
-                  <span>{L.titles.guest[2]}</span><ArrowRight className="cl-arrow" size={20} />
-                </button>
-              </div>
-            ) : (
+            {authError && <p role="alert" className="cl-error">{authError}</p>}
               <form noValidate onSubmit={async (e) => {
                 e.preventDefault();
                 const errs: typeof fieldErrors = {};
@@ -3249,7 +3236,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
                         document.getElementById("auth-email")?.focus(); return;
                       }
                       if (!supabaseConfigured || localOnly) {
-                        setAuthError("Email reset is available for cloud accounts. For a device-only account, log in on this device or continue as guest.");
+                        setAuthError("Email reset is available for cloud accounts. For a device-only account, log in on this device.");
                         return;
                       }
                       setBusy(true);
@@ -3272,7 +3259,6 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
                   </label>
                 )}
               </form>
-            )}
             {supabaseConfigured && (
               <>
                 <div className="cl-divider"><span>{L.or}</span></div>
@@ -3280,7 +3266,6 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
                   onClick={async () => { setBusy(true); setAuthError(""); const err = await onGoogle(); setBusy(false); if (err) setAuthError(friendlyAuthError(err)); }}>
                   Continue with Google
                 </button>
-                {authError && authMode === "guest" && <p role="alert" className="cl-error" style={{ marginTop: 12 }}>{authError}</p>}
               </>
             )}
             <p className="cl-legal">
@@ -3292,7 +3277,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
               {hi ? " और " : " and "}
               <a href="#privacy" onClick={(e) => { e.preventDefault(); document.getElementById("login-legal")?.toggleAttribute("open"); }}>{hi ? "गोपनीयता नीति" : "Privacy Policy"}</a>{hi ? " से सहमत हैं।" : "."}
             </p>
-            <details id="login-legal" className="cl-legal-details"><summary>Privacy &amp; Terms</summary><p><strong>Privacy:</strong> We store only card last-4 digits — never full card number, CVV or PIN. Guest data stays in this browser. <strong>Terms:</strong> Offers are verified from official sources; final eligibility and terms are decided by the bank/brand at redemption.</p></details>
+            <details id="login-legal" className="cl-legal-details"><summary>Privacy &amp; Terms</summary><p><strong>Privacy:</strong> We store only card last-4 digits — never full card number, CVV or PIN. Demo wallet data stays in this browser. <strong>Terms:</strong> Offers are verified from official sources; final eligibility and terms are decided by the bank/brand at redemption.</p></details>
             <div className="cl-divider"><span>{L.or}</span></div>
             <div className="cl-demo">
               <p>{hi ? <><b>सिर्फ़ देख रहे हैं?</b> सैंपल कार्ड, असली ऑफर। आपका मौजूदा डेटा कभी नहीं मिटता।</> : <><b>Just looking?</b> Sample cards, real offers. Your existing data is never cleared.</>}</p>
@@ -3448,9 +3433,9 @@ export function App() {
   const [pendingLandingAction, setPendingLandingAction] = useState<LandingAction | null>(null);
   // Latest route/gating snapshot for the hashchange handler (registered once).
   const routeStateRef = useRef({ tab, toolsView, walletView, offersPreset, showLanding: false, inApp: false });
-  const [onboardingStart, setOnboardingStart] = useState<{ step: number; mode: "guest" | "login" | "register"; nonce: number }>(() => {
+  const [onboardingStart, setOnboardingStart] = useState<{ step: number; mode: "login" | "register"; nonce: number }>(() => {
     const mode = typeof window !== "undefined" ? authModeForHash(window.location.hash) : null;
-    return mode ? { step: 3, mode, nonce: 1 } : { step: 0, mode: "guest", nonce: 0 };
+    return mode ? { step: 3, mode, nonce: 1 } : { step: 0, mode: "login", nonce: 0 };
   });
   const unknownHashRef = useRef<string>("");
   useEffect(() => {
@@ -3464,7 +3449,7 @@ export function App() {
       if (name0 === "card-design-preview") { setHash("#card-design-preview"); setTab("profile"); setLastNav("profile"); return; }
       const authMode = authModeForHash(h);
       if (authMode) {
-        // Sign-in deep link (#login / #register / #guest): signed-out
+        // Sign-in deep link (#login / #register; legacy #guest maps to login): signed-out
         // visitors land on that auth step; signed-in users go to Profile.
         setHash(h);
         setLandingDismissed(true);
@@ -4135,10 +4120,10 @@ export function App() {
       return;
     }
     if (inApp) { runLandingAction(action); return; }
-    // Guest: go through onboarding/auth first, then run the action.
+    // Signed out: go through onboarding/auth first, then run the action.
     setPendingLandingAction(action === "open" ? null : action);
     setOnboardingStart((prev) => ({
-      step: 3, mode: "guest", nonce: prev.nonce + 1,
+      step: 3, mode: "login", nonce: prev.nonce + 1,
     }));
   };
   useEffect(() => {
@@ -4283,17 +4268,6 @@ export function App() {
         <main className="auth-main w-full max-w-none p-0">
           <Onboarding catalogue={ctx.allCatalogue} key={onboardingStart.nonce} returning={!session.loggedIn} theme={effectiveTheme} onToggleTheme={toggleTheme} language={settings.language ?? "en"} onToggleLanguage={() => ctx.patchSettings({ language: settings.language === "hi" ? "en" : "hi" })}
             initialStep={onboardingStart.step} initialAuthMode={onboardingStart.mode}
-            onStart={(name) => {
-              mutate(async () => {
-                // prepareGuest preserves any existing guest wallet/demo
-                // and never spreads a previous account's settings over it.
-                const res = await api.prepareGuest(name);
-                setSession(api.session()); setAuthRequested(false); writeHash("#home", true);
-                toast(res.preserved > 0
-                  ? "Welcome back — your guest wallet was kept exactly as it was"
-                  : "Wallet ready — add your first card");
-              });
-            }}
             onLoadDemo={() => mutate(async () => {
               await api.continueAsGuest(); setSession(api.session()); setAuthRequested(false); writeHash("#home", true);
               const res = await api.seedDemo();
