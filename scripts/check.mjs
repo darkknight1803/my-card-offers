@@ -141,13 +141,13 @@ check("reminders: expiring offer + gift + card + bill", rems.length === 4);
 check("reminders sorted by date", rems[0].date <= rems[rems.length - 1].date);
 
 // --- card catalog (Krish's starter seed) ----------------------------------
-check("catalog has 39 banks/issuers (26 + 13 researched SFB/regional)", cards.CATALOG_BANKS.length === 39);
-check("catalog has 190 named credit cards (151 + 39 researched)", cards.CARD_CATALOG.filter((c) => c.type === "Credit").length === 190);
+check("catalog has 42 banks/issuers (39 + 3 PDF issuers)", cards.CATALOG_BANKS.length === 42);
+check("catalog has 412 credit cards (190 + 222 PDF)", cards.CARD_CATALOG.filter((c) => c.type === "Credit").length === 412);
 check("catalog has 60 generic debit placeholders",
   cards.CARD_CATALOG.filter((c) => c.type === "Debit" && c.placeholder).length === 60);
-check("catalog has 9 named debit cards (69 debit total)",
-  cards.CARD_CATALOG.filter((c) => c.type === "Debit" && !c.placeholder).length === 9
-  && cards.CARD_CATALOG.filter((c) => c.type === "Debit").length === 69);
+check("catalog has 140 named debit cards (200 debit total)",
+  cards.CARD_CATALOG.filter((c) => c.type === "Debit" && !c.placeholder).length === 140
+  && cards.CARD_CATALOG.filter((c) => c.type === "Debit").length === 200);
 check("annual fees null unless research-verified with source", cards.CARD_CATALOG.every((c) => c.annualFee === null || !!c.sourceUrl));
 const pixel = cat.CATALOGUE.find((o) => o.id === "hdfc-pixel-fuel-waiver");
 check("PIXEL offer does not match Regalia", cat.catalogueMatchesCard(pixel, { bank: "HDFC Bank", name: "Regalia Gold", network: "Visa" }) === false);
@@ -340,7 +340,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
   const coverage = designs.designCoverage();
   check("design coverage: all catalog cards resolve", coverage.total === cards.CARD_CATALOG.length);
   check("design coverage: named credit cards hand-matched or fallback",
-    coverage.namedCredit === 190 && coverage.handNamedCredit === 143
+    coverage.namedCredit === 412 && coverage.handNamedCredit === 143
     && coverage.handNamedCredit + (coverage.namedCredit - coverage.handNamedCredit) === coverage.namedCredit);
   const textures = new Set(["solid", "gradient", "metallic", "matte", "pattern"]);
   const chips = new Set(["gold", "silver", "dark", "pale"]);
