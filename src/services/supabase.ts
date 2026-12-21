@@ -380,3 +380,11 @@ export async function offerImportInvoke(body: Record<string, unknown>): Promise<
     return data as Record<string, any>;
   } catch { return null; }
 }
+
+export async function cloudResetPassword(email: string): Promise<void> {
+  const sb = await supabase(); if (!sb) throw new Error("Supabase is not configured (.env).");
+  const { error } = await sb.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+    redirectTo: window.location.origin,
+  });
+  if (error) throw friendly(error, "Could not send the reset email.");
+}

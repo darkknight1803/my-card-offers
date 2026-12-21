@@ -5270,3 +5270,17 @@ body:has([data-theme="light"]){background:#f4f1e9!important;color:#141310}
   border-color:#ff4d00!important;color:#ff8a50!important}
 .lp-root[data-lp-theme] .master-final .btn-glow{
   background:#ff4d00!important;color:#1a0d00!important}
+
+/* PROFESSIONAL LOGIN (2026-12-21, website-design PDF process):
+   split-screen desktop, form-first mobile, mono kicker, boxed live
+   stats, noir hero + Paper/Noir form card. Contrast checked both
+   themes: hero white on noir, form text token-paired. */
+.pro-login-hero{background:linear-gradient(135deg,#0a0a0a,#1c1c1c 60%,#2a1408)!important;color:#f5f2ea!important}
+.pro-login-hero h1{color:#f5f2ea!important;-webkit-text-fill-color:#f5f2ea}
+.pro-login-hero p,.pro-login-hero li{color:rgba(245,242,234,.88)}
+.pro-login-stats dd{color:#fff}
+.pro-login-card{border-radius:24px}
+[data-theme="light"] .pro-login-card{background:#fffdf7!important;color:#141310}
+[data-theme="light"] .pro-login-card h2,[data-theme="light"] .pro-login-card label{color:#141310}
+[data-theme="light"] .pro-login-hero,.pro-login-hero .unique-login-card{color:#f5f2ea!important}
+@media (prefers-reduced-motion:reduce){.pro-login-hero .unique-login-card{transition:none}}

@@ -35,7 +35,7 @@ import {
 import { api, validateBackup } from "./services/api";
 import {
   clearCloudWallet, cloudSession, cloudSignIn, cloudSignInGoogle, cloudSignOut,
-  cloudSignUp, fetchRemoteCatalogue, flushOutbox, isSupabaseConfigured,
+  cloudResetPassword, cloudSignUp, fetchRemoteCatalogue, flushOutbox, isSupabaseConfigured,
   onCloudAuthChange, pendingSyncCount, pullCloudWallet, pushCloudOp, pushCloudWallet,
 } from "./services/supabase";
 import type { User as CloudUser } from "@supabase/supabase-js";
@@ -2950,11 +2950,12 @@ export function download(name: string, content: string, type: string) {
 }
 
 /* ------------------------------------------------------------------- help */
-function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialStep, initialAuthMode }: {
+function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialStep, initialAuthMode, catalogue = [] }: {
   onStart: (name: string) => void; onLoadDemo: () => void;
   onAuth: (mode: "login" | "register", email: string, password: string, name: string, localOnly: boolean) => Promise<string | null>;
   onGoogle: () => Promise<string | null>;
   returning?: boolean;
+  catalogue?: CatalogueOffer[];
   /** Landing CTAs land directly on the auth/guest step. */
   initialStep?: number;
   initialAuthMode?: "guest" | "login" | "register";
@@ -2969,6 +2970,20 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
   const [busy, setBusy] = useState(false);
   const [localOnly, setLocalOnly] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // Professional login: remember-me stores the EMAIL ONLY (never the
+  // password) on this device; forgot-password uses Supabase reset when
+  // configured and says so honestly when it is not.
+  const [rememberMe, setRememberMe] = useState(() => { try { return !!localStorage.getItem("mco-remember-email"); } catch { return false; } });
+  const [resetSent, setResetSent] = useState("");
+  useEffect(() => {
+    try { const saved = localStorage.getItem("mco-remember-email"); if (saved) setEmail(saved); } catch { /* private mode */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const liveStats = (() => {
+    const live = liveCatalogueOffers(catalogue);
+    return { offers: live.length, banks: canonicalIssuers(live.map((o) => o.issuer)).length,
+      categories: new Set(live.map((o) => o.category)).size };
+  })();
   const [capsLock, setCapsLock] = useState(false);
   // Unique login: live card preview mirrors name/email as you type.
   const previewName = (name.trim() || email.split("@")[0]?.replace(/[._-]+/g, " ").trim() || "Your name");
@@ -3015,13 +3030,14 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
     );
   }
   return (
-    <div className="onboarding-shell onboarding-auth mx-auto max-w-md px-2 py-8 lg:grid lg:min-h-[100dvh] lg:max-w-6xl lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-8 lg:px-10 lg:py-14">
-      <div className="hero-panel cine-hero card-gloss anim-pop relative overflow-hidden rounded-2xl p-7 lg:flex lg:min-h-[560px] lg:flex-col lg:justify-center lg:p-14">
+    <div className="pro-login-shell onboarding-shell onboarding-auth mx-auto flex max-w-md flex-col px-2 py-8 lg:grid lg:min-h-[100dvh] lg:max-w-6xl lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-8 lg:px-10 lg:py-14">
+      <div className="pro-login-hero hero-panel cine-hero card-gloss anim-pop relative order-2 mt-5 overflow-hidden rounded-2xl p-7 lg:order-1 lg:mt-0 lg:flex lg:min-h-[560px] lg:flex-col lg:justify-center lg:p-14">
         <span aria-hidden className="hero-glint absolute inset-0" />
         <span aria-hidden className="hero-sweep absolute inset-y-0 left-0 w-1/2" />
         <span aria-hidden className="anim-ring absolute -right-8 -top-12 h-40 w-40 rounded-full border border-[var(--border-strong)]/30" />
         <span style={stagger(0)} className="anim-stagger relative flex w-fit rounded-full border border-[var(--border-strong)]/50 bg-transparent p-3 text-white"><Wallet size={28} /></span>
-        <h1 style={stagger(1)} className="font-display cine-title anim-stagger relative mt-4 text-[36px] font-semibold leading-none lg:text-[64px] lg:leading-[1.02]">My Card Offers</h1>
+        <p className="pro-login-kicker relative mt-5 font-mono text-[11px] font-bold uppercase tracking-[.3em] text-[#ff4d00]">01 · Welcome</p>
+        <h1 style={stagger(1)} className="font-display cine-title anim-stagger relative mt-2 text-[36px] font-semibold uppercase leading-none lg:text-[64px] lg:leading-[1.02]">My Card Offers</h1>
         <p className="relative mt-2 text-[15px] leading-relaxed text-white/80 lg:mt-5 lg:max-w-md lg:text-lg">No bank login, ever. {supabaseConfigured
             ? "Sign in to sync your wallet privately across devices, or use guest/local mode on this device."
             : "Your wallet stays on this device (Supabase sync is not configured in this build)."}</p>
@@ -3030,6 +3046,16 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
           <li>Best Card Finder ranks your cards before you pay</li>
           <li>Only the last 4 digits of a card are ever stored</li>
         </ul>
+        {liveStats.offers > 0 && (
+          <dl className="pro-login-stats relative mt-8 grid grid-cols-3 divide-x divide-white/15 rounded-2xl border border-white/15" aria-label="Live catalogue">
+            {[[liveStats.offers, "Live offers"], [liveStats.banks, "Banks & networks"], [liveStats.categories, "Categories"]].map(([n, label]) => (
+              <div key={label as string} className="px-4 py-3">
+                <dt className="order-2 font-mono text-[10px] uppercase tracking-[.18em] text-white/60">{label}</dt>
+                <dd className="font-display text-2xl font-bold text-white lg:text-3xl">{n}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         <div aria-hidden className="unique-login-card relative mt-8 max-w-sm rounded-3xl border border-white/20 bg-gradient-to-br from-[#1a1a1a] to-black p-5 text-white shadow-2xl transition-transform duration-300 hover:-rotate-1">
           <div className="flex items-center justify-between"><span className="font-mono text-[11px] uppercase tracking-[.25em] text-[#ff4d00]">My Card Offers</span><span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#ff4d00] font-display text-lg font-bold text-black">{previewInitial}</span></div>
           <p className="mt-6 font-mono text-sm tracking-[.3em] text-white/85">•••• •••• •••• ••••</p>
@@ -3037,7 +3063,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
           <p className="truncate text-xs text-white/60">{email.trim() || "you@example.com"}</p>
         </div>
       </div>
-      <div style={stagger(2)} className={`${cardCls} anim-stagger mt-5 p-6 lg:mt-0 lg:p-9`}>
+      <div style={stagger(2)} className={`${cardCls} pro-login-card anim-stagger order-1 p-6 lg:order-2 lg:p-9`}>
         <SegTabs label="Sign in options" value={authMode}
           onChange={(key) => { setAuthMode(key); setAuthError(""); setFieldErrors({}); }}
           options={[["guest", "Guest"], ["login", "Log in"], ["register", "Create account"]] as const} />
@@ -3064,6 +3090,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
             setFieldErrors(errs);
             const firstBad = errs.name ? "auth-name" : errs.email ? "auth-email" : errs.password ? "auth-password" : null;
             if (firstBad) { document.getElementById(firstBad)?.focus(); return; }
+            try { if (rememberMe) localStorage.setItem("mco-remember-email", email.trim()); else localStorage.removeItem("mco-remember-email"); } catch { /* ignore */ }
             setBusy(true); setAuthError("");
             const err = await onAuth(authMode, email.trim(), password, name.trim(), localOnly);
             setBusy(false);
@@ -3109,6 +3136,32 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
               )}
               {fieldErrors.password && <span id="auth-password-error" role="alert" className="mt-1 block text-sm font-medium text-[var(--bad)]">{fieldErrors.password}</span>}
             </Field>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
+                <input type="checkbox" className="h-5 w-5 accent-[#ff4d00]" checked={rememberMe}
+                  onChange={(e) => { setRememberMe(e.target.checked); try { if (!e.target.checked) localStorage.removeItem("mco-remember-email"); } catch { /* ignore */ } }} />
+                Remember me
+              </label>
+              {authMode === "login" && (
+                <button type="button" className="text-sm font-semibold text-[#ff4d00] underline-offset-4 hover:underline"
+                  onClick={async () => {
+                    setResetSent(""); setAuthError("");
+                    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+                      setFieldErrors((f) => ({ ...f, email: "Enter your email above first, then tap Forgot password." }));
+                      document.getElementById("auth-email")?.focus(); return;
+                    }
+                    if (!supabaseConfigured || localOnly) {
+                      setAuthError("Password reset by email needs the cloud account (Supabase) — local-only accounts can't be reset by email. Log in on the device where you created it, or continue as guest.");
+                      return;
+                    }
+                    setBusy(true);
+                    try { await cloudResetPassword(email.trim()); setResetSent("Reset link sent — check your inbox for " + email.trim() + "."); }
+                    catch (err) { setAuthError(friendlyAuthError(err instanceof Error ? err.message : "Could not send the reset email.")); }
+                    setBusy(false);
+                  }}>Forgot password?</button>
+              )}
+            </div>
+            {resetSent && <p role="status" className="rounded-xl bg-emerald-500/10 px-3 py-2 text-sm font-medium text-emerald-600">{resetSent}</p>}
             {authError && <p role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm font-medium text-[var(--bad)]">{authError}</p>}
             <button type="submit" disabled={busy} className={`${btnPrimary} w-full`}>
               {busy ? "Please wait…" : authMode === "login" ? "Log in" : "Create account"}
@@ -3126,6 +3179,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
             </p>
           </form>
         )}
+        <div aria-hidden className="pro-login-divider mt-5 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[.25em] text-[var(--dim)]"><span className="h-px flex-1 bg-[var(--border)]" />or<span className="h-px flex-1 bg-[var(--border)]" /></div>
         <button type="button" disabled={!supabaseConfigured || busy} className={`${btnGhost} mt-4 w-full`}
           title={supabaseConfigured ? "Sign in with Google via Supabase Auth" : "Google sign-in needs Supabase configuration"}
           onClick={async () => {
@@ -3143,7 +3197,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
             : "Google sign-in is not faked: it activates once Supabase is configured via .env (see .env.example)."}
         </p>
       </div>
-      <div style={stagger(3)} className={`${cardCls} anim-stagger mt-4 p-5 text-center lg:col-span-2 lg:p-7`}>
+      <div style={stagger(3)} className={`${cardCls} anim-stagger order-3 mt-4 p-5 text-center lg:col-span-2 lg:p-7`}>
         <p className="font-bold text-[var(--text)]">Just looking?</p>
         <p className="mt-1 text-sm text-[var(--dim)]">Load a clearly-labelled demo wallet (sample cards only — offers are always the real verified catalogue). It only loads into an empty wallet: existing data is preserved, never cleared.</p>
         <button type="button" className={`${btnGhost} mt-3`} onClick={onLoadDemo}>Load demo wallet</button>
@@ -4109,8 +4163,8 @@ export function App() {
           )}
         </main>
       ) : (!settings.onboarded || !session.loggedIn) && !cloudUser ? (
-        <main className="mx-auto max-w-3xl px-4 pb-10">
-          <Onboarding key={onboardingStart.nonce} returning={!session.loggedIn}
+        <main className="mx-auto max-w-6xl px-4 pb-10">
+          <Onboarding catalogue={ctx.allCatalogue} key={onboardingStart.nonce} returning={!session.loggedIn}
             initialStep={onboardingStart.step} initialAuthMode={onboardingStart.mode}
             onStart={(name) => {
               const profileId = "profile-main";
