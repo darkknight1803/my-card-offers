@@ -26,7 +26,7 @@ import { authModeForHash, canonicalIssuers, shouldShowLanding } from "./lib/land
 import {
   AlarmClock, ArrowLeftRight, BadgeCheck, Bell, BellOff, Calculator, CalendarDays, Camera, Coins,
   Check, ChevronLeft, ChevronRight, Copy, CreditCard, Download, ExternalLink,
-  Eye, EyeOff, Gift, Heart, HelpCircle, Home, Landmark, LayoutGrid, Lock, Moon, PanelLeftClose, PanelLeftOpen, Pencil,
+  Eye, EyeOff, Gift, Heart, HelpCircle, Home, Landmark, LayoutGrid, Lock, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Pencil,
   GripVertical, ImagePlus, Layers, Pin, Plus, RefreshCw, ScanBarcode, Search, Settings, Share2, ShieldCheck, ShoppingBag, Sparkles,
   Star, Sun, Ticket, Trash2, TrendingUp, Upload, User, Wallet, WifiOff, X,
   ArrowRight, BarChart3, Crown, Flame, Receipt, Users, Zap,
@@ -200,7 +200,7 @@ const STR: Record<string, Record<string, string>> = {
     usedExpired: "Used / Expired", yourCards: "Your cards", seeAll: "See all", save: "Save",
     officialPage: "Official page", saveToMyOffers: "Save to my offers", saved: "Saved",
     reportWrong: "Report wrong/expired", suggestOffer: "Suggest an offer", reminders: "Reminders",
-    settings: "Settings", privacy: "Privacy", yourData: "Your data", profiles: "Profiles",
+    settings: "Settings", logout: "Log out", privacy: "Privacy", yourData: "Your data", profiles: "Profiles",
     savingsTracker: "Savings tracker", quickAdd: "Quick add", showAtCheckout: "Show at checkout",
     markUsed: "Mark used", updateBalance: "Update balance", noCardsYet: "No cards yet",
     illustrativeNote: "Illustrative card design. Your actual card may look different.",
@@ -359,7 +359,7 @@ const STR: Record<string, Record<string, string>> = {
     usedExpired: "उपयोग किए / समाप्त", yourCards: "आपके कार्ड", seeAll: "सभी देखें", save: "सहेजें",
     officialPage: "आधिकारिक पेज", saveToMyOffers: "मेरे ऑफ़र में सहेजें", saved: "सहेजा गया",
     reportWrong: "गलत/समाप्त रिपोर्ट करें", suggestOffer: "ऑफ़र सुझाएं", reminders: "रिमाइंडर",
-    settings: "सेटिंग्स", privacy: "गोपनीयता", yourData: "आपका डेटा", profiles: "प्रोफ़ाइल",
+    settings: "सेटिंग्स", logout: "लॉग आउट", privacy: "गोपनीयता", yourData: "आपका डेटा", profiles: "प्रोफ़ाइल",
     savingsTracker: "बचत ट्रैकर", quickAdd: "त्वरित जोड़ें", showAtCheckout: "चेकआउट पर दिखाएं",
     markUsed: "उपयोग किया", updateBalance: "बैलेंस अपडेट करें", noCardsYet: "अभी कोई कार्ड नहीं",
     illustrativeNote: "यह कार्ड डिज़ाइन केवल उदाहरण है। आपका असली कार्ड अलग दिख सकता है।",
@@ -3784,7 +3784,8 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reminders, settings.onboarded, locked, settings.reminders.browserPush]);
 
-  (window as any).__mcoLogout = async () => {
+  const handleLogout = async () => {
+    if (!window.confirm(settings.language === "hi" ? "लॉग आउट करें? आपका वॉलेट इस डिवाइस पर सुरक्षित रहेगा।" : "Log out? Your wallet stays saved on this device.")) return;
     if (cloudRef.current.user) await cloudSignOut().catch(() => undefined);
     cloudRef.current = { user: null, role: "user" };
     setCloudUser(null); setCloudRole("user"); syncedUid.current = ""; setMigration(null);
@@ -3793,6 +3794,7 @@ export function App() {
     setLocked(false);
     invalidate();
   };
+  (window as any).__mcoLogout = handleLogout;
   (window as any).__mcoDeleteAccount = async () => {
     const cloud = cloudRef.current.user;
     if (cloud) {
@@ -4247,6 +4249,10 @@ export function App() {
                 className="appbar-profile flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[var(--text)]">
                 <Avatar name={settings.user?.name || ""} size={28} />
               </button>
+              <button type="button" aria-label={ctx.t("logout")} title={ctx.t("logout")} onClick={() => void handleLogout()}
+                className="appbar-logout flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[var(--text)]">
+                <LogOut size={18} />
+              </button>
               <button type="button" aria-label={ctx.t("searchEverything")} onClick={() => setSearchOpen(true)}
                 className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)]/40 text-[var(--text)]">
                 <Search size={18} />
@@ -4292,6 +4298,10 @@ export function App() {
                 <span className="max-w-[120px] truncate text-sm font-semibold text-[var(--text)]">
                   {(settings.user?.name || "Me").trim().split(/\s+/)[0]}
                 </span>
+              </button>
+              <button type="button" aria-label={ctx.t("logout")} title={ctx.t("logout")} onClick={() => void handleLogout()}
+                className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-semibold text-[var(--text)] transition hover:bg-[var(--surface2)]">
+                <LogOut size={17} /> {ctx.t("logout")}
               </button>
             </header>
             {migration && cloudUser && (

@@ -3176,6 +3176,13 @@ feature("OfferGridDetail");
     && read("src/App.tsx").includes("relative mx-auto w-full max-w-[420px]")
     && read("src/components/Landing.tsx").includes("mx-2")
     && read("src/lib/offerImport.ts").includes("voucher\\s*code"));
+  check("logout: header (mobile+desktop) + profile guest/signed-in, Supabase signOut",
+    (read("src/App.tsx").match(/handleLogout/g) || []).length >= 4
+    && read("src/App.tsx").includes('appbar-logout')
+    && read("src/App.tsx").includes('cloudSignOut()')
+    && read("src/App.tsx").includes('logout: "Log out"')
+    && read("src/components/Profile.tsx").includes("guest / demo wallet")
+    && (read("src/components/Profile.tsx").match(/Log out/g) || []).length >= 2);
   check("detail: demo orange CTA approved everywhere (no stray #F97316)",
     !offers.includes("#F97316") && css.includes("DEMO THEME EVERYWHERE"));
 }

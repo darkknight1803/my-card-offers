@@ -9,7 +9,7 @@ import { CATEGORIES, fmtDate, hashColor, uid } from "../lib/format";
 import { hashPin } from "../lib/logic";
 import { validateBackup } from "../services/api";
 import { isSupabaseConfigured } from "../services/supabase";
-import { Bell, Calculator, Check, ChevronRight, Coins, Copy, Download, Gauge, Gift, Heart, HelpCircle, Landmark, Layers, Lock, Receipt, Search, Settings, ShieldCheck, SlidersHorizontal, Sparkles, Star, Ticket, Trash2, TrendingUp, Upload, User, Wallet, X } from "lucide-react";
+import { Bell, Calculator, Check, ChevronRight, Coins, Copy, Download, Gauge, Gift, Heart, HelpCircle, Landmark, Layers, Lock, LogOut, Receipt, Search, Settings, ShieldCheck, SlidersHorizontal, Sparkles, Star, Ticket, Trash2, TrendingUp, Upload, User, Wallet, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { copyText, money, plural, InstallAppRow, CardDesignPreview, download, type AppCtx, type D, type NavTarget, type Rec } from "../App";
 
@@ -494,7 +494,7 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
                 : <> (local account on this device; wallet isolated per user).</>}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className={btnGhost} onClick={() => void (window as any).__mcoLogout?.()}>Log out</button>
+              <button type="button" className={btnGhost} onClick={() => void (window as any).__mcoLogout?.()}><LogOut size={16} /> Log out</button>
               <button type="button" className="font-semibold text-[var(--bad)]"
                 onClick={() => { if (window.confirm("Delete this account and all its data from this device?")) void (window as any).__mcoDeleteAccount?.(); }}>
                 Delete account
@@ -502,12 +502,16 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
             </div>
           </>
         ) : (
-          <p className="mt-1 text-sm text-[var(--dim)]">
-            You're using the guest wallet on this device. Go to sign-in to create an account
-            {isSupabaseConfigured ? " (Supabase sync or local-only)" : " with its own isolated wallet"},
-            or keep using guest — everything works either way.
-            <button type="button" className="ml-2 font-semibold text-[var(--accent)]" onClick={() => void (window as any).__mcoLogout?.()}>Go to sign-in</button>
-          </p>
+          <>
+            <p className="mt-1 text-sm text-[var(--dim)]">
+              You're using the guest / demo wallet on this device. Log out to go to sign-in and create an account
+              {isSupabaseConfigured ? " (Supabase sync or local-only)" : " with its own isolated wallet"},
+              or keep using guest — everything works either way. Your wallet stays saved on this device.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" className={btnGhost} onClick={() => void (window as any).__mcoLogout?.()}><LogOut size={16} /> Log out</button>
+            </div>
+          </>
         )}
       </section>
 
