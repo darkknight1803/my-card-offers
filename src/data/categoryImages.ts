@@ -1,7 +1,8 @@
 // Real category photographs (Unsplash, free-to-use licence) used as the
 // visual background on offer cards / detail hero. These are CATEGORY
-// photos only — never merchant offer artwork — and are labelled as such
-// in the UI ("Category photo · Unsplash"). Direct images.unsplash.com
+// photos only — never merchant offer artwork. Attribution kept here
+// and in docs/BRAND_SYSTEM.md, not shown in the UI (Krish, 2026-12-21).
+// Direct images.unsplash.com
 // URLs, each verified reachable (HTTP 200) on 2026-12-21. If an image
 // fails to load the card falls back to the brand-colour gradient + icon.
 const u = (id: string) =>

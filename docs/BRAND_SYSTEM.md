@@ -76,3 +76,11 @@ the shape is Supabase-ready — a future `brands` table can store the same
 `BrandOverride` rows with admin-only RLS writes and public reads).
 Non-admins cannot edit: the manager only renders inside the unlocked
 admin panel, and bundled defaults apply for everyone else.
+
+## Category photo attribution
+
+Offer grid/detail category background photos come from Unsplash
+(`images.unsplash.com`, free-to-use licence; URLs in
+`src/data/categoryImages.ts`). They are category photos only, never
+merchant offer artwork. Per Krish (2026-12-21) no credit text is shown
+in the UI; attribution is kept here and in the source file.

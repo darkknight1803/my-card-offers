@@ -53,7 +53,7 @@ export function OfferVote({ offerId, hindi, merchant }: { offerId: string; hindi
 
 
 /* Basic offer card (screenshot pattern, black+white premium): real
-   category photo (Unsplash, labelled) + single larger brand logo
+   category photo (Unsplash; credit in docs, not UI — Krish 2026-12-21) + single larger brand logo
    (official-domain favicon, wordmark fallback), black category text
    on the image, no Verified pill on image or below it, offer title
    once below the image (no discount text overlay on the photo —
@@ -73,12 +73,11 @@ function OfferCategoryPhoto({ offer: o, className }: { offer: CatalogueOffer; cl
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   if (failed) return null;
-  return (<>
+  return (
     <img className={`${className}${loaded ? " is-loaded" : ""}`} src={categoryImage(o.category)} alt="" aria-hidden
       loading="eager" decoding="async" referrerPolicy="no-referrer"
       onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
-    <span className="offer-photo-credit">Category photo · Unsplash</span>
-  </>);
+  );
 }
 function validLabel(o: CatalogueOffer) {
   if (!o.validTill) return "No end date stated";

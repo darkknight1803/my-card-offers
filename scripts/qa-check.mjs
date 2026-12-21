@@ -3119,12 +3119,12 @@ feature("OfferGridDetail");
     && offers.includes("How to redeem") && offers.includes("Terms and Conditions")
     && offers.includes("offer-detail-code") && offers.includes("Official page")
     && offers.includes("offer-detail-cta") && offers.includes('role="dialog"'));
-  check("real images: Unsplash category photos labelled, larger favicon logo, fallback",
-    offers.includes("categoryImage") && offers.includes("Category photo · Unsplash")
+  check("real images: Unsplash category photos (no credit text in UI), larger favicon logo, fallback",
+    offers.includes("categoryImage") && !offers.includes("Category photo · Unsplash") && !offers.includes("offer-photo-credit") && !css.includes("offer-photo-credit")
     && offers.includes('size="lg"') && offers.includes('size="xl"')
     && read("src/data/categoryImages.ts").includes("images.unsplash.com")
     && css.includes(".offer-basic-photo") && css.includes(".offer-detail-photo"));
-  check("fixes: photo visible, credit clear of logo, detail top, scroll restore, no FAB overlap, title 3 lines",
+  check("fixes: photo visible, detail top, scroll restore, no FAB overlap, title 3 lines",
     offers.includes('loading="eager"') && offers.includes("savedScrollRef")
     && offers.includes("scrollTo({ top: 0 })") && css.includes("is-loaded")
     && css.includes("-webkit-line-clamp:3")
