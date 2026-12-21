@@ -2977,16 +2977,16 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
   if (step < 3) {
     const slide = slides[step]!;
     return (
-      <div className="onboarding-shell mx-auto flex min-h-[80dvh] max-w-md flex-col items-center justify-center px-6 text-center">
-        <div key={step} className="hero-panel cine-hero card-gloss anim-pop relative w-full overflow-hidden rounded-2xl px-6 pb-9 pt-11">
+      <div className="onboarding-shell mx-auto flex min-h-[80dvh] max-w-md flex-col items-center justify-center px-6 text-center lg:max-w-4xl lg:px-10">
+        <div key={step} className="hero-panel cine-hero card-gloss anim-pop relative w-full overflow-hidden rounded-2xl px-6 pb-9 pt-11 lg:px-14 lg:pb-14 lg:pt-16">
           <span aria-hidden className="hero-glint absolute inset-0" />
           <span aria-hidden className="hero-sweep absolute inset-y-0 left-0 w-1/2" />
           <span aria-hidden className="anim-ring absolute -right-8 -top-12 h-40 w-40 rounded-full border border-[var(--border-strong)]/30" />
           <span aria-hidden className="anim-ring absolute -right-2 -top-6 h-24 w-24 rounded-full border border-white/15" />
           <span style={stagger(0)} className="anim-stagger anim-float relative mx-auto flex w-fit rounded-full border border-[var(--border-strong)]/50 bg-transparent p-5 text-white">{slide.icon}</span>
           <p style={stagger(1)} className="eyebrow anim-stagger relative mt-6 text-white">My Card Offers</p>
-          <h1 className="font-display cine-title relative mt-2 text-[42px] font-semibold leading-[1.04]"><Kinetic text={slide.title} /></h1>
-          <p style={stagger(3)} className="anim-stagger relative mx-auto mt-3 max-w-xs text-[15px] leading-relaxed text-white/85">{slide.body}</p>
+          <h1 className="font-display cine-title relative mt-2 text-[42px] font-semibold leading-[1.04] lg:text-[64px]"><Kinetic text={slide.title} /></h1>
+          <p style={stagger(3)} className="anim-stagger relative mx-auto mt-3 max-w-xs text-[15px] leading-relaxed text-white/85 lg:max-w-xl lg:text-lg">{slide.body}</p>
           <div aria-hidden style={stagger(4)} className="float-card anim-stagger relative mx-auto mt-7 w-[248px] max-w-full rounded-2xl p-4 text-left">
             <span className="eyebrow block text-white">My Card Offers</span>
             <span className="mt-3 flex items-center justify-between">
@@ -3008,18 +3008,23 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
     );
   }
   return (
-    <div className="onboarding-shell onboarding-auth mx-auto max-w-md px-2 py-8">
-      <div className="hero-panel cine-hero card-gloss anim-pop relative overflow-hidden rounded-2xl p-7">
+    <div className="onboarding-shell onboarding-auth mx-auto max-w-md px-2 py-8 lg:grid lg:min-h-[100dvh] lg:max-w-6xl lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-8 lg:px-10 lg:py-14">
+      <div className="hero-panel cine-hero card-gloss anim-pop relative overflow-hidden rounded-2xl p-7 lg:flex lg:min-h-[560px] lg:flex-col lg:justify-center lg:p-14">
         <span aria-hidden className="hero-glint absolute inset-0" />
         <span aria-hidden className="hero-sweep absolute inset-y-0 left-0 w-1/2" />
         <span aria-hidden className="anim-ring absolute -right-8 -top-12 h-40 w-40 rounded-full border border-[var(--border-strong)]/30" />
         <span style={stagger(0)} className="anim-stagger relative flex w-fit rounded-full border border-[var(--border-strong)]/50 bg-transparent p-3 text-white"><Wallet size={28} /></span>
-        <h1 style={stagger(1)} className="font-display cine-title anim-stagger relative mt-4 text-[36px] font-semibold leading-none">My Card Offers</h1>
-        <p className="relative mt-2 text-[15px] leading-relaxed text-white/80">No bank login, ever. {supabaseConfigured
+        <h1 style={stagger(1)} className="font-display cine-title anim-stagger relative mt-4 text-[36px] font-semibold leading-none lg:text-[64px] lg:leading-[1.02]">My Card Offers</h1>
+        <p className="relative mt-2 text-[15px] leading-relaxed text-white/80 lg:mt-5 lg:max-w-md lg:text-lg">No bank login, ever. {supabaseConfigured
             ? "Sign in to sync your wallet privately across devices, or use guest/local mode on this device."
             : "Your wallet stays on this device (Supabase sync is not configured in this build)."}</p>
+        <ul className="relative mt-10 hidden space-y-4 text-[15px] font-medium text-white/85 lg:block">
+          <li>Every offer verified on an official source, with terms and expiry</li>
+          <li>Best Card Finder ranks your cards before you pay</li>
+          <li>Only the last 4 digits of a card are ever stored</li>
+        </ul>
       </div>
-      <div style={stagger(2)} className={`${cardCls} anim-stagger mt-5 p-6`}>
+      <div style={stagger(2)} className={`${cardCls} anim-stagger mt-5 p-6 lg:mt-0 lg:p-9`}>
         <SegTabs label="Sign in options" value={authMode}
           onChange={(key) => { setAuthMode(key); setAuthError(""); setFieldErrors({}); }}
           options={[["guest", "Guest"], ["login", "Log in"], ["register", "Create account"]] as const} />
@@ -3111,7 +3116,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
             : "Google sign-in is not faked: it activates once Supabase is configured via .env (see .env.example)."}
         </p>
       </div>
-      <div style={stagger(3)} className={`${cardCls} anim-stagger mt-4 p-5 text-center`}>
+      <div style={stagger(3)} className={`${cardCls} anim-stagger mt-4 p-5 text-center lg:col-span-2 lg:p-7`}>
         <p className="font-bold text-[var(--text)]">Just looking?</p>
         <p className="mt-1 text-sm text-[var(--dim)]">Load a clearly-labelled demo wallet (sample cards only — offers are always the real verified catalogue). It only loads into an empty wallet: existing data is preserved, never cleared.</p>
         <button type="button" className={`${btnGhost} mt-3`} onClick={onLoadDemo}>Load demo wallet</button>
@@ -4156,7 +4161,7 @@ export function App() {
           }} />
         </main>
       ) : (
-        <div className="mx-auto flex w-full max-w-[1440px]">
+        <div className="mx-auto flex w-full max-w-[1440px] 2xl:max-w-[1680px]">
           <aside className={`sidebar sticky top-0 hidden h-dvh shrink-0 flex-col overflow-y-auto border-r border-[var(--border)] px-4 pb-6 pt-4 lg:flex ${sidebarCollapsed ? "w-[72px]" : "w-[248px]"}`} aria-label="Main">
             <div className={`flex items-start gap-2.5 ${sidebarCollapsed ? "flex-col items-center" : ""}`}>
               <span aria-hidden className="master-brand-mark flex h-11 w-11 shrink-0 items-center justify-center">
@@ -4229,7 +4234,7 @@ export function App() {
             </button>
           </aside>
 
-          <main className="min-w-0 flex-1 px-4 pb-[calc(13.5rem+env(safe-area-inset-bottom))] pt-4 lg:px-8 lg:pb-10">
+          <main className="min-w-0 flex-1 px-4 pb-[calc(13.5rem+env(safe-area-inset-bottom))] pt-4 lg:px-10 lg:pb-12 lg:pt-6">
             <div className="mobile-appbar sticky-appbar -mx-4 mb-4 flex items-center gap-1.5 px-4 py-2.5 lg:hidden">
               <span aria-hidden className="master-brand-mark flex h-9 w-9 shrink-0 items-center justify-center">
                 <CreditCard size={18} />

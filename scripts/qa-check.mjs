@@ -3183,6 +3183,10 @@ feature("OfferGridDetail");
     && read("src/App.tsx").includes('logout: "Log out"')
     && read("src/components/Profile.tsx").includes("guest / demo wallet")
     && (read("src/components/Profile.tsx").match(/Log out/g) || []).length >= 2);
+  check("desktop+light: lg split auth/offers grid + Paper light everywhere",
+    read("src/App.tsx").includes("lg:max-w-6xl") && read("src/App.tsx").includes("lg:grid-cols-[1.05fr_1fr]")
+    && read("src/components/Offers.tsx").includes("2xl:grid-cols-6")
+    && css.includes("LIGHT PAPER EVERYWHERE") && css.includes('[data-theme="light"] .sidebar{background:#fffdf7'));
   check("detail: demo orange CTA approved everywhere (no stray #F97316)",
     !offers.includes("#F97316") && css.includes("DEMO THEME EVERYWHERE"));
 }
