@@ -72,6 +72,49 @@ function Reveal({ children, className = "" }: { children: ReactNode; className?:
   );
 }
 
+/** Kinetic headline word (demo-style): cycles real benefit words.
+ *  Static first word for screen readers / reduced motion. */
+function RotatingWord({ words }: { words: string[] }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => setI((v) => (v + 1) % words.length), 2200);
+    return () => window.clearInterval(id);
+  }, [words.length]);
+  return (
+    <span className="lp-rotate" aria-hidden>
+      <span key={i} className="lp-rotate-word lp-underline">{words[i]}</span>
+    </span>
+  );
+}
+
+/** Animated counter to a real catalogue number; final value is the
+ *  truth, animation is decoration only (skipped on reduced motion). */
+function Counter({ value }: { value: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [shown, setShown] = useState(value);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined"
+      || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setShown(value); return; }
+    let raf = 0;
+    const ob = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      ob.disconnect();
+      const t0 = performance.now();
+      const tick = (now: number) => {
+        const k = Math.min(1, (now - t0) / 1100);
+        setShown(Math.round(value * (1 - Math.pow(1 - k, 3))));
+        if (k < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    }, { threshold: 0.4 });
+    ob.observe(el);
+    return () => { ob.disconnect(); cancelAnimationFrame(raf); };
+  }, [value]);
+  return <span ref={ref} className="tabular-nums">{shown.toLocaleString("en-IN")}</span>;
+}
+
 export default function Landing({ offers, language, onToggleLanguage, onAction, returning, userCards }: LandingProps) {
   const t = (k: string, vars?: Record<string, string | number>) => landingT(language, k, vars);
   const stats = useMemo(() => landingStats(offers), [offers]);
@@ -83,6 +126,8 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
   const [filter, setFilter] = useState("All");
   const [bestCat, setBestCat] = useState("Any");
   const [bestAmt, setBestAmt] = useState(5000);
+  const [playTheme, setPlayTheme] = useState<"noir" | "paper">("noir");
+  const [playType, setPlayType] = useState(40);
   const demo = useMemo(
     () => bestCardDemo(offers, bestCat, bestAmt, userCards),
     [offers, bestCat, bestAmt, userCards],
@@ -148,8 +193,8 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
       </header>
 
       {/* ---------------------------------------------------------- hero */}
-      <section id="landing-top" className="lp-hero relative overflow-hidden pt-14 text-center sm:pt-20">
-        <p aria-hidden className="lp-dotted pointer-events-none absolute inset-x-0 top-16 select-none text-center font-display text-[26vw] font-bold leading-none tracking-tight sm:text-[190px]">
+      <section id="landing-top" className="lp-hero relative overflow-hidden pt-12 text-left sm:pt-16">
+        <p aria-hidden className="lp-dotted pointer-events-none absolute inset-x-0 top-10 select-none text-left font-display text-[26vw] font-bold leading-none tracking-tight sm:text-[190px]">
           OFFERS
         </p>
         <div className="relative">
@@ -160,16 +205,17 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
           <p className="lp-seq mt-3 text-[13px] font-bold uppercase tracking-[.22em] text-[var(--accent)]" style={{ animationDelay: ".25s" }}>
             {t("heroLine1")}
           </p>
-          <h1 className="lp-hero-title lp-seq font-display mx-auto mt-4 max-w-2xl text-[42px] font-semibold leading-[1.08] text-[var(--text)] sm:text-[60px]" style={{ animationDelay: ".35s" }}>
-            {t("heroA")} <span className="lp-underline">{t("heroB")}</span>
+          <h1 className="lp-hero-title lp-seq font-display mt-4 max-w-3xl text-[46px] font-semibold leading-[1.04] text-[var(--text)] sm:text-[76px]" style={{ animationDelay: ".35s" }}>
+            <span className="sr-only">{t("heroA")} {t("heroB")} {t("heroSuffix")}</span>
+            <span aria-hidden>{t("heroA")} <RotatingWord words={[t("rotate1"), t("rotate2"), t("rotate3"), t("rotate4")]} />{t("heroSuffix") ? <> {t("heroSuffix")}</> : null}</span>
           </h1>
-          <p className="lp-hero-line2 lp-seq font-display mx-auto mt-4 max-w-xl text-[20px] font-bold text-[var(--accent)] sm:text-[24px]" style={{ animationDelay: ".48s" }}>
+          <p className="lp-hero-line2 lp-seq font-display mt-4 max-w-xl text-[20px] font-bold text-[var(--accent)] sm:text-[24px]" style={{ animationDelay: ".48s" }}>
             {t("heroLine2")}
           </p>
-          <p className="lp-hero-sub lp-seq mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-[var(--dim)]" style={{ animationDelay: ".55s" }}>
+          <p className="lp-hero-sub lp-seq mt-5 max-w-xl text-[16px] leading-relaxed text-[var(--dim)]" style={{ animationDelay: ".55s" }}>
             {t("heroSub")}
           </p>
-          <div className="lp-hero-ctas lp-seq mt-8 flex flex-wrap items-center justify-center gap-3" style={{ animationDelay: ".75s" }}>
+          <div className="lp-hero-ctas lp-seq mt-8 flex flex-wrap items-center gap-3" style={{ animationDelay: ".75s" }}>
             <button type="button" onClick={() => onAction("add")}
               className="btn-glow inline-flex min-h-12 items-center rounded-full px-8 text-[15px] font-bold">
               {t("heroCta")}
@@ -183,6 +229,18 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
             {t("trustLine", { offers: stats.liveOffers, banks: stats.issuers, date: fmtDate(stats.lastVerified) })}
             <span className="mx-2 text-[var(--dim)]">·</span>{t("freeLine")}
           </p>
+          <dl className="lp-stats lp-seq mt-10 grid max-w-xl grid-cols-3 gap-4 border-y border-[var(--border)] py-5" style={{ animationDelay: "1s" }}>
+            {[
+              [stats.liveOffers, t("liveCell")],
+              [stats.issuers, t("banksCell")],
+              [stats.categories.length, t("statCats")],
+            ].map(([num, label]) => (
+              <div key={String(label)}>
+                <dd className="font-display text-[34px] font-semibold leading-none text-[var(--text)] sm:text-[42px]"><Counter value={Number(num)} /></dd>
+                <dt className="mt-1.5 text-[12px] font-semibold uppercase tracking-[.08em] text-[var(--dim)]">{label}</dt>
+              </div>
+            ))}
+          </dl>
 
           {/* Master gradient stage */}
           <div className="lp-stage relative mx-auto mt-12 max-w-xl pb-10 pt-6">
@@ -578,6 +636,46 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
               </details>
             ))}
           </div>
+        </section>
+      </Reveal>
+
+      {/* -------------------------------------------------- playground */}
+      <Reveal className="mt-24">
+        <section aria-label={t("playTitle")}>
+          {sectionTitle(t("playTitle"), t("playTitle"))}
+          <p className="-mt-5 mb-6 text-[15px] text-[var(--dim)]">{t("playSub")}</p>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("playTitle")}>
+            {(["noir", "paper"] as const).map((mode) => (
+              <button key={mode} type="button" aria-pressed={playTheme === mode} onClick={() => setPlayTheme(mode)}
+                className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[13px] font-semibold transition ${
+                  playTheme === mode
+                    ? "border-[var(--border-strong)] bg-[var(--surface2)] text-[var(--text)]"
+                    : "border-[var(--border)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
+                <span aria-hidden className={`h-4 w-4 rounded-full border border-[var(--border-strong)] ${mode === "noir" ? "bg-black" : "bg-white"}`} />
+                {t(mode)}
+              </button>
+            ))}
+            <label className="ml-1 flex min-w-[220px] flex-1 items-center gap-3 sm:max-w-xs">
+              <span className="shrink-0 text-[13px] font-semibold text-[var(--dim)]">{t("typeSize")}</span>
+              <input type="range" min={28} max={64} step={2} value={playType}
+                aria-label={t("typeSize")} onChange={(e) => setPlayType(Number(e.target.value))}
+                className="lp-range min-w-0 flex-1" />
+            </label>
+          </div>
+          <div className={`lp-play lp-play--${playTheme} mt-5 overflow-hidden rounded-3xl border p-6 sm:p-8`}>
+            <p className="eyebrow">{t("eyebrow")}</p>
+            <p className="font-display mt-3 font-semibold leading-[1.08]" style={{ fontSize: playType }}>
+              {t("heroA")} <span className="lp-underline">{t("heroB")}</span>{t("heroSuffix") ? <> {t("heroSuffix")}</> : null}
+            </p>
+            <p className="mt-4 text-[14px] font-medium tabular-nums opacity-70">
+              {t("trustLine", { offers: stats.liveOffers, banks: stats.issuers, date: fmtDate(stats.lastVerified) })}
+            </p>
+            <button type="button" onClick={() => onAction("add")}
+              className="lp-play-cta mt-6 inline-flex min-h-12 items-center rounded-full px-7 text-[15px] font-bold">
+              {t("heroCta")}
+            </button>
+          </div>
+          <p className="mt-3 text-xs text-[var(--dim)]">{t("playNote")}</p>
         </section>
       </Reveal>
 

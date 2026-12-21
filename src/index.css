@@ -4880,3 +4880,19 @@ body:has([data-theme="light"]){background:#f4f4f2}
 .profile-page-header,.profile-page-header h1,.profile-page-header p,
 main header:has(> .page-title) h1{color:#FAFAF8}
 [data-theme="light"] .profile-page-header h1,[data-theme="light"] .profile-page-header p{color:#FAFAF8 !important}
+
+/* Landing redesign preview 2026-12-21 (demo-style, black+white premium):
+   kinetic rotating headline word, real-stat counters, Noir/Paper +
+   type-size playground (preview-scoped only). Not pushed — Krish preview. */
+.lp-rotate{display:inline-block;min-width:4.2em}
+.lp-rotate-word{display:inline-block;animation:lp-word-in .55s var(--ease-out) both}
+@keyframes lp-word-in{from{opacity:0;transform:translateY(.35em)}to{opacity:1;transform:none}}
+.lp-stats dd{font-variant-numeric:tabular-nums}
+.lp-play{transition:background .35s ease,color .35s ease,border-color .35s ease}
+.lp-play--noir{background:#060606;color:#f4f1e9;border-color:#262626}
+.lp-play--noir .eyebrow{color:#b3aea4}
+.lp-play--noir .lp-play-cta{background:#f4f1e9;color:#060606}
+.lp-play--paper{background:#ffffff;color:#191713;border-color:#e2ded2;box-shadow:0 12px 32px -26px rgba(25,23,19,.28)}
+.lp-play--paper .eyebrow{color:#5d594f}
+.lp-play--paper .lp-play-cta{background:#191713;color:#ffffff}
+@media(prefers-reduced-motion:reduce){.lp-rotate-word{animation:none}.lp-play{transition:none}}
