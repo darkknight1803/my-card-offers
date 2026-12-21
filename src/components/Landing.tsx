@@ -111,6 +111,8 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
   const chips = useMemo(() => [...new Set(landingBankChips(offers))], [offers]);
   const [fanOrder, setFanOrder] = useState(0);
   const [filter, setFilter] = useState("All");
+  const [showAllCats, setShowAllCats] = useState(false);
+  const [showAllBestCats, setShowAllBestCats] = useState(false);
   const [bestCat, setBestCat] = useState("Any");
   const [bestAmt, setBestAmt] = useState(5000);
   const [lpTheme, setLpTheme] = useState<"noir" | "paper">("noir");
@@ -134,21 +136,59 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
   const emiCount = allLive.filter((o) => o.emiOnly).length;
   const codeCount = allLive.filter((o) => o.code).length;
 
+  // Audit P2: category chip wall -> All + top 5 by live count + "+N more".
+  const topCategories = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const o of allLive) counts.set(o.category, (counts.get(o.category) ?? 0) + 1);
+    return [...stats.categories].sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0));
+  }, [allLive, stats.categories]);
+  const categoryChips = (
+    selected: string, onPick: (c: string) => void, allLabel: string,
+    expanded: boolean, onToggle: () => void,
+  ) => {
+    const head = topCategories.slice(0, 5);
+    const visible = expanded ? topCategories
+      : [...head, ...(selected !== allLabel && !head.includes(selected) ? [selected] : [])];
+    const hidden = topCategories.length - visible.length;
+    const chip = (cat: string) => (
+      <button key={cat} type="button" aria-pressed={selected === cat} onClick={() => onPick(cat)}
+        className={`min-h-11 rounded-full border px-4 text-[13px] font-semibold transition ${
+          selected === cat
+            ? "border-[var(--border-strong)] bg-[var(--surface2)] text-[var(--accent)]"
+            : "border-[var(--border)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
+        {cat === allLabel ? t("all") : cat}
+      </button>
+    );
+    return (
+      <>
+        {[allLabel, ...visible].map(chip)}
+        {topCategories.length > 5 && (
+          <button type="button" aria-expanded={expanded} onClick={onToggle}
+            className="min-h-11 rounded-full border border-dashed border-[var(--border-strong)] px-4 text-[13px] font-semibold text-[var(--accent)]">
+            {expanded ? t("fewerCategories") : t("moreCategories", { n: hidden })}
+          </button>
+        )}
+      </>
+    );
+  };
+
   const expiryLabel = (o: CatalogueOffer) => {
     if (!o.validTill) return t("noEndDate");
     const d = daysLeft(o.validTill);
     return d === 0 ? t("expiresToday") : t("daysLeft", { d });
   };
 
-  const sectionTitle = (eyebrow: string, title: ReactNode) => (
+  // Audit P2: no kicker-above-every-heading pattern. Plain display title
+  // with an orange rule; only the numbered How-it-works keeps its eyebrow.
+  const sectionTitle = (title: ReactNode, eyebrow?: string) => (
     <div className="mb-8">
-      <p className="eyebrow text-[var(--accent)]">{eyebrow}</p>
-      <h2 className="font-display mt-2 text-[32px] font-bold leading-[1.12] text-[var(--text)] sm:text-[38px]">{title}</h2>
+      {eyebrow ? <p className="eyebrow text-[var(--accent)]">{eyebrow}</p> : null}
+      <h2 className="lp-section-title font-display mt-2 text-[32px] font-bold leading-[1.12] text-[var(--text)] sm:text-[38px]">{title}</h2>
     </div>
   );
 
   const themeSwitcher = (className: string) => (
-    <span className={className} role="group" aria-label={t("playTitle")}>
+    <span className={className} role="group" aria-label={t("themeLabel")}>
       {(["noir", "paper"] as const).map((mode) => (
         <button key={mode} type="button" aria-pressed={lpTheme === mode} onClick={() => setLpTheme(mode)}
           className="lp-theme-btn">
@@ -282,9 +322,9 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
       {/* -------------------------------------------------- live ticker */}
       <Reveal className="mt-20">
         <section aria-label={t("tickerTitle")}>
-          {sectionTitle(t("verified"), t("tickerTitle"))}
+          {sectionTitle(t("tickerTitle"))}
           <p className="-mt-5 mb-6 text-[15px] text-[var(--dim)]">{t("tickerSub")}</p>
-          <p className="rail-hint mb-2 text-right text-xs font-semibold text-[var(--dim)]" aria-hidden>Swipe for more →</p>
+          <p className="rail-hint mb-2 text-right text-xs font-semibold text-[var(--dim)]" aria-hidden>{t("swipeMore")}</p>
           <div className="lp-live-rail snap-row no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0">
             {ticker.map((o) => (
               <button key={o.id} type="button" onClick={() => onAction("offers", o.id)}
@@ -310,7 +350,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
       {/* -------------------------------------------------- how it works */}
       <Reveal className="mt-24">
         <section id="lp-how" aria-label={t("howTitle")}>
-          {sectionTitle("01 — 03", t("howTitle"))}
+          {sectionTitle(t("howTitle"), "01 — 03")}
           <div className="lp-spine relative ml-2 space-y-0 sm:ml-6">
             {[
               ["01", t("step1T"), t("step1B")],
@@ -333,18 +373,10 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
       {/* -------------------------------------------------- bento showcase */}
       <Reveal className="mt-24">
         <section id="lp-offers" aria-label={t("showcaseTitle")} className="scroll-mt-28">
-          {sectionTitle(t("navOffers"), t("showcaseTitle"))}
+          {sectionTitle(t("showcaseTitle"))}
           <p className="-mt-5 mb-6 text-[15px] text-[var(--dim)]">{t("showcaseSub")}</p>
           <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label={t("category")}>
-            {["All", ...stats.categories].map((cat) => (
-              <button key={cat} type="button" aria-pressed={filter === cat} onClick={() => setFilter(cat)}
-                className={`min-h-11 rounded-full border px-4 text-[13px] font-semibold transition ${
-                  filter === cat
-                    ? "border-[var(--border-strong)] bg-[var(--surface2)] text-[var(--accent)]"
-                    : "border-[var(--border)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
-                {cat === "All" ? t("all") : cat}
-              </button>
-            ))}
+            {categoryChips(filter, setFilter, "All", showAllCats, () => setShowAllCats((v) => !v))}
           </div>
           <div className="grid grid-cols-2 gap-3 max-[380px]:grid-cols-1 lg:grid-cols-4">
             <div className="glass-card col-span-2 row-span-2 rounded-3xl border border-[var(--border)] p-5 max-[380px]:col-span-1">
@@ -401,19 +433,11 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
       {/* -------------------------------------------------- best-card demo */}
       <Reveal className="mt-24">
         <section id="lp-best" aria-label={t("bestTitle")} className="scroll-mt-28">
-          {sectionTitle(t("navBest"), t("bestTitle"))}
+          {sectionTitle(t("bestTitle"))}
           <p className="-mt-5 mb-6 text-[15px] text-[var(--dim)]">{t("bestSub")}</p>
           <div className="glass-card rounded-3xl border border-[var(--border)] p-5 sm:p-7">
             <div className="flex flex-wrap gap-2" role="group" aria-label={t("category")}>
-              {["Any", ...stats.categories].map((cat) => (
-                <button key={cat} type="button" aria-pressed={bestCat === cat} onClick={() => setBestCat(cat)}
-                  className={`min-h-11 rounded-full border px-4 text-[13px] font-semibold transition ${
-                    bestCat === cat
-                      ? "border-[var(--border-strong)] bg-[var(--surface2)] text-[var(--accent)]"
-                      : "border-[var(--border)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
-                  {cat === "Any" ? t("all") : cat}
-                </button>
-              ))}
+              {categoryChips(bestCat, setBestCat, "Any", showAllBestCats, () => setShowAllBestCats((v) => !v))}
             </div>
             <label className="mt-6 block">
               <span className="eyebrow text-[var(--dim)]">{t("amount")}</span>
@@ -469,7 +493,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
       {/* -------------------------------------------------- wallet deck */}
       <Reveal className="mt-24">
         <section id="lp-wallet" aria-label={t("walletTitle")} className="scroll-mt-28">
-          {sectionTitle(t("navWallet"), t("walletTitle"))}
+          {sectionTitle(t("walletTitle"))}
           <p className="-mt-5 mb-8 max-w-xl text-[15px] text-[var(--dim)]">{t("walletSub")}</p>
           <div className="grid items-start gap-8 sm:grid-cols-2">
             <div className="lp-deck relative mx-auto w-full max-w-sm" aria-label={t("walletExample")}>
@@ -522,7 +546,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
       {/* -------------------------------------------------- money tools */}
       <Reveal className="mt-24">
         <section aria-label={t("toolsTitle")}>
-          {sectionTitle(t("navTools"), t("toolsTitle"))}
+          {sectionTitle(t("toolsTitle"))}
           <div className="grid gap-3 sm:grid-cols-3">
             {[
               [<Calculator key="i" size={20} />, t("emiT"), t("emiB")],
@@ -561,7 +585,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
             <p className="mt-2 text-[15px] leading-relaxed text-[var(--dim)]">{t("pwaSub")}</p>
             <ol className="mt-5 flex flex-wrap gap-2">
               {[t("pwaStep1"), t("pwaStep2"), t("pwaStep3")].map((step, i) => (
-                <li key={step} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-[var(--surface2)] px-3.5 text-[13px] font-medium text-[var(--text)]">
+                <li key={step} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--surface2)] px-3.5 text-[13px] font-medium text-[var(--text)]">
                   <span className="font-display font-semibold tabular-nums text-[var(--accent)]">{i + 1}</span> {step}
                 </li>
               ))}
@@ -591,7 +615,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
       {/* -------------------------------------------------- FAQ */}
       <Reveal className="mt-24">
         <section id="lp-faq" aria-label={t("faqTitle")} className="scroll-mt-28">
-          {sectionTitle(t("navFaq"), t("faqTitle"))}
+          {sectionTitle(t("faqTitle"))}
           <div className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
             {([1, 2, 3, 4, 5, 6] as const).map((n) => (
               <details key={n} className="lp-faq group" open={n === 1}>
@@ -647,26 +671,26 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
           <nav aria-label={t("product")}>
             <p className="eyebrow text-[var(--dim)]">{t("product")}</p>
             <ul className="mt-3 space-y-1 text-sm font-medium text-[var(--text)]">
-              <li><a className="inline-flex min-h-9 items-center hover:text-[var(--accent)]" href="#lp-offers">{t("navOffers")}</a></li>
-              <li><a className="inline-flex min-h-9 items-center hover:text-[var(--accent)]" href="#lp-best">{t("navBest")}</a></li>
-              <li><a className="inline-flex min-h-9 items-center hover:text-[var(--accent)]" href="#lp-wallet">{t("navWallet")}</a></li>
+              <li><a className="inline-flex min-h-11 items-center hover:text-[var(--accent)]" href="#lp-offers">{t("navOffers")}</a></li>
+              <li><a className="inline-flex min-h-11 items-center hover:text-[var(--accent)]" href="#lp-best">{t("navBest")}</a></li>
+              <li><a className="inline-flex min-h-11 items-center hover:text-[var(--accent)]" href="#lp-wallet">{t("navWallet")}</a></li>
               <li>
                 <button type="button" onClick={() => onAction("tools")}
-                  className="inline-flex min-h-9 items-center hover:text-[var(--accent)]">
+                  className="inline-flex min-h-11 items-center hover:text-[var(--accent)]">
                   {t("navTools")}
                 </button>
               </li>
-              <li><a className="inline-flex min-h-9 items-center hover:text-[var(--accent)]" href="#lp-faq">{t("navFaq")}</a></li>
+              <li><a className="inline-flex min-h-11 items-center hover:text-[var(--accent)]" href="#lp-faq">{t("navFaq")}</a></li>
             </ul>
           </nav>
           <nav aria-label={t("legal")}>
             <p className="eyebrow text-[var(--dim)]">{t("legal")}</p>
             <ul className="mt-3 space-y-1 text-sm font-medium text-[var(--text)]">
-              <li><a className="inline-flex min-h-9 items-center hover:text-[var(--accent)]" href="#lp-privacy">{t("privacy")}</a></li>
-              <li><a className="inline-flex min-h-9 items-center hover:text-[var(--accent)]" href="#lp-terms">{t("terms")}</a></li>
+              <li><a className="inline-flex min-h-11 items-center hover:text-[var(--accent)]" href="#lp-privacy">{t("privacy")}</a></li>
+              <li><a className="inline-flex min-h-11 items-center hover:text-[var(--accent)]" href="#lp-terms">{t("terms")}</a></li>
               <li>
                 <button type="button" onClick={() => onAction(returning ? "open" : "signin")}
-                  className="inline-flex min-h-9 items-center hover:text-[var(--accent)]">
+                  className="inline-flex min-h-11 items-center hover:text-[var(--accent)]">
                   {returning ? t("openApp") : t("signIn")}
                 </button>
               </li>

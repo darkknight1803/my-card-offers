@@ -3174,7 +3174,16 @@ feature("OfferGridDetail");
     && css.includes('.lp-root[data-lp-theme="noir"]') && css.includes("--bg:#0a0a0a")
     && css.includes("#ff4d00") && css.includes("Bricolage Grotesque")
     && read("index.html").includes("Bricolage+Grotesque")
-    && read("src/components/landingStrings.ts").includes('volt: "Volt"'));
+    && !read("src/components/landingStrings.ts").includes('volt: "Volt"')
+    && !css.includes('data-lp-theme="volt"') && !css.includes(".lp-play"));
+  check("audit P1/P2: AA stickers, top-5 categories, no kicker wall, Hindi swipe",
+    read("src/components/Brand.tsx").includes("aaSticker")
+    && read("src/components/Landing.tsx").includes("categoryChips")
+    && read("src/components/Landing.tsx").includes('t("swipeMore")')
+    && read("src/components/landingStrings.ts").includes("स्वाइप")
+    && !read("src/components/Landing.tsx").includes('sectionTitle(t("nav')
+    && css.includes(".lp-section-title::before")
+    && css.includes(".lp-fan-card--axis{background:linear-gradient(135deg,#ff4d00,#e04400);color:#1a0d00}"));
   check("test-fail 2: hero/buttons/card-detail/stats-merge/promo/spacing",
     css.includes("TEST-FAIL FIXES") && css.includes(".dashboard-hero .magnetic")
     && read("src/App.tsx").includes("...(remoteOffers ?? []), ...(bundledOffers ?? [])")

@@ -20,7 +20,38 @@ function luminance(hex: string): number {
   const f = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   return 0.2126 * f(r ?? 0) + 0.7152 * f(g ?? 0) + 0.0722 * f(b ?? 0);
 }
-const onColour = (hex: string) => (luminance(hex) > 0.42 ? "#111111" : "#ffffff");
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
+};
+const shade = (hex: string, k: number) => {
+  const m = hex.replace("#", "");
+  if (m.length < 6) return hex;
+  const ch = [0, 2, 4].map((i) => {
+    const v = parseInt(m.slice(i, i + 2), 16);
+    const out = k <= 1 ? v * k : v + (255 - v) * (k - 1);
+    return Math.max(0, Math.min(255, Math.round(out))).toString(16).padStart(2, "0");
+  });
+  return `#${ch.join("")}`;
+};
+/** WCAG AA sticker colours (audit P1 2026-12-22): the sticker keeps the
+ *  brand's primary colour (the old primary->secondary gradient put text
+ *  over extremes like Flipkart blue->yellow, impossible to make AA without
+ *  muddying the brand). Primary is darkened/lightened just enough that the
+ *  name reaches >=4.6:1; depth stop shades away from the text colour so it
+ *  stays AA too. Secondary colour still shows in the dot/ring. */
+function aaSticker(colour: string) {
+  const attempt = (fg: string, dir: 1 | -1) => {
+    let a = colour, steps = 0;
+    while (contrast(fg, a) < 4.6 && steps < 40) {
+      a = shade(a, dir < 0 ? 0.92 : 1.08); steps++;
+    }
+    return { fg, a, b: shade(a, dir < 0 ? 0.88 : 1.08), steps };
+  };
+  const dark = attempt("#ffffff", -1);
+  const light = attempt("#111111", 1);
+  return dark.steps <= light.steps ? dark : light;
+}
 
 export interface BrandVisualProps {
   /** Free-text merchant/bank/network name to resolve, e.g. "Reliance Digital". */
@@ -87,7 +118,8 @@ export function BrandLogo(props: BrandVisualProps) {
       </span>
     );
   }
-  const fg = onColour(brand.brandColour);
+  const aa = aaSticker(brand.brandColour);
+  const fg = aa.fg;
   const showFavicon = !!favicon;
   const logoTile = Math.max(18, h - 6);
   return (
@@ -95,7 +127,7 @@ export function BrandLogo(props: BrandVisualProps) {
       className={`brand-sticker inline-flex max-w-full items-center justify-center gap-1.5 rounded-full px-3 py-1 font-extrabold shadow-[0_8px_20px_-12px_rgba(0,0,0,0.7)] ring-1 ring-inset ring-white/25 ${props.className ?? ""}`}
       style={{
         minHeight: h, fontSize: FONT[size], color: fg,
-        background: `linear-gradient(135deg, ${brand.brandColour}, ${brand.secondaryColour})`,
+        background: `linear-gradient(135deg, ${aa.a}, ${aa.b})`,
         ["--brand-glow" as string]: brand.brandColour,
       } as CSSProperties}>
       {showFavicon ? (
@@ -235,11 +267,12 @@ export interface BrandOfferCardProps {
  *  perforation, tear-off code stub, verified stamp. Text wordmarks only. */
 export function BrandOfferCard(p: BrandOfferCardProps) {
   const brand = merchantBrand(p.merchant, p.brands);
-  const bandFg = onColour(brand?.brandColour ?? "#111111");
+  const band = aaSticker(brand?.brandColour ?? "#111111");
+  const bandFg = band.fg;
   return (
     <article className={`brand-offer-card offer-ticket offer-ticket--featured flex min-w-0 flex-col overflow-hidden rounded-[28px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-[0_18px_40px_-20px_rgba(0,0,0,0.5)] ${p.className ?? ""}`}
-      style={{ ["--ticket-brand" as string]: brand?.brandColour ?? "#111111",
-        ["--ticket-brand-2" as string]: brand?.secondaryColour ?? "#2B2B2B" } as CSSProperties}>
+      style={{ ["--ticket-brand" as string]: band.a,
+        ["--ticket-brand-2" as string]: band.b } as CSSProperties}>
       <div className="ticket-band flex flex-wrap items-center gap-3 bg-[linear-gradient(135deg,var(--ticket-brand),var(--ticket-brand-2))] p-4" style={{ color: bandFg }}>
         <BrandSticker name={p.merchant} kind="merchant" brands={p.brands} size="lg" />
         <h3 className="ticket-merchant sr-only">{p.merchant}</h3>
