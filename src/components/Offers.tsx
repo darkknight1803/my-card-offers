@@ -11,6 +11,7 @@ import { isFollowing, toggleFollow, type FollowKind } from "../lib/watchlist";
 import { OFFER_VOTE_EVENT, OFFER_VOTE_KEY, offerVoteFor, parseOfferVotes, toggleOfferVote, type OfferVoteValue } from "../lib/feedback";
 import { ArrowLeft, BadgeCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Eye, Flag, GraduationCap, HeartPulse, Home, MonitorSmartphone, Pin, Plane, Plus, Receipt, Search, Share2, Shirt, ShoppingBag, ShoppingBasket, Sparkles, Ticket, Tv, UtensilsCrossed, Fuel, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { cardIsActive, cardIsOwned, copyText, liveCatalogueOffers, matchedCatalogueOffers, plural, issuerFilterOptions, issuerMatchesFilter, networkFilterOptions, OfferCard, type AppCtx, type Rec } from "../App";
 function readVotes() { try { return parseOfferVotes(localStorage.getItem(OFFER_VOTE_KEY)); } catch { return {}; } }
 export function OfferVote({ offerId, hindi, merchant }: { offerId: string; hindi: boolean; merchant?: string }) {
@@ -146,7 +147,14 @@ export function OfferDetailSheet({ offer: o, ctx, onClose }: { offer: CatalogueO
     ["Channel", channel], ["Issuer", o.issuer],
     ["Last verified", o.lastVerified ? fmtDate(o.lastVerified) : "Not stated"],
   ];
-  return (
+  // Portal to <body> (same as ui Sheet): the page wrapper .anim-page keeps
+  // a transform (animation fill both + will-change), which makes it the
+  // containing block for position:fixed — the overlay anchored to the
+  // document top, so opening a detail while scrolled down landed the
+  // user on Terms/bottom with the hero offscreen (390px live test
+  // 2026-12-21). Portaled, inset:0 is the viewport and scrollTop=0 is
+  // the hero. Theme tokens still apply via data-theme on <html>.
+  return createPortal(
     <div ref={overlayRef} className="offer-detail-overlay" role="dialog" aria-modal="true" aria-label={`${o.merchant} offer details`}>
       <div className="offer-detail-sheet">
         <div className="offer-detail-hero" style={offerVisualStyle(o, ctx)}>
@@ -199,7 +207,8 @@ export function OfferDetailSheet({ offer: o, ctx, onClose }: { offer: CatalogueO
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

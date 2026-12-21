@@ -4896,3 +4896,41 @@ main header:has(> .page-title) h1{color:#FAFAF8}
 .lp-play--paper .eyebrow{color:#5d594f}
 .lp-play--paper .lp-play-cta{background:#191713;color:#ffffff}
 @media(prefers-reduced-motion:reduce){.lp-rotate-word{animation:none}.lp-play{transition:none}}
+
+/* 390px live-test fixes 2026-12-21 (local preview, not pushed):
+   1. Light mode active bottom-nav tab was white-on-white: the active
+      pill is --surface2 (off-white in light) while a later layer forces
+      active text #fff for the black nav bar. Black text on the off-white
+      pill (same pattern as .sidebar .ref-nav-active), all tabs.
+   2. Landing header at 390px: wordmark truncated ("My Card …") and the
+      "Add my card" pill clipped at the edge — tighter paddings, smaller
+      wordmark, CTA never wraps/clips.
+   3. Offer-grid merchant pill truncated "Cleartrip" to "Clear…" in the
+      2-column grid — smaller sticker type/tile on small screens. */
+[data-theme="light"] .bottom-nav button[aria-current="page"]{color:#080909!important}
+@media(max-width:480px){
+  .lp-nav{padding-left:.75rem;padding-right:.375rem;gap:.125rem}
+  .lp-nav .lp-wordmark{font-size:14px;white-space:nowrap}
+  .lp-nav button{padding-inline:.5rem}
+  .lp-nav .btn-glow{padding-inline:.875rem;white-space:nowrap;flex:none}
+  .offer-basic-logo{left:.55rem;max-width:calc(100% - 1.1rem)}
+  .offer-basic-logo .brand-sticker{font-size:13.5px!important;padding:0 .55em;gap:.35em}
+  .offer-basic-logo .brand-sticker__logo{width:30px!important;height:30px!important}
+}
+/* AI header is a black panel in both themes: keep its title/subtitle
+   white in light mode (was black-on-black, found in fix preview). */
+.oa-header h1{color:#ffffff!important}
+.oa-header p{color:rgba(255,255,255,.85)!important}
+@media(max-width:480px){
+  /* Landing wordmark still truncated: reclaim space from icon/buttons. */
+  .lp-nav .master-brand-mark{padding:.3rem}
+  .lp-nav a{gap:.4rem}
+  .lp-nav button{font-size:13px}
+}
+@media(max-width:480px){
+  .lp-nav{padding-left:.5rem}
+  .lp-nav .lp-wordmark{font-size:12.5px}
+  .lp-nav button{padding-inline:.4rem;font-size:12.5px}
+  .lp-nav .btn-glow{padding-inline:.7rem}
+  .lp-nav button svg{display:none}
+}

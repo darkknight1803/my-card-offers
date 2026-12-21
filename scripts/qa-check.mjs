@@ -2396,6 +2396,9 @@ feature("RetestTimeline");
   check("finder: sample/starter card never evaluated as wallet",
     sampleOpts.length === 0 && logic.isUnconfirmedSampleCard(sampleCard.data)
     && !logic.isUnconfirmedSampleCard({ ...sampleCard.data, last4: "4321" }));
+  const previewOpts = finder.rankPaymentOptions({ amount: 10000, merchant: "Amazon" }, [sampleCard], [emiOffer], [], { today: TODAY, samplePreview: true });
+  check("finder: explicit samplePreview ranks sample set (labelled preview only)",
+    previewOpts.length === 1 && previewOpts[0].id === "sample1");
   const ownedIndus = { ...sampleCard, id: "own1", data: { ...sampleCard.data, starter: false, last4: "4321" } };
   const noTerm = finder.rankPaymentOptions({ amount: 10000, merchant: "Amazon" }, [ownedIndus], [emiOffer], [], { today: TODAY });
   const shortTerm = finder.rankPaymentOptions({ amount: 10000, merchant: "Amazon", emi: { months: 3, annualRatePercent: 0 } }, [ownedIndus], [emiOffer], [], { today: TODAY });

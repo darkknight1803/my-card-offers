@@ -115,6 +115,11 @@ const preloadRouteChunks = () => {
   void import("./components/Wallet");
   void import("./components/Profile");
   void import("./components/Analytics");
+  // OfferAssistant was missing: first AI tap was a cold chunk and sat on
+  // the blank skeleton >5s on a slow connection (390px live test
+  // 2026-12-21, seen in light mode because that was the first visit).
+  void import("./components/OfferAssistant");
+  void import("./components/StitchSections");
 };
 import type { ExtractedOffer } from "./lib/offerImport";
 import {
@@ -276,7 +281,7 @@ const STR: Record<string, Record<string, string>> = {
     findBestDeal: "Find My Best Deal",
     bestPaymentMethod: "Your Best Payment Method",
     conditional: "Conditional", totalBenefit: "Total benefit",
-    finalEffectiveCost: "Payable today (before later cashback/rewards)",
+    finalEffectiveCost: "Final effective cost (after later cashback/rewards)",
     whatIfSpend: "What if I spend",
     bestByCategory: "Best card by category",
     merchantIntelligence: "Merchant Intelligence",
@@ -431,7 +436,7 @@ const STR: Record<string, Record<string, string>> = {
     findBestDeal: "मेरी सर्वश्रेष्ठ डील खोजें",
     bestPaymentMethod: "आपका सर्वश्रेष्ठ भुगतान तरीका",
     conditional: "शर्तों के अधीन", totalBenefit: "कुल लाभ",
-    finalEffectiveCost: "आज देय (बाद के कैशबैक/रिवॉर्ड से पहले)",
+    finalEffectiveCost: "अंतिम प्रभावी लागत (बाद के कैशबैक/रिवॉर्ड के बाद)",
     whatIfSpend: "अगर मैं खर्च करूँ",
     bestByCategory: "श्रेणी के अनुसार सर्वश्रेष्ठ कार्ड",
     merchantIntelligence: "मर्चेंट इंटेलिजेंस",
@@ -3875,8 +3880,8 @@ export function App() {
   useEffect(() => {
     if (showLanding || locked) return;
     const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-    if (ric) { const id = ric(preloadRouteChunks, { timeout: 2500 }); return () => window.cancelIdleCallback?.(id); }
-    const t = window.setTimeout(preloadRouteChunks, 1200);
+    if (ric) { const id = ric(preloadRouteChunks, { timeout: 1000 }); return () => window.cancelIdleCallback?.(id); }
+    const t = window.setTimeout(preloadRouteChunks, 600);
     return () => window.clearTimeout(t);
   }, [showLanding, locked]);
   // In the app with no/unknown hash: stamp the current route (replace,
@@ -4323,7 +4328,7 @@ export function App() {
                 {cloudSyncing ? "Syncing with Supabase…" : `Synced with Supabase as ${cloudUser.email}${cloudRole === "admin" ? " (admin)" : ""}${pendingSyncCount(cloudUser.id) ? ` · ${plural(pendingSyncCount(cloudUser.id), "change", "changes")} queued` : ""}`}
               </p>
             )}
-            <LazyBoundary label="Page"><Suspense fallback={<div className="skeleton h-64 rounded-2xl" aria-label="Loading page" />}>
+            <LazyBoundary label="Page"><Suspense fallback={<div className="skeleton flex h-64 items-center justify-center rounded-2xl text-sm font-semibold text-[var(--dim)]" role="status" aria-label="Loading page">Loading…</div>}>
             <div key={tab} className="anim-page" style={{ "--page-x": `${pageX}px` } as CSSProperties}>
             {tab === "home" && <Dashboard ctx={ctx} />}
             {tab === "cards" && <CardsScreen ctx={ctx} detailId={detailCardId} onDetailConsumed={() => setDetailCardId(null)} />}
@@ -4399,7 +4404,7 @@ export function App() {
             )}
             {tab === "assistant" && (
               <LazyBoundary label="Offer Assistant">
-              <Suspense fallback={<div className="skeleton h-64 rounded-2xl" aria-label="Loading Offer Assistant" />}>
+              <Suspense fallback={<div className="skeleton flex h-64 items-center justify-center rounded-2xl text-sm font-semibold text-[var(--dim)]" role="status" aria-label="Loading Offer Assistant">Loading My Card AI…</div>}>
                 <OfferAssistant catalogue={ctx.allCatalogue} language={settings.language ?? "en"}
                   cloudRole={cloudUser ? cloudRole : null} toast={toast}
                   userKey={cloudUser?.id ?? cloudUser?.email ?? "guest-local"}

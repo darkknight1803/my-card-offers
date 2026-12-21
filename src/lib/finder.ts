@@ -167,6 +167,15 @@ export interface FinderOpts {
    * matching one becomes its own option; unverified value is conditional.
    */
   savedOffers?: FinderRec[];
+  /**
+   * Explicit sample-card PREVIEW: rank unconfirmed sample/starter cards
+   * so a user who just added the sample set can see what the Finder
+   * would say. Default FALSE — sample cards are never treated as the
+   * user's wallet; the UI must label preview results as sample-only
+   * (390px live test 2026-12-21: sample set added, Finder said "add a
+   * card first" with no explanation).
+   */
+  samplePreview?: boolean;
 }
 
 /** Minimum EMI tenure stated in eligibility/terms, if any. */
@@ -612,7 +621,7 @@ export function rankPaymentOptions(
   //      UPI-linked; without that data we claim no UPI benefit) ----------
   for (const rec of dedupeRecs(cards)) {
     if (!rec || rec.deletedAt || !rec.data) continue;
-    if (isUnconfirmedSampleCard(rec.data)) continue; // sample set != wallet
+    if (!opts.samplePreview && isUnconfirmedSampleCard(rec.data)) continue; // sample set != wallet (unless labelled preview)
     const variants: boolean[] = [];
     if (methodOn("card")) variants.push(false);
     if (methodOn("upi") && rec.data.upiLinked === true && !rec.data.archived && !rec.data.inactive) variants.push(true);
@@ -1022,7 +1031,7 @@ export function rankPaymentOptions(
     const catalogueIds = new Set((catalogueOffers ?? []).map((o) => o.id));
     const activeCards = dedupeRecs(cards).filter(
       (c) => c && !c.deletedAt && c.data && !c.data.archived && !c.data.inactive
-        && !isUnconfirmedSampleCard(c.data),
+        && (opts.samplePreview || !isUnconfirmedSampleCard(c.data)),
     );
     const activeCardIds = new Set(activeCards.map((c) => c.id));
     for (const rec of dedupeRecs(opts.savedOffers)) {

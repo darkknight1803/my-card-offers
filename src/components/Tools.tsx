@@ -7,13 +7,13 @@ import { CardVisual } from "./CardVisual";
 import { CountUp, Field, SegTabs, Sheet, Toggle, btnGhost, btnPrimary, cardCls, chipCls, inputCls, labelCls, prefersReducedMotion, stagger } from "./ui";
 import { CATEGORIES, expiryBadge, fmtDate, todayISO, uid } from "../lib/format";
 import { SMART_CATEGORIES, bestByCategory, compareWinner, rankPaymentOptions, topThreePaymentOptions, type FinderOption, type PaymentMethodKind } from "../lib/finder";
-import { daysLeft, emiCost, groupByExpiryMonth, pointsNeededFor, pointsValue } from "../lib/logic";
+import { daysLeft, emiCost, groupByExpiryMonth, isUnconfirmedSampleCard, pointsNeededFor, pointsValue } from "../lib/logic";
 import { canonicalMerchantName, isCatalogueLive } from "../data/catalogue";
 import { finderOffersFromCommunity, loadCommunitySubmissions, loadPersonalOffers } from "../lib/communityOffers";
 import { finderMerchantChips, recordMerchantSearch, toggleFavourite, topMerchants } from "../lib/prefs";
 import { keyActionFeedback } from "../lib/feedback";
 import { designForUserCard } from "../data/cardDesigns";
-import { Magnetic, StarterCardsButton, cardIsOwned, cardPoints, copyText, money, offerValue, plural, type AppCtx, type Rec, type ToolsView } from "../App";
+import { Magnetic, StarterCardsButton, cardIsActive, cardIsOwned, cardPoints, copyText, money, offerValue, plural, type AppCtx, type Rec, type ToolsView } from "../App";
 
 export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: boolean }) {
   const [merchant, setMerchant] = useState("");
@@ -52,6 +52,13 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
   const [actualSaving, setActualSaving] = useState("");
   const resultsRef = useRef<HTMLDivElement>(null);
   const activeCards = ctx.cards.filter(cardIsOwned); // sample set is not wallet
+  // No owned card yet but the sample set is in the wallet: rank those in
+  // a clearly-labelled preview instead of contradicting the user with
+  // "add a card first" (390px live test 2026-12-21). Owned cards always
+  // win — preview only runs when there is nothing owned to rank.
+  const sampleCards = ctx.cards.filter((c) => cardIsActive(c) && isUnconfirmedSampleCard(c.data));
+  const samplePreview = activeCards.length === 0 && sampleCards.length > 0;
+  const finderCards = samplePreview ? sampleCards : activeCards;
   const hasUpiCard = activeCards.some((c) => c.data.upiLinked === true);
   const options = useMemo<FinderOption[]>(() => {
     if (amount <= 0) return [];
@@ -64,8 +71,8 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
           emi: Number(emiMonths) > 0 ? { months: Number(emiMonths), annualRatePercent: Math.max(0, Number(emiRate) || 0) } : undefined,
           methods: methodFilter === "all" ? undefined : [methodFilter],
         },
-        activeCards, finderCatalogue, ctx.wallet,
-        { savedOffers: ctx.offers, stackCoupon },
+        finderCards, finderCatalogue, ctx.wallet,
+        { savedOffers: ctx.offers, stackCoupon, samplePreview },
       );
     } catch { return []; }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -78,9 +85,9 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
   const winnerCard = winner && (winner.kind === "card" || winner.kind === "upi")
     ? ctx.cards.find((c) => c.id === winner.id.replace(/-upi$/, "")) : undefined;
   const categoryBest = useMemo(() => (amount > 0 ? bestByCategory(
-    SMART_CATEGORIES, amount, activeCards,
+    SMART_CATEGORIES, amount, finderCards,
     finderCatalogue, ctx.wallet,
-    { savedOffers: ctx.offers, channel, stackCoupon,
+    { savedOffers: ctx.offers, channel, stackCoupon, samplePreview,
       emi: Number(emiMonths) > 0 ? { months: Number(emiMonths), annualRatePercent: Math.max(0, Number(emiRate) || 0) } : undefined },
   ) : []),
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -392,7 +399,18 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
       </Magnetic>
 
       <div ref={resultsRef} className="scroll-mt-24">
-        {activeCards.length === 0 && ctx.wallet.length === 0 && ctx.offers.length === 0 && (
+        {samplePreview && (
+          <div className="mt-4 rounded-[24px] bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]" role="status">
+            <p><strong className="text-[var(--text)]">Sample-card preview.</strong>{" "}
+              Ranking the {sampleCards.length} sample / popular cards you added — they aren't
+              confirmed as your cards yet. Add each card's last 4 digits in Cards to make it
+              yours; until then treat these savings as a preview, not your wallet.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" className={btnPrimary} onClick={() => ctx.go("cards")}>Confirm my cards</button>
+            </div>
+          </div>
+        )}
+        {finderCards.length === 0 && ctx.wallet.length === 0 && ctx.offers.length === 0 && (
           <div className="mt-4 rounded-[24px] bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]">
             <p>Add a card or gift card first — the finder only ranks payment methods you actually have.</p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -413,6 +431,9 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
                   <h3 className="flex flex-wrap items-center gap-2 text-xl font-bold text-[var(--text)]">
                     {winner.label}
                     <span className={`${chipCls} bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white`}>{ctx.t("bestValue")}</span>
+                    {samplePreview && winner.kind === "card" && (
+                      <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)] ring-1 ring-inset ring-[var(--border-strong)]`}>Sample preview — not confirmed as your card</span>
+                    )}
                   </h3>
                   {winner.sublabel && <p className="text-sm text-[var(--dim)]">{winner.sublabel}</p>}
                   <p className="mt-2.5 flex flex-wrap items-center gap-2" aria-label="Payment identity">
@@ -427,10 +448,9 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
                     Save <CountUp value={winner.netSavings} format={(n) => money(n, ctx.cur, ctx.hideBal)} />
                   </p>
                   <p className="mt-1 text-sm text-[var(--dim)]">
-                    {ctx.t("finalEffectiveCost")}: <strong className="text-[var(--text)]">{money(winner.effectiveCost, ctx.cur, ctx.hideBal)}</strong>
-                    {" "}on {money(amount, ctx.cur, ctx.hideBal)}{merchant.trim() ? ` at ${merchant.trim()}` : ""}
-                  </p>
-                  <p className="mt-1 text-sm text-[var(--dim)]">Payable today: <strong className="text-[var(--text)]">{money(winner.payableToday, ctx.cur, ctx.hideBal)}</strong> (later cashback/rewards reduce effective cost, not today's payable)</p>{benefitChips(winner)}
+                    Payable today: <strong className="text-[var(--text)]">{money(winner.payableToday, ctx.cur, ctx.hideBal)}</strong>
+                    {" "}on {money(amount, ctx.cur, ctx.hideBal)}{merchant.trim() ? ` at ${merchant.trim()}` : ""} — later cashback/rewards reduce effective cost, not today's payable
+                  </p>{benefitChips(winner)}
                   <ul className="mt-3 list-disc space-y-0.5 pl-5 text-sm text-[var(--dim)]">
                     {comparison.reasons.map((r, i) => <li key={i}>{r}</li>)}
                   </ul>
@@ -551,7 +571,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
                           </div>
                           <div className="flex justify-between">
                             <dt className="font-semibold text-[var(--text)]">{ctx.t("finalEffectiveCost")}</dt>
-                            <dd className="shrink-0 text-right tabular-nums font-extrabold text-[var(--text)]">{money(o.finalPayable, ctx.cur, ctx.hideBal)}</dd>
+                            <dd className="shrink-0 text-right tabular-nums font-extrabold text-[var(--text)]">{money(o.effectiveCost, ctx.cur, ctx.hideBal)}</dd>
                           </div>
                         </dl>
                         {o.reasons.length > 0 && (
@@ -566,7 +586,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
               })}
             </ol>
           </>
-        ) : amount > 0 && (activeCards.length > 0 || ctx.wallet.length > 0 || ctx.offers.length > 0) ? (
+        ) : amount > 0 && (finderCards.length > 0 || ctx.wallet.length > 0 || ctx.offers.length > 0) ? (
           <p className="mt-4 rounded-[24px] bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]">
             No eligible payment method beats paying {money(amount, ctx.cur, ctx.hideBal)} in full
             {merchant.trim() ? ` at ${merchant.trim()}` : ""} right now.
@@ -592,7 +612,9 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
         <div className="mt-6">
           <h3 className="font-bold text-[var(--text)]">{ctx.t("bestByCategory")}</h3>
           <p className="text-xs text-[var(--dim)]">
-            Ranked from your cards and live verified offers at {money(amount, ctx.cur, ctx.hideBal)}.
+            {samplePreview
+              ? `Preview ranked from the sample cards and live verified offers at ${money(amount, ctx.cur, ctx.hideBal)}. Confirm a card as yours to rank your real wallet.`
+              : `Ranked from your cards and live verified offers at ${money(amount, ctx.cur, ctx.hideBal)}.`}{" "}
             Categories with no eligible saving say so — nothing is invented.
           </p>
           <p className="mt-1 text-xs text-[var(--dim)] lg:hidden">Scroll sideways for more categories →</p>
