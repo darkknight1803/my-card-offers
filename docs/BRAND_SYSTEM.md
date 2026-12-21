@@ -84,3 +84,14 @@ Offer grid/detail category background photos come from Unsplash
 `src/data/categoryImages.ts`). They are category photos only, never
 merchant offer artwork. Per Krish (2026-12-21) no credit text is shown
 in the UI; attribution is kept here and in the source file.
+
+Offer photos are matched to the offer (merchant + title keywords:
+flight/hotel/bus/train, burger/pizza/biryani/coffee, phone/laptop/TV,
+fashion/beauty/jewellery, cinema, grocery, furniture, health…) with
+the category photo as fallback (`offerImage` in
+`src/data/categoryImages.ts`).
+
+Merchant logos prefer the brand's own original icon: official-domain
+`apple-touch-icon.png`, then precomposed, then a 128px official-domain
+icon via Google's favicon service, then `favicon.ico`; the text
+wordmark shows only if every candidate fails (`brandLogoCandidates`).

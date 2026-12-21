@@ -40,6 +40,7 @@ transpile("src/lib/dashboard.ts", "dashboard.mjs", (s) => s.replace("./logic", "
 transpile("src/lib/format.ts", "format.mjs", (s) => s.replace("./logic", "./logic.mjs"));
 transpile("src/lib/feedback.ts", "feedback.mjs");
 transpile("src/data/brandRegistry.ts", "brandRegistry.mjs");
+transpile("src/data/categoryImages.ts", "categoryImages.mjs");
 transpile("src/services/supabaseMapping.ts", "supabaseMapping.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("../data/cardCatalog", "./cardCatalog.mjs"));
 
 const catH = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
@@ -62,6 +63,7 @@ const dashboard = await import(pathToFileURL(join(tmp, "dashboard.mjs")).href);
 const format = await import(pathToFileURL(join(tmp, "format.mjs")).href);
 const feedback = await import(pathToFileURL(join(tmp, "feedback.mjs")).href);
 const brandReg = await import(pathToFileURL(join(tmp, "brandRegistry.mjs")).href);
+const catImg = await import(pathToFileURL(join(tmp, "categoryImages.mjs")).href);
 const { validateBackup } = await import(pathToFileURL(join(tmp, "api.mjs")).href);
 
 const features = new Map();
@@ -3068,9 +3070,13 @@ feature("BrandLogos");
       === "https://example.com/l.png"
     && brandReg.brandLogoSrc(byId.get("myntra")) === fav("myntra"));
   const brand = read("src/components/Brand.tsx");
-  check("logos: pill shows favicon tile + name, error falls back to wordmark",
-    brand.includes("brand-sticker__logo") && brand.includes("brandFaviconUrl(brand)")
-    && brand.includes("onError={() => setFailedSrc(favicon")
+  check("logos: original logo chain apple-touch -> google128 -> favicon, wordmark last",
+    brandReg.brandLogoCandidates(byId.get("flipkart"))[0] === "https://www.flipkart.com/apple-touch-icon.png"
+    && brandReg.brandLogoCandidates(byId.get("myntra")).includes("https://www.google.com/s2/favicons?domain=myntra.com&sz=128")
+    && brandReg.brandLogoCandidates(byId.get("swiggy")).at(-1) === "https://www.swiggy.com/favicon.ico"
+    && brandReg.brandLogoCandidates(byId.get("klikk")).length === 0
+    && brand.includes("brand-sticker__logo") && brand.includes("brandLogoCandidates(brand)")
+    && brand.includes("setFailedLogos")
     && brand.includes('referrerPolicy="no-referrer"')
     && brand.includes("brand-sticker__word") && brand.includes("brand.displayName"));
   const css = read("src/index.css");
@@ -3119,8 +3125,14 @@ feature("OfferGridDetail");
     && offers.includes("How to redeem") && offers.includes("Terms and Conditions")
     && offers.includes("offer-detail-code") && offers.includes("Official page")
     && offers.includes("offer-detail-cta") && offers.includes('role="dialog"'));
-  check("real images: Unsplash category photos (no credit text in UI), larger favicon logo, fallback",
-    offers.includes("categoryImage") && !offers.includes("Category photo · Unsplash") && !offers.includes("offer-photo-credit") && !css.includes("offer-photo-credit")
+  check("real images: offer-specific Unsplash photos (no credit text in UI), larger logo, fallback",
+    offers.includes("offerImage(o)")
+    && catImg.offerImage({ merchant: "Cleartrip", title: "Flat off on hotels", category: "Travel" }) === catImg.OFFER_IMAGES.hotel
+    && catImg.offerImage({ merchant: "MakeMyTrip", title: "10% off on bus booking", category: "Travel" }) === catImg.OFFER_IMAGES.bus
+    && catImg.offerImage({ merchant: "Swiggy", title: "Burger offer", category: "Food" }) === catImg.OFFER_IMAGES.burger
+    && catImg.offerImage({ merchant: "Apple", title: "iPhone cashback", category: "Electronics" }) === catImg.OFFER_IMAGES.phone
+    && catImg.offerImage({ merchant: "Myntra", title: "Fashion sale", category: "Fashion" }) === catImg.OFFER_IMAGES.fashion
+    && catImg.offerImage({ merchant: "Unknown XYZ", title: "Offer", category: "Food" }) === catImg.CATEGORY_IMAGES.Food && !offers.includes("Category photo · Unsplash") && !offers.includes("offer-photo-credit") && !css.includes("offer-photo-credit")
     && offers.includes('size="lg"') && offers.includes('size="xl"')
     && read("src/data/categoryImages.ts").includes("images.unsplash.com")
     && css.includes(".offer-basic-photo") && css.includes(".offer-detail-photo"));

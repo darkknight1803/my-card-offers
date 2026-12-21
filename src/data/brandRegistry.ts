@@ -327,6 +327,35 @@ export function brandLogoSrc(entry: BrandEntry | null | undefined): string | und
   return entry?.logoUrl || brandFaviconUrl(entry);
 }
 
+/**
+ * Original-logo candidates for a brand, best first (Krish, 2026-12-21):
+ * the brand's own apple-touch-icon (large, clear) from its official
+ * domain, then the precomposed variant, then a 128px official-domain
+ * icon via Google's favicon service (verified 200 for Flipkart, Myntra,
+ * Swiggy, Zomato, Amazon, Cleartrip, AJIO, MakeMyTrip, BookMyShow,
+ * Zepto, Blinkit, Nykaa, Croma on 2026-12-21; Clearbit's logo service
+ * no longer resolves), then the plain favicon. The component advances
+ * on image error and falls back to the text wordmark only when every
+ * candidate fails. Nothing is copied or stored.
+ */
+export function brandLogoCandidates(entry: BrandEntry | null | undefined): string[] {
+  if (!entry || NO_OWN_DOMAIN.has(entry.brandId)) return [];
+  try {
+    const url = new URL(entry.officialWebsite);
+    if (url.protocol !== "https:" || !url.hostname.includes(".")) return [];
+    const host = url.hostname;
+    const bare = host.replace(/^www\./, "");
+    return [
+      `https://${host}/apple-touch-icon.png`,
+      `https://${host}/apple-touch-icon-precomposed.png`,
+      `https://www.google.com/s2/favicons?domain=${bare}&sz=128`,
+      `https://${host}/favicon.ico`,
+    ];
+  } catch {
+    return [];
+  }
+}
+
 /** Merge admin overrides/custom brands over the bundled registry (pure). */
 export function applyBrandOverrides(
   registry: BrandEntry[], overrides: BrandOverride[] | undefined | null,

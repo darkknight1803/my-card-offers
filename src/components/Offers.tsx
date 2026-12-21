@@ -3,7 +3,7 @@ import { BrandSticker } from "./Brand";
 import { Empty, SwipeRow, btnGhost, btnPrimary, cardCls, chipCls, inputCls, labelCls } from "./ui";
 import { catalogueMatchesCard, latestCatalogueVerifiedOn, offerCardTypes, type CatalogueOffer } from "../data/catalogue";
 import { matchBrand } from "../lib/brandMatch";
-import { categoryImage } from "../data/categoryImages";
+import { offerImage } from "../data/categoryImages";
 import { CATEGORIES, fmtDate, money, todayISO } from "../lib/format";
 import { daysLeft, expiringSoonSummary } from "../lib/logic";
 import { filterCatalogueOffers, merchantFilterOptions } from "../lib/offerFilters";
@@ -74,7 +74,7 @@ function OfferCategoryPhoto({ offer: o, className }: { offer: CatalogueOffer; cl
   const [loaded, setLoaded] = useState(false);
   if (failed) return null;
   return (
-    <img className={`${className}${loaded ? " is-loaded" : ""}`} src={categoryImage(o.category)} alt="" aria-hidden
+    <img className={`${className}${loaded ? " is-loaded" : ""}`} src={offerImage(o)} alt="" aria-hidden
       loading="eager" decoding="async" referrerPolicy="no-referrer"
       onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
   );

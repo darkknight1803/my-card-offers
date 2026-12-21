@@ -6,7 +6,7 @@
 // falls back to the text wordmark sticker, so a broken image can never
 // appear. See docs/BRAND_SYSTEM.md.
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { brandFaviconUrl, type BrandEntry, type BrandKind } from "../data/brandRegistry";
+import { brandLogoCandidates, type BrandEntry, type BrandKind } from "../data/brandRegistry";
 import { bankBrand, brandFallbackInitials, matchBrand, merchantBrand, networkBrand } from "../lib/brandMatch";
 
 export type BrandSize = "sm" | "md" | "lg" | "xl";
@@ -49,9 +49,10 @@ export function BrandLogo(props: BrandVisualProps) {
   const size = props.size ?? "md";
   const brand = resolve(props);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [failedLogos, setFailedLogos] = useState<ReadonlySet<string>>(new Set());
   const h = HEIGHT[size];
   const label = props.label ?? `${brand?.brandName ?? props.name ?? "Brand"} logo`;
-  const favicon = brandFaviconUrl(brand);
+  const favicon = brandLogoCandidates(brand).find((c) => !failedLogos.has(c));
   if (brand?.logoUrl && failedSrc !== brand.logoUrl) {
     return (
       <span role="img" aria-label={label} title={brand.brandName}
@@ -87,8 +88,8 @@ export function BrandLogo(props: BrandVisualProps) {
     );
   }
   const fg = onColour(brand.brandColour);
-  const showFavicon = !!favicon && failedSrc !== favicon;
-  const logoTile = Math.max(16, h - 10);
+  const showFavicon = !!favicon;
+  const logoTile = Math.max(18, h - 6);
   return (
     <span role="img" aria-label={label} title={brand.brandName}
       className={`brand-sticker inline-flex max-w-full items-center justify-center gap-1.5 rounded-full px-3 py-1 font-extrabold shadow-[0_8px_20px_-12px_rgba(0,0,0,0.7)] ring-1 ring-inset ring-white/25 ${props.className ?? ""}`}
@@ -101,8 +102,8 @@ export function BrandLogo(props: BrandVisualProps) {
         <span aria-hidden className="brand-sticker__logo inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-inset ring-black/10"
           style={{ width: logoTile, height: logoTile }}>
           <img src={favicon} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
-            style={{ width: logoTile - 4, height: logoTile - 4, objectFit: "contain", display: "block" }}
-            onError={() => setFailedSrc(favicon ?? null)} />
+            style={{ width: logoTile - 2, height: logoTile - 2, objectFit: "contain", display: "block" }}
+            onError={() => favicon && setFailedLogos((prev) => new Set(prev).add(favicon))} />
         </span>
       ) : (
         <span aria-hidden className="brand-sticker__dot" style={{ background: brand.secondaryColour }} />
