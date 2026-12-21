@@ -2815,6 +2815,7 @@ export function App() {
   const logoutRef = useRef<() => void>(() => undefined);
   const [hash, setHash] = useState(() => (typeof window !== "undefined" ? window.location.hash : ""));
   const [pendingLandingAction, setPendingLandingAction] = useState<LandingAction | null>(null);
+  const [pendingLandingOfferId, setPendingLandingOfferId] = useState<string | null>(null);
   // Latest route/gating snapshot for the hashchange handler (registered once).
   const routeStateRef = useRef({ tab, toolsView, walletView, offersPreset, showLanding: false, inApp: false });
   const [onboardingStart, setOnboardingStart] = useState<{ step: number; mode: "login" | "register"; nonce: number }>(() => {
@@ -3482,9 +3483,14 @@ export function App() {
     if (window.location.hash === "#landing") writeHash("#home", true);
     window.scrollTo({ top: 0 });
   };
-  const runLandingAction = (action: LandingAction) => {
+  const runLandingAction = (action: LandingAction, offerId?: string) => {
     if (action === "open") goTab("home");
     else if (action === "add") setForm({ kind: "card" });
+    else if (action === "offers" && offerId) {
+      const offer = ctx.allCatalogue.find((o) => o.id === offerId);
+      if (offer) { setLastNav("allOffers"); setOffersPreset({ tab: "discover", query: offer.merchant, highlightId: offer.id, nonce: Date.now() }); setTab("offers"); writeHash("#offers"); }
+      else goTab("offers");
+    }
     else if (action === "offers") goTab("offers");
     else if (action === "wallet") goTab("wallet");
     else if (action === "tools") {
@@ -3494,8 +3500,9 @@ export function App() {
       scrollToPending();
     }
   };
-  const handleLandingAction = (action: LandingAction) => {
+  const handleLandingAction = (action: LandingAction, offerId?: string) => {
     const inApp = !!cloudUser || (!!settings.onboarded && !!session.loggedIn);
+    try { sessionStorage.setItem("mco-landing-scroll", String(window.scrollY)); } catch { /* private mode */ }
     dismissLanding();
     if (action === "signin") {
       setAuthRequested(true);
@@ -3503,9 +3510,9 @@ export function App() {
       writeHash("#login");
       return;
     }
-    if (inApp) { runLandingAction(action); return; }
+    if (inApp) { runLandingAction(action, offerId); return; }
     // Signed out: go through onboarding/auth first, then run the action.
-    setPendingLandingAction(action === "open" ? null : action);
+    setPendingLandingAction(action === "open" ? null : action); setPendingLandingOfferId(offerId ?? null);
     setOnboardingStart((prev) => ({
       step: 3, mode: "login", nonce: prev.nonce + 1,
     }));
@@ -3513,8 +3520,8 @@ export function App() {
   useEffect(() => {
     if (!pendingLandingAction) return;
     if (cloudUser || (settings.onboarded && session.loggedIn)) {
-      runLandingAction(pendingLandingAction);
-      setPendingLandingAction(null);
+      runLandingAction(pendingLandingAction, pendingLandingOfferId ?? undefined);
+      setPendingLandingAction(null); setPendingLandingOfferId(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingLandingAction, settings.onboarded, session.loggedIn, cloudUser]);

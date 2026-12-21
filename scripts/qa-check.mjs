@@ -2338,8 +2338,8 @@ feature("BrandRow");
     && ui.includes("brand-row flex min-h-11 w-full items-start")
     && ui.includes("brand-row flex min-h-11 items-start"));
   check("audit: landing/tools brand rows carry min-w-0 text side",
-    landing.includes("brand-row flex w-full items-start")
-    && landing.includes("min-w-0 flex-1 truncate")
+    landing.includes("brand-row flex w-full min-w-0 items-start")
+    && landing.includes("min-w-0 flex-1")
     && tools.includes("brand-row flex min-w-0 items-center")
     && tools.includes("brand-row-text min-w-0 flex-1"));
   const pepperfry = CATALOGUE.find((o) => o.id === "axis-pepperfry-dec26");
@@ -3102,7 +3102,7 @@ feature("BrandLogos");
     && app.includes('<h3 className="ticket-merchant sr-only">{d.merchant}</h3>')
     && app.includes('<h3 className="merchant-heading sr-only">{o.merchant}</h3>')
     && app.includes('<span className="sr-only">{recommended.merchant}</span>')
-    && landing.includes('<span className="sr-only">{o.merchant}</span>')
+    && landing.includes("break-words font-semibold leading-snug") && !landing.includes('<span className="sr-only">{o.merchant}</span>')
     && !landing.includes('lp-tickets') && !landing.includes('seeBankOffers')
     && !landing.includes("{row.merchant} · {row.offer.title}")
     && tools.includes('<span className="sr-only">{m}</span>'));
@@ -3168,9 +3168,9 @@ feature("OfferGridDetail");
     css.includes("DEMO THEME EVERYWHERE") && css.includes("--bg:#0a0a0a")
     && css.includes("--bg:#f4f1e9") && css.includes(".dashboard-hero h1")
     && css.includes(".bottom-nav button[aria-current=\"page\"]"));
-  check("landing demo theme: Noir/Paper/Volt + Bricolage + #ff4d00 scoped to landing",
+  check("landing demo theme: Noir/Paper (Volt cut, impeccable) + + Bricolage + #ff4d00 scoped to landing",
     read("src/components/Landing.tsx").includes('data-lp-theme={lpTheme}')
-    && read("src/components/Landing.tsx").includes('"noir", "paper", "volt"')
+    && read("src/components/Landing.tsx").includes('"noir", "paper"') && !read("src/components/Landing.tsx").includes('"volt"')
     && css.includes('.lp-root[data-lp-theme="noir"]') && css.includes("--bg:#0a0a0a")
     && css.includes("#ff4d00") && css.includes("Bricolage Grotesque")
     && read("index.html").includes("Bricolage+Grotesque")

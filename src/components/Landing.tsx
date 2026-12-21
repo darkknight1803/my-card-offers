@@ -1,6 +1,6 @@
 // Landing page — approved website-design demo theme (2026-12-21):
 // Noir #0a0a0a + #ff4d00 accent, Bricolage Grotesque uppercase
-// display, Manrope body, JetBrains Mono kickers, Noir/Paper/Volt
+// display, Manrope body, JetBrains Mono kickers, Noir/Paper
 // switcher scoped to .lp-root only (app theme untouched). Lazy-loaded from
 // App.tsx so returning users don't pay for it. Every number and offer on
 // this page is computed from the real catalogue at runtime.
@@ -26,7 +26,7 @@ export interface LandingProps {
   offers: CatalogueOffer[];
   language: string;
   onToggleLanguage: () => void;
-  onAction: (action: LandingAction) => void;
+  onAction: (action: LandingAction, offerId?: string) => void;
   /** True when a returning user revisits via #landing / Profile. */
   returning: boolean;
   userCards: DemoCard[];
@@ -113,8 +113,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
   const [filter, setFilter] = useState("All");
   const [bestCat, setBestCat] = useState("Any");
   const [bestAmt, setBestAmt] = useState(5000);
-  const [lpTheme, setLpTheme] = useState<"noir" | "paper" | "volt">("noir");
-  const [playType, setPlayType] = useState(40);
+  const [lpTheme, setLpTheme] = useState<"noir" | "paper">("noir");
   const demo = useMemo(
     () => bestCardDemo(offers, bestCat, bestAmt, userCards),
     [offers, bestCat, bestAmt, userCards],
@@ -150,7 +149,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
 
   const themeSwitcher = (className: string) => (
     <span className={className} role="group" aria-label={t("playTitle")}>
-      {(["noir", "paper", "volt"] as const).map((mode) => (
+      {(["noir", "paper"] as const).map((mode) => (
         <button key={mode} type="button" aria-pressed={lpTheme === mode} onClick={() => setLpTheme(mode)}
           className="lp-theme-btn">
           <span aria-hidden className={`lp-theme-dot lp-theme-dot--${mode}`} />{t(mode)}
@@ -217,7 +216,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                 [totalOffers, t("offersTracked")],
                 [CARD_CATALOG.length, t("cardsCovered")],
                 [stats.issuers, t("banksCell")],
-                [stats.liveOffers, t("liveRightNow")],
+                [stats.categories.length, t("statCats")],
               ].map(([num, label]) => (
                 <div key={String(label)}>
                   <dd className="font-display text-[32px] font-semibold leading-none text-[var(--text)] sm:text-[38px]"><Counter value={Number(num)} /></dd>
@@ -288,14 +287,15 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
           <p className="rail-hint mb-2 text-right text-xs font-semibold text-[var(--dim)]" aria-hidden>Swipe for more →</p>
           <div className="lp-live-rail snap-row no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0">
             {ticker.map((o) => (
-              <button key={o.id} type="button" onClick={() => onAction("offers")}
+              <button key={o.id} type="button" onClick={() => onAction("offers", o.id)}
                 className="lp-ticket-card lp-live-card glass-card shrink-0 snap-start rounded-3xl border border-[var(--border)] p-4 text-left transition hover:border-[var(--border-strong)]/60">
                 <span className="lp-live-card-head">
                   <BrandSticker name={o.merchant} kind="merchant" size="md" className="lp-live-brand" />
                   <span className="brand-discount-badge lp-live-badge min-w-0">{offerValue(o)}</span>
                 </span>
-                <span className="sr-only">{o.merchant}</span>
-                <span className="mt-1 block text-[13px] leading-snug text-[var(--dim)]">{o.title}</span><span className="mt-1 block text-[11px] font-medium text-[var(--dim)]">{landingOfferTermsLabel(o)}</span>
+                <span className="mt-2 block break-words text-[15px] font-bold leading-snug text-[var(--text)]">{o.merchant}</span>
+                <span className="mt-1 block text-[13px] leading-snug text-[var(--dim)]">{o.title}</span><span className="mt-1 block text-[12px] font-medium text-[var(--dim)]">{landingOfferTermsLabel(o)}</span>
+                <span className="mt-1 block text-[12px] font-medium text-[var(--dim)]">{t("sourceLine", { issuer: o.issuer, date: fmtDate(o.lastVerified) })}</span>
                 <span className="mt-3 flex flex-wrap items-center gap-1.5">
                   <BankLogo name={o.issuer} size="sm" />
                   <span className="rounded-full bg-[var(--surface2)] px-2.5 py-1 text-[11px] font-semibold tabular-nums text-[var(--text)]">{expiryLabel(o)}</span>
@@ -351,13 +351,14 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
               <ul className="divide-y divide-[var(--border)]">
                 {showcase.map((o) => (
                   <li key={o.id}>
-                    <button type="button" onClick={() => onAction("offers")} className="brand-row flex w-full items-start gap-3 py-3.5 text-left">
+                    <button type="button" onClick={() => onAction("offers", o.id)} className="brand-row flex w-full min-w-0 items-start gap-3 py-3.5 text-left">
                       <BrandBadge name={o.merchant} kind="merchant" showName={false} />
-                      <span className="min-w-0 flex-1 truncate">
-                        <span className="sr-only">{o.merchant}</span>
-                        <span className="mt-1 flex min-w-0 items-center gap-2 text-[13px] text-[var(--dim)]">
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words font-semibold leading-snug text-[var(--text)]">{o.merchant}</span>
+                        <span className="mt-1 flex min-w-0 flex-wrap items-center gap-2 text-[13px] text-[var(--dim)]">
                           <BankLogo name={o.issuer} size="sm" /> {expiryLabel(o)}
                         </span>
+                        <span className="mt-1 block text-[12px] font-medium text-[var(--dim)]">{t("sourceLine", { issuer: o.issuer, date: fmtDate(o.lastVerified) })}</span>
                       </span>
                       <span className="font-display shrink-0 text-lg font-semibold tabular-nums text-[var(--accent)]">{offerValue(o)}</span>
                     </button>
@@ -372,7 +373,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
             <div className="bento-hero card-gloss relative overflow-hidden rounded-3xl border p-5">
               <p className="eyebrow">{t("liveCell")}</p>
               <p className="bento-num font-display mt-2 text-[52px] font-semibold leading-none tabular-nums">{stats.liveOffers}</p>
-              <p className="mt-2 text-[13px] text-white/70">{t("trustLine", { offers: stats.liveOffers, banks: stats.issuers, date: fmtDate(stats.lastVerified) })}</p>
+              <p className="mt-2 text-[13px] font-medium text-white/90">{t("footerVerified", { date: fmtDate(stats.lastVerified) })}</p>
             </div>
             <div className="glass-card rounded-3xl border border-[var(--border)] p-5">
               <AlarmClock size={20} className="text-[var(--accent)]" />
@@ -521,7 +522,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
       {/* -------------------------------------------------- money tools */}
       <Reveal className="mt-24">
         <section aria-label={t("toolsTitle")}>
-          {sectionTitle(t("toolsTitle"), t("toolsTitle"))}
+          {sectionTitle(t("navTools"), t("toolsTitle"))}
           <div className="grid gap-3 sm:grid-cols-3">
             {[
               [<Calculator key="i" size={20} />, t("emiT"), t("emiB")],
@@ -605,46 +606,6 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
         </section>
       </Reveal>
 
-      {/* -------------------------------------------------- playground */}
-      <Reveal className="mt-24">
-        <section aria-label={t("playTitle")}>
-          {sectionTitle(t("playTitle"), t("playTitle"))}
-          <p className="-mt-5 mb-6 text-[15px] text-[var(--dim)]">{t("playSub")}</p>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("playTitle")}>
-            {(["noir", "paper", "volt"] as const).map((mode) => (
-              <button key={mode} type="button" aria-pressed={lpTheme === mode} onClick={() => setLpTheme(mode)}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[13px] font-semibold transition ${
-                  lpTheme === mode
-                    ? "border-[var(--border-strong)] bg-[var(--surface2)] text-[var(--text)]"
-                    : "border-[var(--border)] text-[var(--dim)] hover:text-[var(--text)]"}`}>
-                <span aria-hidden className={`h-4 w-4 rounded-full border border-[var(--border-strong)] lp-theme-dot--${mode}`} />
-                {t(mode)}
-              </button>
-            ))}
-            <label className="ml-1 flex min-w-[220px] flex-1 items-center gap-3 sm:max-w-xs">
-              <span className="shrink-0 text-[13px] font-semibold text-[var(--dim)]">{t("typeSize")}</span>
-              <input type="range" min={28} max={64} step={2} value={playType}
-                aria-label={t("typeSize")} onChange={(e) => setPlayType(Number(e.target.value))}
-                className="lp-range min-w-0 flex-1" />
-            </label>
-          </div>
-          <div className={`lp-play lp-play--${lpTheme} mt-5 overflow-hidden rounded-3xl border p-6 sm:p-8`}>
-            <p className="eyebrow">{t("eyebrow")}</p>
-            <p className="font-display mt-3 font-semibold leading-[1.08]" style={{ fontSize: playType }}>
-              {t("heroA")} <span className="lp-underline">{t("heroB")}</span>{t("heroSuffix") ? <> {t("heroSuffix")}</> : null}
-            </p>
-            <p className="mt-4 text-[14px] font-medium tabular-nums opacity-70">
-              {t("trustLine", { offers: stats.liveOffers, banks: stats.issuers, date: fmtDate(stats.lastVerified) })}
-            </p>
-            <button type="button" onClick={() => onAction("add")}
-              className="lp-play-cta mt-6 inline-flex min-h-12 items-center rounded-full px-7 text-[15px] font-bold">
-              {t("heroCta")}
-            </button>
-          </div>
-          <p className="mt-3 text-xs text-[var(--dim)]">{t("playNote")}</p>
-        </section>
-      </Reveal>
-
       {/* -------------------------------------------------- final CTA */}
       <Reveal className="mt-24">
         <section aria-label={t("finalTitle")} className="master-final relative overflow-hidden px-6 py-14 text-center">
@@ -666,15 +627,6 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
           <p className="relative mt-5 text-[13px] font-medium">{t("finalSub")}</p>
         </section>
       </Reveal>
-
-      <section id="lp-terms" aria-label={t("terms")} className="mt-16 scroll-mt-28 rounded-3xl border border-[var(--border)] bg-[var(--surface)] px-6 py-8 sm:px-10">
-        <h2 className="font-display text-[28px] font-semibold leading-tight text-[var(--text)]">{t("termsTitle")}</h2>
-        <ul className="mt-4 space-y-2 text-sm leading-relaxed text-[var(--dim)]">
-          {[t("terms1"), t("terms2"), t("terms3"), t("terms4")].map((line) => (
-            <li key={line} className="flex gap-2"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" />{line}</li>
-          ))}
-        </ul>
-      </section>
 
       {/* -------------------------------------------------- footer */}
       <footer className="mt-16 border-t border-[var(--border)] pt-10">
@@ -721,7 +673,15 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
             </ul>
           </nav>
         </div>
-        <p className="mt-10 border-t border-[var(--border)] pt-5 text-[12px] leading-relaxed text-[var(--dim)]">
+        <details id="lp-terms" className="mt-10 scroll-mt-28 border-t border-[var(--border)] pt-5">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center font-semibold text-[var(--text)] [&::-webkit-details-marker]:hidden">{t("termsTitle")}</summary>
+          <ul className="mt-3 space-y-2 text-sm leading-relaxed text-[var(--dim)]">
+            {[t("terms1"), t("terms2"), t("terms3"), t("terms4")].map((line) => (
+              <li key={line} className="flex gap-2"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" />{line}</li>
+            ))}
+          </ul>
+        </details>
+        <p className="mt-6 border-t border-[var(--border)] pt-5 text-[13px] leading-relaxed text-[var(--dim)]">
           {t("footerDisclaimer")} {t("illustrative")}
         </p>
       </footer>

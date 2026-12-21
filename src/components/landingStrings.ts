@@ -76,7 +76,7 @@ export const LANDING_STR: Record<string, Record<string, string>> = {
     terms4: "My Card Offers is not a bank and is not affiliated with or endorsed by any bank, network or merchant.",
     liveRightNow: "live right now", updated: "Updated", offersTracked: "offers tracked", cardsCovered: "cards covered",
     seeMyOffers: "See my offers", howItWorks: "How it works", expiryAlert: "Expiry alert", bestCardFound: "Best card found",
-    forPayment: "For this payment", tapShuffle: "Tap a card to shuffle the wallet", creditCard: "CREDIT CARD",
+    forPayment: "For this payment", sourceLine: "Source: {issuer} · Verified {date}", tapShuffle: "Tap a card to shuffle the wallet", creditCard: "CREDIT CARD",
     heroSubFan: "Add any Indian bank credit or debit card and instantly see its offers, coupons and benefits — with expiry dates, terms and the source, every time.",
   },
   hi: {
@@ -152,7 +152,7 @@ export const LANDING_STR: Record<string, Record<string, string>> = {
     terms4: "My Card Offers कोई बैंक नहीं है और किसी बैंक, नेटवर्क या मर्चेंट से संबद्ध या समर्थित नहीं है।",
     liveRightNow: "अभी लाइव", updated: "अपडेट", offersTracked: "ऑफ़र ट्रैक किए गए", cardsCovered: "कार्ड शामिल",
     seeMyOffers: "मेरे ऑफ़र देखें", howItWorks: "यह कैसे काम करता है", expiryAlert: "समाप्ति अलर्ट", bestCardFound: "सर्वश्रेष्ठ कार्ड मिला",
-    forPayment: "इस भुगतान के लिए", tapShuffle: "वॉलेट शफ़ल करने के लिए कार्ड टैप करें", creditCard: "क्रेडिट कार्ड",
+    forPayment: "इस भुगतान के लिए", sourceLine: "स्रोत: {issuer} · {date} को सत्यापित", tapShuffle: "वॉलेट शफ़ल करने के लिए कार्ड टैप करें", creditCard: "क्रेडिट कार्ड",
     heroSubFan: "कोई भी भारतीय बैंक क्रेडिट या डेबिट कार्ड जोड़ें और उसके ऑफ़र, कूपन और लाभ तुरंत देखें — समाप्ति तिथि, शर्तें और स्रोत के साथ, हर बार।",
   },
 };
