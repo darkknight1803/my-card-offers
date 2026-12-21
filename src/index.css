@@ -5335,7 +5335,25 @@ body:has([data-theme="light"]){background:#f4f1e9!important;color:#141310}
 
 /* FULL-SCREEN LOGIN (2026-12-21, Krish screenshot): edge-to-edge
    split, no outer margins, no demo strip below the fold — demo
-   link lives inside the form panel. Desktop exactly 100dvh. */
-.fullscreen-login-shell{width:100%;max-width:none;margin:0;padding:0}
-.fullscreen-login-shell .simple-login-hero,.fullscreen-login-shell .pro-login-card{border-radius:0}
-@media(min-width:1024px){.fullscreen-login-shell{height:100dvh;max-height:100dvh;overflow:hidden}.simple-login-shell{max-width:none}}
+   link lives inside the form panel. Desktop exactly 100dvh.
+   Wide-desktop fix: the unlayered @media(min-width:1440px)
+   .app-shell main{max-width:1400px} cap beat Tailwind's layered
+   max-w-none on the auth <main>, centring the login with ~260px
+   margins at 1920px. The targeted .auth-main override below
+   (higher specificity, unlayered) uncaps ONLY the auth main;
+   other pages keep the 1400px cap. The form panel no longer uses
+   cardCls (its rounded-[24px]!/border! important utilities beat
+   the square-corner reset), so the reset below now applies. */
+.app-shell main.auth-main,.app-shell main:has(>.fullscreen-login-shell){width:100%;max-width:none;margin:0;padding:0}
+.fullscreen-login-shell{width:100%;max-width:none;margin:0;padding:0;gap:0}
+@media(max-width:1023px){.fullscreen-login-shell .pro-login-card{border-radius:24px}}
+@media(min-width:1024px){
+  .app-shell:has(>main.auth-main){min-height:0}
+  .fullscreen-login-shell{height:100dvh;max-height:100dvh;overflow:hidden}
+  .simple-login-shell{max-width:none}
+  .fullscreen-login-shell .simple-login-hero,.fullscreen-login-shell .pro-login-card{border-radius:0;border:0;box-shadow:none}
+  /* safe center: if the form (incl. demo row) is taller than the
+     panel, it scrolls inside the panel from the top instead of
+     clipping the top / pushing the demo row below the fold. */
+  .fullscreen-login-shell .pro-login-card{justify-content:safe center}
+}

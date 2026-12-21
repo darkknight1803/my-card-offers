@@ -3188,7 +3188,7 @@ feature("OfferGridDetail");
     && read("src/components/Profile.tsx").includes("guest / demo wallet")
     && (read("src/components/Profile.tsx").match(/Log out/g) || []).length >= 2);
   check("desktop+light: lg split auth/offers grid + Paper light everywhere",
-    read("src/App.tsx").includes("lg:max-w-6xl") && read("src/App.tsx").includes("lg:grid-cols-[1.05fr_1fr]")
+    read("src/App.tsx").includes("fullscreen-login-shell") && read("src/App.tsx").includes("lg:grid-cols-2")
     && read("src/components/Offers.tsx").includes("2xl:grid-cols-6")
     && css.includes("LIGHT PAPER EVERYWHERE") && css.includes('[data-theme="light"] .sidebar{background:#fffdf7'));
   check("light sweep: dark page headers + paper nav/sidebar/palette contrast",
@@ -3236,6 +3236,22 @@ feature("OfferGridDetail");
     && app2.includes("onToggleTheme") && app2.includes('"Sign in"')
     && app2.indexOf('["login", "Log in"]') < app2.indexOf('["guest", "Guest"]')
     && !app2.includes("01 · Welcome") && css.includes("SIMPLE LOGIN"));
+  check("full-screen login: edge-to-edge, no outer margins, demo inside form",
+    app2.includes("fullscreen-login-shell") && app2.includes("lg:grid-cols-2") && app2.includes("lg:gap-0")
+    && app2.includes('<main className="auth-main w-full max-w-none p-0">')
+    && !app2.includes("lg:col-span-2 lg:mt-0 lg:flex lg:items-center lg:justify-center")
+    && css.includes("FULL-SCREEN LOGIN") && css.includes(".fullscreen-login-shell{width:100%"));
+  check("full-screen login wide-desktop: auth main uncapped >=1440, square panels, no gap",
+    css.includes(".app-shell main.auth-main,.app-shell main:has(>.fullscreen-login-shell){width:100%;max-width:none;margin:0;padding:0}")
+    && css.includes(".app-shell main { max-width: 1400px")
+    && !app2.includes("${cardCls} pro-login-card")
+    && css.includes("border-radius:0;border:0;box-shadow:none")
+    && css.includes("justify-content:safe center")
+    && css.includes(".fullscreen-login-shell{width:100%;max-width:none;margin:0;padding:0;gap:0}"));
+  check("language button: Indian flag circle only, no IN text",
+    app2.includes('id="india-flag-circle"') && app2.includes('fill="#FF9933"')
+    && app2.includes('fill="#138808"') && app2.includes('stroke="#000080"')
+    && !app2.includes('linear-gradient(180deg,#f4a259'));
   check("detail: demo orange CTA approved everywhere (no stray #F97316)",
     !offers.includes("#F97316") && css.includes("DEMO THEME EVERYWHERE"));
 }

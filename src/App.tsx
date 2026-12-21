@@ -3034,8 +3034,8 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
     );
   }
   return (
-    <div className="pro-login-shell simple-login-shell onboarding-shell onboarding-auth mx-auto flex max-w-md flex-col px-2 py-8 lg:grid lg:min-h-[100dvh] lg:max-w-6xl lg:grid-cols-[1.05fr_1fr] lg:h-[100dvh] lg:items-stretch lg:gap-6 lg:px-8 lg:py-6">
-      <div className="pro-login-hero simple-login-hero relative order-2 mt-5 overflow-hidden rounded-[28px] p-7 lg:order-1 lg:mt-0 lg:flex lg:h-full lg:flex-col lg:p-10">
+    <div className="pro-login-shell simple-login-shell fullscreen-login-shell onboarding-shell onboarding-auth flex w-full max-w-none flex-col p-0 lg:grid lg:h-[100dvh] lg:max-w-none lg:grid-cols-2 lg:items-stretch lg:gap-0 lg:overflow-hidden lg:p-0">
+      <div className="pro-login-hero simple-login-hero relative order-2 overflow-hidden rounded-none p-7 lg:order-1 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:p-12 xl:p-16">
         <div className="relative flex items-center justify-between">
           <span className="flex items-center gap-2.5 font-display text-sm font-bold uppercase tracking-wide text-white">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#ff4d00] text-black"><Wallet size={18} /></span>
@@ -3064,7 +3064,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
         </div>
         <p className="relative text-xs text-white/50">No bank login, ever · Only last 4 digits stored</p>
       </div>
-      <div style={stagger(2)} className={`${cardCls} pro-login-card anim-stagger order-1 p-6 lg:order-2 lg:flex lg:h-full lg:flex-col lg:justify-center lg:p-8`}>
+      <div style={stagger(2)} className="panel pro-login-card anim-stagger order-1 min-h-[100dvh] min-w-0 rounded-none border-0 bg-[var(--surface)] p-6 text-[var(--text)] shadow-none lg:order-2 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:justify-center lg:overflow-y-auto lg:p-12 xl:p-16">
         <SegTabs label="Sign in options" value={authMode}
           onChange={(key) => { setAuthMode(key); setAuthError(""); setFieldErrors({}); }}
           options={[["login", "Log in"], ["register", "Create account"], ["guest", "Guest"]] as const} />
@@ -3195,11 +3195,11 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
 </>)}
         <p className="mt-4 text-center text-xs text-[var(--dim)]">By continuing you agree to our <a className="font-semibold text-[#ff4d00] underline-offset-4 hover:underline" href="#terms" onClick={(e)=>{e.preventDefault();document.getElementById("login-legal")?.toggleAttribute("open");}}>Terms</a> and <a className="font-semibold text-[#ff4d00] underline-offset-4 hover:underline" href="#privacy" onClick={(e)=>{e.preventDefault();document.getElementById("login-legal")?.toggleAttribute("open");}}>Privacy Policy</a>.</p>
         <details id="login-legal" className="mt-2 text-left text-xs leading-relaxed text-[var(--dim)]"><summary className="cursor-pointer text-center font-semibold">Privacy &amp; Terms</summary><p className="mt-2"><strong>Privacy:</strong> We store only card last-4 digits — never full card number, CVV or PIN. Guest data stays in this browser. <strong>Terms:</strong> Offers are verified from official sources; final eligibility and terms are decided by the bank/brand at redemption.</p></details>
-      </div>
-      <div style={stagger(3)} className={`${cardCls} anim-stagger order-3 mt-4 p-4 text-center lg:col-span-2 lg:mt-0 lg:flex lg:items-center lg:justify-center lg:gap-4 lg:p-3`}>
-        <p className="font-bold text-[var(--text)]">Just looking?</p>
-        <p className="mt-1 text-sm text-[var(--dim)] lg:mt-0">Sample cards, real offers. Your existing data is never cleared.</p>
-        <button type="button" className={`${btnGhost} mt-3`} onClick={onLoadDemo}>Load demo wallet</button>
+        <div style={stagger(3)} className="anim-stagger mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-t border-[var(--border)] pt-4 text-center">
+          <p className="text-sm font-bold text-[var(--text)]">Just looking?</p>
+          <p className="text-sm text-[var(--dim)]">Sample cards, real offers. Your existing data is never cleared.</p>
+          <button type="button" className="text-sm font-bold text-[#ff4d00] underline-offset-4 hover:underline" onClick={onLoadDemo}>Load demo wallet</button>
+        </div>
       </div>
     </div>
   );
@@ -4180,7 +4180,7 @@ export function App() {
           )}
         </main>
       ) : authRequested || ((!settings.onboarded || !session.loggedIn) && !cloudUser) ? (
-        <main className="mx-auto max-w-6xl px-4 pb-10">
+        <main className="auth-main w-full max-w-none p-0">
           <Onboarding catalogue={ctx.allCatalogue} key={onboardingStart.nonce} returning={!session.loggedIn} theme={effectiveTheme} onToggleTheme={toggleTheme}
             initialStep={onboardingStart.step} initialAuthMode={onboardingStart.mode}
             onStart={(name) => {
@@ -4386,7 +4386,20 @@ export function App() {
               <button type="button" aria-label={settings.language === "hi" ? "Switch to English" : "हिंदी में बदलें"}
                 onClick={() => ctx.patchSettings({ language: settings.language === "hi" ? "en" : "hi" })}
                 className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-semibold text-[var(--text)] transition hover:bg-[var(--surface2)]">
-                <span aria-hidden className="flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold text-[#0a0a0a]" style={{ background: "linear-gradient(180deg,#f4a259 33%,#fffdf6 33% 66%,#3d9970 66%)" }}>IN</span>
+                <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5 shrink-0 rounded-full ring-1 ring-black/15">
+                  <defs><clipPath id="india-flag-circle"><circle cx="12" cy="12" r="12" /></clipPath></defs>
+                  <g clipPath="url(#india-flag-circle)">
+                    <rect width="24" height="8" fill="#FF9933" />
+                    <rect y="8" width="24" height="8" fill="#FFFFFF" />
+                    <rect y="16" width="24" height="8" fill="#138808" />
+                    <circle cx="12" cy="12" r="3.1" fill="none" stroke="#000080" strokeWidth="0.9" />
+                    {Array.from({ length: 12 }, (_, i) => {
+                      const a = (i * Math.PI) / 6;
+                      return <line key={i} x1={12} y1={12} x2={12 + 2.9 * Math.cos(a)} y2={12 + 2.9 * Math.sin(a)} stroke="#000080" strokeWidth="0.55" />;
+                    })}
+                    <circle cx="12" cy="12" r="0.7" fill="#000080" />
+                  </g>
+                </svg>
                 {settings.language === "hi" ? "हिन्दी" : "English"}
               </button>
               <button type="button" aria-label={effectiveTheme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
