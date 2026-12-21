@@ -5322,3 +5322,12 @@ body:has([data-theme="light"]){background:#f4f1e9!important;color:#141310}
 @media(max-width:900px){.lp-fan-grid{grid-template-columns:1fr;gap:1rem}.lp-fan-wrap{min-height:390px;margin-top:1rem}}
 @media(max-width:640px){.lp-root[data-lp-theme] .lp-fan-stats>div:nth-child(3){border-left:0}.lp-root[data-lp-theme] .lp-fan-stats>div:nth-child(n+3){border-top:1px solid var(--border-strong)}.lp-fan-wrap{min-height:340px}.lp-fan-card{padding:20px}.lp-fan-chipmark{margin-top:26px}.lp-fan-chip{padding:.6rem .75rem}.lp-fan-hint{display:none}}
 @media(prefers-reduced-motion:reduce){.lp-fan-card{transition:none}}
+
+/* SIMPLE LOGIN (2026-12-21, Krish-approved preview): one calm black
+   brand panel + clean form, no stats/dev copy, one screen desktop,
+   form-first mobile. Hero stays noir in both themes; form Paper in
+   light, noir surface in dark — token-paired, no white-on-white. */
+.simple-login-hero{background:radial-gradient(120% 90% at 85% 0%,#2a1408 0%,#141414 45%,#0a0a0a 100%)!important;color:#f5f2ea!important}
+.simple-login-hero h1{color:#fff!important;-webkit-text-fill-color:#fff}
+.simple-login-shell .pro-login-card{border-radius:28px}
+@media(min-width:1024px){.simple-login-shell{max-width:72rem}}

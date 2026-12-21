@@ -2951,7 +2951,7 @@ export function download(name: string, content: string, type: string) {
 }
 
 /* ------------------------------------------------------------------- help */
-function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialStep, initialAuthMode, catalogue = [] }: {
+function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialStep, initialAuthMode, catalogue = [], theme = "dark", onToggleTheme }: {
   onStart: (name: string) => void; onLoadDemo: () => void;
   onAuth: (mode: "login" | "register", email: string, password: string, name: string, localOnly: boolean) => Promise<string | null>;
   onGoogle: () => Promise<string | null>;
@@ -2960,10 +2960,12 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
   /** Landing CTAs land directly on the auth/guest step. */
   initialStep?: number;
   initialAuthMode?: "guest" | "login" | "register";
+  theme?: "dark" | "light"; onToggleTheme?: () => void;
 }) {
   const [step, setStep] = useState(returning ? 3 : initialStep ?? 0);
   const [name, setName] = useState("");
-  const [authMode, setAuthMode] = useState<"guest" | "login" | "register">(initialAuthMode ?? "guest");
+  const [authMode, setAuthMode] = useState<"guest" | "login" | "register">(initialAuthMode ?? "login");
+  useEffect(() => { const prev = document.title; document.title = "Sign in — My Card Offers"; return () => { document.title = prev; }; }, []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
@@ -3008,7 +3010,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
           <span aria-hidden className="anim-ring absolute -right-2 -top-6 h-24 w-24 rounded-full border border-white/15" />
           <span style={stagger(0)} className="anim-stagger anim-float relative mx-auto flex w-fit rounded-full border border-[var(--border-strong)]/50 bg-transparent p-5 text-white">{slide.icon}</span>
           <p style={stagger(1)} className="eyebrow anim-stagger relative mt-6 text-white">My Card Offers</p>
-          <h1 className="font-display cine-title relative mt-2 text-[42px] font-semibold leading-[1.04] lg:text-[64px]"><Kinetic text={slide.title} /></h1>
+          <h1 className="font-display cine-title relative mt-2 text-[42px] font-semibold leading-[1.04] lg:text-[52px]"><Kinetic text={slide.title} /></h1>
           <p style={stagger(3)} className="anim-stagger relative mx-auto mt-3 max-w-xs text-[15px] leading-relaxed text-white/85 lg:max-w-xl lg:text-lg">{slide.body}</p>
           <div aria-hidden style={stagger(4)} className="float-card anim-stagger relative mx-auto mt-7 w-[248px] max-w-full rounded-2xl p-4 text-left">
             <span className="eyebrow block text-white">My Card Offers</span>
@@ -3031,43 +3033,40 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
     );
   }
   return (
-    <div className="pro-login-shell onboarding-shell onboarding-auth mx-auto flex max-w-md flex-col px-2 py-8 lg:grid lg:min-h-[100dvh] lg:max-w-6xl lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-8 lg:px-10 lg:py-14">
-      <div className="pro-login-hero hero-panel cine-hero card-gloss anim-pop relative order-2 mt-5 overflow-hidden rounded-2xl p-7 lg:order-1 lg:mt-0 lg:flex lg:min-h-[560px] lg:flex-col lg:justify-center lg:p-14">
-        <span aria-hidden className="hero-glint absolute inset-0" />
-        <span aria-hidden className="hero-sweep absolute inset-y-0 left-0 w-1/2" />
-        <span aria-hidden className="anim-ring absolute -right-8 -top-12 h-40 w-40 rounded-full border border-[var(--border-strong)]/30" />
-        <span style={stagger(0)} className="anim-stagger relative flex w-fit rounded-full border border-[var(--border-strong)]/50 bg-transparent p-3 text-white"><Wallet size={28} /></span>
-        <p className="pro-login-kicker relative mt-5 font-mono text-[11px] font-bold uppercase tracking-[.3em] text-[#ff4d00]">01 · Welcome</p>
-        <h1 style={stagger(1)} className="font-display cine-title anim-stagger relative mt-2 text-[36px] font-semibold uppercase leading-none lg:text-[64px] lg:leading-[1.02]">My Card Offers</h1>
-        <p className="relative mt-2 text-[15px] leading-relaxed text-white/80 lg:mt-5 lg:max-w-md lg:text-lg">No bank login, ever. {supabaseConfigured
-            ? "Sign in to sync your wallet privately across devices, or use guest/local mode on this device."
-            : "Your wallet stays on this device (Supabase sync is not configured in this build)."}</p>
-        <ul className="relative mt-10 hidden space-y-4 text-[15px] font-medium text-white/85 lg:block">
-          <li>Every offer verified on an official source, with terms and expiry</li>
-          <li>Best Card Finder ranks your cards before you pay</li>
-          <li>Only the last 4 digits of a card are ever stored</li>
-        </ul>
-        {liveStats.offers > 0 && (
-          <dl className="pro-login-stats relative mt-8 grid grid-cols-3 divide-x divide-white/15 rounded-2xl border border-white/15" aria-label="Live catalogue">
-            {[[liveStats.offers, "Live offers"], [liveStats.banks, "Banks & networks"], [liveStats.categories, "Categories"]].map(([n, label]) => (
-              <div key={label as string} className="px-4 py-3">
-                <dt className="order-2 font-mono text-[10px] uppercase tracking-[.18em] text-white/60">{label}</dt>
-                <dd className="font-display text-2xl font-bold text-white lg:text-3xl">{n}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        <div aria-hidden className="unique-login-card relative mt-8 max-w-sm rounded-3xl border border-white/20 bg-gradient-to-br from-[#1a1a1a] to-black p-5 text-white shadow-2xl transition-transform duration-300 hover:-rotate-1">
-          <div className="flex items-center justify-between"><span className="font-mono text-[11px] uppercase tracking-[.25em] text-[#ff4d00]">My Card Offers</span><span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#ff4d00] font-display text-lg font-bold text-black">{previewInitial}</span></div>
-          <p className="mt-6 font-mono text-sm tracking-[.3em] text-white/85">•••• •••• •••• ••••</p>
-          <p className="mt-4 truncate font-display text-xl font-semibold uppercase">{previewName}</p>
-          <p className="truncate text-xs text-white/60">{email.trim() || "you@example.com"}</p>
+    <div className="pro-login-shell simple-login-shell onboarding-shell onboarding-auth mx-auto flex max-w-md flex-col px-2 py-8 lg:grid lg:min-h-[100dvh] lg:max-w-6xl lg:grid-cols-[1.05fr_1fr] lg:h-[100dvh] lg:items-stretch lg:gap-6 lg:px-8 lg:py-6">
+      <div className="pro-login-hero simple-login-hero relative order-2 mt-5 overflow-hidden rounded-[28px] p-7 lg:order-1 lg:mt-0 lg:flex lg:h-full lg:flex-col lg:p-10">
+        <div className="relative flex items-center justify-between">
+          <span className="flex items-center gap-2.5 font-display text-sm font-bold uppercase tracking-wide text-white">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#ff4d00] text-black"><Wallet size={18} /></span>
+            My Card Offers
+          </span>
+          {onToggleTheme && (
+            <button type="button" onClick={onToggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              title={theme === "dark" ? "Light mode" : "Dark mode"}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 text-white">
+              {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+          )}
         </div>
+        <div className="relative my-auto py-10">
+          <h1 style={stagger(1)} className="font-display anim-stagger max-w-md text-[40px] font-bold leading-[1.05] text-white lg:text-[54px]">Your offers are <span className="text-[#ff4d00]">waiting</span> for you.</h1>
+          <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-white/70">Add any Indian bank card — last 4 digits only — and see every offer it already has.</p>
+          <div aria-hidden className="unique-login-card simple-login-card relative mt-9 max-w-sm -rotate-2 rounded-3xl border border-white/15 bg-gradient-to-br from-[#232323] to-black p-6 text-white shadow-2xl transition-transform duration-300 hover:rotate-0">
+            <div className="flex items-start justify-between">
+              <span className="font-mono text-[11px] uppercase tracking-[.25em] text-white/60">My Card Offers</span>
+              {liveStats.offers > 0 && <span className="rounded-full bg-[#ff4d00] px-3 py-1 text-xs font-bold text-black">{liveStats.offers} live offers</span>}
+            </div>
+            <span className="mt-8 block h-9 w-12 rounded-md bg-gradient-to-br from-[#f5d98b] to-[#c9a24b]" />
+            <p className="mt-6 font-mono text-sm tracking-[.3em] text-white/85">•••• •••• •••• {previewName ? "••••" : "••••"}</p>
+            <p className="mt-3 truncate text-sm font-semibold uppercase tracking-wide text-white/80">{previewName}</p>
+          </div>
+        </div>
+        <p className="relative text-xs text-white/50">No bank login, ever · Only last 4 digits stored</p>
       </div>
-      <div style={stagger(2)} className={`${cardCls} pro-login-card anim-stagger order-1 p-6 lg:order-2 lg:p-9`}>
+      <div style={stagger(2)} className={`${cardCls} pro-login-card anim-stagger order-1 p-6 lg:order-2 lg:flex lg:h-full lg:flex-col lg:justify-center lg:p-8`}>
         <SegTabs label="Sign in options" value={authMode}
           onChange={(key) => { setAuthMode(key); setAuthError(""); setFieldErrors({}); }}
-          options={[["guest", "Guest"], ["login", "Log in"], ["register", "Create account"]] as const} />
+          options={[["login", "Log in"], ["register", "Create account"], ["guest", "Guest"]] as const} />
         {authMode === "guest" ? (
           <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); onStart(name.trim()); }}>
             <h2 className="section-title">Set up your wallet</h2>
@@ -3152,7 +3151,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
                       document.getElementById("auth-email")?.focus(); return;
                     }
                     if (!supabaseConfigured || localOnly) {
-                      setAuthError("Password reset by email needs the cloud account (Supabase) — local-only accounts can't be reset by email. Log in on the device where you created it, or continue as guest.");
+                      setAuthError("Email reset is available for cloud accounts. For a device-only account, log in on this device or continue as guest.");
                       return;
                     }
                     setBusy(true);
@@ -3165,7 +3164,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
             {resetSent && <p role="status" className="rounded-xl bg-emerald-500/10 px-3 py-2 text-sm font-medium text-emerald-600">{resetSent}</p>}
             {authError && <p role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm font-medium text-[var(--bad)]">{authError}</p>}
             <button type="submit" disabled={busy} className={`${btnPrimary} w-full`}>
-              {busy ? "Please wait…" : authMode === "login" ? "Log in" : "Create account"}
+              {busy ? "Please wait…" : authMode === "login" ? "Sign in" : "Create account"}
             </button>
             {supabaseConfigured && (
               <label className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
@@ -3175,32 +3174,30 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
             )}
             <p className="text-xs text-[var(--dim)]">
               {supabaseConfigured && !localOnly
-                ? "Cloud account via Supabase Auth — your wallet syncs to your private rows (row-level security) and follows you across devices."
-                : "Local account on this device only — password stored as a salted hash, never plaintext, and each account's wallet is isolated."}
+                ? "Your wallet syncs privately and follows you across devices."
+                : "Private account on this device only. Your password is never stored in plain text."}
             </p>
           </form>
         )}
-        <div aria-hidden className="pro-login-divider mt-5 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[.25em] text-[var(--dim)]"><span className="h-px flex-1 bg-[var(--border)]" />or<span className="h-px flex-1 bg-[var(--border)]" /></div>
+        {supabaseConfigured && (<><div aria-hidden className="pro-login-divider mt-5 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[.25em] text-[var(--dim)]"><span className="h-px flex-1 bg-[var(--border)]" />or<span className="h-px flex-1 bg-[var(--border)]" /></div>
         <button type="button" disabled={!supabaseConfigured || busy} className={`${btnGhost} mt-4 w-full`}
-          title={supabaseConfigured ? "Sign in with Google via Supabase Auth" : "Google sign-in needs Supabase configuration"}
+          title="Sign in with Google"
           onClick={async () => {
             setBusy(true); setAuthError("");
             const err = await onGoogle();
             setBusy(false);
             if (err) setAuthError(friendlyAuthError(err));
           }}>
-          Continue with Google{supabaseConfigured ? "" : " — not configured"}
+          Continue with Google
         </button>
         {authError && authMode === "guest" && <p role="alert" className="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm font-medium text-[var(--bad)]">{authError}</p>}
-        <p className="mt-2 text-center text-xs text-[var(--dim)]">
-          {supabaseConfigured
-            ? "Google sign-in runs through Supabase Auth. If it errors, the Google provider still needs enabling in the Supabase dashboard (see README)."
-            : "Google sign-in is not faked: it activates once Supabase is configured via .env (see .env.example)."}
-        </p>
+</>)}
+        <p className="mt-4 text-center text-xs text-[var(--dim)]">By continuing you agree to our <a className="font-semibold text-[#ff4d00] underline-offset-4 hover:underline" href="#terms" onClick={(e)=>{e.preventDefault();document.getElementById("login-legal")?.toggleAttribute("open");}}>Terms</a> and <a className="font-semibold text-[#ff4d00] underline-offset-4 hover:underline" href="#privacy" onClick={(e)=>{e.preventDefault();document.getElementById("login-legal")?.toggleAttribute("open");}}>Privacy Policy</a>.</p>
+        <details id="login-legal" className="mt-2 text-left text-xs leading-relaxed text-[var(--dim)]"><summary className="cursor-pointer text-center font-semibold">Privacy &amp; Terms</summary><p className="mt-2"><strong>Privacy:</strong> We store only card last-4 digits — never full card number, CVV or PIN. Guest data stays in this browser. <strong>Terms:</strong> Offers are verified from official sources; final eligibility and terms are decided by the bank/brand at redemption.</p></details>
       </div>
-      <div style={stagger(3)} className={`${cardCls} anim-stagger order-3 mt-4 p-5 text-center lg:col-span-2 lg:p-7`}>
+      <div style={stagger(3)} className={`${cardCls} anim-stagger order-3 mt-4 p-4 text-center lg:col-span-2 lg:mt-0 lg:flex lg:items-center lg:justify-center lg:gap-4 lg:p-3`}>
         <p className="font-bold text-[var(--text)]">Just looking?</p>
-        <p className="mt-1 text-sm text-[var(--dim)]">Load a clearly-labelled demo wallet (sample cards only — offers are always the real verified catalogue). It only loads into an empty wallet: existing data is preserved, never cleared.</p>
+        <p className="mt-1 text-sm text-[var(--dim)] lg:mt-0">Sample cards, real offers. Your existing data is never cleared.</p>
         <button type="button" className={`${btnGhost} mt-3`} onClick={onLoadDemo}>Load demo wallet</button>
       </div>
     </div>
@@ -4171,7 +4168,7 @@ export function App() {
         </main>
       ) : authRequested || ((!settings.onboarded || !session.loggedIn) && !cloudUser) ? (
         <main className="mx-auto max-w-6xl px-4 pb-10">
-          <Onboarding catalogue={ctx.allCatalogue} key={onboardingStart.nonce} returning={!session.loggedIn}
+          <Onboarding catalogue={ctx.allCatalogue} key={onboardingStart.nonce} returning={!session.loggedIn} theme={effectiveTheme} onToggleTheme={toggleTheme}
             initialStep={onboardingStart.step} initialAuthMode={onboardingStart.mode}
             onStart={(name) => {
               const profileId = "profile-main";

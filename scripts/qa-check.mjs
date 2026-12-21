@@ -1908,7 +1908,7 @@ feature("BrowserFixData");
   check("load demo preserves existing data + warns, never clears",
     apiSrc.includes('"existing-data"') && apiSrc.includes('"already-demo"')
     && apiSrc.includes("keptTrash") && app.includes("Demo not loaded")
-    && app.includes("existing data is preserved, never cleared"));
+    && app.includes("existing data is never cleared"));
   // Functional: seedDemo against a stubbed localStorage.
   {
     const store = new Map();
@@ -3209,7 +3209,7 @@ feature("OfferGridDetail");
     && read("src/components/landingStrings.ts").includes("We never see your card.")
     && read("src/components/landingStrings.ts").includes("Your next purchase could cost less."));
   check("professional login: stats/remember/forgot/pro-login + email-only storage",
-    read("src/App.tsx").includes("pro-login-shell") && read("src/App.tsx").includes("pro-login-stats")
+    read("src/App.tsx").includes("pro-login-shell") && read("src/App.tsx").includes("simple-login-shell")
     && read("src/App.tsx").includes("Remember me") && read("src/App.tsx").includes("Forgot password?")
     && read("src/App.tsx").includes("mco-remember-email") && !read("src/App.tsx").includes("mco-remember-password")
     && read("src/services/supabase.ts").includes("cloudResetPassword")
@@ -3227,6 +3227,14 @@ feature("OfferGridDetail");
     && landing2.includes("CARD_CATALOG.length") && landing2.includes("expiryAlert") && landing2.includes("bestCardFound")
     && !landing2.includes("heroTickets") && !landing2.includes("lp-bank-chips")
     && css.includes("LANDING CARD-FAN HERO") && css.includes(".lp-fan-pos-0"));
+  check("login polish: no dev copy, one-screen desktop, privacy/terms, title",
+    app2.includes("Sign in — My Card Offers") && app2.includes("Privacy Policy") && app2.includes("lg:h-[100dvh]")
+    && !app2.includes("not configured in this build") && !app2.includes(".env.example") && !app2.includes("salted hash"));
+  check("simple login: waiting headline, card chip, theme toggle, sign-in, tabs order",
+    app2.includes("Your offers are") && app2.includes("simple-login-card") && app2.includes("live offers")
+    && app2.includes("onToggleTheme") && app2.includes('"Sign in"')
+    && app2.indexOf('["login", "Log in"]') < app2.indexOf('["guest", "Guest"]')
+    && !app2.includes("01 · Welcome") && css.includes("SIMPLE LOGIN"));
   check("detail: demo orange CTA approved everywhere (no stray #F97316)",
     !offers.includes("#F97316") && css.includes("DEMO THEME EVERYWHERE"));
 }
