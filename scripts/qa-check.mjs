@@ -3188,7 +3188,7 @@ feature("OfferGridDetail");
     && read("src/components/Profile.tsx").includes("guest / demo wallet")
     && (read("src/components/Profile.tsx").match(/Log out/g) || []).length >= 2);
   check("desktop+light: lg split auth/offers grid + Paper light everywhere",
-    read("src/App.tsx").includes("fullscreen-login-shell") && read("src/App.tsx").includes("lg:grid-cols-2") && read("src/App.tsx").includes("lg:h-[100dvh]")
+    read("src/App.tsx").includes("lg:max-w-6xl") && read("src/App.tsx").includes("lg:grid-cols-[1.05fr_1fr]")
     && read("src/components/Offers.tsx").includes("2xl:grid-cols-6")
     && css.includes("LIGHT PAPER EVERYWHERE") && css.includes('[data-theme="light"] .sidebar{background:#fffdf7'));
   check("light sweep: dark page headers + paper nav/sidebar/palette contrast",
