@@ -3101,11 +3101,18 @@ feature("OfferGridDetail");
   const css = read("src/index.css");
   check("grid: explore categories chips + 2-col basic cards, tap opens detail",
     offers.includes("Explore categories") && offers.includes("offer-basic-grid")
-    && offers.includes("BasicOfferCard") && offers.includes("onOpen={() => setDetailId(o.id)}")
+    && offers.includes("BasicOfferCard") && offers.includes("onOpen={() => openDetail(o.id)}")
     && css.includes(".offer-basic-grid{display:grid;grid-template-columns:repeat(2"));
-  check("grid: basic card = visual+single logo+discount+title only",
+  check("grid: basic card = photo+single logo, black category, no Verified pill, title below, no discount overlay",
     offers.includes("offer-basic-visual") && offers.includes("offer-basic-logo")
-    && offers.includes("offer-basic-discount") && offers.includes("offer-basic-title")
+    && offers.includes("offer-basic-title") && offers.includes("offer-detail-title")
+    && !offers.includes("offer-basic-discount") && !offers.includes("offer-detail-discount")
+    && !css.includes(".offer-basic-discount") && !css.includes(".offer-detail-discount")
+    && !offers.includes("offer-basic-verified") && !offers.includes("offer-detail-verified")
+    && !css.includes(".offer-basic-verified") && !css.includes(".offer-detail-verified")
+    && !offers.includes("· Verified")
+    && css.includes(".offer-basic-category{") && css.includes("color:#000;background:rgba(255,255,255,.88)")
+    && css.includes(".offer-detail-category{")
     && !offers.includes("BrandOfferCard"));
   check("detail: hero, valid till, details, redeem, terms, code, source, CTA",
     offers.includes("OfferDetailSheet") && offers.includes("Offer Details")
@@ -3117,6 +3124,11 @@ feature("OfferGridDetail");
     && offers.includes('size="lg"') && offers.includes('size="xl"')
     && read("src/data/categoryImages.ts").includes("images.unsplash.com")
     && css.includes(".offer-basic-photo") && css.includes(".offer-detail-photo"));
+  check("fixes: photo visible, credit clear of logo, detail top, scroll restore, no FAB overlap, title 3 lines",
+    offers.includes('loading="eager"') && offers.includes("savedScrollRef")
+    && offers.includes("scrollTo({ top: 0 })") && css.includes("is-loaded")
+    && css.includes("-webkit-line-clamp:3")
+    && read("src/App.tsx").includes('tab !== "offers"'));
   check("detail: no orange CTA copy, black-white premium",
     !offers.includes("#F97316") && !css.slice(css.lastIndexOf("Basic offer grid")).includes("orange"));
 }

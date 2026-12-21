@@ -10,8 +10,8 @@ import { filterCatalogueOffers, merchantFilterOptions } from "../lib/offerFilter
 import { isFollowing, toggleFollow, type FollowKind } from "../lib/watchlist";
 import { OFFER_VOTE_EVENT, OFFER_VOTE_KEY, offerVoteFor, parseOfferVotes, toggleOfferVote, type OfferVoteValue } from "../lib/feedback";
 import { ArrowLeft, BadgeCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Eye, Flag, GraduationCap, HeartPulse, Home, MonitorSmartphone, Pin, Plane, Plus, Receipt, Search, Share2, Shirt, ShoppingBag, ShoppingBasket, Sparkles, Ticket, Tv, UtensilsCrossed, Fuel, ThumbsDown, ThumbsUp, X } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { cardIsActive, cardIsOwned, copyText, liveCatalogueOffers, matchedCatalogueOffers, plural, issuerFilterOptions, issuerMatchesFilter, networkFilterOptions, offerValue, OfferCard, type AppCtx, type D, type Rec } from "../App";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { cardIsActive, cardIsOwned, copyText, liveCatalogueOffers, matchedCatalogueOffers, plural, issuerFilterOptions, issuerMatchesFilter, networkFilterOptions, OfferCard, type AppCtx, type Rec } from "../App";
 function readVotes() { try { return parseOfferVotes(localStorage.getItem(OFFER_VOTE_KEY)); } catch { return {}; } }
 export function OfferVote({ offerId, hindi, merchant }: { offerId: string; hindi: boolean; merchant?: string }) {
   const [vote, setVote] = useState<OfferVoteValue | null>(() => offerVoteFor(readVotes(), offerId));
@@ -54,9 +54,11 @@ export function OfferVote({ offerId, hindi, merchant }: { offerId: string; hindi
 
 /* Basic offer card (screenshot pattern, black+white premium): real
    category photo (Unsplash, labelled) + single larger brand logo
-   (official-domain favicon, wordmark fallback), discount + title only.
-   Tap -> full detail. No fake merchant offer imagery, no copied
-   merchant artwork; photo error falls back to gradient + icon. */
+   (official-domain favicon, wordmark fallback), black category text
+   on the image, no Verified pill on image or below it, offer title
+   once below the image (no discount text overlay on the photo —
+   Krish, 2026-12-21). Tap -> full detail. No fake
+   merchant offer imagery; photo error falls back to gradient + icon. */
 const CATEGORY_ICON: Record<string, typeof Plane> = {
   Travel: Plane, Food: UtensilsCrossed, Shopping: ShoppingBag, Fashion: Shirt,
   Groceries: ShoppingBasket, Entertainment: Tv, Electronics: MonitorSmartphone,
@@ -65,15 +67,16 @@ const CATEGORY_ICON: Record<string, typeof Plane> = {
 };
 function offerVisualStyle(o: CatalogueOffer, ctx: AppCtx) {
   const b = matchBrand(o.merchant, { kind: "merchant", brands: ctx.brands });
-  return { background: `linear-gradient(140deg,#0a0a0a 0%,${b?.brandColour ?? "#2B2B2B"} 130%)` };
+  return { background: `linear-gradient(140deg,${b?.brandColour ?? "#3a3a3a"} 0%,#171717 135%)` };
 }
 function OfferCategoryPhoto({ offer: o, className }: { offer: CatalogueOffer; className: string }) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   if (failed) return null;
   return (<>
-    <img className={className} src={categoryImage(o.category)} alt="" aria-hidden
-      loading="lazy" decoding="async" referrerPolicy="no-referrer"
-      onError={() => setFailed(true)} />
+    <img className={`${className}${loaded ? " is-loaded" : ""}`} src={categoryImage(o.category)} alt="" aria-hidden
+      loading="eager" decoding="async" referrerPolicy="no-referrer"
+      onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
     <span className="offer-photo-credit">Category photo · Unsplash</span>
   </>);
 }
@@ -95,8 +98,6 @@ export function BasicOfferCard({ offer: o, ctx, onOpen, matched }: { offer: Cata
           <OfferCategoryPhoto offer={o} className="offer-basic-photo" />
           <Icon aria-hidden className="offer-basic-visual-icon" size={92} strokeWidth={0.9} />
           <span className="offer-basic-category">{o.category}</span>
-          {o.verified && live && <span className="offer-basic-verified"><BadgeCheck size={14} /> {ctx.t("verified")}</span>}
-          <span className="offer-basic-discount">{offerValue(o as unknown as D)}</span>
         </span>
         <span className="offer-basic-logo"><BrandSticker name={o.merchant} kind="merchant" brands={ctx.brands} size="lg" /></span>
       </span>
@@ -123,7 +124,12 @@ export function OfferDetailSheet({ offer: o, ctx, onClose }: { offer: CatalogueO
   const alreadySaved = ctx.offers.some((x) => x.data.catalogueId === o.id && x.data.status !== "used");
   const following = isFollowing(ctx.prefs.follows, "merchant", o.merchant);
   const channel = o.channel === "offline" || o.offlineOnly ? "Offline" : o.channel === "online" || o.onlineOnly ? "Online" : "Online / offline";
+  const overlayRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    // Always open at the hero, never mid-sheet (terms): reset the
+    // overlay scroll and focus Back without scrolling.
+    overlayRef.current?.scrollTo({ top: 0 });
+    overlayRef.current?.querySelector<HTMLButtonElement>(".offer-detail-back")?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
@@ -139,7 +145,7 @@ export function OfferDetailSheet({ offer: o, ctx, onClose }: { offer: CatalogueO
     ["Last verified", o.lastVerified ? fmtDate(o.lastVerified) : "Not stated"],
   ];
   return (
-    <div className="offer-detail-overlay" role="dialog" aria-modal="true" aria-label={`${o.merchant} offer details`}>
+    <div ref={overlayRef} className="offer-detail-overlay" role="dialog" aria-modal="true" aria-label={`${o.merchant} offer details`}>
       <div className="offer-detail-sheet">
         <div className="offer-detail-hero" style={offerVisualStyle(o, ctx)}>
           <OfferCategoryPhoto offer={o} className="offer-detail-photo" />
@@ -147,19 +153,18 @@ export function OfferDetailSheet({ offer: o, ctx, onClose }: { offer: CatalogueO
           <button type="button" className="offer-detail-iconbtn offer-detail-back" aria-label="Back to offers" onClick={onClose}><ArrowLeft size={20} /></button>
           <button type="button" className="offer-detail-iconbtn offer-detail-share" aria-label={`Share ${o.merchant} offer`}
             onClick={() => void copyText(`${o.merchant}: ${o.title} — ${o.sourceUrl}`, ctx.toast, "Offer link copied")}><Share2 size={18} /></button>
-          <span className="offer-detail-category">{o.category}{o.verified && live ? " · Verified" : ""}</span>
-          <span className="offer-detail-discount">{offerValue(o as unknown as D)}</span>
+          <span className="offer-detail-category">{o.category}</span>
           <span className="offer-detail-logo"><BrandSticker name={o.merchant} kind="merchant" brands={ctx.brands} size="xl" /></span>
         </div>
         <div className="offer-detail-content">
           <h2 className="offer-detail-title">{o.title}</h2>
           <p className="offer-detail-valid"><CalendarDays size={16} /> {o.validTill ? `${L.valid} till ${fmtDate(o.validTill)}${live && daysLeft(o.validTill) <= 7 ? ` · ${daysLeft(o.validTill) === 0 ? "expires today" : `${daysLeft(o.validTill)} days left`}` : ""}` : "No end date stated on source"}
-            {o.verified && <span className="offer-basic-verified offer-detail-verified"><BadgeCheck size={14} /> {ctx.t("verified")}</span>}</p>
+</p>
           <div className="offer-detail-grid">
             {meta.map(([k, v]) => <div key={k} className="ticket-meta"><span className="ticket-meta-label">{k}</span><span className="ticket-meta-value">{v}</span></div>)}
           </div>
           <h3 className="offer-detail-h">{L.details} <span aria-hidden>✦</span></h3>
-          <p className="offer-detail-p">{o.title}. Eligible: {o.eligibleCards}.{o.minSpend != null ? ` Minimum spend ${money(o.minSpend, ctx.cur)}.` : ""}{o.maxBenefit != null ? ` Maximum benefit ${money(o.maxBenefit, ctx.cur)}.` : ""}</p>
+          <p className="offer-detail-p">Eligible: {o.eligibleCards}.{o.minSpend != null ? ` Minimum spend ${money(o.minSpend, ctx.cur)}.` : ""}{o.maxBenefit != null ? ` Maximum benefit ${money(o.maxBenefit, ctx.cur)}.` : ""}</p>
           <h3 className="offer-detail-h">{L.redeem} <span aria-hidden>✦</span></h3>
           <ol className="offer-detail-steps">
             <li>Open the official offer page below and check the exact steps there.</li>
@@ -224,6 +229,12 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
   const [sort, setSort] = useState("expiry");
   const [view, setView] = useState<"list" | "calendar">("list");
   const [detailId, setDetailId] = useState<string | null>(null);
+  const savedScrollRef = useRef(0);
+  const openDetail = (id: string) => { savedScrollRef.current = window.scrollY; setDetailId(id); };
+  const closeDetail = () => {
+    setDetailId(null);
+    requestAnimationFrame(() => window.scrollTo({ top: savedScrollRef.current }));
+  };
   const detailOffer = detailId ? ctx.allCatalogue.find((o) => o.id === detailId) ?? null : null;
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -578,7 +589,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
                 </p>
                 <div className="offer-basic-grid">
                   {discover.slice(0, visibleCount).map((o) => (
-                    <BasicOfferCard key={o.id} offer={o} ctx={ctx} matched={matchedIds.has(o.id)} onOpen={() => setDetailId(o.id)} />
+                    <BasicOfferCard key={o.id} offer={o} ctx={ctx} matched={matchedIds.has(o.id)} onOpen={() => openDetail(o.id)} />
                   ))}
                 </div>
                 {visibleCount < discover.length && (
@@ -654,7 +665,7 @@ export function OffersScreen({ ctx }: { ctx: AppCtx }) {
           )}
         </>
       )}
-      {detailOffer && <OfferDetailSheet offer={detailOffer} ctx={ctx} onClose={() => setDetailId(null)} />}
+      {detailOffer && <OfferDetailSheet key={detailOffer.id} offer={detailOffer} ctx={ctx} onClose={closeDetail} />}
     </div>
   );
 }
