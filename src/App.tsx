@@ -2314,10 +2314,7 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
                   <BankLogo name={recommended.issuer} brands={ctx.brands} size="sm" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-2">
-                    <span className="sr-only">{recommended.merchant}</span>
-                    <span className={`${chipCls} ref-verified`}><BadgeCheck size={14} /> {ctx.t("verified")}</span>
-                  </p>
+                  <span className="sr-only">{recommended.merchant}</span>
                   <p className="mt-0.5 text-[15px] font-semibold leading-snug text-[var(--text)]">{recommended.title}</p>
                   <p className="mt-2"><span className="brand-discount-badge">{offerValue(recommended as unknown as D)}</span>
                     <span className={`${chipCls} ml-2 bg-[var(--surface2)] text-[var(--dim)]`}>{recommended.channel === "offline" || recommended.offlineOnly ? "Offline" : recommended.channel === "online" || recommended.onlineOnly ? "Online" : "Online / offline"}</span></p>
@@ -2373,7 +2370,6 @@ function Dashboard({ ctx }: { ctx: AppCtx }) {
                     <p className="mt-2.5 line-clamp-2 min-h-[44px] text-[15px] font-semibold leading-snug text-[var(--text)]">{o.title}</p>
                     <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--dim)]"><BankLogo name={o.issuer} brands={ctx.brands} size="sm" /><span className="min-w-0 break-words">{o.eligibleCards}</span>{o.minSpend != null ? <span>Min {money(o.minSpend, ctx.cur)}</span> : <span>Min spend not stated</span>}<span>{o.channel === "offline" || o.offlineOnly ? "Offline" : o.channel === "online" || o.onlineOnly ? "Online" : "Online / offline"}</span></p>
                     <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                      <span className={`${chipCls} ref-verified`}><BadgeCheck size={14} /> {ctx.t("verified")}</span>
                       {o.validTill && (
                         <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>
                           {ctx.t("tillDate").replace("{date}", new Date(`${o.validTill}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" }))}
@@ -4469,11 +4465,11 @@ export function App() {
 
       {settings.onboarded && session.loggedIn && !locked && !showLanding && (
         <>
-          <button type="button" aria-label="Quick add" onClick={() => setQuickAdd(true)}
+          {tab !== "offers" && <button type="button" aria-label="Quick add" onClick={() => setQuickAdd(true)}
             className="quick-add-fab btn-glow anim-fab group fixed bottom-[calc(6.25rem+env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 flex h-14 w-14 items-center justify-center rounded-full transition lg:hidden"
             onClickCapture={() => keyActionFeedback("open")}>
             <Plus size={24} className="transition-transform duration-300 group-hover:rotate-90 group-active:rotate-45" />
-          </button>
+          </button>}
           <nav aria-label="Main" className="bottom-nav fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 lg:hidden">
             <div className="relative mx-auto grid max-w-lg grid-cols-5 glass-nav rounded-2xl border p-1.5 pb-safe">
               {nav.some((n) => n.key === tab) && (

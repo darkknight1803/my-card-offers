@@ -337,10 +337,13 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
           </p>
         )}
       </div>
-      {(ctx.prefs.favouriteMerchants.length > 0 || top.length > 0) && (
+      {(
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-[var(--dim)]">{ctx.t("merchantIntelligence")}:</span>
-          {finderMerchantChips(ctx.prefs.favouriteMerchants, top, 8).map((chip) => { const m = chip.name; return (
+          {finderMerchantChips(ctx.prefs.favouriteMerchants, top, 8).concat(
+            finderMerchantChips(ctx.prefs.favouriteMerchants, top, 8).length > 0 ? []
+            : ["Swiggy", "Zomato", "Amazon", "Flipkart", "Myntra", "MakeMyTrip"].map((name) => ({ name, isFavourite: false, count: 0 })),
+          ).map((chip) => { const m = chip.name; return (
             <button key={canonicalMerchantName(m)} type="button" onClick={() => setMerchant(m)}
               aria-pressed={canonicalMerchantName(merchant) === canonicalMerchantName(m)}
               className={`inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold ${canonicalMerchantName(merchant) === canonicalMerchantName(m) ? "border-transparent bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white shadow-[0_8px_20px_-10px_rgba(0,0,0,0.8)] ring-2 ring-inset ring-white/40" : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)] hover:text-[var(--text)]"}`}>

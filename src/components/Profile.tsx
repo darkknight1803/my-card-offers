@@ -419,9 +419,9 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
       <section className={`${cardCls} panel-pad`} aria-label="Verified offer sources">
         <h2 className="flex items-center gap-2 font-bold text-[var(--text)]"><Landmark size={18} className="text-[var(--accent)]" /> Verified offer sources</h2>
         <p className="mt-1 text-sm text-[var(--dim)]">
-          No bank account is connected and nothing is auto-fetched. The catalogue holds {ctx.allCatalogue.length} offers
+          No bank account is connected and nothing is auto-fetched. {ctx.allCatalogue.filter((o) => isCatalogueLive(o)).length} live verified offers
           ({ctx.catalogueSource === "supabase" ? "from Supabase" : `bundled, verified ${fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue))}`};
-          {" "}{ctx.allCatalogue.filter((o) => isCatalogueLive(o)).length} currently live).
+          {" "}{ctx.allCatalogue.length} catalogued in total, including expired).
         </p>
         <details className="mt-2">
           <summary className="flex min-h-11 cursor-pointer list-none items-center font-semibold text-[var(--accent)]">

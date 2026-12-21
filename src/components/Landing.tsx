@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  AlarmClock, BadgeCheck, Calculator, Coins, Gift, Languages, Lock,
+  AlarmClock, Calculator, Coins, Gift, Languages, Lock,
   ShieldCheck, Smartphone, Sparkles, Ticket, Wallet,
 } from "lucide-react";
 import { isCatalogueLive, type CatalogueOffer } from "../data/catalogue";
@@ -202,7 +202,6 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                   style={{ animationDelay: `${1.15 + i * 0.25}s` }}>
                   <p className="flex items-center gap-1.5">
                     <BrandSticker name={o.merchant} kind="merchant" size="sm" />
-                    <BadgeCheck size={14} className="shrink-0 text-[var(--accent)]" aria-label={t("verified")} />
                   </p>
                   <p className="mt-1.5 flex min-w-0 items-center gap-2">
                     <span className="brand-discount-badge min-w-0">{offerValue(o)}</span>
@@ -271,10 +270,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                   <BrandSticker name={o.merchant} kind="merchant" size="md" className="lp-live-brand" />
                   <span className="brand-discount-badge lp-live-badge min-w-0">{offerValue(o)}</span>
                 </span>
-                <span className="mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-[var(--dim)]">
-                  <span className="sr-only">{o.merchant}</span>
-                  <BadgeCheck size={16} className="shrink-0 text-[var(--accent)]" aria-label={t("verified")} /> {t("verified")}
-                </span>
+                <span className="sr-only">{o.merchant}</span>
                 <span className="mt-1 block text-[13px] leading-snug text-[var(--dim)]">{o.title}</span><span className="mt-1 block text-[11px] font-medium text-[var(--dim)]">{landingOfferTermsLabel(o)}</span>
                 <span className="mt-3 flex flex-wrap items-center gap-1.5">
                   <BankLogo name={o.issuer} size="sm" />
@@ -334,10 +330,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
                     <button type="button" onClick={() => onAction("offers")} className="brand-row flex w-full items-start gap-3 py-3.5 text-left">
                       <BrandBadge name={o.merchant} kind="merchant" showName={false} />
                       <span className="min-w-0 flex-1 truncate">
-                        <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-[var(--dim)]">
-                          <span className="sr-only">{o.merchant}</span>
-                          <BadgeCheck size={14} className="shrink-0 text-[var(--accent)]" aria-label={t("verified")} /> {t("verified")}
-                        </span>
+                        <span className="sr-only">{o.merchant}</span>
                         <span className="mt-1 flex min-w-0 items-center gap-2 text-[13px] text-[var(--dim)]">
                           <BankLogo name={o.issuer} size="sm" /> {expiryLabel(o)}
                         </span>

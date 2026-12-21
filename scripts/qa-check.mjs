@@ -35,7 +35,7 @@ transpile("src/lib/stitchSections.ts", "stitchSections.mjs");
 transpile("src/lib/searchIndex.ts", "searchIndex.mjs");
 transpile("src/lib/watchlist.ts", "watchlist.mjs", (x) => x.replace("../data/catalogue", "./catalogue.mjs"));
 transpile("src/lib/prefs.ts", "prefs.mjs", (x) => x.replaceAll("./watchlist", "./watchlist.mjs"));
-transpile("src/lib/landing.ts", "landing.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("./logic", "./logic.mjs"));
+transpile("src/lib/landing.ts", "landing.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("./logic", "./logic.mjs").replace("./offerFilters", "./offerFilters.mjs"));
 transpile("src/lib/dashboard.ts", "dashboard.mjs", (s) => s.replace("./logic", "./logic.mjs"));
 transpile("src/lib/format.ts", "format.mjs", (s) => s.replace("./logic", "./logic.mjs"));
 transpile("src/lib/feedback.ts", "feedback.mjs");
@@ -3138,9 +3138,24 @@ feature("OfferGridDetail");
     && css.includes(".offer-basic-photo") && css.includes(".offer-detail-photo"));
   check("fixes: photo visible, detail top, scroll restore, no FAB overlap, title 3 lines",
     offers.includes('loading="eager"') && offers.includes("savedScrollRef")
-    && offers.includes("scrollTo({ top: 0 })") && css.includes("is-loaded")
+    && offers.includes("overlayRef.current.scrollTop = 0") && css.includes("is-loaded")
     && css.includes("-webkit-line-clamp:3")
     && read("src/App.tsx").includes('tab !== "offers"'));
+  check("test-fail fixes: detail top/no-focus-scroll, pill z, light hero, photo variants, Swiggy pill, unified counts",
+    offers.includes("useLayoutEffect") && offers.includes("overlayRef.current.scrollTop = 0")
+    && !offers.includes('.offer-detail-back")?.focus')
+    && css.includes(".offer-basic-category,.offer-detail-category{z-index:3")
+    && css.includes('[data-theme="light"] .profile-page-header h1')
+    && read("src/data/categoryImages.ts").includes("photoVariant")
+    && catImg.offerImage({ id: "a1", merchant: "Swiggy", title: "food", category: "Food" })
+       !== catImg.offerImage({ id: "zz9", merchant: "Swiggy", title: "food", category: "Food" })
+    && read("src/components/Tools.tsx").includes('"Swiggy", "Zomato"')
+    && read("src/lib/landing.ts").includes("dedupeCatalogueOffers(offers")
+    && read("src/components/Profile.tsx").includes("live verified offers")
+    && read("src/lib/finder.ts").includes("timingBlocked"));
+  check("home/landing: no Verified badge on offer cards",
+    !read("src/components/Landing.tsx").includes("BadgeCheck")
+    && !read("src/App.tsx").includes('ref-verified`}><BadgeCheck'));
   check("detail: no orange CTA copy, black-white premium",
     !offers.includes("#F97316") && !css.slice(css.lastIndexOf("Basic offer grid")).includes("orange"));
 }

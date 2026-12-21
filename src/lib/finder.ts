@@ -691,13 +691,15 @@ export function rankPaymentOptions(
     };
     let incompatibleEmi = false;
     let emiTermBlocked = "";
+    const timingBlocked: CatalogueOffer[] = [];
     for (const offer of liveOffers) {
       const matches = catalogueMatchesCard(offer, d)
         || (viaUpi && offer.matchNetworks.some((n) => /rupay|upi/i.test(n))
           && catalogueMatchesCard(offer, { ...d, network: "RuPay" }));
       if (!matches) continue;
-      // Day/date-window restriction (Sunday-only etc.): not counted today.
-      if (!offerTimingAllows(offer, today)) continue;
+      // Day/date-window restriction (Sunday-only etc.): not counted today,
+      // but remembered so "no eligible" never contradicts a real match.
+      if (!offerTimingAllows(offer, today)) { timingBlocked.push(offer); continue; }
       // Incompatible: EMI-only offers cannot run on UPI. On a debit card
       // they count only when the source explicitly includes debit cards
       // (debit-card EMI), never by loose type-unrestricted wording.
@@ -809,9 +811,10 @@ export function rankPaymentOptions(
       // category-specific, so none can be counted yet. Surface the best
       // as a hint (never a saving) instead of a bare "no eligible"
       // that contradicts the matched count on Home/Offers.
-      if (!input.merchant && !input.category && !viaUpi) {
+      if (!input.merchant && !viaUpi) {
         const matched = liveCatalogue.filter((o) =>
           catalogueMatchesCard(o, d) && offerTimingAllows(o, today)
+          && (!input.category || categoryMatch(o.category, input.category))
           && !(o.emiOnly && d.type !== "Credit"
             && !(/\bdebit\b/i.test(String(o.eligibleCards ?? ""))
               && offerCardTypes(o).includes("Debit")))
@@ -835,9 +838,21 @@ export function rankPaymentOptions(
         if (hint) {
           opt.matchedHint = hint;
           opt.reasons.push(
-            `${hint.count} verified offer${hint.count === 1 ? "" : "s"} match this card, but they are merchant/category-specific — enter a merchant or category to count one (e.g. ${hint.offerLabel} could save about ${inr(hint.potentialSaving)} at this amount${hint.shortfall > 0 ? ` after spending ${inr(hint.shortfall)} more` : ""})`,
+            `${hint.count} verified offer${hint.count === 1 ? "" : "s"} match this card${input.category ? ` for ${input.category}` : ""}, but they are merchant-specific — enter a merchant${input.category ? "" : " or category"} to count one (e.g. ${hint.offerLabel} could save about ${inr(hint.potentialSaving)} at this amount${hint.shortfall > 0 ? ` after spending ${inr(hint.shortfall)} more` : ""})`,
           );
         }
+      }
+      if (timingBlocked.length > 0 && !opt.matchedHint) {
+        const t0 = timingBlocked[0]!;
+        const b0 = offerBenefit({ ...t0, minSpendExclusive: offerMinSpendExclusive(t0) }, gross);
+        opt.matchedHint = {
+          count: timingBlocked.length, merchant: t0.merchant, category: t0.category,
+          potentialSaving: b0.value, shortfall: Math.round(b0.shortfall),
+          offerLabel: `${t0.merchant}: ${t0.title}`,
+        };
+        opt.reasons.push(
+          `${timingBlocked.length} verified offer${timingBlocked.length === 1 ? "" : "s"} match this card but ${timingBlocked.length === 1 ? "is" : "are"} not valid today (${t0.merchant}: ${t0.timing || "day-restricted"}) — not counted for today's purchase`,
+        );
       }
       if (emiTermBlocked) opt.reasons.push(emiTermBlocked);
       if (!opt.matchedHint && !emiTermBlocked) {

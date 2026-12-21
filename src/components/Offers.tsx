@@ -10,7 +10,7 @@ import { filterCatalogueOffers, merchantFilterOptions } from "../lib/offerFilter
 import { isFollowing, toggleFollow, type FollowKind } from "../lib/watchlist";
 import { OFFER_VOTE_EVENT, OFFER_VOTE_KEY, offerVoteFor, parseOfferVotes, toggleOfferVote, type OfferVoteValue } from "../lib/feedback";
 import { ArrowLeft, BadgeCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Eye, Flag, GraduationCap, HeartPulse, Home, MonitorSmartphone, Pin, Plane, Plus, Receipt, Search, Share2, Shirt, ShoppingBag, ShoppingBasket, Sparkles, Ticket, Tv, UtensilsCrossed, Fuel, ThumbsDown, ThumbsUp, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cardIsActive, cardIsOwned, copyText, liveCatalogueOffers, matchedCatalogueOffers, plural, issuerFilterOptions, issuerMatchesFilter, networkFilterOptions, OfferCard, type AppCtx, type Rec } from "../App";
 function readVotes() { try { return parseOfferVotes(localStorage.getItem(OFFER_VOTE_KEY)); } catch { return {}; } }
 export function OfferVote({ offerId, hindi, merchant }: { offerId: string; hindi: boolean; merchant?: string }) {
@@ -76,6 +76,7 @@ function OfferCategoryPhoto({ offer: o, className }: { offer: CatalogueOffer; cl
   return (
     <img className={`${className}${loaded ? " is-loaded" : ""}`} src={offerImage(o)} alt="" aria-hidden
       loading="eager" decoding="async" referrerPolicy="no-referrer"
+      ref={(el) => { if (el?.complete && el.naturalWidth > 0 && !loaded) setLoaded(true); }}
       onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
   );
 }
@@ -124,16 +125,18 @@ export function OfferDetailSheet({ offer: o, ctx, onClose }: { offer: CatalogueO
   const following = isFollowing(ctx.prefs.follows, "merchant", o.merchant);
   const channel = o.channel === "offline" || o.offlineOnly ? "Offline" : o.channel === "online" || o.onlineOnly ? "Online" : "Online / offline";
   const overlayRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    // Always open at the hero, never mid-sheet (terms): reset the
-    // overlay scroll and focus Back without scrolling.
-    overlayRef.current?.scrollTo({ top: 0 });
-    overlayRef.current?.querySelector<HTMLButtonElement>(".offer-detail-back")?.focus({ preventScroll: true });
+  useLayoutEffect(() => {
+    // Always open at the hero, never scrolled into empty/black sheet:
+    // reset overlay scroll BEFORE paint and again next frame (image /
+    // sheet layout can shift it), and never focus-scroll on open.
+    const toTop = () => { if (overlayRef.current) overlayRef.current.scrollTop = 0; };
+    toTop();
+    const raf = requestAnimationFrame(toTop);
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
-  }, [onClose]);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+  }, [onClose, o.id]);
   const L = hindi
     ? { details: "ऑफ़र विवरण", redeem: "कैसे इस्तेमाल करें", terms: "नियम और शर्तें", valid: "मान्य" }
     : { details: "Offer Details", redeem: "How to redeem", terms: "Terms and Conditions", valid: "Valid" };

@@ -4867,3 +4867,16 @@ body:has([data-theme="light"]){background:#f4f4f2}
 .offer-basic-grid{padding-bottom:1rem}
 .offers-screen{padding-bottom:7rem}
 @media(prefers-reduced-motion:reduce){.offer-basic-photo,.offer-detail-photo{transition:none}}
+
+/* Test FAIL fixes 2026-12-21 (desktop check; mobile not tested here):
+   detail opens at hero (no scrolled black sheet), category pill always
+   above photo/overlay (Swiggy Food pill), black profile/help hero keeps
+   white type in light theme. */
+.offer-detail-overlay{scroll-behavior:auto;overscroll-behavior:contain}
+.offer-detail-sheet{margin-top:0}
+@media(min-width:640px){.offer-detail-sheet{margin-top:2rem}}
+.offer-basic-category,.offer-detail-category{z-index:3;background:#fff;color:#000}
+.offer-basic-photo,.offer-detail-photo{z-index:0}
+.profile-page-header,.profile-page-header h1,.profile-page-header p,
+main header:has(> .page-title) h1{color:#FAFAF8}
+[data-theme="light"] .profile-page-header h1,[data-theme="light"] .profile-page-header p{color:#FAFAF8 !important}

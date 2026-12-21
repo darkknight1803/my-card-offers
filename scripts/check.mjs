@@ -33,7 +33,7 @@ transpile("src/services/supabaseMapping.ts", "supabaseMapping.mjs", (src) => src
   .replace("../data/cardCatalog", "./cardCatalog.mjs"));
 transpile("src/lib/landing.ts", "landing.mjs", (src) => src
   .replace("../data/catalogue", "./catalogue.mjs")
-  .replace("./logic", "./logic.mjs"));
+  .replace("./logic", "./logic.mjs").replace("./offerFilters", "./offerFilters.mjs"));
 transpile("src/components/landingStrings.ts", "landingStrings.mjs");
 transpile("src/lib/finder.ts", "finder.mjs", (src) => src
   .replace("../data/catalogue", "./catalogue.mjs")

@@ -9,6 +9,7 @@ import {
   type CatalogueOffer,
 } from "../data/catalogue";
 import { daysLeft, offerBenefit } from "./logic";
+import { dedupeCatalogueOffers } from "./offerFilters";
 
 export interface LandingGateInput {
   /** settings.onboarded — wallet set up on this device/account. */
@@ -111,15 +112,9 @@ export function landingOfferKey(o: CatalogueOffer): string {
   ].join("|");
 }
 export function dedupeLandingOffers(offers: CatalogueOffer[]): CatalogueOffer[] {
-  const seenIds = new Set<string>(); const seenKeys = new Set<string>();
-  return (offers ?? []).filter((o) => {
-    if (!o) return false;
-    const key = landingOfferKey(o);
-    if ((o.id && seenIds.has(o.id)) || seenKeys.has(key)) return false;
-    if (o.id) seenIds.add(o.id);
-    seenKeys.add(key);
-    return true;
-  });
+  // ONE dedupe rule everywhere (landing = Offers = Home): a different
+  // landing-only key made counts disagree (306 vs 302).
+  return dedupeCatalogueOffers(offers ?? []);
 }
 
 /** Live counts from the catalogue — the only numbers the landing shows. */

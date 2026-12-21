@@ -123,14 +123,33 @@ const RULES: [RegExp, OfferImageKey][] = [
 ];
 
 export interface OfferImageInput {
+  id?: string | null;
   merchant?: string | null;
   title?: string | null;
   category?: string | null;
 }
 
+/* Duplicate-photo variety: neighbouring offers that resolve to the same
+   base photo (e.g. many Swiggy/biryani or flight cards) rotate through
+   focal-crop variants of that same verified Unsplash photo, chosen by a
+   stable hash of the offer id — grid and detail agree, no new/unverified
+   image URLs, and offers without an id keep the base photo. */
+const PHOTO_VARIANTS = [
+  "",
+  "&crop=focalpoint&fp-x=0.28&fp-y=0.42",
+  "&crop=focalpoint&fp-x=0.72&fp-y=0.58",
+  "&crop=focalpoint&fp-x=0.5&fp-y=0.3",
+] as const;
+export function photoVariant(url: string, seed?: string | null): string {
+  if (!seed) return url;
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return url + PHOTO_VARIANTS[h % PHOTO_VARIANTS.length];
+}
+
 /** Photo for one offer: merchant/title match, else its category photo. */
 export function offerImage(offer: OfferImageInput): string {
   const hay = `${offer.merchant ?? ""} ${offer.title ?? ""}`.toLowerCase();
-  for (const [re, key] of RULES) if (re.test(hay)) return OFFER_IMAGES[key];
-  return categoryImage(offer.category ?? "Other");
+  for (const [re, key] of RULES) if (re.test(hay)) return photoVariant(OFFER_IMAGES[key], offer.id);
+  return photoVariant(categoryImage(offer.category ?? "Other"), offer.id);
 }
