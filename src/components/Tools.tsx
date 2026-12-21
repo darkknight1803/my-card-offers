@@ -9,37 +9,57 @@ import { CATEGORIES, expiryBadge, fmtDate, todayISO, uid } from "../lib/format";
 import { SMART_CATEGORIES, bestByCategory, compareWinner, rankPaymentOptions, topThreePaymentOptions, type FinderOption, type PaymentMethodKind } from "../lib/finder";
 import { daysLeft, emiCost, groupByExpiryMonth, isUnconfirmedSampleCard, pointsNeededFor, pointsValue } from "../lib/logic";
 import { canonicalMerchantName, isCatalogueLive } from "../data/catalogue";
+import { dedupeCatalogueOffers } from "../lib/offerFilters";
 import { finderOffersFromCommunity, loadCommunitySubmissions, loadPersonalOffers } from "../lib/communityOffers";
 import { finderMerchantChips, recordMerchantSearch, toggleFavourite, topMerchants } from "../lib/prefs";
 import { keyActionFeedback } from "../lib/feedback";
 import { designForUserCard } from "../data/cardDesigns";
 import { Magnetic, StarterCardsButton, cardIsActive, cardIsOwned, cardPoints, copyText, money, offerValue, plural, type AppCtx, type Rec, type ToolsView } from "../App";
 
+const FINDER_INPUTS_KEY = "mco-finder-inputs";
+function savedFinderInputs(): Record<string, string> {
+  try { return JSON.parse(sessionStorage.getItem(FINDER_INPUTS_KEY) ?? "{}") ?? {}; }
+  catch { return {}; }
+}
 export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; prominent?: boolean }) {
-  const [merchant, setMerchant] = useState("");
+  const [savedInputs] = useState(savedFinderInputs);
+  const [merchant, setMerchant] = useState(savedInputs.merchant ?? "");
   // Raw strings so a typed "-500" shows a validation error instead of
   // silently flipping/clamping to a positive amount.
-  const [amountRaw, setAmountRaw] = useState("2000");
+  const [amountRaw, setAmountRaw] = useState(savedInputs.amountRaw ?? "2000");
   const amount = Number(amountRaw) > 0 ? Number(amountRaw) : 0;
   const amountError = amountRaw.trim() !== "" && !(Number(amountRaw) > 0)
     ? "Enter an amount above ₹0 — negative amounts aren't accepted." : "";
   const setAmount = (n: number) => setAmountRaw(String(n));
   const [category, setCategory] = useState(
-    ctx.prefs.defaultCategory && CATEGORIES.includes(ctx.prefs.defaultCategory)
-      ? ctx.prefs.defaultCategory : "Any");
-  const [channel, setChannel] = useState<"online" | "offline">("online");
-  const [feeRaw, setFeeRaw] = useState("0");
+    savedInputs.category && (savedInputs.category === "Any" || CATEGORIES.includes(savedInputs.category))
+      ? savedInputs.category
+      : ctx.prefs.defaultCategory && CATEGORIES.includes(ctx.prefs.defaultCategory)
+        ? ctx.prefs.defaultCategory : "Any");
+  const [channel, setChannel] = useState<"online" | "offline">(
+    savedInputs.channel === "offline" ? "offline" : "online");
+  const [feeRaw, setFeeRaw] = useState(savedInputs.feeRaw ?? "0");
   const fee = Number(feeRaw) > 0 ? Number(feeRaw) : 0;
   const feeError = feeRaw.trim() !== "" && !(Number(feeRaw) >= 0)
     ? "Fee can't be negative." : "";
-  const [gstRaw, setGstRaw] = useState("18");
+  const [gstRaw, setGstRaw] = useState(savedInputs.gstRaw ?? "18");
   const gstPct = Number(gstRaw) >= 0 && Number(gstRaw) <= 100 ? Number(gstRaw) : 0;
   const gstError = gstRaw.trim() !== "" && !(Number(gstRaw) >= 0 && Number(gstRaw) <= 100)
     ? "GST must be between 0% and 100%." : "";
-  const [methodFilter, setMethodFilter] = useState<"all" | PaymentMethodKind>("all");
-  const [stackCoupon, setStackCoupon] = useState(false);
-  const [emiMonths, setEmiMonths] = useState("");
-  const [emiRate, setEmiRate] = useState("");
+  const [methodFilter, setMethodFilter] = useState<"all" | PaymentMethodKind>(
+    (["card", "upi", "giftcard", "coupon", "offer"].includes(savedInputs.methodFilter ?? "")
+      ? savedInputs.methodFilter : "all") as "all" | PaymentMethodKind);
+  const [stackCoupon, setStackCoupon] = useState(savedInputs.stackCoupon === "1");
+  const [emiMonths, setEmiMonths] = useState(savedInputs.emiMonths ?? "");
+  const [emiRate, setEmiRate] = useState(savedInputs.emiRate ?? "");
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(FINDER_INPUTS_KEY, JSON.stringify({
+        merchant, amountRaw, category, channel, feeRaw, gstRaw,
+        methodFilter, stackCoupon: stackCoupon ? "1" : "0", emiMonths, emiRate,
+      }));
+    } catch { /* private mode */ }
+  }, [merchant, amountRaw, category, channel, feeRaw, gstRaw, methodFilter, stackCoupon, emiMonths, emiRate]);
   const [includeUnverifiedPersonal, setIncludeUnverifiedPersonal] = useState(false);
   const ownerKey = ctx.account?.id || ctx.account?.email || "guest-local";
   const finderCatalogue = useMemo(() => [
@@ -88,10 +108,12 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
     SMART_CATEGORIES, amount, finderCards,
     finderCatalogue, ctx.wallet,
     { savedOffers: ctx.offers, channel, stackCoupon, samplePreview,
+      fee: fee || undefined, gstPercentOnFees: fee > 0 ? gstPct : undefined,
+      methods: methodFilter === "all" ? undefined : [methodFilter],
       emi: Number(emiMonths) > 0 ? { months: Number(emiMonths), annualRatePercent: Math.max(0, Number(emiRate) || 0) } : undefined },
   ) : []),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [amount, ctx.cards, ctx.wallet, ctx.offers, finderCatalogue, emiMonths, emiRate, channel, stackCoupon]);
+  [amount, ctx.cards, ctx.wallet, ctx.offers, finderCatalogue, emiMonths, emiRate, channel, stackCoupon, fee, gstPct, methodFilter]);
   const merchantNames = useMemo(() => [...new Map([
     ...ctx.allCatalogue.map((o) => o.merchant),
     ...ctx.wallet.map((w) => String(w.data.brand ?? "")),
@@ -99,15 +121,14 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
   [ctx.allCatalogue, ctx.wallet]);
   const top = topMerchants(ctx.prefs);
   const relevantOffers = merchant.trim()
-    ? ctx.allCatalogue.filter((o) => isCatalogueLive(o)
-      && o.merchant.toLowerCase().includes(merchant.trim().toLowerCase())
+    ? dedupeCatalogueOffers(ctx.allCatalogue).filter((o) => isCatalogueLive(o)
+      && canonicalMerchantName(o.merchant) === canonicalMerchantName(merchant.trim())
       // Live-offers strip must honour the selected channel/category —
       // an offline-only offer must not headline an Online search.
       && (channel === "online" ? !o.offlineOnly && o.channel !== "offline"
         : !o.onlineOnly && o.channel !== "online")
       && (category === "Any" || o.category === category))
-      .filter((o, i, arr) => arr.findIndex((x) =>
-        x.issuer === o.issuer && x.title === o.title) === i).slice(0, 3)
+      .slice(0, 3)
     : [];
   const isFavMerchant = merchant.trim() !== ""
     && ctx.prefs.favouriteMerchants.some((m) => m.toLowerCase() === merchant.trim().toLowerCase());

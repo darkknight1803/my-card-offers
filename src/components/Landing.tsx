@@ -15,7 +15,7 @@ import { CARD_CATALOG } from "../data/cardCatalog";
 import { BankLogo, BrandBadge, BrandSticker, NetworkLogo } from "./Brand";
 import { landingT } from "./landingStrings";
 import {
-  bestCardDemo, landingBankChips, landingStats,
+  bestCardDemo, landingBankChips, landingStats, dedupeLandingOffers,
   tickerOffers, landingShowcase, landingOfferValue, landingOfferTermsLabel, type DemoCard,
 } from "../lib/landing";
 import { daysLeft } from "../lib/logic";
@@ -38,16 +38,6 @@ const fmtDate = (iso: string | null) => iso
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
 const offerValue = landingOfferValue;
-
-/** Same merchant+title never shows twice in one rail/grid. */
-function dedupeOffers<T extends { merchant: string; title: string }>(list: T[]): T[] {
-  const seen = new Set<string>();
-  return list.filter((o) => {
-    const key = `${o.merchant.toLowerCase()}|${o.title.toLowerCase()}`;
-    if (seen.has(key)) return false;
-    seen.add(key); return true;
-  });
-}
 
 function Reveal({ children, className = "" }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -117,7 +107,7 @@ function Counter({ value }: { value: number }) {
 export default function Landing({ offers, language, onToggleLanguage, onAction, returning, userCards }: LandingProps) {
   const t = (k: string, vars?: Record<string, string | number>) => landingT(language, k, vars);
   const stats = useMemo(() => landingStats(offers), [offers]);
-  const ticker = useMemo(() => dedupeOffers(tickerOffers(offers)), [offers]);
+  const ticker = useMemo(() => tickerOffers(offers), [offers]);
   const chips = useMemo(() => [...new Set(landingBankChips(offers))], [offers]);
   const [fanOrder, setFanOrder] = useState(0);
   const [filter, setFilter] = useState("All");
@@ -133,14 +123,14 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
   const fanCards = useMemo(() => ["HDFC Bank", "Axis Bank", "ICICI Bank"].map((bank) =>
     CARD_CATALOG.find((c) => c.bank === bank && c.type === "Credit" && !c.placeholder)
     ?? CARD_CATALOG.find((c) => c.type === "Credit" && !c.placeholder)!), []);
-  const totalOffers = useMemo(() => dedupeOffers(offers).length, [offers]);
+  const totalOffers = useMemo(() => dedupeLandingOffers(offers).length, [offers]);
   const soonest = useMemo(() => ticker.find((o) => o.validTill), [ticker]);
 
   const live = useMemo(() => tickerOffers(offers, undefined, 100), [offers]);
   const showcase = landingShowcase(offers, filter, ticker.map((o) => o.id)).slice(0, 4);
   // Counts use the full live catalogue (same source as stats.liveOffers),
   // never the capped ticker list above.
-  const allLive = useMemo(() => offers.filter((o) => isCatalogueLive(o)), [offers]);
+  const allLive = useMemo(() => dedupeLandingOffers(offers.filter((o) => isCatalogueLive(o))), [offers]);
   const expiringCount = allLive.filter((o) => o.validTill && daysLeft(o.validTill) >= 0 && daysLeft(o.validTill) <= 7).length;
   const emiCount = allLive.filter((o) => o.emiOnly).length;
   const codeCount = allLive.filter((o) => o.code).length;
@@ -581,7 +571,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
 
       {/* -------------------------------------------------- privacy */}
       <Reveal className="mt-24">
-        <section aria-label={t("privacyTitle")} className="hero-panel card-gloss relative overflow-hidden rounded-3xl px-6 py-10 text-center sm:px-12">
+        <section id="lp-privacy" aria-label={t("privacyTitle")} className="hero-panel scroll-mt-28 card-gloss relative overflow-hidden rounded-3xl px-6 py-10 text-center sm:px-12">
           <span aria-hidden className="hero-glint absolute inset-0" />
           <span className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[var(--border-strong)]/50 text-[var(--text)]">
             <Lock size={24} />
@@ -677,6 +667,15 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
         </section>
       </Reveal>
 
+      <section id="lp-terms" aria-label={t("terms")} className="mt-16 scroll-mt-28 rounded-3xl border border-[var(--border)] bg-[var(--surface)] px-6 py-8 sm:px-10">
+        <h2 className="font-display text-[28px] font-semibold leading-tight text-[var(--text)]">{t("termsTitle")}</h2>
+        <ul className="mt-4 space-y-2 text-sm leading-relaxed text-[var(--dim)]">
+          {[t("terms1"), t("terms2"), t("terms3"), t("terms4")].map((line) => (
+            <li key={line} className="flex gap-2"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" />{line}</li>
+          ))}
+        </ul>
+      </section>
+
       {/* -------------------------------------------------- footer */}
       <footer className="mt-16 border-t border-[var(--border)] pt-10">
         <div className="grid gap-8 sm:grid-cols-3">
@@ -711,8 +710,8 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
           <nav aria-label={t("legal")}>
             <p className="eyebrow text-[var(--dim)]">{t("legal")}</p>
             <ul className="mt-3 space-y-1 text-sm font-medium text-[var(--text)]">
-              <li><a className="inline-flex min-h-9 items-center hover:text-[var(--accent)]" href="#lp-faq">{t("privacy")}</a></li>
-              <li><a className="inline-flex min-h-9 items-center hover:text-[var(--accent)]" href="#lp-faq">{t("terms")}</a></li>
+              <li><a className="inline-flex min-h-9 items-center hover:text-[var(--accent)]" href="#lp-privacy">{t("privacy")}</a></li>
+              <li><a className="inline-flex min-h-9 items-center hover:text-[var(--accent)]" href="#lp-terms">{t("terms")}</a></li>
               <li>
                 <button type="button" onClick={() => onAction(returning ? "open" : "signin")}
                   className="inline-flex min-h-9 items-center hover:text-[var(--accent)]">

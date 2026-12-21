@@ -154,6 +154,11 @@ export interface FinderOpts {
   channel?: "online" | "offline" | "any";
   /** EMI terms for bestByCategory (must match the main Finder input). */
   emi?: FinderInput["emi"];
+  /** Fee/GST/method for bestByCategory — same values as the main Finder
+   *  ranking, else category cards drift from the headline result. */
+  fee?: number;
+  gstPercentOnFees?: number;
+  methods?: FinderInput["methods"];
   /** ISO yyyy-mm-dd override for offer/wallet expiry (tests). */
   today?: string;
   /**
@@ -1429,7 +1434,9 @@ export function bestByCategory(
 ): CategoryBest[] {
   return categories.map((category) => {
     const options = rankPaymentOptions(
-      { amount, category, channel: opts.channel, emi: opts.emi },
+      { amount, category, channel: opts.channel, emi: opts.emi,
+        fee: opts.fee, gstPercentOnFees: opts.gstPercentOnFees,
+        methods: opts.methods },
       cards, catalogueOffers, walletItems, opts,
     );
     return { category, best: topPaymentOptions(options, 1)[0] ?? null };

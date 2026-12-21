@@ -35,6 +35,8 @@ export interface SearchIndexInput {
   catalogCards: { id: string; bank: string; name: string; type: string; networks: string[]; placeholder?: boolean }[];
   banks: string[];
   categories: string[];
+  /** Hide-card-details privacy setting: last-4 neither shown nor indexed. */
+  hideCardDetails?: boolean;
 }
 
 const clean = (v: any) => String(v ?? "").trim();
@@ -91,8 +93,8 @@ export function buildSearchIndex(input: SearchIndexInput): SearchEntry[] {
     push({
       id: c.id, kind: "card", recordId: c.id, target: "cards",
       title: `${clean(d.bank)} ${clean(d.name)}`.trim(),
-      sub: `Your card · ${clean(d.type)} ${clean(d.network)}${/^\d{4}$/.test(clean(d.last4)) ? ` · •• ${d.last4}` : ""}`,
-      keywords: `${d.bank} ${d.name} ${d.network} ${d.type} ${d.last4 ?? ""} ${d.nickname ?? ""}`,
+      sub: `Your card · ${clean(d.type)} ${clean(d.network)}${!input.hideCardDetails && /^\d{4}$/.test(clean(d.last4)) ? ` · •• ${d.last4}` : ""}`,
+      keywords: `${d.bank} ${d.name} ${d.network} ${d.type} ${input.hideCardDetails ? "" : d.last4 ?? ""} ${d.nickname ?? ""}`,
     });
     // Benefits entered on the card are searchable too.
     const benefits: any[] = Array.isArray(d.benefits) ? d.benefits : [];

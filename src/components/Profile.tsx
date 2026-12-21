@@ -4,6 +4,7 @@ const AdminPanel = lazy(() => import("./Admin").then((m) => ({ default: m.AdminP
 import { Codes } from "./Codes";
 import { Avatar, Empty, Field, Row, Sheet, Toggle, avatarInitials, btnDanger, btnGhost, btnPrimary, cardCls, chipCls, inputCls, labelCls } from "./ui";
 import { isCatalogueLive, latestCatalogueVerifiedOn } from "../data/catalogue";
+import { canonicalIssuers } from "../lib/landing";
 import { keyActionFeedback } from "../lib/feedback";
 import { CATEGORIES, fmtDate, hashColor, uid } from "../lib/format";
 import { hashPin } from "../lib/logic";
@@ -86,12 +87,17 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
   const setReminders = (patch: D) => ctx.patchSettings({ reminders: { ...reminders, ...patch } });
 
   const exportJSON = () => {
+    // Privacy: a backup must never carry admin/app-lock password hashes.
+    // Gift-card codes/PINs stay (that is the point of a backup) and the
+    // toast warns to keep the file private.
+    const { adminHash: _adminHash, ...safeSettings } = s as Record<string, unknown>;
     download("my-card-offers-backup.json", JSON.stringify({
       app: "my-card-offers", version: 2, exportedAt: new Date().toISOString(),
       records: allRecords.filter((r) => !r.deletedAt).map((r) => ({ id: r.id, kind: r.kind, data: r.data })),
-      settings: s,
+      settings: { ...safeSettings,
+        appLock: { ...((s.appLock as Record<string, unknown>) ?? {}), pinHash: "" } },
     }, null, 2), "application/json");
-    ctx.toast("Backup downloaded — it contains gift-card codes, keep it private");
+    ctx.toast("Backup downloaded — it contains gift-card codes/PINs, keep it private");
   };
   const exportCSV = () => {
     const rows = [["kind", "name", "detail", "bank", "category", "expiry", "status", "source", "sourceUrl"]];
@@ -107,11 +113,13 @@ export function ProfileScreen({ ctx, allRecords, onImport, onClearAll, onLockNow
     };
     download("my-card-offers.csv", rows.map((r) => r.map(csvCell).join(",")).join("\n"), "text/csv");
   };
-  const sourceRows = [...new Map(ctx.allCatalogue.map((o) =>
-    [o.issuer.trim().toLowerCase(), o.issuer] as const)).values()]
+  // Canonical issuers — same definition as Landing/Offers filter, so
+  // this count matches "N banks & networks" everywhere (raw issuer
+  // strings gave 47 vs canonical 33: counts drift).
+  const sourceRows = canonicalIssuers(ctx.allCatalogue.map((o) => o.issuer))
     .map((issuer) => {
       const offers = ctx.allCatalogue.filter((o) =>
-        o.issuer.trim().toLowerCase() === issuer.trim().toLowerCase());
+        canonicalIssuers([o.issuer]).includes(issuer));
       return { issuer, offers, live: offers.filter((o) => isCatalogueLive(o)).length,
         sourceUrl: offers.find((o) => o.sourceUrl)?.sourceUrl };
     });

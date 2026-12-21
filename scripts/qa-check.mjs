@@ -2409,10 +2409,11 @@ feature("RetestTimeline");
     noTerm[0].instantDiscount === 0 && noTerm[0].reasons.some((r) => r.includes("enter EMI months"))
     && shortTerm[0].instantDiscount === 0 && okTerm[0].instantDiscount === 1000
     && finder.offerMinEmiMonths(emiOffer) === 6);
-  check("finder: category tiles use same channel/EMI/stack inputs as main ranking",
-    tools.includes("{ savedOffers: ctx.offers, channel, stackCoupon,")
-    && tools.includes("channel: opts.channel, emi: opts.emi") === false
-    && readFileSync(join(root, "src/lib/finder.ts"), "utf8").includes("{ amount, category, channel: opts.channel, emi: opts.emi }"));
+  check("finder: category tiles use same channel/EMI/stack/fee/GST/method inputs as main ranking",
+    tools.includes("{ savedOffers: ctx.offers, channel, stackCoupon, samplePreview,")
+    && tools.includes("fee: fee || undefined, gstPercentOnFees: fee > 0 ? gstPct : undefined,")
+    && tools.includes("methods: methodFilter ===")
+    && readFileSync(join(root, "src/lib/finder.ts"), "utf8").includes("fee: opts.fee, gstPercentOnFees: opts.gstPercentOnFees,"));
   // 3 debit isolation wiring
   check("debit filter: explicit-type + owned debit match rank first, business excluded",
     offers.includes("Debit/Credit filter isolation") && offers.includes("offerCardTypes(o)")
@@ -3187,7 +3188,7 @@ feature("OfferGridDetail");
     && read("src/components/Profile.tsx").includes("guest / demo wallet")
     && (read("src/components/Profile.tsx").match(/Log out/g) || []).length >= 2);
   check("desktop+light: lg split auth/offers grid + Paper light everywhere",
-    read("src/App.tsx").includes("lg:max-w-6xl") && read("src/App.tsx").includes("lg:grid-cols-[1.05fr_1fr]")
+    read("src/App.tsx").includes("fullscreen-login-shell") && read("src/App.tsx").includes("lg:grid-cols-2") && read("src/App.tsx").includes("lg:h-[100dvh]")
     && read("src/components/Offers.tsx").includes("2xl:grid-cols-6")
     && css.includes("LIGHT PAPER EVERYWHERE") && css.includes('[data-theme="light"] .sidebar{background:#fffdf7'));
   check("light sweep: dark page headers + paper nav/sidebar/palette contrast",
@@ -3241,6 +3242,105 @@ feature("OfferGridDetail");
 
 /* ================= Summary ================= */
 let totalPass = 0, totalFail = 0;
+/* ---------- LiveQA20261221: guest wipe / privacy / counts / finder / nav ---------- */
+feature("LiveQA20261221");
+{
+  const read = (rel) => readFileSync(join(root, rel), "utf8");
+  const app = read("src/App.tsx");
+  const apiSrc = read("src/services/api.ts");
+  const landingSrc = read("src/components/Landing.tsx");
+  const profile = read("src/components/Profile.tsx");
+  const tools = read("src/components/Tools.tsx");
+  // Guest wipe: prepareGuest preserves, no previous-settings spread.
+  check("guest start uses prepareGuest, never spreads previous settings",
+    app.includes("api.prepareGuest(name)")
+    && !app.includes("...settings, onboarded: true, sampleData: false"));
+  check("prepareGuest preserves records/profile/sampleData",
+    apiSrc.includes("async prepareGuest") && apiSrc.includes("sampleData: prev.sampleData === true"));
+  check("register claims guest wallet (move), demo not claimed",
+    apiSrc.includes("Claim the guest wallet") && apiSrc.includes("claimed"));
+  check("clearAll deletes every namespace + remembered email/photos",
+    apiSrc.includes('k.startsWith("my-card-offers:")') && apiSrc.includes('k.startsWith("mco-")'));
+  check("deleteAccount clears remembered email + photos + finder inputs",
+    apiSrc.includes('localStorage.removeItem("mco-remember-email")')
+    && apiSrc.includes("photoPrefix"));
+  // Functional guest flow against stubbed storage.
+  {
+    const store = new Map();
+    globalThis.localStorage = {
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+      key: (i) => [...store.keys()][i] ?? null,
+      get length() { return store.size; },
+    };
+    globalThis.sessionStorage = { removeItem: () => {}, getItem: () => null, setItem: () => {} };
+    const apiMod = await import(pathToFileURL(join(tmp, "api.mjs")).href);
+    store.set("my-card-offers:u:guest:records", JSON.stringify([
+      { id: "profile-main", kind: "profile", data: { name: "Krish" }, deletedAt: null, updatedAt: "2026-12-21" },
+      { id: "card-1", kind: "card", data: { bank: "HDFC Bank", name: "Regalia", last4: "1234" }, deletedAt: null, updatedAt: "2026-12-21" },
+    ]));
+    store.set("my-card-offers:u:guest:settings", JSON.stringify({
+      onboarded: true, sampleData: false, activeProfileId: "profile-main",
+      language: "hi", user: { name: "Krish", email: "g@example.com" } }));
+    const prep = await apiMod.api.prepareGuest("");
+    const recs = JSON.parse(store.get("my-card-offers:u:guest:records"));
+    const gs = JSON.parse(store.get("my-card-offers:u:guest:settings"));
+    check("prepareGuest functional: guest card/profile/settings preserved",
+      prep.preserved === 1 && recs.length === 2 && gs.language === "hi"
+      && gs.user.email === "g@example.com" && gs.sampleData === false);
+    const reg = await apiMod.api.register({ email: "new@example.com", password: "password123", name: "Krish" });
+    const claimedRecs = JSON.parse(store.get(`my-card-offers:u:${reg.user.id}:records`) ?? "[]");
+    check("register functional: guest wallet claimed, guest namespace moved",
+      reg.claimed === 1 && claimedRecs.some((r) => r.id === "card-1")
+      && !store.has("my-card-offers:u:guest:records"));
+    store.set("mco-remember-email", "new@example.com");
+    store.set(`mco-photo:${reg.user.id}:card-1`, "data:image/jpeg;base64,x");
+    await apiMod.api.deleteAccount();
+    check("deleteAccount functional: remembered email + photo removed",
+      !store.has("mco-remember-email") && !store.has(`mco-photo:${reg.user.id}:card-1`));
+    delete globalThis.localStorage; delete globalThis.sessionStorage;
+  }
+  // Privacy.
+  check("landing Privacy/Terms link to real sections, not FAQ",
+    landingSrc.includes('href="#lp-privacy"') && landingSrc.includes('href="#lp-terms"')
+    && landingSrc.includes('id="lp-privacy"') && landingSrc.includes('id="lp-terms"'));
+  check("backup export strips admin/app-lock hashes",
+    profile.includes("adminHash: _adminHash") && profile.includes('pinHash: ""'));
+  const idxHidden = searchIdx.buildSearchIndex({
+    cards: [{ id: "c1", kind: "card", data: { bank: "HDFC Bank", name: "Regalia", type: "Credit", network: "Visa", last4: "9876" } }],
+    savedOffers: [], wallet: [], catalogue: [], catalogCards: [], banks: [], categories: [],
+    hideCardDetails: true,
+  });
+  check("search index: hide-card-details suppresses last-4",
+    !JSON.stringify(idxHidden).includes("9876"));
+  // Counts: one dedupe + canonical issuers.
+  check("landing counts use dedupeLandingOffers everywhere",
+    landingSrc.includes("dedupeLandingOffers(offers).length")
+    && landingSrc.includes("dedupeLandingOffers(offers.filter"));
+  check("profile issuer rows canonical (matches banks & networks)",
+    profile.includes("canonicalIssuers(ctx.allCatalogue.map"));
+  const stats = landing.landingStats(CATALOGUE, TODAY);
+  check("landing stats issuers canonical < raw issuer strings",
+    stats.issuers < new Set(CATALOGUE.map((o) => o.issuer)).size && stats.liveOffers > 0,
+    JSON.stringify(stats));
+  // Finder drift.
+  check("finder inputs persisted across Home/Tools (session)",
+    tools.includes("mco-finder-inputs") && tools.includes("savedFinderInputs"));
+  check("relevant-offers strip canonical merchant + dedupe",
+    tools.includes("canonicalMerchantName(o.merchant) === canonicalMerchantName(merchant.trim())")
+    && tools.includes("dedupeCatalogueOffers(ctx.allCatalogue)"));
+  // Nav highlight.
+  check("bottom nav parent mapping for secondary tabs",
+    app.includes("const bottomNavKey") && app.includes('tab === "wallet" ? "cards"')
+    && app.includes("bottomNavKey === n.key"));
+  check("sidebar wallet-history + any-category offers highlight",
+    app.includes('walletView === "history") }')
+    && app.includes('offersPreset.category !== "Shopping"'));
+  check("lastNav initialised from deep link (transactions/family)",
+    app.includes('h === "transactions" ? "transactions"'));
+}
+
 console.log("\nQA suite results by feature:");
 for (const [name, f] of features) {
   totalPass += f.pass; totalFail += f.fail;

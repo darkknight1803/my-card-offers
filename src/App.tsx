@@ -2643,7 +2643,8 @@ function CommandPalette({ ctx, onClose, onAction, onOpenCard }: {
     catalogCards: CARD_CATALOG,
     banks: [...new Set([...CATALOG_BANKS.map((b) => b.name), ...ctx.allCatalogue.map((o) => o.issuer)])],
     categories: [...CATEGORIES, ...SMART_CATEGORIES],
-  }), [ctx.cards, ctx.offers, ctx.wallet, ctx.allCatalogue]);
+    hideCardDetails: !!ctx.settings.hideCardDetails,
+  }), [ctx.cards, ctx.offers, ctx.wallet, ctx.allCatalogue, ctx.settings.hideCardDetails]);
   const actions = filterPaletteActions(query, (a) => ctx.t(a.labelKey));
   const results = searchIndex(index, query, 18);
   const suggestions = searchSuggestions(index, ctx.prefs.favouriteMerchants);
@@ -3033,8 +3034,8 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
     );
   }
   return (
-    <div className="pro-login-shell simple-login-shell onboarding-shell onboarding-auth mx-auto flex max-w-md flex-col px-2 py-8 lg:grid lg:min-h-[100dvh] lg:max-w-6xl lg:grid-cols-[1.05fr_1fr] lg:h-[100dvh] lg:items-stretch lg:gap-6 lg:px-8 lg:py-6">
-      <div className="pro-login-hero simple-login-hero relative order-2 mt-5 overflow-hidden rounded-[28px] p-7 lg:order-1 lg:mt-0 lg:flex lg:h-full lg:flex-col lg:p-10">
+    <div className="pro-login-shell simple-login-shell fullscreen-login-shell onboarding-shell onboarding-auth flex w-full max-w-none flex-col p-0 lg:grid lg:h-[100dvh] lg:max-w-none lg:grid-cols-2 lg:items-stretch lg:gap-0 lg:overflow-hidden lg:p-0">
+      <div className="pro-login-hero simple-login-hero relative order-2 overflow-hidden rounded-none p-7 lg:order-1 lg:flex lg:h-full lg:flex-col lg:p-12 xl:p-16">
         <div className="relative flex items-center justify-between">
           <span className="flex items-center gap-2.5 font-display text-sm font-bold uppercase tracking-wide text-white">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#ff4d00] text-black"><Wallet size={18} /></span>
@@ -3063,7 +3064,7 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
         </div>
         <p className="relative text-xs text-white/50">No bank login, ever · Only last 4 digits stored</p>
       </div>
-      <div style={stagger(2)} className={`${cardCls} pro-login-card anim-stagger order-1 p-6 lg:order-2 lg:flex lg:h-full lg:flex-col lg:justify-center lg:p-8`}>
+      <div style={stagger(2)} className={`${cardCls} pro-login-card anim-stagger order-1 min-h-[100dvh] rounded-none border-0 p-6 shadow-none lg:order-2 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:justify-center lg:overflow-y-auto lg:p-12 xl:p-16`}>
         <SegTabs label="Sign in options" value={authMode}
           onChange={(key) => { setAuthMode(key); setAuthError(""); setFieldErrors({}); }}
           options={[["login", "Log in"], ["register", "Create account"], ["guest", "Guest"]] as const} />
@@ -3194,11 +3195,11 @@ function Onboarding({ onStart, onLoadDemo, onAuth, onGoogle, returning, initialS
 </>)}
         <p className="mt-4 text-center text-xs text-[var(--dim)]">By continuing you agree to our <a className="font-semibold text-[#ff4d00] underline-offset-4 hover:underline" href="#terms" onClick={(e)=>{e.preventDefault();document.getElementById("login-legal")?.toggleAttribute("open");}}>Terms</a> and <a className="font-semibold text-[#ff4d00] underline-offset-4 hover:underline" href="#privacy" onClick={(e)=>{e.preventDefault();document.getElementById("login-legal")?.toggleAttribute("open");}}>Privacy Policy</a>.</p>
         <details id="login-legal" className="mt-2 text-left text-xs leading-relaxed text-[var(--dim)]"><summary className="cursor-pointer text-center font-semibold">Privacy &amp; Terms</summary><p className="mt-2"><strong>Privacy:</strong> We store only card last-4 digits — never full card number, CVV or PIN. Guest data stays in this browser. <strong>Terms:</strong> Offers are verified from official sources; final eligibility and terms are decided by the bank/brand at redemption.</p></details>
-      </div>
-      <div style={stagger(3)} className={`${cardCls} anim-stagger order-3 mt-4 p-4 text-center lg:col-span-2 lg:mt-0 lg:flex lg:items-center lg:justify-center lg:gap-4 lg:p-3`}>
-        <p className="font-bold text-[var(--text)]">Just looking?</p>
-        <p className="mt-1 text-sm text-[var(--dim)] lg:mt-0">Sample cards, real offers. Your existing data is never cleared.</p>
-        <button type="button" className={`${btnGhost} mt-3`} onClick={onLoadDemo}>Load demo wallet</button>
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-center">
+          <p className="text-sm font-bold text-[var(--text)]">Just looking?</p>
+          <p className="text-sm text-[var(--dim)]">Sample cards, real offers. Your existing data is never cleared.</p>
+          <button type="button" className={`${btnGhost}`} onClick={onLoadDemo}>Load demo wallet</button>
+        </div>
       </div>
     </div>
   );
@@ -3331,7 +3332,10 @@ export function App() {
   const [notifOpen, setNotifOpen] = useState(false);
   // Last sidebar destination, so alias items (Transactions→Analytics,
   // Family→Profile) light up themselves instead of their host section.
-  const [lastNav, setLastNav] = useState<NavTarget | null>(null);
+  const [lastNav, setLastNav] = useState<NavTarget | null>(() => {
+    const h = typeof window !== "undefined" ? hashRouteName(window.location.hash) : "";
+    return h === "transactions" ? "transactions" : h === "family" ? "family" : null;
+  });
   const [checkoutId, setCheckoutId] = useState<string | null>(null);
   const [markUsedRec, setMarkUsedRec] = useState<Rec | null>(null);
   const [reportOffer, setReportOffer] = useState<CatalogueOffer | null>(null);
@@ -3874,6 +3878,7 @@ export function App() {
     cloudRef.current = { user: null, role: "user" };
     setCloudUser(null); setCloudRole("user"); syncedUid.current = ""; setMigration(null);
     void api.logout();
+    try { sessionStorage.removeItem("mco-finder-inputs"); } catch { /* ignore */ }
     setSession({ ...api.session(), loggedIn: false });
     setLocked(false);
     setAuthRequested(false);
@@ -3950,7 +3955,7 @@ export function App() {
     const t = (k: string) => STR[settings.language ?? "en"]?.[k] ?? STR.en?.[k] ?? k;
     const section = showLanding ? null
       : tab === "tools" ? t(toolsView === "finder" ? "bestCardFinder" : toolsView === "emi" ? "emiCalculator" : toolsView === "points" ? "rewardPoints" : "cardInsights")
-      : tab === "wallet" ? t(walletView === "coupon" ? "coupons" : walletView === "voucher" ? "vouchers" : "giftCards")
+      : tab === "wallet" ? t(walletView === "coupon" ? "coupons" : walletView === "voucher" ? "vouchers" : walletView === "history" ? "usedExpired" : "giftCards")
       : tab === "offers" ? t("offers")
       : tab === "cards" ? t("myCards")
       : tab === "analytics" ? t("savingsAnalytics")
@@ -4077,13 +4082,13 @@ export function App() {
     ] },
     { label: ctx.t("myWallet"), items: [
       { target: "cards", label: ctx.t("myCards"), icon: <CreditCard size={18} />, active: tab === "cards" },
-      { target: "gift", label: ctx.t("giftCards"), icon: <Gift size={18} />, active: tab === "wallet" && walletView === "gift" },
+      { target: "gift", label: ctx.t("giftCards"), icon: <Gift size={18} />, active: tab === "wallet" && (walletView === "gift" || walletView === "history") },
       { target: "coupons", label: ctx.t("coupons"), icon: <Ticket size={18} />, active: tab === "wallet" && walletView === "coupon" },
       { target: "vouchers", label: ctx.t("vouchers"), icon: <Ticket size={18} />, active: tab === "wallet" && walletView === "voucher" },
       { target: "savedOffers", label: ctx.t("savedOffers"), icon: <Heart size={18} />, active: tab === "offers" && offersPreset.tab === "mine" },
     ] },
     { label: ctx.t("discover"), items: [
-      { target: "allOffers", label: ctx.t("allOffers"), icon: <LayoutGrid size={18} />, badge: liveOfferCount, active: tab === "offers" && offersPreset.tab === "discover" && !offersPreset.sourceType && !offersPreset.category },
+      { target: "allOffers", label: ctx.t("allOffers"), icon: <LayoutGrid size={18} />, badge: liveOfferCount, active: tab === "offers" && offersPreset.tab === "discover" && !offersPreset.sourceType && offersPreset.category !== "Shopping" },
       { target: "bankOffers", label: ctx.t("bankOffers"), icon: <Landmark size={18} />, active: tab === "offers" && offersPreset.tab === "discover" && offersPreset.sourceType === "bank" },
       { target: "shoppingOffers", label: ctx.t("shoppingOffers"), icon: <ShoppingBag size={18} />, active: tab === "offers" && offersPreset.tab === "discover" && !offersPreset.sourceType && offersPreset.category === "Shopping" },
       { target: "merchantOffers", label: ctx.t("merchantOffers"), icon: <ShoppingBag size={18} />, active: tab === "offers" && offersPreset.tab === "discover" && offersPreset.sourceType === "merchant" },
@@ -4111,6 +4116,14 @@ export function App() {
     ?? (tab === "wallet" ? ctx.t("wallet") : ctx.t("dashboard"));
   // Restored black+white mobile bottom nav: Home · Cards · Offers ·
   // Finder · Profile (pre-Fresh-Fintech layout).
+  // Bottom-nav parent for secondary tabs: Wallet→Cards, Finder tools→
+  // Finder only on the Finder view (EMI/Points/Insights→Profile/more),
+  // Analytics/Assistant/Help/Admin→Profile. Exact-tab matching left
+  // those screens with NO highlight (live QA 2026-12-21).
+  const bottomNavKey: Tab = tab === "wallet" ? "cards"
+    : tab === "tools" ? (toolsView === "finder" ? "tools" : "profile")
+    : ["analytics", "assistant", "help", "admin"].includes(tab) ? "profile"
+    : tab;
   const nav: { key: Tab; label: string; icon: ReactNode }[] = [
     { key: "home", label: ctx.t("home"), icon: <Home size={20} /> },
     { key: "cards", label: ctx.t("cards"), icon: <CreditCard size={20} /> },
@@ -4167,29 +4180,26 @@ export function App() {
           )}
         </main>
       ) : authRequested || ((!settings.onboarded || !session.loggedIn) && !cloudUser) ? (
-        <main className="mx-auto max-w-6xl px-4 pb-10">
+        <main className="w-full max-w-none p-0">
           <Onboarding catalogue={ctx.allCatalogue} key={onboardingStart.nonce} returning={!session.loggedIn} theme={effectiveTheme} onToggleTheme={toggleTheme}
             initialStep={onboardingStart.step} initialAuthMode={onboardingStart.mode}
             onStart={(name) => {
-              const profileId = "profile-main";
               mutate(async () => {
-                await api.continueAsGuest(); setSession(api.session()); setAuthRequested(false); writeHash("#home", true);
-                await api.upsertRecord({ id: profileId, kind: "profile", data: { name: name || "Me", color: "#111111" } });
-                await api.saveSettings({
-                  settings: {
-                    ...settings, onboarded: true, sampleData: false, activeProfileId: profileId,
-                    user: { ...settings.user, name },
-                  },
-                });
+                // prepareGuest preserves any existing guest wallet/demo
+                // and never spreads a previous account's settings over it.
+                const res = await api.prepareGuest(name);
+                setSession(api.session()); setAuthRequested(false); writeHash("#home", true);
+                toast(res.preserved > 0
+                  ? "Welcome back — your guest wallet was kept exactly as it was"
+                  : "Wallet ready — add your first card");
               });
-              toast("Wallet ready — add your first card");
             }}
             onLoadDemo={() => mutate(async () => {
               await api.continueAsGuest(); setSession(api.session()); setAuthRequested(false); writeHash("#home", true);
               const res = await api.seedDemo();
               toast(res.seeded ? "Demo wallet loaded"
                 : res.reason === "already-demo" ? "Demo wallet is already loaded"
-                : "Demo not loaded — this wallet already has data, and it was kept exactly as it was");
+                : "Demo not loaded — this wallet already has data, and existing data is never cleared");
             })}
             onGoogle={async () => {
               try { await cloudSignInGoogle(); return null; }
@@ -4567,6 +4577,8 @@ export function App() {
                   const { user } = cloudRef.current;
                   if (user) await clearCloudWallet(user);
                   await api.clearAll(); setLocked(false);
+                  setSession(api.session()); setAuthRequested(false);
+                  writeHash("#landing", true);
                   toast(user ? "All data deleted from Supabase and this device" : "All data deleted from this device");
                 })}
                 onLockNow={() => setLocked(true)} />
@@ -4586,14 +4598,14 @@ export function App() {
           </button>}
           <nav aria-label="Main" className="bottom-nav fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 lg:hidden">
             <div className="relative mx-auto grid max-w-lg grid-cols-5 glass-nav rounded-2xl border p-1.5 pb-safe">
-              {nav.some((n) => n.key === tab) && (
+              {nav.some((n) => n.key === bottomNavKey) && (
                 <span aria-hidden className="nav-indicator absolute left-1.5 top-1.5 h-[3px] rounded-full"
-                  style={{ width: "calc((100% - 0.75rem) / 5)", transform: `translateX(${nav.findIndex((n) => n.key === tab) * 100}%)` }} />
+                  style={{ width: "calc((100% - 0.75rem) / 5)", transform: `translateX(${nav.findIndex((n) => n.key === bottomNavKey) * 100}%)` }} />
               )}
               {nav.map((n) => (
-                <button key={n.key} type="button" aria-current={tab === n.key ? "page" : undefined} onClick={() => goTab(n.key)}
-                  className={`relative z-10 flex min-w-0 flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition-colors duration-300 ${tab === n.key ? "text-[var(--accent)]" : "text-[var(--dim)]"}`}>
-                  <span key={String(tab === n.key)} className={tab === n.key ? "anim-pop flex" : "flex"}>{n.icon}</span> <span className="max-w-full truncate">{n.label}</span>
+                <button key={n.key} type="button" aria-current={bottomNavKey === n.key ? "page" : undefined} onClick={() => goTab(n.key)}
+                  className={`relative z-10 flex min-w-0 flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition-colors duration-300 ${bottomNavKey === n.key ? "text-[var(--accent)]" : "text-[var(--dim)]"}`}>
+                  <span key={String(bottomNavKey === n.key)} className={bottomNavKey === n.key ? "anim-pop flex" : "flex"}>{n.icon}</span> <span className="max-w-full truncate">{n.label}</span>
                 </button>
               ))}
             </div>

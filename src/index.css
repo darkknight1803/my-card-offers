@@ -5331,3 +5331,11 @@ body:has([data-theme="light"]){background:#f4f1e9!important;color:#141310}
 .simple-login-hero h1{color:#fff!important;-webkit-text-fill-color:#fff}
 .simple-login-shell .pro-login-card{border-radius:28px}
 @media(min-width:1024px){.simple-login-shell{max-width:72rem}}
+
+
+/* FULL-SCREEN LOGIN (2026-12-21, Krish screenshot): edge-to-edge
+   split, no outer margins, no demo strip below the fold — demo
+   link lives inside the form panel. Desktop exactly 100dvh. */
+.fullscreen-login-shell{width:100%;max-width:none;margin:0;padding:0}
+.fullscreen-login-shell .simple-login-hero,.fullscreen-login-shell .pro-login-card{border-radius:0}
+@media(min-width:1024px){.fullscreen-login-shell{height:100dvh;max-height:100dvh;overflow:hidden}.simple-login-shell{max-width:none}}

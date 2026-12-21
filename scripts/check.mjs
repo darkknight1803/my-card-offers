@@ -2065,4 +2065,4 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
 }
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
-console.log(`\nAll checks passed (${cat.CATALOGUE.length} catalogue offers, ${issuers.size} issuers).`);
+console.log(`\nAll checks passed (${cat.CATALOGUE.length} catalogue offers, ${issuers.size} raw issuer strings; canonical banks & networks counted in-app).`);

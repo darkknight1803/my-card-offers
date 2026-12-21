@@ -219,10 +219,21 @@ export const api = {
     return { ok: true, count: records.length };
   },
 
-  /** Delete all wallet data from this device. */
+  /** Delete ALL wallet data from this device — every local namespace
+   *  (guest + local accounts + cloud cache), remembered email, card
+   *  photos, personal/community offer stores, votes, outbox and finder
+   *  session inputs. The old version cleared only the current namespace,
+   *  so "Delete all data from this device" silently left other accounts'
+   *  wallets behind (privacy bug, live QA 2026-12-21). */
   async clearAll() {
-    localStorage.removeItem(dbKey());
-    localStorage.removeItem(settingsKey());
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (k.startsWith("my-card-offers:") || k.startsWith("mco-"))) keys.push(k);
+    }
+    keys.forEach((k) => localStorage.removeItem(k));
+    try { sessionStorage.removeItem("mco-finder-inputs"); } catch { /* ignore */ }
+    writeSession({ userId: "guest", loggedIn: false });
     return { ok: true };
   },
 
@@ -247,8 +258,27 @@ export const api = {
       createdAt: new Date().toISOString(),
     };
     users.push(user); writeUsers(users);
+    // Claim the guest wallet into the new account (move, not copy) so
+    // registering never strands guest cards/offers in an empty account
+    // (guest-wipe bug, live QA 2026-12-21). A demo-only guest wallet is
+    // NOT claimed into a real account — it stays in guest, untouched.
+    const guest = api.localSnapshot("guest");
+    const guestReal = guest.records.filter((r) => !r.deletedAt && r.data?.demo !== true);
+    let claimed = 0;
+    if (guestReal.some((r) => r.kind !== "profile")) {
+      const keepIds = new Set(guestReal.map((r) => r.id));
+      const moved = guest.records.filter((r) => keepIds.has(r.id) || r.deletedAt);
+      localStorage.setItem(`my-card-offers:u:${user.id}:records`, JSON.stringify(moved));
+      localStorage.setItem(`my-card-offers:u:${user.id}:settings`, JSON.stringify({
+        ...(guest.settings ?? {}), onboarded: true, sampleData: false,
+        user: { ...(guest.settings?.user ?? {}), name: user.name || guest.settings?.user?.name || "", email },
+      }));
+      localStorage.removeItem("my-card-offers:u:guest:records");
+      localStorage.removeItem("my-card-offers:u:guest:settings");
+      claimed = guestReal.filter((r) => r.kind !== "profile").length;
+    }
     writeSession({ userId: user.id, loggedIn: true });
-    return { ok: true, user: { id: user.id, email: user.email, name: user.name } };
+    return { ok: true, claimed, user: { id: user.id, email: user.email, name: user.name } };
   },
   async login(args: { email: string; password: string }) {
     migrateLegacy();
@@ -303,11 +333,55 @@ export const api = {
     writeSession({ userId: "guest", loggedIn: true });
     return { ok: true };
   },
+  /** Enter the guest wallet WITHOUT wiping it: existing guest records,
+   *  profile, settings and demo flag are preserved; only onboarded is
+   *  set and a display name filled in when none exists. The old flow
+   *  spread the PREVIOUS account's settings over the guest namespace
+   *  and overwrote profile-main (guest-wipe + cross-account leak). */
+  async prepareGuest(name = "") {
+    migrateLegacy();
+    writeSession({ userId: "guest", loggedIn: true });
+    const records = readRecords();
+    const prev = readSettings() ?? {};
+    const profiles = records.filter((r) => r.kind === "profile" && !r.deletedAt);
+    let activeProfileId = typeof prev.activeProfileId === "string"
+      && profiles.some((p) => p.id === prev.activeProfileId)
+      ? prev.activeProfileId : profiles[0]?.id;
+    if (!activeProfileId) {
+      activeProfileId = "profile-main";
+      records.push({ id: activeProfileId, kind: "profile",
+        data: { name: name.trim() || "Me", color: "#111111" },
+        deletedAt: null, updatedAt: new Date().toISOString() });
+      writeRecords(records);
+    }
+    const prevName = String(prev.user?.name ?? "").trim();
+    localStorage.setItem(settingsKey(), JSON.stringify({
+      ...prev, onboarded: true,
+      sampleData: prev.sampleData === true,
+      activeProfileId,
+      user: { ...(prev.user ?? {}), name: prevName || name.trim() },
+    }));
+    return { ok: true, preserved: records.filter((r) => !r.deletedAt && r.kind !== "profile").length };
+  },
   /** Delete the current account and all of its data from this device. */
   async deleteAccount() {
     const { userId } = readSession();
     localStorage.removeItem(`my-card-offers:u:${userId}:records`);
     localStorage.removeItem(`my-card-offers:u:${userId}:settings`);
+    // Privacy cleanup: remembered email, this account's card photos,
+    // migration flag, cloud outbox and finder session inputs must not
+    // survive account deletion on a shared device.
+    localStorage.removeItem("mco-remember-email");
+    localStorage.removeItem(`my-card-offers:migration-dismissed:${userId.replace(/^supa:/, "")}`);
+    localStorage.removeItem(`my-card-offers:outbox:${userId.replace(/^supa:/, "")}`);
+    const photoPrefix = `mco-photo:${userId}:`;
+    const photoKeys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith(photoPrefix)) photoKeys.push(k);
+    }
+    photoKeys.forEach((k) => localStorage.removeItem(k));
+    try { sessionStorage.removeItem("mco-finder-inputs"); } catch { /* ignore */ }
     if (userId !== "guest") writeUsers(readUsers().filter((u) => u.id !== userId));
     writeSession({ userId: "guest", loggedIn: false });
     return { ok: true };
@@ -340,13 +414,12 @@ export const api = {
     ]);
     const prev = readSettings() ?? {};
     localStorage.setItem(settingsKey(), JSON.stringify({
-      ...settings,
-      // Preferences the user already chose are never reset by the demo.
-      ...(prev.language ? { language: prev.language } : {}),
-      ...(prev.theme ? { theme: prev.theme } : {}),
-      ...(typeof prev.hideBalances === "boolean" ? { hideBalances: prev.hideBalances } : {}),
-      ...(typeof prev.hideCodes === "boolean" ? { hideCodes: prev.hideCodes } : {}),
-      ...(prev.user?.name ? { user: { ...(settings.user as object), name: prev.user.name } } : {}),
+      ...settings, ...prev,
+      // Demo flags win; every preference the user already chose
+      // (language/theme/privacy/reminders/follows) is preserved.
+      sampleData: true, onboarded: true, activeProfileId: "profile-demo",
+      user: { ...(settings.user as object), ...(prev.user ?? {}),
+        name: prev.user?.name || "Demo" },
     }));
     return { ok: true, seeded: true, reason: "seeded" as const };
   },
