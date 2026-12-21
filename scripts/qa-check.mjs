@@ -3374,6 +3374,15 @@ feature("LiveQA20261221");
   check("profile issuer rows canonical (matches banks & networks)",
     profile.includes("canonicalIssuers(ctx.allCatalogue.map"));
   const stats = landing.landingStats(CATALOGUE, TODAY);
+  check("login updated date = landing updated date (same landingStats source)",
+    app.includes("const stats = landingStats(catalogue)")
+    && app.includes("lastVerified: stats.lastVerified")
+    && app.includes("fmtDate(liveStats.lastVerified)")
+    && !app.includes("latestCatalogueVerifiedOn()")
+    && landingSrc.includes("landingStats(offers)")
+    && landingSrc.includes("fmtDate(stats.lastVerified)")
+    && stats.lastVerified === "2026-12-21",
+    JSON.stringify(stats));
   check("landing stats issuers canonical < raw issuer strings",
     stats.issuers < new Set(CATALOGUE.map((o) => o.issuer)).size && stats.liveOffers > 0,
     JSON.stringify(stats));

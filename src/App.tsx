@@ -22,7 +22,7 @@ export const ChartFallback = () => <div className="skeleton h-[200px] rounded-2x
 // and never download it; new/guest visitors get it as the entry screen.
 const Landing = lazy(() => import("./components/Landing"));
 import type { LandingAction } from "./components/Landing";
-import { authModeForHash, canonicalIssuers, shouldShowLanding } from "./lib/landing";
+import { authModeForHash, canonicalIssuers, landingStats, shouldShowLanding } from "./lib/landing";
 import {
   AlarmClock, ArrowLeftRight, BadgeCheck, Bell, BellOff, Calculator, CalendarDays, Camera, Coins,
   Check, ChevronLeft, ChevronRight, Copy, CreditCard, Download, ExternalLink,
@@ -2363,10 +2363,15 @@ function Onboarding({ onLoadDemo, onAuth, onGoogle, returning, initialStep, init
     try { const saved = localStorage.getItem("mco-remember-email"); if (saved) setEmail(saved); } catch { /* private mode */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Login and Landing must show identical counts/date: both derive them
+  // from landingStats(catalogue) (live, deduped offers; latest lastVerified
+  // among live offers). Deriving the login date without passing the
+  // catalogue fell back to the 18 Dec seed date while Landing showed
+  // 21 Dec — the mismatch Krish spotted.
   const liveStats = (() => {
-    const live = liveCatalogueOffers(catalogue);
-    return { offers: live.length, banks: canonicalIssuers(live.map((o) => o.issuer)).length,
-      categories: new Set(live.map((o) => o.category)).size };
+    const stats = landingStats(catalogue);
+    return { offers: stats.liveOffers, banks: stats.issuers,
+      categories: stats.categories.length, lastVerified: stats.lastVerified };
   })();
   const [capsLock, setCapsLock] = useState(false);
   // Creative login (Krish-approved preview, exact): shuffling wallet,
@@ -2409,7 +2414,7 @@ function Onboarding({ onLoadDemo, onAuth, onGoogle, returning, initialStep, init
   const supabaseConfigured = isSupabaseConfigured;
   const slides = [
     { icon: <LayoutGrid size={44} />, title: "Every offer, one wallet", body: "Debit and credit card offers, gift cards and coupons — together at last, instead of scattered across bank apps and screenshots." },
-    { icon: <BadgeCheck size={44} />, title: "Real, verified offers", body: `Offers from HDFC, SBI Card, ICICI, Axis, Kotak, Amex and RuPay, checked on official pages on ${fmtDate(latestCatalogueVerifiedOn())} — with source links, never invented.` },
+    { icon: <BadgeCheck size={44} />, title: "Real, verified offers", body: `Offers from HDFC, SBI Card, ICICI, Axis, Kotak, Amex and RuPay, checked on official pages on ${fmtDate(liveStats.lastVerified)} — with source links, never invented.` },
     { icon: <Sparkles size={44} />, title: "Always pay with the best card", body: "Pick a category and amount; we rank your offers and card reward rates, respecting min-spend and caps." },
   ];
   if (step < 3) {
@@ -2476,7 +2481,7 @@ function Onboarding({ onLoadDemo, onAuth, onGoogle, returning, initialStep, init
             </div>
           </div>
           <div className="cl-hero-copy">
-            <p className="cl-eyebrow"><span className="cl-dot" /><span>{liveStats.offers} {L.eyebrow} · {hi ? `${fmtDate(latestCatalogueVerifiedOn())} ${L.updated}` : `${L.updated} ${fmtDate(latestCatalogueVerifiedOn())}`}</span></p>
+            <p className="cl-eyebrow"><span className="cl-dot" /><span>{liveStats.offers} {L.eyebrow} · {hi ? `${fmtDate(liveStats.lastVerified)} ${L.updated}` : `${L.updated} ${fmtDate(liveStats.lastVerified)}`}</span></p>
             <h1>{L.h1[0]} <span className="cl-outline">{L.h1[1]}</span><br />{L.h1[2]} <span className="cl-waiting">{L.h1[3]}</span><br />{L.h1[4]}<span className="cl-period">.</span></h1>
             <p className="cl-sub">{L.sub}</p>
           </div>

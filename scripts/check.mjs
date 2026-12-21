@@ -1567,6 +1567,11 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     && cat.latestCatalogueVerifiedOn([]) === cat.CATALOGUE_VERIFIED_ON
     && cat.latestCatalogueVerifiedOn() === cat.CATALOGUE_VERIFIED_ON);
   const appSrc = [readFileSync(join(root, "src/App.tsx"), "utf8"), ...readdirSync(join(root, "src/components")).filter((x) => x.endsWith(".tsx")).map((x) => readFileSync(join(root, "src/components", x), "utf8")), ...readdirSync(join(root, "src/lib")).filter((x) => x.endsWith(".ts")).map((x) => readFileSync(join(root, "src/lib", x), "utf8"))].join("\n");
+  check("updated date: login and landing share landingStats source (no seed-date fallback)",
+    appSrc.includes("const stats = landingStats(catalogue)")
+    && appSrc.includes("lastVerified: stats.lastVerified")
+    && appSrc.includes("fmtDate(liveStats.lastVerified)")
+    && !appSrc.includes("latestCatalogueVerifiedOn()"));
   check("banner date: offers header uses dynamic date, no stale constant in UI",
     appSrc.includes('ctx.t("offersBannerVerified").replace("{date}", fmtDate(latestCatalogueVerifiedOn(ctx.allCatalogue)))')
     && !appSrc.includes("CATALOGUE_VERIFIED_ON")
