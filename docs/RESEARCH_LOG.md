@@ -520,3 +520,76 @@ pages returned blank shells in text fetch; District Play evidence from the
 official Visa search index, JBL held.
 **Database changes:** none in Supabase (no legitimate service credentials;
 owner migration pending) — catalogue-only + seed regenerated.
+
+## Cycle 9 — 2026-12-21 (scheduled 09:22 IST: Jan–Mar 2027 refresh rotation)
+
+**Trigger:** scheduled autonomous research job.
+**Method:** 3 parallel sweeps, official sources only for verification
+(secondary discovery only): (A) HDFC/ICICI/Axis/SBI Card/Kotak +
+expiring-soon re-verification; (B) IndusInd/IDFC/AU/RBL/YES/Federal/Amex/
+HSBC/StanChart/DBS/BOBCARD/Canara/PNB + under-covered PSU/SFB/regional
+banks; (C) Visa/Mastercard/RuPay/Diners + merchant offer pages. Deduped
+against the 283-offer catalogue.
+
+**Results:** 36 candidates returned across sweeps (14 + 4 + 18) ·
+**22 verified and inserted** · catalogue 283 → **305 offers**.
+13 brand-registry entries added (Titan, EatSure, Behrouz Biryani, Oven
+Story, Inayat Diamonds, Guru Mobile, Eco Mobility, Being Iban, JBL,
+ET Prime, Wall Street Journal, Apollo Pharmacy, APCOB; issuer-page
+brands wordmark-only, no wrong-company favicon). Seed regenerated
+(259 cards + 305 offers).
+
+### Inserted (22)
+IndusInd IGP flat 20%/min ₹1,199 IGPIND20 (Mar 2027; Pioneer-hosted,
+T&Cs state IndusInd cards generally — flagged). IDFC FIRST Ashva/Mayura
+Postcard flat ₹5,000/min ₹25,000 (Feb 2027, distinct from Private
+₹7,500). BOBCARD listing-thin: JBL RuPay flat 15% JBLTRDYTRUPAY15
+(Jul 2027), HP EMI cashback up to ₹18,000 (Jan 2027). HDFC Being Iban
+up to 10% (Mar 2027; slug/headline conflict flagged). ICICI Inayat
+Diamonds 10% making charges in-store (Aug 2028). SBI Guru Mobile up to
+₹5,500/min ₹15,000 (5 Jan 2027). Kotak Eco Mobility up to 20%
+(Jun 2027, listing-level). Visa (codes in page UI, not in fetched text):
+Titan flat 10%/₹1,200, EatSure 30%/₹100, Behrouz Biryani 30%/₹125,
+Oven Story 50%/₹125 (Jan–Mar 2027), Arigato consultation 15% Visa
+Premium (Mar 2027, distinct from generic 10%). RuPay Platinum/Select/
+EKAA (Jul 2027): Apollo 24|7 15%/₹300 ADNETO15, Pepperfry 5%/₹11,000
+PEPAD10K, Apollo Pharmacy flat 15% no min/max code 10098, ET Prime
+25% ETAD20, Mint+WSJ 35% WSJADN. BookMyShow: APCOB Debit 30%/₹150
+(Mar 2027, first APCOB offer), DBS Vantage BOGO ₹500 (Mar 2027,
+About/FAQ scope conflict flagged), RBL NOVA up to ₹1,500 + LUMIERE up
+to ₹3,000 split to avoid cap over-claim (Jul 2027).
+
+### Existing catalogue corrections / re-verification
+Canara Cleartrip CORRECTED per Canara's official T&C PDF: validity
+15 Nov–31 Dec 2026 (not 28 Dec), select BINs only (Corporate/PM
+SVANidhi/Micro excluded), hotel/bus constructs added to terms, source
+switched to the bank PDF. BOBCARD LG: listing now says 31 Dec, detail
+page still 30 Dec — 30 Dec retained, conflict flagged in terms.
+Unchanged, lastVerified bumped: SBI Cleartrip SBICC (23 Dec), ICICI
+Apple (26 Dec, no extension; official-PDF search extract), BOBCARD
+Swiggy (27 Dec), SBI PhoneWale (30 Dec). Kotak Myntra expired 20 Dec,
+no extension (auto-hidden). No other Dec-31 extensions found; 135
+offers still expire 2026-12-31, January refresh remains critical.
+
+### Held / rejected (14 returned candidates held, plus sweep-level)
+Flat-price/free-stay (schema would misstate price as discount): HDFC
+Karma Experience ×3. EMI-tenure-only, no discount stated: HDFC
+Realtooth/Motherhood/Dr Agarwal. Foreign-currency flat amounts: SBI
+Lotte SGD 30, Eraman RM 50. Targeted/select-communication: ICICI Surat
+Diamond 20%. Thin/undefined eligibility: Kotak MakeMyTrip Select
+(still), Kotak TravelXP (search extract only). Commercial-scope Visa
+Arigato tests/medicines/rooms (visa-commercial-offers URLs). Visa
+ClearTax (1 Mar vs 31 Mar date conflict, still). Mastercard Atlys
+(priceless JS shell; search-extract evidence only). Axis Senco/
+FabHotels/SNITCH/Bata (rails claim Mar 2027, detail/T&C say 31 Dec
+2026). IndusInd AJIO 20% + Federal District (credit-vs-debit conflicts,
+still). Amex Lalit (eligible cards not stated). BOBCARD Air India/Tata
+CLiQ Luxury (no dates), diamond making-charge (merchant not stated).
+RuPay Tata CLiQ Luxury (still no dates/code/min/tiers). Diners (no
+dated India consumer offer). Duplicates prevented across sweeps.
+
+**Errors:** no 429s. 3 RuPay pages + 1 priceless page returned no
+extractable text (held, not retried).
+**Database changes:** none in Supabase (no legitimate service
+credentials; owner migration pending) — catalogue-only + seed
+regenerated.

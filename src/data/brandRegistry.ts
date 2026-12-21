@@ -262,6 +262,18 @@ export const BRAND_REGISTRY: BrandEntry[] = [
   b("surat-diamond", "Surat Diamond", "Surat Diamond", ["surat diamond"], "merchant", "Shopping", "https://suratdiamond.com", "#111111", "#C9A227", "SD"),
   b("fnp", "FnP", "FnP", ["fnp", "ferns n petals", "ferns and petals"], "merchant", "Shopping", "https://www.bobcard.co.in", "#111111", "#C9A227", "FP"),
   b("hongs-kitchen", "Hong's Kitchen", "Hong's Kitchen", ["hongs kitchen", "hong kitchen"], "merchant", "Food", "https://www.visa.co.in", "#111111", "#C9A227", "HK"),
+  b("titan", "Titan", "Titan", ["titan"], "merchant", "Fashion", "https://www.titan.co.in", "#111111", "#C9A227", "TI"),
+  b("eatsure", "EatSure", "EatSure", ["eatsure"], "merchant", "Food", "https://www.visa.co.in", "#111111", "#C9A227", "ES"),
+  b("behrouz-biryani", "Behrouz Biryani", "Behrouz Biryani", ["behrouz biryani", "behrouz"], "merchant", "Food", "https://www.visa.co.in", "#111111", "#C9A227", "BB"),
+  b("oven-story", "Oven Story", "Oven Story", ["oven story"], "merchant", "Food", "https://www.ovenstory.in", "#111111", "#C9A227", "OS"),
+  b("inayat-diamonds", "Inayat Diamonds", "Inayat Diamonds", ["inayat diamonds"], "merchant", "Shopping", "https://www.icici.bank.in", "#111111", "#C9A227", "ID"),
+  b("guru-mobile", "Guru Mobile", "Guru Mobile", ["guru mobile", "guru mobiles"], "merchant", "Shopping & Electronics", "https://www.sbicard.com", "#111111", "#C9A227", "GM"),
+  b("eco-mobility", "Eco Mobility", "Eco Mobility", ["eco mobility"], "merchant", "Travel", "https://www.kotak.bank.in", "#111111", "#C9A227", "EM"),
+  b("being-iban", "Being Iban", "Being Iban", ["being iban"], "merchant", "Fashion", "https://www.hdfc.bank.in", "#111111", "#C9A227", "BI"),
+  b("jbl", "JBL", "JBL", ["jbl"], "merchant", "Shopping & Electronics", "https://www.bobcard.co.in", "#111111", "#C9A227", "JB"),
+  b("et-prime", "ET Prime", "ET Prime", ["et prime"], "merchant", "Subscriptions", "https://www.rupay.co.in", "#111111", "#C9A227", "ET"),
+  b("wall-street-journal", "Wall Street Journal", "Wall Street Journal", ["wall street journal", "wsj"], "merchant", "Subscriptions", "https://www.wsj.com", "#111111", "#C9A227", "WS"),
+  b("andhra-pradesh-state-cooperative-bank", "Andhra Pradesh State Cooperative Bank", "APCOB", ["andhra pradesh state cooperative bank", "apcob"], "bank", "Bank", "https://in.bookmyshow.com", "#111111", "#C9A227", "AP"),
   b("deutsche-bank", "Deutsche Bank", "Deutsche Bank", ["deutsche bank", "deutsche"], "bank", "Bank", "https://www.deutsche.bank.in", "#0018A8", "#111111", "DB"),
 ];
 
@@ -287,7 +299,9 @@ export const NO_OWN_DOMAIN: ReadonlySet<string> = new Set([
   // Other issuer/network offer-page merchants.
   "doconline", "toothsi", "sandoz", "armani-caffe", "massive-restaurants",
   "first-fiddle", "olive-bar-kitchen", "arigato-healthcare", "hongs-kitchen",
-  "fnp", "courtly", "mastercard-golf",
+  "fnp", "courtly", "mastercard-golf", "eatsure", "behrouz-biryani",
+  "inayat-diamonds", "guru-mobile", "eco-mobility", "being-iban", "jbl",
+  "et-prime", "andhra-pradesh-state-cooperative-bank",
 ]);
 
 /**
