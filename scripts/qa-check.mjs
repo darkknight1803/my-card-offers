@@ -3159,6 +3159,10 @@ feature("OfferGridDetail");
   check("home/landing: no Verified badge on offer cards",
     !read("src/components/Landing.tsx").includes("BadgeCheck")
     && !read("src/App.tsx").includes('ref-verified`}><BadgeCheck'));
+  check("demo theme everywhere: Noir/Paper + #ff4d00 + Bricolage app-wide, hero fix",
+    css.includes("DEMO THEME EVERYWHERE") && css.includes("--bg:#0a0a0a")
+    && css.includes("--bg:#f4f1e9") && css.includes(".dashboard-hero h1")
+    && css.includes(".bottom-nav button[aria-current=\"page\"]"));
   check("landing demo theme: Noir/Paper/Volt + Bricolage + #ff4d00 scoped to landing",
     read("src/components/Landing.tsx").includes('data-lp-theme={lpTheme}')
     && read("src/components/Landing.tsx").includes('"noir", "paper", "volt"')
@@ -3166,8 +3170,14 @@ feature("OfferGridDetail");
     && css.includes("#ff4d00") && css.includes("Bricolage Grotesque")
     && read("index.html").includes("Bricolage+Grotesque")
     && read("src/components/landingStrings.ts").includes('volt: "Volt"'));
-  check("detail: no orange CTA copy, black-white premium",
-    !offers.includes("#F97316") && !css.slice(css.lastIndexOf("Basic offer grid")).includes("orange"));
+  check("test-fail 2: hero/buttons/card-detail/stats-merge/promo/spacing",
+    css.includes("TEST-FAIL FIXES") && css.includes(".dashboard-hero .magnetic")
+    && read("src/App.tsx").includes("...(remoteOffers ?? []), ...(bundledOffers ?? [])")
+    && read("src/App.tsx").includes("relative mx-auto w-full max-w-[420px]")
+    && read("src/components/Landing.tsx").includes("mx-2")
+    && read("src/lib/offerImport.ts").includes("voucher\\s*code"));
+  check("detail: demo orange CTA approved everywhere (no stray #F97316)",
+    !offers.includes("#F97316") && css.includes("DEMO THEME EVERYWHERE"));
 }
 
 /* ================= Summary ================= */

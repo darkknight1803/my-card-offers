@@ -5047,3 +5047,111 @@ main header:has(> .page-title) h1{color:#FAFAF8}
 .lp-play--volt .lp-play-cta{background:#ff4d00;color:#1a0d00}
 .lp-play .font-display{text-transform:uppercase;font-weight:800}
 @media(prefers-reduced-motion:reduce){.lp-root[data-lp-theme]{transition:none}}
+
+/* ==========================================================================
+   DEMO THEME EVERYWHERE (2026-12-21, Krish approved preview style):
+   Website Design Demo colours/text/theme across whole app —
+   dark = Noir #0a0a0a, light = Paper #f4f1e9, accent #ff4d00,
+   Bricolage Grotesque uppercase display, Manrope body, JetBrains Mono
+   kickers. Landing keeps its Noir/Paper/Volt switcher (scoped layer
+   above still wins there). Preview first — not pushed without approval.
+   ========================================================================== */
+:root,[data-theme="light"]{
+  --bg:#f4f1e9;--surface:#fffdf7;--surface2:#ece7da;--surface-3:#e0d9c8;
+  --text:#141310;--dim:#5d594f;--border:#ddd6c6;--border-strong:#b3a98f;
+  --accent:#c93a00;--accent2:#c93a00;--on-accent:#1a0d00;--gold:#ff4d00;
+  --hero:linear-gradient(135deg,#0a0a0a,#1c1c1c 60%,#2a1408);
+  --font-display:"Bricolage Grotesque","Noto Sans Devanagari","Manrope",system-ui,sans-serif;
+  --shadow-card:0 16px 36px -24px rgba(25,23,19,.30);
+}
+[data-theme="dark"]{
+  --bg:#0a0a0a;--surface:#141414;--surface2:#1e1e1e;--surface-3:#262626;
+  --text:#f5f2ea;--dim:#a8a49a;--border:#262626;--border-strong:#3d3d3d;
+  --accent:#ff4d00;--accent2:#ff4d00;--on-accent:#1a0d00;--gold:#ff4d00;
+  --hero:linear-gradient(135deg,#0a0a0a,#1c1c1c 60%,#2a1408);
+  --font-display:"Bricolage Grotesque","Noto Sans Devanagari","Manrope",system-ui,sans-serif;
+  --shadow-card:0 18px 40px -26px rgba(0,0,0,.85);
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]):not([data-force-light]){
+    --bg:#0a0a0a;--surface:#141414;--surface2:#1e1e1e;--surface-3:#262626;
+    --text:#f5f2ea;--dim:#a8a49a;--border:#262626;--border-strong:#3d3d3d;
+    --accent:#ff4d00;--accent2:#ff4d00;--gold:#ff4d00;
+  }
+}
+body{background:var(--bg);color:var(--text)}
+body:has([data-theme="dark"]){background:#0a0a0a}
+body:has([data-theme="light"]){background:#f4f1e9}
+.font-display{font-family:var(--font-display)}
+main h1,main h2,.page-title,.section-title,.sheet-title{
+  font-family:var(--font-display);text-transform:uppercase;letter-spacing:-.01em;font-weight:800}
+.eyebrow{font-family:"JetBrains Mono","Noto Sans Devanagari",monospace;
+  color:var(--accent)!important;letter-spacing:.18em;font-weight:600}
+:focus-visible{outline-color:#ff4d00!important}
+/* Primary actions = demo orange everywhere */
+.btn-primary,.btn-glow,[data-theme="dark"] .btn-primary,[data-theme="dark"] .btn-glow{
+  background:#ff4d00!important;color:#1a0d00!important;border-color:transparent!important;
+  box-shadow:0 12px 28px -14px rgba(255,77,0,.75)}
+.btn-primary:hover,.btn-glow:hover{filter:brightness(1.06)}
+/* Selected chips/tabs/category = orange */
+.chip[aria-pressed="true"],button[aria-pressed="true"].chip,
+[data-theme="dark"] .chip[aria-pressed="true"],
+.offer-cat-chip.is-active,.tab[aria-selected="true"],.tab.is-active{
+  background:#ff4d00!important;color:#1a0d00!important;border-color:transparent!important;
+  box-shadow:0 10px 22px -12px rgba(255,77,0,.65)}
+.offer-cat-chip.is-active .offer-cat-count{background:rgba(26,13,0,.18);color:#1a0d00}
+/* Nav: sidebar + bottom nav noir, active orange */
+.sidebar{background:#0a0a0a!important;color:#f5f2ea!important;border-color:#262626!important}
+.sidebar .ref-nav-active{background:#ff4d00!important;color:#1a0d00!important}
+.sidebar .ref-nav-active .sidebar-nav-label{color:#1a0d00!important}
+.bottom-nav .glass-nav{background:#0a0a0a!important;border-color:#262626!important;color:#f5f2ea}
+.bottom-nav button{color:#a8a49a}
+.bottom-nav button[aria-current="page"],
+[data-theme="light"] .bottom-nav button[aria-current="page"]{color:#ff4d00!important}
+.bottom-nav .nav-indicator{background:#ff4d00}
+.glass-nav{border-color:var(--border)}
+/* Cards/panels: demo radius + tokens */
+.panel,.glass-card,.ref-panel,.brand-offer-card,.sheet-panel,.offer-basic-card{
+  background:var(--surface)!important;color:var(--text)!important;border-color:var(--border)!important}
+.offer-basic-card,.glass-card,.ref-panel{border-radius:20px}
+.brand-discount-badge{background:#ff4d00!important;color:#1a0d00!important}
+.offer-basic-cta{color:var(--accent)}
+.offer-detail-steps li::before{background:#ff4d00;color:#1a0d00}
+input[type="range"]{accent-color:#ff4d00}
+/* Hero bands (home/finder/profile/AI): noir gradient, white type —
+   fixes dark home hero white-on-white: ref-panel surface no longer
+   wins over dashboard-hero, sweep/glow stay subtle orange. */
+.hero-panel,.dashboard-hero,.bento-hero,.master-final,.oa-header{
+  background:var(--hero)!important;color:#f5f2ea!important;border-color:#262626!important}
+.dashboard-hero h1,.dashboard-hero h2,.hero-panel h1,.bento-hero h1{
+  color:#f5f2ea!important;-webkit-text-fill-color:#f5f2ea}
+.dashboard-hero p,.hero-panel p{color:rgba(245,242,234,.82)}
+.dashboard-hero .eyebrow,.hero-panel .eyebrow,.bento-hero .eyebrow{color:#ff4d00!important}
+.dashboard-hero .hero-sweep,.ref-hero .hero-sweep{
+  background:linear-gradient(100deg,transparent,rgba(255,77,0,.14) 50%,transparent 62%)!important}
+.dashboard-hero .hero-glow,.ref-hero .hero-glow{opacity:.35}
+.dashboard-hero .ref-waves,.ref-hero .ref-waves{opacity:.22}
+.dashboard-hero .btn-primary{background:#ff4d00!important;color:#1a0d00!important}
+/* Clipped buttons: never clip label at edge */
+button{max-width:100%}
+.btn-primary,.btn-glow,.btn-secondary{white-space:normal;overflow-wrap:break-word;text-align:center}
+@media(max-width:480px){main h1{font-size:clamp(1.65rem,7.5vw,2.2rem);line-height:1.05}}
+@media(prefers-reduced-motion:reduce){.btn-primary,.btn-glow{transition:none}}
+
+/* TEST-FAIL FIXES (2026-12-21): dark hero, clipped buttons, card detail,
+   spacing copy. Preview first — not pushed without approval. */
+.dashboard-hero,.hero-panel{background:var(--hero)!important;color:#f5f2ea!important}
+.dashboard-hero h1,.dashboard-hero-heading{color:#f5f2ea!important;-webkit-text-fill-color:#f5f2ea}
+.dashboard-hero p{color:rgba(245,242,234,.85)!important}
+.dashboard-hero .eyebrow{color:#ff8a50!important}
+.btn,.btn-primary,.btn-glow,.btn-secondary{box-sizing:border-box;max-width:100%;border-radius:999px;white-space:normal;overflow-wrap:break-word;text-align:center;line-height:1.3}
+.dashboard-hero .magnetic{display:block;width:100%;max-width:100%}
+.dashboard-hero .btn{width:100%}
+.sheet-panel .card-flip-inner{width:100%}
+.card-flip-button{width:auto;min-width:7rem;white-space:nowrap}
+@media(max-width:480px){
+  .eyebrow{letter-spacing:.12em;line-height:1.5}
+  .lp-trust{line-height:1.7;word-spacing:.02em}
+  .dashboard-hero{padding:1.25rem}
+  .dashboard-hero-heading{line-height:1.08}
+}

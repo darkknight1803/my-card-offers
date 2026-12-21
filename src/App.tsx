@@ -960,7 +960,7 @@ export function CardTile({ rec, ctx, onClick, flippable = false, onOffers, size 
   if (flippable) {
     const benefits: D[] = Array.isArray(d.benefits) ? d.benefits : [];
     return (
-      <div className={`relative ${d.inactive ? "opacity-60 saturate-50" : ""}`}>
+      <div className={`relative mx-auto w-full max-w-[420px] ${d.inactive ? "opacity-60 saturate-50" : ""}`}>
         <FlippableCardVisual
           {...visualProps}
           flipped={flipped}
@@ -3391,7 +3391,7 @@ export function App() {
         // Matched catalogue offers expiring soon remind too — same
         // universe as Home/Intelligence, deduped by catalogueId/title.
         ...expiryOfferRecs([], dedupeCatalogueOffers([
-          ...(remoteOffers ?? bundledOffers ?? []),
+          ...(remoteOffers ?? []), ...(bundledOffers ?? []),
           ...byKind("adminOffer").filter((r) => r.data.status !== "archived")
             .map(adminOfferToCatalogue),
         ]), byKind("card").filter(visible)),
@@ -3483,7 +3483,7 @@ export function App() {
     wishlist: byKind("wishlist"),
     trash, reminders,
     allCatalogue: dedupeCatalogueOffers([
-      ...(remoteOffers ?? bundledOffers ?? []),
+      ...(remoteOffers ?? []), ...(bundledOffers ?? []),
       ...byKind("adminOffer").filter((r) => r.data.status !== "archived"
         && !(remoteOffers ?? []).some((o) => o.id === r.id)).map(adminOfferToCatalogue),
     ]),

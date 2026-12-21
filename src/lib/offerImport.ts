@@ -416,12 +416,19 @@ export function extractOfferFromText(raw: string, opts: { sourceUrl?: string | n
   const voucher = text.match(/(?:voucher|gift card)[^.]{0,40}?(?:₹|rs\.?|inr)\s*([\d,]+)/i);
   if (voucher) { set("voucherValue", firstMoney(voucher), 0.75); if (!o.benefitKind) set("benefitKind", "voucher", 0.7); }
 
-  const codeMatch = text.match(/(?:promo\s*code|coupon\s*code|use\s*code|apply\s*code|coupon|code)\s*[:\-]?\s*([A-Za-z0-9][A-Za-z0-9_-]{2,24})\b/);
+  const codeMatch = text.match(/(?:promo(?:\s*code)?|coupon(?:\s*code)?|voucher\s*code|use\s*(?:the\s*)?(?:promo\s*)?code|apply\s*(?:the\s*)?(?:promo\s*)?code|enter\s*(?:the\s*)?(?:promo\s*)?code|code)\s*(?:is\s*)?[:\-]?\s*["'“”]?([A-Za-z0-9][A-Za-z0-9_-]{2,24})["'“”]?\b/i);
   // Accept SHOUTED codes and lower/mixed codes containing a digit
   // ("district20"); a plain lowercase word after "code" is prose, not a code.
-  if (codeMatch && (/\d/.test(codeMatch[1]) || codeMatch[1] === codeMatch[1].toUpperCase())
+  if (codeMatch && (/\d/.test(codeMatch[1]) || codeMatch[1] === codeMatch[1].toUpperCase() || /^[A-Z][a-z]+(?:[A-Z][a-z]+)*$/.test(codeMatch[1]))
     && !/^(the|and|for|with|only|card|cards|offer)$/i.test(codeMatch[1]))
     set("promoCode", codeMatch[1].toUpperCase(), 0.85);
+  if (!o.promoCode) {
+    // Standalone shouted code with a digit (e.g. "TEST20") pasted without
+    // the word "code" — still a promo code, lower confidence.
+    const bare = text.match(/\b([A-Z][A-Z0-9_-]{2,24}\d[A-Z0-9_-]*)\b/);
+    if (bare && !/^(HDFC|SBI|ICICI|AXIS|RUPAY|VISA|UPI)\d*$/.test(bare[1]))
+      set("promoCode", bare[1].toUpperCase(), 0.65);
+  }
 
   const dates = extractDates(text);
   const tillMatch = text.match(/(?:valid\s*(?:till|until|through|up ?to)|expires?(?:\s+on)?|offer ends?|last date)[^.]{0,60}/i);

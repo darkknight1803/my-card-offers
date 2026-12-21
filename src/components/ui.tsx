@@ -18,7 +18,7 @@ export const STITCH = {
   gradient: "linear-gradient(135deg,#111111 0%,#2B2B2B 100%)",
 } as const;
 export const cardCls = "panel min-w-0 rounded-[24px]! border! border-[var(--border)]! bg-[var(--surface)]! text-[var(--text)] shadow-[0_12px_32px_-18px_rgba(0,0,0,0.35)]";
-export const btnPrimary = "btn btn-primary min-h-11 rounded-full! bg-[linear-gradient(135deg,#111111,#2B2B2B)]! px-5 font-['Fraunces',Manrope,system-ui,sans-serif] font-bold text-white! shadow-[0_10px_24px_-12px_rgba(0,0,0,0.85)]";
+export const btnPrimary = "btn btn-primary min-h-11 rounded-full! bg-[#ff4d00]! px-5 font-bold text-[#1a0d00]! shadow-[0_10px_24px_-12px_rgba(0,0,0,0.85)]";
 export const btnDanger = "btn btn-danger min-h-11 rounded-full! bg-[#B42318]! px-5 font-bold text-white!";
 export const btnGhost = "btn btn-secondary min-h-11 rounded-full! border! border-[var(--border-strong)]! bg-[var(--surface)]! px-5 font-semibold text-[var(--accent)]!";
 export const inputCls = "field min-h-11 w-full min-w-0 rounded-[16px]! border! border-[var(--border-strong)]! bg-[var(--surface)]! px-4 text-[var(--text)]! placeholder:text-[var(--dim)] focus:border-[var(--accent)]! focus:outline-none focus:ring-4 focus:ring-[var(--accent)]/25";

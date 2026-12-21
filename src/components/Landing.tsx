@@ -240,7 +240,7 @@ export default function Landing({ offers, language, onToggleLanguage, onAction, 
           </div>
           <p className="lp-trust lp-seq mt-5 text-[13px] font-medium tabular-nums text-[var(--dim)]" style={{ animationDelay: ".9s" }}>
             {t("trustLine", { offers: stats.liveOffers, banks: stats.issuers, date: fmtDate(stats.lastVerified) })}
-            <span className="mx-2 text-[var(--dim)]">·</span>{t("freeLine")}
+            <span className="mx-2 text-[var(--dim)]"> · </span>{t("freeLine")}
           </p>
           <dl className="lp-stats lp-seq mt-10 grid max-w-xl grid-cols-3 gap-4 border-y border-[var(--border)] py-5" style={{ animationDelay: "1s" }}>
             {[
