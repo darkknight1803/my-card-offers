@@ -275,6 +275,18 @@ export const BRAND_REGISTRY: BrandEntry[] = [
   b("wall-street-journal", "Wall Street Journal", "Wall Street Journal", ["wall street journal", "wsj"], "merchant", "Subscriptions", "https://www.wsj.com", "#111111", "#C9A227", "WS"),
   b("andhra-pradesh-state-cooperative-bank", "Andhra Pradesh State Cooperative Bank", "APCOB", ["andhra pradesh state cooperative bank", "apcob"], "bank", "Bank", "https://in.bookmyshow.com", "#111111", "#C9A227", "AP"),
   b("deutsche-bank", "Deutsche Bank", "Deutsche Bank", ["deutsche bank", "deutsche"], "bank", "Bank", "https://www.deutsche.bank.in", "#0018A8", "#111111", "DB"),
+  b("dcb-bank", "DCB Bank", "DCB Bank", ["dcb bank", "dcb"], "bank", "Bank", "https://in.bookmyshow.com", "#111111", "#C9A227", "DC"),
+  b("aldo", "ALDO", "ALDO", ["aldo"], "merchant", "Fashion", "https://www.hdfc.bank.in", "#111111", "#C9A227", "AL"),
+  b("labbuddy", "LabBuddy", "LabBuddy", ["labbuddy"], "merchant", "Health", "https://www.hdfc.bank.in", "#111111", "#C9A227", "LB"),
+  b("cordelia-cruises", "Cordelia Cruises", "Cordelia Cruises", ["cordelia cruises", "cordelia"], "merchant", "Travel", "https://www.icici.bank.in", "#111111", "#C9A227", "CC"),
+  b("paul-john-hotel", "The Paul John Hotel & Resorts", "Paul John", ["paul john", "the paul john hotel"], "merchant", "Travel", "https://www.icici.bank.in", "#111111", "#C9A227", "PJ"),
+  b("comet", "Comet", "Comet", ["comet footwear"], "merchant", "Fashion", "https://www.icici.bank.in", "#111111", "#C9A227", "CO"),
+  b("urban-ladder", "Urban Ladder", "Urban Ladder", ["urban ladder"], "merchant", "Home", "https://www.icici.bank.in", "#111111", "#C9A227", "UL"),
+  b("wearkatha", "WearKatha", "WearKatha", ["wearkatha"], "merchant", "Fashion", "https://www.icici.bank.in", "#111111", "#C9A227", "WK"),
+  b("onesky", "OneSky", "OneSky", ["onesky esim", "onesky"], "merchant", "Travel", "https://www.icici.bank.in", "#111111", "#C9A227", "OS"),
+  b("b-new-mobiles", "B NEW Mobiles", "B NEW Mobiles", ["b new mobiles", "bnew mobiles"], "merchant", "Shopping & Electronics", "https://www.sbicard.com", "#111111", "#C9A227", "BN"),
+  b("johor-specialist-hospital", "Johor Specialist Hospital", "Johor Specialist", ["johor specialist hospital"], "merchant", "Health", "https://www.visa.co.in", "#111111", "#C9A227", "JS"),
+  b("senco-gold-diamonds", "Senco Gold & Diamonds", "Senco", ["senco gold", "senco gold & diamonds", "senco"], "merchant", "Shopping", "https://www.bobcard.co.in", "#111111", "#C9A227", "SG"),
 ];
 
 export const BRAND_CATEGORIES = [...new Set(BRAND_REGISTRY.map((x) => x.category))].sort();
@@ -302,6 +314,9 @@ export const NO_OWN_DOMAIN: ReadonlySet<string> = new Set([
   "fnp", "courtly", "mastercard-golf", "eatsure", "behrouz-biryani",
   "inayat-diamonds", "guru-mobile", "eco-mobility", "being-iban", "jbl",
   "et-prime", "andhra-pradesh-state-cooperative-bank",
+  "aldo", "labbuddy", "cordelia-cruises", "paul-john-hotel", "comet",
+  "urban-ladder", "wearkatha", "onesky", "b-new-mobiles",
+  "johor-specialist-hospital", "senco-gold-diamonds", "dcb-bank",
 ]);
 
 /**

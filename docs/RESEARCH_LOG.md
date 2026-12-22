@@ -593,3 +593,81 @@ extractable text (held, not retried).
 **Database changes:** none in Supabase (no legitimate service
 credentials; owner migration pending) — catalogue-only + seed
 regenerated.
+
+## Cycle 10 — 2026-12-22 (scheduled 09:22 IST: Jan–Mar 2027 refresh rotation)
+
+**Trigger:** scheduled autonomous research job.
+**Method:** 3 parallel sweeps, official sources only for verification
+(secondary discovery only): (A) HDFC/ICICI/Axis/SBI Card/Kotak +
+expiring-soon re-verification; (B) IndusInd/IDFC/AU/RBL/YES/Federal/Amex/
+HSBC/StanChart/DBS/BOBCARD/Canara/PNB + under-covered PSU/SFB/regional
+banks; (C) Visa/Mastercard/RuPay/Diners + merchant offer pages. Deduped
+against the 305-offer catalogue.
+
+**Results:** ~157 candidates screened across sweeps (~34 + ~85 + ~38) ·
+**20 verified and inserted** · catalogue 305 → **325 offers** (322 live on
+2026-12-22; 3 expired auto-hidden). 11 brand-registry merchants + DCB Bank
+added (issuer-page brands wordmark-only, no wrong-company favicon). Seed
+regenerated (612 cards + 325 offers). Quality audit regenerated: 0
+high-severity issues.
+
+### Inserted (20)
+HDFC: ALDO additional 5% (8 Mar 2027), LabBuddy flat 15% pathology
+(Dec 2027), Cleartrip flights flat 7% Regalia HDFCREGALIACT + Millenia
+HDFCMILLENIACT, caps ₹1,500 domestic/₹5,000 intl (Nov 2027; generic body
+wording flagged). ICICI Bonanza listing-level: Cordelia Cruises 25%
+CRUISEICICI25, The Paul John 20% ICICI, Comet EMI 7.5%/₹1,000, Urban
+Ladder EMI 7%/₹3,500 min ₹15,000, WearKatha 10%, OneSky 15% ICICI15ONESKY
+(all Mar 2027), plus ICICI Debit BookMyShow 25% variant caps ₹125–₹250
+(Mar 2027, business variants not presented as consumer). Axis: Netmeds
+new-user 12%+10% SPANEW min ₹999 (31 Dec 2026, distinct from ADNS25NMS
+variant), Delight/Value+ Debit BookMyShow 50%/₹250 (Mar 2027, cap reset
+period not stated). SBI Card B NEW Mobiles up to ₹22,000 EMI/No-EMI slabs
+(Jan 2027). Kotak Cashback+ PVR INOX BOGO ₹250 (Mar 2027, distinct from
+Luxe/Insignia Dec-2026). BOBCARD Senco Gold RuPay 50% diamond making
+charges RUPAYSENCODIA (Jul 2027, listing+detail). RBL PLAY BookMyShow up
+to ₹500 + ₹100 F&B monthly after ₹5,000 billing-cycle spends (Mar 2027).
+DCB novio BookMyShow BOGO ₹250 min ₹750 (Mar 2027, first DCB offer). Visa
+Johor Specialist Hospital 10% Basic Screening, Malaysia (Mar 2027,
+headline/terms tension flagged). Mastercard EazyDiner Culinary Club flat
+₹250 min ₹2,500 World tiers (Jun 2027; official-domain listings, priceless
+detail page is a JS shell — caveat in terms).
+
+### Expiring-soon re-verification (7 checked, all unchanged, lastVerified bumped)
+SBI Cleartrip SBICC (23 Dec, SBIEMI variant to 31 Dec already in terms),
+ICICI Apple (26 Dec), BOBCARD Swiggy (27 Dec), BoB Debit Swiggy Instamart
+(27 Dec), SBI PhoneWale (30 Dec), Kotak PVR Luxe/Insignia (31 Dec, expiry
+confirmed on offers app) — no extensions, no withdrawals. BOBCARD LG
+30-vs-31 Dec conflict persists (detail 30 Dec, listing 31 Dec) — 30 Dec
+retained, conflict note updated; detail page also now carries unnamed
+"selected BOBCARD" boilerplate, eligibility not silently changed. 136
+offers still expire 2026-12-31; January refresh remains critical.
+
+### Held / rejected
+Cross-sweep conflict: ICICI AJIO EMI 10% — AJIO T&C says till 31 Mar 2027,
+ICICI Bonanza listing says till 31 Dec 2026 → held. BOBCARD Swiggy
+Instamart credit flat ₹175 code BOBCARD75 (listing-only, value/code
+mismatch persists from cycle 8, min not stated, expires 27 Dec) → held.
+Axis FabHotels 25% (detail 31 Dec 2026 vs listing 31 Mar 2027), ICICI
+Visa2Fly (start-date conflict), ICICI Godrej (yearless period + different
+Bonanza construct), ICICI Surat Diamond + IndusInd intl-spends + Federal
+₹100 + YES Prosperity Bold (targeted/communicated), Kotak MakeMyTrip
+Select / TravelXP / Cahoot (undefined eligibility), HDFC Karma
+(flat-price), HDFC SmartBuy voucher promo, SBI Visa international
+(foreign-currency/undefined tiers), BOBCARD Dec-31 EMI electronics batch
+("selected BOBCARD" unnamed), BOBCARD Air India/Paytm (no dates/incomplete),
+IndusInd AJIO 20% + Federal District (credit-vs-debit conflicts, still),
+Federal FirstCry, YES Apollo, AU evergreen/voucher, Amex complimentary
+drink/dessert + Bloom corporate, District dining/Paytm flights/Cleartrip
+co-brand/Pepperfry EMI/FirstCry (no validity dates), Goibibo SBI Debit
+(no cap/min/code), Amazon SBM Novio (conflicting dates), RuPay Tata CLiQ
+Luxury (still no dates/code/min/tiers), Visa ClearTax (date conflict,
+still), Diners (no dated India consumer network offer). Rejected expired/
+commercial: Axis Senco (expired page), Myntra EORS, Croma festive EMI,
+BigBasket 2024 terms, Visa/Mastercard commercial offers. Duplicates
+prevented across all sweeps (~50 re-seen catalogue offers).
+
+**Errors:** none — no 429s. 1 priceless page JS shell (held caveat above).
+**Database changes:** none in Supabase (no legitimate service
+credentials; owner migration pending) — catalogue-only + seed
+regenerated.
