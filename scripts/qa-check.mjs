@@ -3464,6 +3464,15 @@ feature("MiniAiTab");
     && miniAi.parseMiniAiAmount("top 5 offers") === null);
 }
 
+feature("HomeLightContrast");
+{
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  check("home light: Paper hero heading dark, not white-on-cream",
+    css.includes('[data-theme="light"] .dashboard-hero-heading{color:#141310!important'));
+  check("home light: AI banner title dark on Paper",
+    css.includes('[data-theme="light"] .ai-entry-home .ai-entry-title{color:#141310!important}'));
+}
+
 console.log("\nQA suite results by feature:");
 for (const [name, f] of features) {
   totalPass += f.pass; totalFail += f.fail;

@@ -5711,3 +5711,16 @@ body:has([data-theme="light"]){background:#f4f1e9!important;color:#141310}
 .app-shell > .mini-ai-panel{position:fixed;left:auto;top:auto;z-index:55;max-width:calc(100vw - 1.5rem)}
 .mini-ai-chips{scroll-padding-inline:.85rem}
 .mini-ai-chips button:last-child{margin-right:.85rem}
+
+/* HOME LIGHT CONTRAST FIX (2026-12-22, approved by Krish): Paper hero
+   panel is cream (light .ref-panel wins over .dashboard-hero noir bg),
+   but hero type stayed near-white !important; AI banner title inherited
+   an older light white !important. Dark type on Paper, orange kept. */
+[data-theme="light"] .dashboard-hero h1,[data-theme="light"] .dashboard-hero h2,
+[data-theme="light"] .dashboard-hero-heading{color:#141310!important;-webkit-text-fill-color:#141310}
+[data-theme="light"] .dashboard-hero p{color:#3d3a33!important}
+[data-theme="light"] .dashboard-hero .eyebrow{color:#c93a00!important}
+[data-theme="light"] .dashboard-hero .demo-pill{background:#fff4d6!important;color:#8a5a00!important;box-shadow:inset 0 0 0 1px rgba(138,90,0,.45)}
+[data-theme="light"] .ai-entry-home .ai-entry-title{color:#141310!important}
+[data-theme="light"] .ai-entry-home .ref-medallion{background:#ece7da!important;color:#c93a00!important;box-shadow:inset 0 0 0 1px #ddd6c6}
+[data-theme="light"] .ai-entry-home .ref-medallion svg{color:#c93a00!important}
