@@ -44,6 +44,7 @@ transpile("src/data/categoryImages.ts", "categoryImages.mjs");
 transpile("src/lib/cardHelpers.ts", "cardHelpers.mjs", (x) => x.replace("../data/catalogue", "./catalogue.mjs").replace("./offerFilters", "./offerFilters.mjs").replace("./logic", "./logic.mjs").replace("./format", "./format.mjs"));
 transpile("src/lib/miniAi.ts", "miniAi.mjs", (x) => x.replace("../data/catalogue", "./catalogue.mjs").replace("./offerFilters", "./offerFilters.mjs").replace("./cardHelpers", "./cardHelpers.mjs").replace("./logic", "./logic.mjs"));
 transpile("src/services/supabaseMapping.ts", "supabaseMapping.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("../data/cardCatalog", "./cardCatalog.mjs"));
+transpile("src/lib/calculator.ts", "calculator.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs"));
 
 const catH = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
 const catD = await import(pathToFileURL(join(tmp, "catalogueData.mjs")).href);
@@ -67,6 +68,7 @@ const feedback = await import(pathToFileURL(join(tmp, "feedback.mjs")).href);
 const brandReg = await import(pathToFileURL(join(tmp, "brandRegistry.mjs")).href);
 const catImg = await import(pathToFileURL(join(tmp, "categoryImages.mjs")).href);
 const miniAi = await import(pathToFileURL(join(tmp, "miniAi.mjs")).href);
+const calc = await import(pathToFileURL(join(tmp, "calculator.mjs")).href);
 const { validateBackup } = await import(pathToFileURL(join(tmp, "api.mjs")).href);
 
 const features = new Map();
@@ -3462,6 +3464,72 @@ feature("MiniAiTab");
     miniAi.parseMiniAiAmount("2.5k ka bill") === 2500
     && miniAi.parseMiniAiAmount("₹1,999") === 1999
     && miniAi.parseMiniAiAmount("top 5 offers") === null);
+}
+
+feature("BestCardCalculator");
+{
+  const CALC_TODAY = "2026-12-22";
+  const index = calc.buildMerchantIndex(CATALOGUE, brandReg.BRAND_REGISTRY, [], CALC_TODAY);
+  check("merchant index covers catalogue + registry (>150 merchants)", index.length > 150, `got ${index.length}`);
+  const myntra = index.find((e) => e.name === "Myntra");
+  check("Myntra findable with 0 live offers after expiry", !!myntra && myntra.liveOffers === 0 && myntra.totalOffers >= 1,
+    JSON.stringify(myntra));
+  const sug = calc.searchMerchants(index, "myn");
+  check("autocomplete myn -> Myntra", sug.some((x) => x.kind === "merchant" && x.entry.name === "Myntra"));
+  const khana = calc.searchMerchants(index, "khana");
+  check("khana -> Food category suggestion first",
+    khana[0]?.kind === "category" && khana[0].category === "Food");
+  const flight = calc.searchMerchants(index, "flight");
+  check("flight -> Travel category suggestion",
+    flight.some((x) => x.kind === "category" && x.category === "Travel"));
+  check("kapde -> Fashion, kirana -> Groceries",
+    calc.CATEGORY_WORDS.kapde === "Fashion" && calc.CATEGORY_WORDS.kirana === "Groceries");
+  const mState = calc.merchantState(CATALOGUE, brandReg.BRAND_REGISTRY, "Myntra", CALC_TODAY);
+  check("Myntra honest expired-only state (no invented saving)",
+    mState.kind === "expired-only" && mState.expiredOffer.validTill === "2026-12-20",
+    JSON.stringify(mState.kind));
+  check("unknown merchant state",
+    calc.merchantState(CATALOGUE, brandReg.BRAND_REGISTRY, "Zqxwv Nonexistent Store", CALC_TODAY).kind === "unknown");
+  const swiggyState = calc.merchantState(CATALOGUE, brandReg.BRAND_REGISTRY, "Swiggy", CALC_TODAY);
+  check("Swiggy live state with live offers", swiggyState.kind === "live" && swiggyState.liveCount > 0);
+  const recs = calc.catalogCardRecs(cardsCat.CARD_CATALOG);
+  check("catalogue card recs rankable (>400, no placeholders)",
+    recs.length > 400 && recs.every((r) => !/placeholder/i.test(r.data.name)),
+    `got ${recs.length}`);
+  check("discontinued/placeholder cards excluded from all-view",
+    calc.catalogCardRecs([
+      { id: "x1", bank: "Test Bank", name: "Old Card", type: "Credit", networks: ["Visa"], tier: "", rewardType: "", annualFee: null, status: "discontinued" },
+      { id: "x2", bank: "Test Bank", name: "Classic Debit", type: "Debit", networks: ["Visa"], tier: "", rewardType: "", annualFee: null, placeholder: true },
+    ]).length === 0);
+  check("ownsCatalogCard bank+name match",
+    calc.ownsCatalogCard({ bank: "HDFC Bank", name: "Millennia" },
+      [{ bank: "hdfc bank", name: "millennia" }])
+    && !calc.ownsCatalogCard({ bank: "HDFC Bank", name: "Millennia" },
+      [{ bank: "HDFC Bank", name: "Regalia" }]));
+  check("possibly-eligible selective wording",
+    calc.offerPossiblyEligible({ eligibleCards: "Select HDFC Bank Credit Cards" }) === true
+    && calc.offerPossiblyEligible({ eligibleCards: "HDFC Bank Credit Cards" }) === false);
+  // All-view integration through the real Finder engine.
+  const liveCat = CATALOGUE.filter((o) => catH.isCatalogueLive(o, CALC_TODAY));
+  const allSwiggy = finder.rankPaymentOptions(
+    { amount: 800, merchant: "Swiggy", channel: "online", methods: ["card"] },
+    recs, liveCat, [], { today: CALC_TODAY });
+  check("sabse zyada bachat: Swiggy ranked across catalogue cards",
+    allSwiggy.some((o) => o.eligible && o.netSavings > 0 && o.offerId));
+  const allMyntra = finder.rankPaymentOptions(
+    { amount: 3500, merchant: "Myntra", channel: "online", methods: ["card"] },
+    recs, liveCat, [], { today: CALC_TODAY });
+  check("sabse zyada bachat: Myntra has no eligible saving (expired, not invented)",
+    !allMyntra.some((o) => o.eligible && o.netSavings > 0 && o.offerId
+      && /myntra/i.test(o.reasons.join(" "))));
+  const toolsSrc = readFileSync(join(root, "src/components/Tools.tsx"), "utf8");
+  check("calculator UI: two views + watch + WhatsApp wired in Finder",
+    toolsSrc.includes('calcMine') && toolsSrc.includes('calcAll')
+    && toolsSrc.includes("toggleFollow") && toolsSrc.includes("wa.me")
+    && toolsSrc.includes("searchMerchants") && toolsSrc.includes("calcPickCards"));
+  check("finder form: no implicit-column squeeze on mobile (col-span scoped to >=480px)",
+    toolsSrc.includes("col-span-1 min-w-0 min-[480px]:col-span-2 lg:col-span-1")
+    && !toolsSrc.includes('className="col-span-2 min-w-0 lg:col-span-1"'));
 }
 
 feature("HomeLightContrast");

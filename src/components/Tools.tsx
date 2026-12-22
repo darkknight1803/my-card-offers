@@ -1,14 +1,20 @@
 // Route-level chunk: Best Card Finder + Money Tools (EMI/points).
 // Lazy-loaded from App so finder maths/UI stay out of the initial bundle.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Calculator, CalendarDays, Check, ChevronDown, ChevronRight, Coins, Copy, Download, ExternalLink, Gift, Plus, Share2, Sparkles, Star } from "lucide-react";
+import { Calculator, CalendarDays, Check, ChevronDown, ChevronRight, Coins, Copy, Download, ExternalLink, Eye, Gift, MessageCircle, Plus, Share2, Sparkles, Star, X } from "lucide-react";
 import { BankLogo, BrandBadge, BrandSticker, NetworkLogo } from "./Brand";
 import { CardVisual } from "./CardVisual";
 import { CountUp, Field, SegTabs, Sheet, Toggle, btnGhost, btnPrimary, cardCls, chipCls, inputCls, labelCls, prefersReducedMotion, stagger } from "./ui";
 import { CATEGORIES, expiryBadge, fmtDate, todayISO, uid } from "../lib/format";
 import { SMART_CATEGORIES, bestByCategory, compareWinner, rankPaymentOptions, topThreePaymentOptions, type FinderOption, type PaymentMethodKind } from "../lib/finder";
 import { daysLeft, emiCost, groupByExpiryMonth, isUnconfirmedSampleCard, pointsNeededFor, pointsValue } from "../lib/logic";
-import { canonicalMerchantName, isCatalogueLive } from "../data/catalogue";
+import { canonicalMerchantName, isCatalogueLive, merchantNamesMatch } from "../data/catalogue";
+import { CARD_CATALOG, searchCatalog, type CatalogCard } from "../data/cardCatalog";
+import {
+  buildMerchantIndex, catalogCardRecs, merchantState, offerPossiblyEligible,
+  ownsCatalogCard, searchMerchants,
+} from "../lib/calculator";
+import { isFollowing, toggleFollow } from "../lib/watchlist";
 import { dedupeCatalogueOffers } from "../lib/offerFilters";
 import { finderOffersFromCommunity, loadCommunitySubmissions, loadPersonalOffers } from "../lib/communityOffers";
 import { finderMerchantChips, recordMerchantSearch, toggleFavourite, topMerchants } from "../lib/prefs";
@@ -57,21 +63,36 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
   const [stackCoupon, setStackCoupon] = useState(savedInputs.stackCoupon === "1");
   const [emiMonths, setEmiMonths] = useState(savedInputs.emiMonths ?? "");
   const [emiRate, setEmiRate] = useState(savedInputs.emiRate ?? "");
+  // Best Card Calculator views: "mine" (only the user's cards, claimable)
+  // is the default; "all" (Sabse zyada bachat) ranks every catalogue
+  // card and labels the card needed to claim each result.
+  const [calcView, setCalcView] = useState<"mine" | "all">(
+    savedInputs.calcView === "all" ? "all" : "mine");
+  const [orderDay, setOrderDay] = useState(
+    /^\d{4}-\d{2}-\d{2}$/.test(savedInputs.orderDay ?? "") && savedInputs.orderDay! >= todayISO()
+      ? savedInputs.orderDay! : todayISO());
+  const [merchantFocus, setMerchantFocus] = useState(false);
+  const [merchantSearched, setMerchantSearched] = useState(false);
+  // Temporary card selection for users with no saved card yet: chosen
+  // from the card catalogue, ranked like owned cards, never saved.
+  const [tempCards, setTempCards] = useState<{ id: string; network: string }[]>([]);
+  const [tempCardQuery, setTempCardQuery] = useState("");
   useEffect(() => {
     try {
       sessionStorage.setItem(FINDER_INPUTS_KEY, JSON.stringify({
         merchant, amountRaw, category, channel, feeRaw, gstRaw,
         methodFilter, stackCoupon: stackCoupon ? "1" : "0", emiMonths, emiRate,
+        calcView, orderDay,
       }));
     } catch { /* private mode */ }
-  }, [merchant, amountRaw, category, channel, feeRaw, gstRaw, methodFilter, stackCoupon, emiMonths, emiRate]);
+  }, [merchant, amountRaw, category, channel, feeRaw, gstRaw, methodFilter, stackCoupon, emiMonths, emiRate, calcView, orderDay]);
   const [includeUnverifiedPersonal, setIncludeUnverifiedPersonal] = useState(false);
   const ownerKey = ctx.account?.id || ctx.account?.email || "guest-local";
   const finderCatalogue = useMemo(() => [
-    ...ctx.allCatalogue.filter((o) => isCatalogueLive(o)),
+    ...ctx.allCatalogue.filter((o) => isCatalogueLive(o, orderDay)),
     ...finderOffersFromCommunity(loadPersonalOffers(), loadCommunitySubmissions(), ownerKey,
-      { includeUnverifiedPersonal }).filter((o) => isCatalogueLive(o)),
-  ], [ctx.allCatalogue, ownerKey, includeUnverifiedPersonal]);
+      { includeUnverifiedPersonal }).filter((o) => isCatalogueLive(o, orderDay)),
+  ], [ctx.allCatalogue, ownerKey, includeUnverifiedPersonal, orderDay]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmOpt, setConfirmOpt] = useState<FinderOption | null>(null);
   const [actualSaving, setActualSaving] = useState("");
@@ -82,8 +103,27 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
   // "add a card first" (390px live test 2026-12-21). Owned cards always
   // win — preview only runs when there is nothing owned to rank.
   const sampleCards = ctx.cards.filter((c) => cardIsActive(c) && isUnconfirmedSampleCard(c.data));
-  const samplePreview = activeCards.length === 0 && sampleCards.length > 0;
-  const finderCards = samplePreview ? sampleCards : activeCards;
+  const samplePreview = activeCards.length === 0 && sampleCards.length > 0 && tempCards.length === 0;
+  const allCatalogCards = useMemo<CatalogCard[]>(() => [
+    ...CARD_CATALOG,
+    ...ctx.remoteCatalogCards.filter((c) => !CARD_CATALOG.some((s2) => s2.id === c.id)),
+    ...ctx.catalogCards.map((r) => ({
+      id: r.id, bank: r.data.bank, name: r.data.name, type: r.data.type,
+      networks: r.data.networks ?? [r.data.network ?? "Visa"], tier: r.data.tier ?? "Custom",
+      rewardType: r.data.rewardType ?? "Reward points", annualFee: null,
+    })),
+  ], [ctx.remoteCatalogCards, ctx.catalogCards]);
+  const tempRecs = useMemo(() => {
+    const recs = catalogCardRecs(allCatalogCards);
+    return tempCards.flatMap((t) => {
+      const rec = recs.find((r) => r.id === `catalog:${t.id}:${t.network || "any"}`)
+        ?? recs.find((r) => r.data.catalogCardId === t.id);
+      return rec ? [rec as unknown as Rec] : [];
+    });
+  }, [allCatalogCards, tempCards]);
+  const tempPreview = activeCards.length === 0 && tempRecs.length > 0;
+  const finderCards = samplePreview ? sampleCards
+    : activeCards.length > 0 ? activeCards : tempRecs;
   const hasUpiCard = activeCards.some((c) => c.data.upiLinked === true);
   const options = useMemo<FinderOption[]>(() => {
     if (amount <= 0) return [];
@@ -97,36 +137,32 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
           methods: methodFilter === "all" ? undefined : [methodFilter],
         },
         finderCards, finderCatalogue, ctx.wallet,
-        { savedOffers: ctx.offers, stackCoupon, samplePreview },
+        { savedOffers: ctx.offers, stackCoupon, samplePreview, today: orderDay },
       );
     } catch { return []; }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [amount, merchant, category, channel, fee, gstPct, methodFilter, stackCoupon, ctx.cards, ctx.wallet, ctx.offers, finderCatalogue, emiMonths, emiRate]);
+  }, [amount, merchant, category, channel, fee, gstPct, methodFilter, stackCoupon, ctx.cards, ctx.wallet, ctx.offers, finderCatalogue, emiMonths, emiRate, orderDay, tempRecs]);
   const eligible = options.filter((o) => o.eligible && o.netSavings > 0);
   const topEligible = topThreePaymentOptions(options);
   const nearMisses = options.filter((o) => !o.eligible && o.nearMiss);
   const comparison = useMemo(() => compareWinner(options), [options]);
   const winner = comparison?.winner && comparison.winner.netSavings > 0 ? comparison.winner : null;
   const winnerCard = winner && (winner.kind === "card" || winner.kind === "upi")
-    ? ctx.cards.find((c) => c.id === winner.id.replace(/-upi$/, "")) : undefined;
+    ? ctx.cards.find((c) => c.id === winner.id.replace(/-upi$/, ""))
+      ?? tempRecs.find((c) => c.id === winner.id) : undefined;
   const categoryBest = useMemo(() => (amount > 0 ? bestByCategory(
     SMART_CATEGORIES, amount, finderCards,
     finderCatalogue, ctx.wallet,
-    { savedOffers: ctx.offers, channel, stackCoupon, samplePreview,
+    { savedOffers: ctx.offers, channel, stackCoupon, samplePreview, today: orderDay,
       fee: fee || undefined, gstPercentOnFees: fee > 0 ? gstPct : undefined,
       methods: methodFilter === "all" ? undefined : [methodFilter],
       emi: Number(emiMonths) > 0 ? { months: Number(emiMonths), annualRatePercent: Math.max(0, Number(emiRate) || 0) } : undefined },
   ) : []),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [amount, ctx.cards, ctx.wallet, ctx.offers, finderCatalogue, emiMonths, emiRate, channel, stackCoupon, fee, gstPct, methodFilter]);
-  const merchantNames = useMemo(() => [...new Map([
-    ...ctx.allCatalogue.map((o) => o.merchant),
-    ...ctx.wallet.map((w) => String(w.data.brand ?? "")),
-  ].filter(Boolean).map((m) => [canonicalMerchantName(m), m] as const)).values()].sort(),
-  [ctx.allCatalogue, ctx.wallet]);
+  [amount, ctx.cards, ctx.wallet, ctx.offers, finderCatalogue, emiMonths, emiRate, channel, stackCoupon, fee, gstPct, methodFilter, orderDay, tempRecs]);
   const top = topMerchants(ctx.prefs);
   const relevantOffers = merchant.trim()
-    ? dedupeCatalogueOffers(ctx.allCatalogue).filter((o) => isCatalogueLive(o)
+    ? dedupeCatalogueOffers(ctx.allCatalogue).filter((o) => isCatalogueLive(o, orderDay)
       && canonicalMerchantName(o.merchant) === canonicalMerchantName(merchant.trim())
       // Live-offers strip must honour the selected channel/category —
       // an offline-only offer must not headline an Online search.
@@ -137,6 +173,75 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
     : [];
   const isFavMerchant = merchant.trim() !== ""
     && ctx.prefs.favouriteMerchants.some((m) => m.toLowerCase() === merchant.trim().toLowerCase());
+  // Calculator merchant search: every known merchant (catalogue +
+  // brand registry + wallet), by name/alias/category + Hinglish
+  // category words. Chips below are shortcuts only, never the limit.
+  const merchantIndex = useMemo(() => buildMerchantIndex(
+    ctx.allCatalogue, ctx.brands,
+    ctx.wallet.map((w) => String(w.data.brand ?? "")), orderDay,
+  ), [ctx.allCatalogue, ctx.brands, ctx.wallet, orderDay]);
+  const merchantSuggestions = useMemo(
+    () => (merchantFocus ? searchMerchants(merchantIndex, merchant) : []),
+    [merchantFocus, merchantIndex, merchant]);
+  const merchantExact = merchant.trim() !== "" && merchantIndex.some(
+    (e) => canonicalMerchantName(e.name) === canonicalMerchantName(merchant.trim()));
+  const mState = merchant.trim()
+    ? merchantState(ctx.allCatalogue, ctx.brands, merchant.trim(), orderDay) : null;
+  const showHonestState = !!mState && mState.kind !== "live"
+    && (merchantExact || merchantSearched);
+  const categoryAlternatives = showHonestState && mState.category
+    ? dedupeCatalogueOffers(ctx.allCatalogue)
+      .filter((o) => isCatalogueLive(o, orderDay) && o.category === mState.category
+        && !merchantNamesMatch(o.merchant, merchant.trim()))
+      .sort((a, b) => (b.maxBenefit ?? 0) - (a.maxBenefit ?? 0)).slice(0, 3)
+    : [];
+  const watchingMerchant = merchant.trim() !== ""
+    && isFollowing(ctx.prefs.follows, "merchant", merchant.trim());
+  // "Sabse zyada bachat": rank every real catalogue card with the same
+  // engine; dedupe the same card+offer across networks, keep the best.
+  const allRanked = useMemo<{ top: FinderOption[]; near: FinderOption[] }>(() => {
+    if (calcView !== "all" || amount <= 0) return { top: [], near: [] };
+    try {
+      const ranked = rankPaymentOptions(
+        {
+          amount, merchant: merchant.trim() || undefined,
+          category: category === "Any" ? undefined : category, channel,
+          fee: fee || undefined, gstPercentOnFees: fee > 0 ? gstPct : undefined,
+          emi: Number(emiMonths) > 0 ? { months: Number(emiMonths), annualRatePercent: Math.max(0, Number(emiRate) || 0) } : undefined,
+          methods: ["card"],
+        },
+        catalogCardRecs(allCatalogCards), finderCatalogue, [],
+        { today: orderDay },
+      );
+      const byCardOffer = new Map<string, FinderOption>();
+      const nearByCardOffer = new Map<string, FinderOption>();
+      for (const o of ranked) {
+        const key = `${o.label}|${o.offerId ?? o.nearMiss?.offerLabel ?? ""}`;
+        if (o.eligible && o.netSavings > 0) {
+          const prev = byCardOffer.get(key);
+          if (!prev || o.netSavings > prev.netSavings) byCardOffer.set(key, o);
+        } else if (o.nearMiss && o.nearMiss.potentialSaving > 0) {
+          const prev = nearByCardOffer.get(key);
+          if (!prev || o.nearMiss.potentialSaving > prev.nearMiss!.potentialSaving) {
+            nearByCardOffer.set(key, o);
+          }
+        }
+      }
+      return {
+        top: [...byCardOffer.values()]
+          .sort((a, b) => b.netSavings - a.netSavings).slice(0, 6),
+        near: [...nearByCardOffer.values()]
+          .sort((a, b) => b.nearMiss!.potentialSaving - a.nearMiss!.potentialSaving).slice(0, 4),
+      };
+    } catch { return { top: [], near: [] }; }
+  }, [calcView, amount, merchant, category, channel, fee, gstPct, emiMonths, emiRate, allCatalogCards, finderCatalogue, orderDay]);
+  const allOptions = allRanked.top;
+  const allWinner = allOptions[0] ?? null;
+  const allRecById = useMemo(
+    () => new Map(catalogCardRecs(allCatalogCards).map((r) => [r.id, r] as const)),
+    [allCatalogCards]);
+  const offerById = useMemo(
+    () => new Map(finderCatalogue.map((o) => [o.id, o] as const)), [finderCatalogue]);
 
   const breakdown = (o: FinderOption): [string, number, string][] => ([
     ["Purchase amount", o.gross, ""],
@@ -175,6 +280,9 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
       {o.unverified && (
         <span className={`${chipCls} bg-red-500/10 text-[var(--bad)]`}>{ctx.t("notVerified")}</span>
       )}
+      {o.offerId && offerById.get(o.offerId) && offerPossiblyEligible(offerById.get(o.offerId)!) && (
+        <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>{ctx.t("calcPossibly")}</span>
+      )}
       {o.sourceKind === "personal" && (
         <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)]`}>Personal offer</span>
       )}
@@ -186,6 +294,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
   };
   const findBestDeal = () => {
     keyActionFeedback("select");
+    setMerchantSearched(true);
     if (merchant.trim()) {
       ctx.patchPrefs(recordMerchantSearch(ctx.prefs, merchant, todayISO()));
     }
@@ -211,6 +320,17 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
     }
     await copyText(shareText, ctx.toast, "Result copied to share");
   };
+  const shareOnWhatsApp = (text: string) => {
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+  };
+  const allShareText = allWinner
+    ? [
+        `${ctx.t("calcAll")} — ${merchant.trim() || category} ${money(amount, ctx.cur, ctx.hideBal)}`,
+        `${allWinner.label} se ${money(allWinner.netSavings, ctx.cur, ctx.hideBal)} bachat`
+          + ` (${ctx.t("calcNeedCard").toLowerCase()})`,
+        "Shared from My Card Offers — re-check the official offer page before paying.",
+      ].join("\n")
+    : "";
   const shareImage = async () => {
     if (!winner) return;
     try {
@@ -287,19 +407,66 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
         Compares every saved payment method — cards, UPI-linked cards, bank offers,
         gift cards, coupons and saved promos — for this purchase.
       </p>
+      <div className="mt-3">
+        <SegTabs label="Calculator view" value={calcView} onChange={setCalcView} className="w-full"
+          options={[["mine", ctx.t("calcMine")], ["all", ctx.t("calcAll")]] as const} />
+        <p className="mt-1.5 text-xs text-[var(--dim)]" role="status">
+          {calcView === "mine" ? ctx.t("calcMineSub") : ctx.t("calcAllSub")}
+        </p>
+      </div>
       {ctx.hideBal && (
         <p className="mt-1 text-xs font-semibold text-[var(--dim)]" role="status">
           Amounts are masked by your Hide balances privacy setting — turn it off in Profile to see figures.
         </p>
       )}
       <div className="finder-form mt-3 grid grid-cols-1 min-[480px]:grid-cols-2 gap-3 lg:grid-cols-3">
-        <Field label="Merchant (optional)">
+        <Field label={ctx.t("calcSearchMerchant")}>
           <span className="relative block">
-            <input aria-label="Merchant" className={`${inputCls} pr-11`} placeholder="e.g. Amazon"
-              list="finder-merchants" value={merchant} onChange={(e) => setMerchant(e.target.value)} />
-            <datalist id="finder-merchants">
-              {merchantNames.map((m) => <option key={m} value={m} />)}
-            </datalist>
+            <input aria-label="Merchant" className={`${inputCls} pr-11`} placeholder="e.g. Myntra, khana, flight"
+              role="combobox" aria-expanded={merchantSuggestions.length > 0}
+              aria-controls="finder-merchant-suggestions" autoComplete="off"
+              value={merchant}
+              onFocus={() => setMerchantFocus(true)}
+              onBlur={() => window.setTimeout(() => setMerchantFocus(false), 150)}
+              onChange={(e) => { setMerchant(e.target.value); setMerchantSearched(false); }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setMerchantFocus(false);
+                if (e.key === "Enter" && merchantSuggestions.length > 0) {
+                  e.preventDefault();
+                  const first = merchantSuggestions[0]!;
+                  if (first.kind === "merchant") { setMerchant(first.entry.name); setCategory("Any"); }
+                  else { setCategory(first.category); setMerchant(""); }
+                  setMerchantFocus(false); setMerchantSearched(true);
+                }
+              }} />
+            {merchantSuggestions.length > 0 && (
+              <span id="finder-merchant-suggestions" role="listbox" aria-label="Merchant suggestions"
+                className="absolute left-0 right-0 top-full z-30 mt-1 block max-h-72 overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-1.5 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.65)]">
+                {merchantSuggestions.map((sug) => sug.kind === "category" ? (
+                  <button key={`cat-${sug.category}`} type="button" role="option" aria-selected={false}
+                    className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold text-[var(--text)] hover:bg-[var(--surface2)]"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => { setCategory(sug.category); setMerchant(""); setMerchantFocus(false); setMerchantSearched(true); }}>
+                    <Sparkles size={16} className="shrink-0 text-[var(--accent)]" />
+                    <span className="min-w-0 flex-1 truncate">{sug.category} (category)</span>
+                    <span className="text-xs font-medium text-[var(--dim)]">{sug.matchedWord}</span>
+                  </button>
+                ) : (
+                  <button key={canonicalMerchantName(sug.entry.name)} type="button" role="option" aria-selected={false}
+                    className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold text-[var(--text)] hover:bg-[var(--surface2)]"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => { setMerchant(sug.entry.name); setCategory("Any"); setMerchantFocus(false); setMerchantSearched(true); }}>
+                    <BrandBadge name={sug.entry.name} kind="merchant" brands={ctx.brands} showName={false} />
+                    <span className="min-w-0 flex-1 truncate">{sug.entry.name}</span>
+                    <span className="shrink-0 text-xs font-medium text-[var(--dim)]">
+                      {sug.entry.liveOffers > 0
+                        ? `${sug.entry.liveOffers} live offer${sug.entry.liveOffers === 1 ? "" : "s"}`
+                        : "no live offer"}
+                    </span>
+                  </button>
+                ))}
+              </span>
+            )}
             <button type="button" disabled={!merchant.trim()}
               aria-label={isFavMerchant ? `Remove ${merchant} from favourite merchants` : `Save ${merchant || "merchant"} as favourite`}
               aria-pressed={isFavMerchant}
@@ -316,6 +483,15 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
             aria-invalid={!!amountError} onChange={(e) => setAmountRaw(e.target.value)} />
           {amountError && <span className="field-error" role="alert">{amountError}</span>}
         </Field>
+        <Field label={ctx.t("calcDay")}>
+          <input aria-label="Order day" type="date" className={inputCls} value={orderDay}
+            min={todayISO()} onChange={(e) => setOrderDay(e.target.value || todayISO())} />
+          {orderDay !== todayISO() && (
+            <span className="mt-1 block text-xs text-[var(--dim)]">
+              Offers and day-restrictions are checked as of {fmtDate(orderDay)}.
+            </span>
+          )}
+        </Field>
         <Field label="Category">
           <select aria-label="Purchase category" className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)}>
             <option>Any</option>
@@ -326,7 +502,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
           <SegTabs label="Online or offline" value={channel} onChange={setChannel} className="finder-channel-tabs w-full"
             options={[["online", "Online"], ["offline", "Offline"]] as const} />
         </Field>
-        <div className="col-span-2 min-w-0 lg:col-span-1">
+        <div className="col-span-1 min-w-0 min-[480px]:col-span-2 lg:col-span-1">
         <Field label="Payment method">
           <select aria-label="Payment method filter" className={inputCls} value={methodFilter}
             onChange={(e) => setMethodFilter(e.target.value as "all" | PaymentMethodKind)}>
@@ -375,7 +551,7 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
           <span className="text-xs font-semibold text-[var(--dim)]">{ctx.t("merchantIntelligence")}:</span>
           {finderMerchantChips(ctx.prefs.favouriteMerchants, top, 8).concat(
             finderMerchantChips(ctx.prefs.favouriteMerchants, top, 8).length > 0 ? []
-            : ["Swiggy", "Zomato", "Amazon", "Flipkart", "Myntra", "MakeMyTrip"].map((name) => ({ name, isFavourite: false, count: 0 })),
+            : ["Swiggy", "Zomato", "Amazon", "Flipkart", "Myntra", "BookMyShow", "MakeMyTrip", "Blinkit"].map((name) => ({ name, isFavourite: false, count: 0 })),
           ).map((chip) => { const m = chip.name; return (
             <button key={canonicalMerchantName(m)} type="button" onClick={() => setMerchant(m)}
               aria-pressed={canonicalMerchantName(merchant) === canonicalMerchantName(m)}
@@ -386,6 +562,9 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
               {chip.count > 0 ? ` · ${chip.count}×` : ""}
             </button>
           ); })}
+          <span className="w-full text-xs text-[var(--dim)]">
+            Shortcuts only — search above covers {merchantIndex.length} merchants, type any name.
+          </span>
         </div>
       )}
       {relevantOffers.length > 0 && (
@@ -400,7 +579,45 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
           ))}
         </div>
       )}
-      {!hasUpiCard && (
+      {showHonestState && mState && (
+        <div className="mt-3 rounded-[24px] border border-[var(--border)] bg-[var(--surface2)] p-4" role="status">
+          <p className="flex flex-wrap items-center gap-2 font-bold text-[var(--text)]">
+            <BrandSticker name={merchant.trim()} kind="merchant" brands={ctx.brands} size="md" />
+            {ctx.t("calcNoLiveOffer")}
+          </p>
+          <p className="mt-1.5 text-sm text-[var(--dim)]">
+            {mState.kind === "expired-only"
+              ? ctx.t("calcExpiredOnly").replace("{date}", fmtDate(mState.expiredOffer.validTill))
+                + ` (${mState.expiredOffer.issuer}: ${mState.expiredOffer.title})`
+              : mState.kind === "known-no-offer" ? ctx.t("calcKnownNoOffer")
+              : ctx.t("calcUnknownMerchant")}
+          </p>
+          <button type="button" aria-pressed={watchingMerchant}
+            className={`${watchingMerchant ? btnPrimary : btnGhost} mt-3 min-h-11`}
+            onClick={() => ctx.patchPrefs({
+              follows: toggleFollow(ctx.prefs.follows, "merchant", merchant.trim(), todayISO()),
+            })}>
+            <Eye size={16} /> {watchingMerchant ? ctx.t("calcWatching") : ctx.t("calcWatch")}
+          </button>
+          <p className="mt-1.5 text-xs text-[var(--dim)]">{ctx.t("inAppOnlyNote")}</p>
+          {categoryAlternatives.length > 0 && (
+            <div className="mt-3 border-t border-[var(--border)] pt-3">
+              <p className="text-sm font-semibold text-[var(--text)]">
+                {ctx.t("calcCategoryAlt").replace("{merchant}", merchant.trim())}
+              </p>
+              <ul className="mt-1.5 space-y-1 text-sm text-[var(--dim)]">
+                {categoryAlternatives.map((o) => (
+                  <li key={o.id} className="flex flex-wrap items-center gap-x-2">
+                    <BrandBadge name={o.merchant} kind="merchant" brands={ctx.brands} showName={false} />
+                    <span><strong className="text-[var(--text)]">{o.merchant}</strong> — {o.title} ({o.issuer})</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+      {!hasUpiCard && calcView === "mine" && (
         <p className="mt-2 text-xs text-[var(--dim)]">
           No UPI-linked card marked yet — edit a RuPay card and mark it UPI-linked to compare UPI
           benefits. UPI benefits are never assumed without your data.
@@ -436,9 +653,60 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
             </div>
           </div>
         )}
-        {finderCards.length === 0 && ctx.wallet.length === 0 && ctx.offers.length === 0 && (
+        {calcView === "mine" && activeCards.length === 0 && sampleCards.length === 0 && (
           <div className="mt-4 rounded-[24px] bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]">
-            <p>Add a card or gift card first — the finder only ranks payment methods you actually have.</p>
+            <p className="font-bold text-[var(--text)]">{ctx.t("calcPickCards")}</p>
+            <p className="mt-1">{ctx.t("calcPickCardsSub")}</p>
+            {tempCards.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2" aria-label="Selected cards">
+                {tempCards.map((t) => {
+                  const card = allCatalogCards.find((c) => c.id === t.id);
+                  if (!card) return null;
+                  return (
+                    <span key={t.id} className="inline-flex min-h-11 flex-wrap items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface)] py-1 pl-3 pr-1 text-xs font-semibold text-[var(--text)]">
+                      {card.bank} {card.name}
+                      {card.networks.length > 1 ? (
+                        <select aria-label={`Network for ${card.name}`} value={t.network}
+                          className="min-h-9 rounded-full bg-[var(--surface2)] px-2 text-xs font-semibold text-[var(--text)]"
+                          onChange={(e) => setTempCards(tempCards.map((x) => x.id === t.id ? { ...x, network: e.target.value } : x))}>
+                          {card.networks.map((n) => <option key={n} value={n}>{n}</option>)}
+                        </select>
+                      ) : <span className="text-[var(--dim)]">{t.network}</span>}
+                      <button type="button" aria-label={`Remove ${card.name}`}
+                        className="flex min-h-9 min-w-9 items-center justify-center rounded-full text-[var(--dim)] hover:text-[var(--text)]"
+                        onClick={() => setTempCards(tempCards.filter((x) => x.id !== t.id))}>
+                        <X size={14} />
+                      </button>
+                    </span>
+                  );
+                })}
+                <span className="inline-flex items-center text-xs font-medium text-[var(--dim)]">{ctx.t("calcExampleSelection")}</span>
+              </div>
+            )}
+            <input aria-label="Search cards to select" className={`${inputCls} mt-3`}
+              placeholder="Card search karo — e.g. HDFC Millennia, Amazon Pay"
+              value={tempCardQuery} onChange={(e) => setTempCardQuery(e.target.value)} />
+            {tempCardQuery.trim() !== "" && (
+              <div className="mt-2 space-y-1" role="listbox" aria-label="Card suggestions">
+                {searchCatalog(tempCardQuery, undefined,
+                  ctx.remoteCatalogCards.filter((c) => !CARD_CATALOG.some((s2) => s2.id === c.id)))
+                  .filter((c) => !c.placeholder && c.status !== "discontinued" && c.status !== "closed-to-new"
+                    && !tempCards.some((t) => t.id === c.id))
+                  .slice(0, 8)
+                  .map((c) => (
+                    <button key={c.id} type="button" role="option" aria-selected={false}
+                      className="flex min-h-11 w-full flex-wrap items-center gap-x-2 rounded-xl bg-[var(--surface)] px-3 py-2 text-left text-sm font-semibold text-[var(--text)] hover:ring-1 hover:ring-inset hover:ring-[var(--accent)]"
+                      onClick={() => {
+                        setTempCards([...tempCards, { id: c.id, network: c.networks[0] ?? "" }]);
+                        setTempCardQuery("");
+                      }}>
+                      <BankLogo name={c.bank} brands={ctx.brands} size="sm" />
+                      <span className="min-w-0 flex-1">{c.bank} {c.name}</span>
+                      <span className="text-xs font-medium text-[var(--dim)]">{c.type} · {c.networks.join("/")}</span>
+                    </button>
+                  ))}
+              </div>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" className={btnPrimary} onClick={() => ctx.openForm("card")}><Plus size={16} /> {ctx.t("addCard")}</button>
               <StarterCardsButton ctx={ctx} />
@@ -446,6 +714,130 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
           </div>
         )}
 
+        {calcView === "all" ? (
+          <div className="mt-5" aria-label={ctx.t("calcAll")}>
+            {!merchant.trim() && category !== "Any" && (
+              <p className="mb-3 text-sm font-semibold text-[var(--dim)]" role="status">
+                {ctx.t("calcCategoryMode").replace("{category}", category)}
+              </p>
+            )}
+            {allWinner ? (
+              <>
+                <ol className="space-y-3">
+                  {allOptions.map((o, i) => {
+                    const offer = o.offerId ? offerById.get(o.offerId) : undefined;
+                    const recData = allRecById.get(o.id)?.data;
+                    const owned = recData
+                      ? ownsCatalogCard(
+                          { bank: String(recData.bank), name: String(recData.name) },
+                          [...activeCards.map((c) => c.data),
+                           ...tempRecs.map((c) => c.data)])
+                      : false;
+                    const pct = amount > 0 ? Math.round((o.netSavings / amount) * 1000) / 10 : 0;
+                    return (
+                      <li key={o.id} style={stagger(i)}
+                        className={`anim-stagger rounded-[24px] p-4 ${i === 0
+                          ? "border border-[var(--border-strong)] bg-[linear-gradient(135deg,var(--surface2),var(--surface))]"
+                          : "bg-[var(--surface2)]"}`}>
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="flex flex-wrap items-center gap-2 font-bold text-[var(--text)]">
+                              <span className="brand-row-text min-w-0">{o.label}</span>
+                              {i === 0 && <span className={`${chipCls} bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white`}>{ctx.t("bestValue")}</span>}
+                            </p>
+                            {o.sublabel && <p className="text-sm text-[var(--dim)]">{o.sublabel}</p>}
+                            <p className="mt-1.5 flex flex-wrap gap-1.5">
+                              <span className={`${chipCls} ${owned
+                                ? "bg-[var(--good)]/10 text-[var(--good)] ring-1 ring-inset ring-[var(--good)]/40"
+                                : "bg-amber-500/15 text-[var(--warn)]"}`}>
+                                {owned ? `✓ ${ctx.t("calcHaveCard")}` : ctx.t("calcNeedCard")}
+                              </span>
+                              {((offer && offerPossiblyEligible(offer))
+                                || recData?.catalogVerified === false) && (
+                                <span className={`${chipCls} bg-amber-500/15 text-[var(--warn)]`}>{ctx.t("calcPossibly")}</span>
+                              )}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-xl font-bold leading-none text-[var(--good)]">
+                              Save {money(o.netSavings, ctx.cur, ctx.hideBal)}
+                            </p>
+                            <p className="mt-1 text-xs text-[var(--dim)]">
+                              {pct}% effective · pay {money(o.finalPayable, ctx.cur, ctx.hideBal)}
+                            </p>
+                          </div>
+                        </div>
+                        {benefitChips(o)}
+                        {offer && (
+                          <p className="mt-2 text-sm text-[var(--dim)]">
+                            {offer.title}
+                            {offer.code ? ` · Code: ${offer.code}` : ""}
+                            {offer.validTill ? ` · Till ${fmtDate(offer.validTill)}` : ""}
+                            {` · Last verified ${fmtDate(offer.lastVerified)}`}
+                            {offer.sourceUrl && (
+                              <> · <a className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] underline"
+                                href={offer.sourceUrl} target="_blank" rel="noreferrer">
+                                Official source <ExternalLink size={14} /></a></>
+                            )}
+                          </p>
+                        )}
+                        {o.reasons.length > 0 && (
+                          <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-sm text-[var(--dim)]">
+                            {o.reasons.slice(0, 3).map((r, j) => <li key={j}>{r}</li>)}
+                          </ul>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+                {allRanked.near.length > 0 && (
+                  <div className="mt-4">
+                    <h3 className="font-bold text-[var(--text)]">Near misses — minimum spend se neeche</h3>
+                    <ul className="mt-1 space-y-1 text-sm text-[var(--dim)]">
+                      {allRanked.near.map((o) => (
+                        <li key={o.id}>
+                          <strong className="text-[var(--text)]">{o.label}</strong> — {money(o.nearMiss!.shortfall, ctx.cur, ctx.hideBal)} aur
+                          spend karne par {o.nearMiss!.offerLabel} se lagbhag {money(o.nearMiss!.potentialSaving, ctx.cur, ctx.hideBal)} bachat
+                          {" "}({ctx.t("calcNeedCard").toLowerCase()}).
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button type="button" className={`${btnPrimary} min-h-11`}
+                    onClick={() => shareOnWhatsApp(allShareText)}>
+                    <MessageCircle size={16} /> {ctx.t("calcWhatsApp")}
+                  </button>
+                  <button type="button" className={`${btnGhost} min-h-11`}
+                    onClick={() => void copyText(allShareText, ctx.toast, "Result copied to share")}>
+                    <Copy size={16} /> {ctx.t("calcCopyResult")}
+                  </button>
+                </div>
+                <p className="mt-3 text-xs text-[var(--dim)]">{ctx.t("calcAllNote")}</p>
+              </>
+            ) : (
+              <>
+                <p className="rounded-[24px] bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]" role="status">
+                  {merchant.trim()
+                    ? `${merchant.trim()} par kisi catalogue card se eligible bachat nahi mili is amount par.`
+                    : "Merchant ya category chuno — bina uske koi merchant-specific offer claim nahi hota."}
+                </p>
+                {allRanked.near.length > 0 && (
+                  <ul className="mt-3 space-y-1 text-sm text-[var(--dim)]">
+                    {allRanked.near.map((o) => (
+                      <li key={o.id}>
+                        <strong className="text-[var(--text)]">{o.label}</strong> — {money(o.nearMiss!.shortfall, ctx.cur, ctx.hideBal)} aur
+                        spend karne par lagbhag {money(o.nearMiss!.potentialSaving, ctx.cur, ctx.hideBal)} bachat — {o.nearMiss!.offerLabel}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </div>
+        ) : (
+        <>
         {!winner && options.some(o=>o.matchedHint) && (<div className="mt-4 rounded-[24px] bg-[var(--surface2)] p-4 text-sm text-[var(--dim)]" role="status">{options.filter(o=>o.matchedHint).slice(0,3).map(o=><p key={o.id}>{o.label}: {o.matchedHint!.count} verified offer(s) match this card — enter merchant/category (e.g. {o.matchedHint!.merchant}) to count one. Best potential {money(o.matchedHint!.potentialSaving, ctx.cur, ctx.hideBal)}.</p>)}</div>)}
         {winner && comparison ? (
           <>
@@ -459,6 +851,9 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
                     <span className={`${chipCls} bg-[linear-gradient(135deg,#111111,#2B2B2B)] text-white`}>{ctx.t("bestValue")}</span>
                     {samplePreview && winner.kind === "card" && (
                       <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)] ring-1 ring-inset ring-[var(--border-strong)]`}>Sample preview — not confirmed as your card</span>
+                    )}
+                    {tempPreview && winner.kind === "card" && (
+                      <span className={`${chipCls} bg-[var(--surface2)] text-[var(--dim)] ring-1 ring-inset ring-[var(--border-strong)]`}>{ctx.t("calcExampleSelection")}</span>
                     )}
                   </h3>
                   {winner.sublabel && <p className="text-sm text-[var(--dim)]">{winner.sublabel}</p>}
@@ -481,9 +876,19 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
                     {comparison.reasons.map((r, i) => <li key={i}>{r}</li>)}
                   </ul>
                   <div className="mt-4 flex flex-wrap gap-2">
+                    {!tempPreview && (
+                      <button type="button" className={`${btnPrimary} min-h-11`}
+                        onClick={() => { setConfirmOpt(winner); setActualSaving(String(winner.netSavings)); }}>
+                        <Check size={16} /> {ctx.t("iPaidWithThis")}
+                      </button>
+                    )}
                     <button type="button" className={`${btnPrimary} min-h-11`}
-                      onClick={() => { setConfirmOpt(winner); setActualSaving(String(winner.netSavings)); }}>
-                      <Check size={16} /> {ctx.t("iPaidWithThis")}
+                      onClick={() => shareOnWhatsApp(shareText)}>
+                      <MessageCircle size={16} /> {ctx.t("calcWhatsApp")}
+                    </button>
+                    <button type="button" className={`${btnGhost} min-h-11`}
+                      onClick={() => void copyText(shareText, ctx.toast, "Result copied to share")}>
+                      <Copy size={16} /> {ctx.t("calcCopyResult")}
                     </button>
                     <button type="button" className={`${btnGhost} min-h-11`} onClick={() => void shareResult()}>
                       <Share2 size={16} /> {ctx.t("shareResult")}
@@ -664,6 +1069,8 @@ export function BestCardFinder({ ctx, prominent = false }: { ctx: AppCtx; promin
             ))}
           </div>
         </div>
+        </>
+        )}
       </div>
       <p className="mt-4 text-xs leading-relaxed text-[var(--dim)]">
         Assumptions: verified catalogue offers only count as guaranteed, with their stated caps and
