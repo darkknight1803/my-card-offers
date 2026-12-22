@@ -41,6 +41,8 @@ transpile("src/lib/format.ts", "format.mjs", (s) => s.replace("./logic", "./logi
 transpile("src/lib/feedback.ts", "feedback.mjs");
 transpile("src/data/brandRegistry.ts", "brandRegistry.mjs");
 transpile("src/data/categoryImages.ts", "categoryImages.mjs");
+transpile("src/lib/cardHelpers.ts", "cardHelpers.mjs", (x) => x.replace("../data/catalogue", "./catalogue.mjs").replace("./offerFilters", "./offerFilters.mjs").replace("./logic", "./logic.mjs").replace("./format", "./format.mjs"));
+transpile("src/lib/miniAi.ts", "miniAi.mjs", (x) => x.replace("../data/catalogue", "./catalogue.mjs").replace("./offerFilters", "./offerFilters.mjs").replace("./cardHelpers", "./cardHelpers.mjs").replace("./logic", "./logic.mjs"));
 transpile("src/services/supabaseMapping.ts", "supabaseMapping.mjs", (s) => s.replace("../data/catalogue", "./catalogue.mjs").replace("../data/cardCatalog", "./cardCatalog.mjs"));
 
 const catH = await import(pathToFileURL(join(tmp, "catalogue.mjs")).href);
@@ -64,6 +66,7 @@ const format = await import(pathToFileURL(join(tmp, "format.mjs")).href);
 const feedback = await import(pathToFileURL(join(tmp, "feedback.mjs")).href);
 const brandReg = await import(pathToFileURL(join(tmp, "brandRegistry.mjs")).href);
 const catImg = await import(pathToFileURL(join(tmp, "categoryImages.mjs")).href);
+const miniAi = await import(pathToFileURL(join(tmp, "miniAi.mjs")).href);
 const { validateBackup } = await import(pathToFileURL(join(tmp, "api.mjs")).href);
 
 const features = new Map();
@@ -3410,6 +3413,52 @@ feature("LiveQA20261221");
     && app.includes('offersPreset.category !== "Shopping"'));
   check("lastNav initialised from deep link (transactions/family)",
     app.includes('h === "transactions" ? "transactions"'));
+}
+
+feature("MiniAiTab");
+{
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  const comp = readFileSync(join(root, "src/components/MiniAiTab.tsx"), "utf8");
+  const css = readFileSync(join(root, "src/index.css"), "utf8");
+  check("mini AI: floating button + mini chat, no separate page",
+    comp.includes('className="mini-ai-btn"') && comp.includes('className="mini-ai-panel"')
+    && css.includes(".mini-ai-btn{position:fixed") && css.includes(".mini-ai-panel{position:fixed"));
+  check("mini AI: mounted in-app only (not landing/auth/locked)",
+    app.includes("<MiniAiTab") && app.includes("!showLanding && !authRequested"));
+  check("mini AI: never asks full card number/CVV/PIN",
+    !/full card number|enter.*cvv|enter.*pin/i.test(comp));
+  const offer = (over) => ({
+    id: "o1", merchant: "Swiggy", category: "Food", title: "15% off up to ₹150",
+    terms: "HDFC Bank credit cards", issuer: "HDFC Bank", matchBanks: ["hdfc"],
+    matchNetworks: [], eligibleCards: "HDFC Bank Credit Cards",
+    discountType: "percent", discountValue: 15, upTo: true, minSpend: 499,
+    maxBenefit: 150, code: "TEST15", validFrom: "2026-12-01", validTill: "2027-01-31",
+    emiOnly: false, scope: "bank", sourceType: "bank", timing: "",
+    verified: true, sourceUrl: "https://example.bank/offer", lastVerified: "2026-12-22",
+    ...over,
+  });
+  const hdfc = { id: "c1", kind: "card", data: { bank: "HDFC Bank", name: "Regalia Gold", type: "Credit", network: "Visa", last4: "1234" } };
+  const axis = { id: "c2", kind: "card", data: { bank: "Axis Bank", name: "Magnus", type: "Credit", network: "Visa", last4: "5678" } };
+  const cat = [offer({}), offer({ id: "o2", merchant: "Zomato", title: "expired", validTill: "2026-12-01" }),
+    offer({ id: "o3", merchant: "Swiggy", title: "unverified", verified: false, status: "unverified" })];
+  const a = miniAi.answerMiniAi("Swiggy ₹2,000 par best card?", [hdfc, axis], cat, null, "2026-12-22");
+  check("mini AI: exact saved-card match, cap maths (15% of 2000 capped 150)",
+    a.results.length === 1 && a.results[0].status === "matched" && a.results[0].saving === 150
+    && a.best?.cardLabel.includes("Regalia"), JSON.stringify(a.results));
+  const follow = miniAi.answerMiniAi("₹400 ka?", [hdfc], cat, a.intent, "2026-12-22");
+  check("mini AI: follow-up keeps merchant, shortfall to min spend",
+    follow.intent.merchant === "Swiggy" && follow.results[0]?.shortfall === 99);
+  const noCard = miniAi.answerMiniAi("bijli bill offers", [], CATALOGUE, null, "2026-12-22");
+  check("mini AI: Hinglish bill query, no-card state never personalised",
+    noCard.intent.category === "Bills & Recharge" && noCard.ownedCards === 0
+    && noCard.results.every((r) => r.status === "catalogue"));
+  const unclear = miniAi.answerMiniAi("hello", [hdfc], cat, null, "2026-12-22");
+  check("mini AI: greeting is unclear, no invented offers",
+    unclear.unclear === true && unclear.results.length === 0);
+  check("mini AI: amount parsing (k, commas, bare)",
+    miniAi.parseMiniAiAmount("2.5k ka bill") === 2500
+    && miniAi.parseMiniAiAmount("₹1,999") === 1999
+    && miniAi.parseMiniAiAmount("top 5 offers") === null);
 }
 
 console.log("\nQA suite results by feature:");

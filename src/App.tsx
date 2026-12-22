@@ -94,6 +94,7 @@ const lazyRetry = <C extends FunctionComponent<any>>(load: () => Promise<{ defau
   }
 });
 const OfferAssistant = lazyRetry(() => import("./components/OfferAssistant"));
+const MiniAiTab = lazyRetry(() => import("./components/MiniAiTab").then((m) => ({ default: m.MiniAiTab })));
 const StitchSections = lazyRetry(() => import("./components/StitchSections"));
 const BestCardFinder = lazyRetry(() => import("./components/Tools").then((m) => ({ default: m.BestCardFinder })));
 const MoneyTools = lazyRetry(() => import("./components/Tools").then((m) => ({ default: m.MoneyTools })));
@@ -4067,6 +4068,13 @@ export function App() {
         </div>
       )}
 
+      {settings.onboarded && session.loggedIn && !locked && !showLanding && !authRequested && (
+        <Suspense fallback={null}>
+          <MiniAiTab cards={ctx.cards} catalogue={ctx.allCatalogue}
+            catalogueLoading={ctx.catalogueLoading} language={settings.language ?? "en"}
+            onOpenOffer={ctx.goViewOffer} onAddCard={() => setForm({ kind: "card" })} />
+        </Suspense>
+      )}
       {settings.onboarded && session.loggedIn && !locked && !showLanding && (
         <>
           {tab !== "offers" && <button type="button" aria-label="Quick add" onClick={() => setQuickAdd(true)}
