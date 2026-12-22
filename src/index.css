@@ -5700,3 +5700,14 @@ body:has([data-theme="light"]){background:#f4f1e9!important;color:#141310}
 .mini-ai-form button{display:grid;place-items:center;width:46px;height:46px;border-radius:999px;border:0;background:#ff4d00;color:#1a0d00;cursor:pointer;flex:none}
 .mini-ai-form button:disabled{opacity:.45;cursor:default}
 @media(prefers-reduced-motion:reduce){.mini-ai-btn:active{transform:none}}
+/* Fixed-position guard (same class as quick-add FAB): MiniAiTab renders
+   as a direct .app-shell child, and `.app-shell > *:not(.sticky)`
+   (specificity 0-2-0) outranked `.mini-ai-btn`/`.mini-ai-panel`
+   (0-1-0), forcing position:relative + z-index:1 — button sat in page
+   flow below the fold and the panel opened bottom-left over the
+   sidebar, clipped. Restore fixed + stacking; right/bottom offsets
+   above still apply (not redeclared here). */
+.app-shell > .mini-ai-btn{position:fixed;left:auto;top:auto;z-index:45}
+.app-shell > .mini-ai-panel{position:fixed;left:auto;top:auto;z-index:55;max-width:calc(100vw - 1.5rem)}
+.mini-ai-chips{scroll-padding-inline:.85rem}
+.mini-ai-chips button:last-child{margin-right:.85rem}

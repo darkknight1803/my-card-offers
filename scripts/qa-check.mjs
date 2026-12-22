@@ -3423,6 +3423,9 @@ feature("MiniAiTab");
   check("mini AI: floating button + mini chat, no separate page",
     comp.includes('className="mini-ai-btn"') && comp.includes('className="mini-ai-panel"')
     && css.includes(".mini-ai-btn{position:fixed") && css.includes(".mini-ai-panel{position:fixed"));
+  check("mini AI: fixed guard beats .app-shell > * relative (button in corner, panel not bottom-left/clipped)",
+    css.includes(".app-shell > .mini-ai-btn{position:fixed") && css.includes(".app-shell > .mini-ai-panel{position:fixed")
+    && css.includes("max-width:calc(100vw - 1.5rem)"));
   check("mini AI: mounted in-app only (not landing/auth/locked)",
     app.includes("<MiniAiTab") && app.includes("!showLanding && !authRequested"));
   check("mini AI: never asks full card number/CVV/PIN",
