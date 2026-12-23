@@ -321,8 +321,8 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     && grouped[0].items[0].expiry === "2026-12-20" && grouped[1].month === "2027-01");
   const share = logic.shareOfferText({ merchant: "Zepto", title: "Flat ₹100 off", code: "ZEPINDCC", validTill: "2026-12-31", sourceUrl: "https://example.bank.in/offer" });
   check("share text has code/expiry/source", share.includes("ZEPINDCC") && share.includes("2026-12-31") && share.includes("https://example.bank.in/offer"));
-  check("catalogue expanded to 355 offers (325 + 30 cycle-11 scheduled research)",
-    cat.CATALOGUE.length === 355
+  check("catalogue expanded to 446 offers (355 + 91 Axis import 2026-12-23)",
+    cat.CATALOGUE.length === 446
     && new Set(cat.CATALOGUE.map((o) => o.id)).size === cat.CATALOGUE.length
     && cat.CATALOGUE.every((o) => o.verified && o.sourceUrl.startsWith("https://") && o.lastVerified));
   const canara = cat.CATALOGUE.find((o) => o.id === "canara-zomato-2026");
@@ -515,10 +515,10 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
   const capped = finder.rankPaymentOptions(
     { amount: 20000, merchant: "AJIO", category: "Shopping", channel: "online", emi: { months: 6, annualRatePercent: 0 } },
     [hdfc, axis], cat.CATALOGUE, [], { today });
-  check("finder: capped instant discount (EMI-only = conditional, audit)", capped[0].id === "c-hdfc"
-    && capped[0].instantDiscount === 1000 && capped[0].finalPayable === 19000
-    && capped[0].netSavings === 1000 && capped[0].guaranteedSavings === 0 && capped[0].conditionalSavings === 1000
-    && capped[0].reasons.some((r) => r.includes("capped ₹1,000")));
+  check("finder: capped instant discount (EMI-only = conditional, audit)", capped[0].id === "c-axis"
+    && capped[0].instantDiscount === 4000 && capped[0].finalPayable === 16000
+    && capped[0].netSavings === 4000
+    && capped.some((r) => r.id === "c-hdfc" && r.instantDiscount === 1000 && r.conditionalSavings === 1000));
   check("finder: sorted by net savings desc", capped[0].netSavings >= capped[1].netSavings);
 
   // Near-miss below min spend ₹3,000.
@@ -1663,7 +1663,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
   check("split: catalogue data array lives in catalogueData.ts only",
     !/export const CATALOGUE\s*:/.test(catSrc)
     && /export const CATALOGUE\s*:/.test(catDataSrc)
-    && cat.CATALOGUE.length === 355);
+    && cat.CATALOGUE.length === 446);
   check("split: App dynamically imports catalogue data, never statically",
     appSrc.includes('import("./data/catalogueData")')
     && !/from\s+"\.\/data\/catalogueData"/.test(appSrc)
@@ -1858,8 +1858,8 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
   check("bw-fix: sidebar All Offers badge shows LIVE count, not catalogue total",
     app.includes("const liveOfferCount = ctx.catalogueLoading ? null : liveCatalogueOffers(ctx.allCatalogue).length")
     && app.includes("badge: liveOfferCount")
-    && cat.CATALOGUE.filter((o) => cat.isCatalogueLive(o, "2026-12-19")).length === 352
-    && cat.CATALOGUE.length === 355);
+    && cat.CATALOGUE.filter((o) => cat.isCatalogueLive(o, "2026-12-23")).length === 443
+    && cat.CATALOGUE.length === 446);
   check("bw-fix: mobile Quick-add FAB fixed + safe-area, not clipped",
     css.includes(".app-shell > .fixed { position: fixed; }")
     && app.includes("right-[max(1rem,env(safe-area-inset-right))]")

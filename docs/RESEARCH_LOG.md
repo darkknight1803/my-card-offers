@@ -759,3 +759,59 @@ shells (held/caveated above; IOB OfferZone listing used for Visa rows).
 **Database changes:** none in Supabase (no legitimate service
 credentials; owner migration pending) — catalogue-only + seed
 regenerated.
+
+## Cycle 12 — 2026-12-23 (Axis Bank offers import, Krish request)
+
+**Trigger:** Krish: "Yaha se offer le kar mere website me upload karo" for
+https://www.axis.bank.in/offers (119 offers listed).
+**Method:** full official Axis listing screened in 3 batches; every
+candidate checked on its official Axis detail page / T&C PDF; deduped
+against the 355-offer catalogue. Unknown fields recorded as not stated.
+
+**Results:** 119 discovered on listing · 91 verified and inserted ·
+catalogue 355 → **446 offers** (443 live on 2026-12-23; 3 expired
+auto-hidden). 49 brand-registry merchants added (Axis offer-page,
+wordmark-only, no wrong-company favicon). Seed regenerated (612 cards +
+446 offers). Quality audit: 0 high-severity.
+
+### Inserted (91)
+EMI electronics/travel/shopping: Reliance Digital, Flipkart, Zepto,
+Toshiba, Durian, TCL, HUL (Pureit), Bose, Canon, Xiaomi, Blinkit, Acer,
+Marshall, JBL, Kent, Ather, Vivo, Oppo, Motorola, Electrolux, Realme,
+Bonito Designs, A.O. Smith, Godrej, Whirlpool, Voltas, Yatra, Nothing,
+Dyson, Eureka Forbes, Air India, HP, Haier, Sony, Lloyd, Dell, IFB,
+Bosch, Samsung, Goibibo, Amazon, Daikin, LG. Credit+debit (Adneto):
+Lionsgate Play, Cleartrip, Jack & Jones, ONLY, SELECTED, AJIO, SonyLIV,
+SaffronStays, Apollo 24|7, ClearTax, Giva, Senco, MuscleBlaze, Lenovo
+online, HomeCentre, Nua, Pant Project, Tattva, Benetton, Bata, Urban
+Ladder, KFC, SNITCH, Air India ADNAIR, FabHotels, WSJ, Hamleys, Hush
+Puppies, Gehna, ColorPlus, Ferns N Petals, Raymond, GRT Jewellers,
+L'Occitane, Colorbar, Joyalukkas, IGP, Yatra hotels. RuPay variants
+(till 31 Jul 2027): Giva, JBL, Lifestyle, redBus, EatSure. Mastercard:
+Originate, Chicago Pizza. Other: Apple authorised resellers (till
+26 Dec), Cathay Pacific affluent AXISBIZ, MakeMyTrip Wednesday Delights.
+
+### Corrections from detail pages (listing was wrong)
+Durian/Giva/Senco/LG/Colorbar/Joyalukkas end 31 Dec 2026 (not
+2027 dates on tiles); EatSure RuPay till 31 Jul 2027; Cleartrip codes
+CTADNTRAIN/CTADNBUS/CTADNHOTEL/CTADNAIR (not SELECTADN500); Air India
+code ADNAIR, WSJ code WSJADN; Apollo health-screen code TRUST247;
+FabHotels 31 Dec 2026 confirmed (Mar 2027 conflict resolved);
+MakeMyTrip Wednesday business-international cap ₹12,500/min ₹75,000/
+code MMTAXISBIZINT. Existing DocOnline entry corrected: credit+debit,
+from 1 Apr 2026, Axis microsite, correct source URL.
+
+### Held / duplicates
+Held: Liebherr (cap ₹3,000 title vs ₹2,000 body), Blue Star
+(contradictory T&C), Swiggy EMI (date/template conflict), U.S. Pizza
+(code ADNETOUSP vs ADNETOUS), International travel deals up to 30%
+(no detail/merchant), Apollo Pharmacy RuPay 10% (conflicts existing
+RuPay 15% same code 10098). Duplicates already catalogued (~20):
+Pepperfry, Emirates, Tata CLiQ EMI, Lenovo EMI, ixigo, Paytm Travel,
+AbhiBus, Netmeds ×2, MakeMyTrip EMI + Long Weekend ×2, Noise, Apple
+direct, Dining Delights, Amex Swiggy/Zomato/Instamart/Blinkit, Max.
+
+**Errors:** some Axis detail pages returned nav-only extraction or 429;
+those rows rest on official listing + detail title/search extract with
+unstated fields marked not stated. No purchases, no sign-in.
+**Database changes:** none in Supabase — catalogue-only + seed regenerated.
