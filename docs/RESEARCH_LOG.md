@@ -671,3 +671,91 @@ prevented across all sweeps (~50 re-seen catalogue offers).
 **Database changes:** none in Supabase (no legitimate service
 credentials; owner migration pending) — catalogue-only + seed
 regenerated.
+
+## Cycle 11 — 2026-12-23 (scheduled 09:22 IST: Jan–Mar 2027 refresh rotation)
+
+**Trigger:** scheduled autonomous research job.
+**Method:** 3 parallel sweeps, official sources only for verification
+(secondary discovery only): (A) HDFC/ICICI/Axis/SBI Card/Kotak +
+expiring-soon re-verification; (B) IndusInd/IDFC/AU/RBL/YES/Federal/Amex/
+HSBC/StanChart/DBS/BOBCARD/Canara/PNB + under-covered PSU/SFB/regional
+banks; (C) Visa/Mastercard/RuPay/Diners + merchant offer pages. Deduped
+against the 325-offer catalogue.
+
+**Results:** ~410 candidates screened across sweeps (~120 + ~110 + ~180) ·
+35 claimed verified-new by sweeps · **30 verified and inserted** ·
+catalogue 325 → **355 offers** (352 live on 2026-12-23; 3 expired
+auto-hidden). 15 brand-registry merchants added (issuer/network-page
+brands wordmark-only, no wrong-company favicon). Seed regenerated
+(612 cards + 355 offers). Quality audit regenerated: 0 high-severity
+issues. 137 offers still expire 2026-12-31; January refresh remains
+critical.
+
+### Inserted (30)
+SBI Card electronics (Pinelabs/Pine Labs, slabs in terms): Nandilath
+G Mart up to ₹22,000 (26 Jan 2027), Eagle Electronics EMI up to ₹20,000
+(26 Jan 2027), Lulu Hypermarket up to ₹12,000 (3 Jan 2027, new construct
+after the 18 Dec expiry). HDFC ConfirmTkt 1% cashback (Jun 2027). ICICI
+Bonanza listing-level: ELIVAAS 10%/₹50,000 ICICI10, Justa Hotels 10%
+min 2 nights (Sep 2027), Ember EMI 7.5%/₹2,500, Vergo EMI 7.5%/₹2,500,
+IGP 20%/₹700 ICICI20 (Jul 2027), Fitelo No Cost EMI 5%/₹1,000
+(Jan 2027), ClearTax up to 75% CTBICICI (all Mar 2027 unless noted).
+Kotak Visa deals PDF: Senco Gold gold making charges 25% + platinum
+20% (Mar 2027, code not stated). RBL World Safari Plus Postcard Hotels
+10%/₹5,000 RBL5000 (Aug 2027). Bandhan BookMyShow BOGO: Legacy Debit
+movies ₹750 + non-movies ₹1,000, Elite Plus Debit ₹750, Mastercard
+Platinum Plus Debit ₹350 (Mar 2027). Visa network (IOB OfferZone
+official listing, tiers Classic–Infinite): Bombay Shaving 35%
+BSCVISA30 (code/headline mismatch flagged), Zouk ₹500/₹2,199, Imagicaa
+Express 7% (VISA-TP/VISA-WP in terms), HOI Delhi + Hyderabad Airport
+20%/₹120, Wow Skin 25%/₹899, Colorbar ₹500/₹2,500 stores (code UI-only),
+ClayCo 25%+5% prepaid, Nua 20% (Jul 2027), Vaaree 10% (Apr 2027),
+Tata CLiQ Fashion 12%/₹750 (Jan 2027; same construct in Kotak Visa
+deals, inserted once as network offer). IndusInd Solitaire Debit
+BookMyShow BOGO ₹1,000 (Aug 2027).
+
+### Existing catalogue correction / re-verification
+Yatra Visa Infinite CORRECTED per official Visa page: network offer,
+flat ₹4,000 on hotels min ₹20,000, code VISAINFINITE, 15 Jul 2026–
+14 Jul 2027, once/card/month (was catalogued BOBCARD-only till
+31 Jan 2027, no minimum, from the BOBCARD listing). Unchanged,
+lastVerified bumped: SBI Cleartrip SBICC (expires 23 Dec, SBIEMI
+variant to 31 Dec already in terms), ICICI Apple (26 Dec), BOBCARD
+Swiggy (27 Dec), BoB Debit Swiggy Instamart (27 Dec), SBI PhoneWale
+(30 Dec), Amex Sandoz (30 Dec). BOBCARD LG 30-vs-31 Dec conflict
+persists (detail 30 Dec, listing 31 Dec) — 30 Dec retained, conflict
+note updated. No Dec-31 extensions found.
+
+### Held / rejected
+Sweep-verified but held at insertion: Visa Luxury Escapes LuxPlus+
+membership + Visa HoteLux status match (membership/status benefits,
+schema cannot model honestly as discount — HoteLux held since cycle 6);
+ICICI AJIO Luxe EMI 10%/₹2,000 (merchant identified only from Bonanza
+listing image, not text); Kotak Tata CLiQ Fashion Visa-deals row
+(duplicate of inserted Visa network construct). Conflicts still
+unresolved: ICICI AJIO EMI (AJIO T&C 31 Mar 2027 vs Bonanza
+31 Dec 2026), Axis FabHotels (detail 31 Dec 2026 vs some listings
+31 Mar 2027), ICICI Visa2Fly start dates, BOBCARD Swiggy Instamart
+credit ₹175/BOBCARD75 value-code mismatch (expires 27 Dec), Visa
+ClearTax (1 Mar vs 31 Mar 2027), Visa Senco codes (redemption vs
+coupon column), Mastercard Apollo ProHealth 25%-vs-15%, RBL
+MakeMyTrip World Safari Plus (T&C dated Mar 2028 only). Held
+incomplete/targeted/undated: HDFC voucher listings (undefined
+eligibility), HDFC Karma flat-price, Kotak MakeMyTrip Select/
+TravelXP/Cahoot, IndusInd ClearTax (select-communication), DBS
+ClearTax (page body not fetched), Amex Lalit/Truefitt/Rejuve
+(eligible cards not stated), HSBC Live+ Myntra (PDF content
+mismatch), IDFC SWYP partners + EazyDiner PayEazy batch + IDBI
+Tata CLiQ Luxury/Zomato (no validity dates), Mastercard priceless
+Jan–Jun 2027 batch (Awfis/Hammer/AbhiBus etc. — detail pages JS
+shell, discount terms not on official text), RuPay IOB table +
+RuPay Tata CLiQ Luxury/Fashion (no dates/code/min/tiers), Visa
+PharmEasy flat-price, Visa Healthians (no value), Visa ClassPass
+(commercial scope), Diners (no dated India consumer network offer).
+Duplicates prevented across sweeps (~108 re-seen catalogue offers).
+
+**Errors:** none — no 429s. Priceless + some Visa detail pages are JS
+shells (held/caveated above; IOB OfferZone listing used for Visa rows).
+**Database changes:** none in Supabase (no legitimate service
+credentials; owner migration pending) — catalogue-only + seed
+regenerated.

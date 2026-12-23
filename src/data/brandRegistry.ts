@@ -287,6 +287,21 @@ export const BRAND_REGISTRY: BrandEntry[] = [
   b("b-new-mobiles", "B NEW Mobiles", "B NEW Mobiles", ["b new mobiles", "bnew mobiles"], "merchant", "Shopping & Electronics", "https://www.sbicard.com", "#111111", "#C9A227", "BN"),
   b("johor-specialist-hospital", "Johor Specialist Hospital", "Johor Specialist", ["johor specialist hospital"], "merchant", "Health", "https://www.visa.co.in", "#111111", "#C9A227", "JS"),
   b("senco-gold-diamonds", "Senco Gold & Diamonds", "Senco", ["senco gold", "senco gold & diamonds", "senco"], "merchant", "Shopping", "https://www.bobcard.co.in", "#111111", "#C9A227", "SG"),
+  b("nandilath-g-mart", "Nandilath G Mart", "Nandilath G Mart", ["nandilath g mart", "nandilath"], "merchant", "Shopping & Electronics", "https://www.sbicard.com", "#111111", "#C9A227", "NG"),
+  b("eagle-electronics", "Eagle Electronics", "Eagle Electronics", ["eagle electronics"], "merchant", "Shopping & Electronics", "https://www.sbicard.com", "#111111", "#C9A227", "EE"),
+  b("confirmtkt", "ConfirmTkt", "ConfirmTkt", ["confirmtkt", "confirm tkt"], "merchant", "Travel", "https://www.hdfc.bank.in", "#111111", "#C9A227", "CT"),
+  b("justa-hotels", "Justa Hotels", "Justa Hotels", ["justa hotels", "justa"], "merchant", "Travel", "https://www.icici.bank.in", "#111111", "#C9A227", "JH"),
+  b("ember", "Ember", "Ember", ["ember cookware"], "merchant", "Shopping", "https://www.icici.bank.in", "#111111", "#C9A227", "EM"),
+  b("vergo", "Vergo", "Vergo", ["vergo"], "merchant", "Shopping", "https://www.icici.bank.in", "#111111", "#C9A227", "VE"),
+  b("fitelo", "Fitelo", "Fitelo", ["fitelo"], "merchant", "Health", "https://www.icici.bank.in", "#111111", "#C9A227", "FI"),
+  b("bombay-shaving-company", "Bombay Shaving Company", "Bombay Shaving", ["bombay shaving company", "bombay shaving"], "merchant", "Shopping", "https://www.visa.co.in", "#111111", "#C9A227", "BS"),
+  b("zouk", "Zouk", "Zouk", ["zouk"], "merchant", "Fashion", "https://www.visa.co.in", "#111111", "#C9A227", "ZO"),
+  b("hoi", "HOI", "HOI", ["hoi", "hoi delhi airport", "hoi hyderabad airport"], "merchant", "Food", "https://www.visa.co.in", "#111111", "#C9A227", "HO"),
+  b("wow-skin-science", "Wow Skin Science", "Wow Skin", ["wow skin science", "wow skin"], "merchant", "Shopping", "https://www.visa.co.in", "#111111", "#C9A227", "WS"),
+  b("colorbar", "Colorbar", "Colorbar", ["colorbar"], "merchant", "Shopping", "https://www.visa.co.in", "#111111", "#C9A227", "CB"),
+  b("clayco", "ClayCo", "ClayCo", ["clayco"], "merchant", "Shopping", "https://www.visa.co.in", "#111111", "#C9A227", "CC"),
+  b("nua", "Nua", "Nua", ["nua"], "merchant", "Health", "https://www.visa.co.in", "#111111", "#C9A227", "NU"),
+  b("vaaree", "Vaaree", "Vaaree", ["vaaree"], "merchant", "Home", "https://www.visa.co.in", "#111111", "#C9A227", "VA"),
 ];
 
 export const BRAND_CATEGORIES = [...new Set(BRAND_REGISTRY.map((x) => x.category))].sort();
@@ -317,6 +332,9 @@ export const NO_OWN_DOMAIN: ReadonlySet<string> = new Set([
   "aldo", "labbuddy", "cordelia-cruises", "paul-john-hotel", "comet",
   "urban-ladder", "wearkatha", "onesky", "b-new-mobiles",
   "johor-specialist-hospital", "senco-gold-diamonds", "dcb-bank",
+  "nandilath-g-mart", "eagle-electronics", "confirmtkt", "justa-hotels",
+  "ember", "vergo", "fitelo", "bombay-shaving-company", "zouk", "hoi",
+  "wow-skin-science", "colorbar", "clayco", "nua", "vaaree",
 ]);
 
 /**

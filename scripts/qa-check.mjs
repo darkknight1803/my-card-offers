@@ -3395,7 +3395,7 @@ feature("LiveQA20261221");
     && !app.includes("latestCatalogueVerifiedOn()")
     && landingSrc.includes("landingStats(offers)")
     && landingSrc.includes("fmtDate(stats.lastVerified)")
-    && stats.lastVerified === "2026-12-22",
+    && stats.lastVerified === "2026-12-23",
     JSON.stringify(stats));
   check("landing stats issuers canonical < raw issuer strings",
     stats.issuers < new Set(CATALOGUE.map((o) => o.issuer)).size && stats.liveOffers > 0,
