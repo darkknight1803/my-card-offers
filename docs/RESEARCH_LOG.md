@@ -815,3 +815,161 @@ direct, Dining Delights, Amex Swiggy/Zomato/Instamart/Blinkit, Max.
 those rows rest on official listing + detail title/search extract with
 unstated fields marked not stated. No purchases, no sign-in.
 **Database changes:** none in Supabase — catalogue-only + seed regenerated.
+
+## Cycle 13 — 2026-12-24 (scheduled 09:22 IST: Jan-Mar 2027 refresh rotation)
+
+**Trigger:** scheduled autonomous research job.
+**Method:** 3 parallel sweeps, official sources only for verification
+(secondary discovery only): (A) HDFC/ICICI + expiring-soon re-verification;
+(B) SBI Card/Kotak/IndusInd; (C) IDFC/AU/RBL/YES/Federal/Amex/HSBC/
+StanChart/DBS/BOBCARD/Canara/PNB/PSU/SFB + Visa/Mastercard/RuPay/Diners +
+merchant pages. Axis skipped (fully imported cycle 12). Deduped against
+the 446-offer catalogue.
+
+**Results:** ~90 candidates screened · **66 verified and inserted** ·
+catalogue 446 → **512 offers** (508 live on 2026-12-24; 4 expired
+auto-hidden). 29 brand-registry merchants added (issuer-page,
+wordmark-only). Seed regenerated (612 cards + 512 offers). Quality
+audit: 0 high-severity issues. ~252 offers still expire 2026-12-31;
+January refresh remains critical.
+
+### Inserted (66)
+ICICI Bonanza listing-level (19, mostly Mar 2027+): Visa2Fly 6%/₹1,200
+EMI (start-date conflict resolved: 27 Nov 2026), Alaya Stays 10%/₹50,000
+ICICI10, Bookmark 10% rooms, Avis up to 35%, Nomad eSIM 15%, Inaya
+Accessories 12%, Cuminco up to ₹1,000, KitchenOre + Hazel Kitchenware
+10%/₹250 ICICIHAZEL (identical listing terms/code on both tiles,
+flagged), Haus & Kinder up to 10%, Interior Company up to 30% EMI,
+TaxBuddy 20%, Apollo Pharmacy 15/10/5% code 183, Lifecell 30/20%,
+INSPL 25%, MeraDoc 15%, IndiaFilings 25%, DocOnline 23%, District
+shopping up to ₹1,500 EMI ICICISHOPEMI. HDFC detail-page (2): Inglot +
+Ben Sherman additional 5%/₹2,000 (Mar 2027). SBI Card (2): Mobiliti
+World up to ₹6,000, Manoj Mobiles up to ₹5,000 (both 8 Jan 2027).
+Kotak listing-level EMI (8, till 31 Dec 2026): LG ₹30,000, Samsung
+₹20,000, Sony ₹27,500, Vivo ₹12,000, Oppo cashback ₹5,500, OnePlus
+₹4,000, EaseMyTrip ₹8,000, Zepto electronics EMI 5%/₹4,000.
+IndusInd (30): AJIO flat 20%/min ₹999 (31 Jan 2027, credit-vs-debit
+steps conflict flagged), electronics/home-appliance brand EMI umbrella
+split per brand from official T&C (28 brands: LG 26%/₹30,000, Samsung/
+Haier 25%/₹25,000, Sony 10%/₹27,500, Onida 10%/₹30,000, Dell ₹30,000,
+etc., till 31 Dec 2026), Realme 10%/₹6,000 EMI. Federal Christmas (5):
+BookMyShow 10%/₹200 + Reliance Trends 7.5%/₹1,000 (1 Jan 2027),
+BigBasket 10% split debit ₹125/credit ₹150 (28 Dec), MyG up to
+10%/₹5,000 (29 Dec, ₹50,000+ flat amount not stated, flagged).
+
+### Expiring-soon re-verification (7 checked, all unchanged, lastVerified bumped)
+ICICI Apple (26 Dec, no extension), BOBCARD Swiggy (27 Dec), BoB Debit
+Swiggy Instamart (27 Dec), SBI PhoneWale (30 Dec), Amex Sandoz (30 Dec),
+Kotak PVR Luxe/Insignia (31 Dec). BOBCARD LG 30-vs-31 Dec conflict
+persists (detail 30 Dec, listing 31 Dec) — 30 Dec retained. SBI
+Cleartrip SBICC expired 23 Dec, no extension (SBIEMI variant to 31 Dec
+already in terms, not separately catalogued). No Dec-31 → Jan
+extensions found in any sweep.
+
+### Held / rejected
+Kotak MakeMyTrip Select up to 15%/₹20,000 (still: "Select" cards
+undefined, only T&C is stale Oct-2025), Kotak Cahoot/Haute Sauce 20%
+(eligible cards not stated), Kotak District Solitaire cap conflict
+(listing ₹10,000 vs T&C PDF ₹5,000 — catalogue kept at ₹5,000), SBI
+Vijay Sales (max printed "Rs 1,5000", ambiguous), HDFC e-voucher
+Jan-2027 batch + Nua (JS-stripped tiles / no validity), ICICI Surat
+Diamond (targeted), ICICI AJIO Luxe EMI (merchant from tile image
+only), IndusInd Audible/Spotify/Apollo fixed-price trials, IndusInd
+Laptop Brands (detail expired 30 Nov vs listing 31 Dec), Visa Tata
+CLiQ Luxury (code UI-only, tiers unstated), BOBCARD Swiggy Instamart
+credit ₹175/BOBCARD75 mismatch (still), HSBC debit cashback (targeted
+salary programme), IDBI AdaniOne (no validity), RuPay Tata CLiQ
+Luxury/Fashion (still no dates/code/min/tiers), Diners/Mastercard
+(no dated India consumer terms retrievable). Duplicates prevented
+across sweeps (~90 re-seen catalogue offers).
+
+**Errors:** none — no 429s. HDFC merchant tiles + Mastercard priceless
++ Federal deals listing are JS shells (held/caveated above).
+**Database changes:** none in Supabase (no legitimate service
+credentials; owner migration pending) — catalogue-only + seed
+regenerated.
+
+## Cycle 14 — 2026-12-25 (scheduled 09:22 IST: Jan-Mar 2027 refresh rotation)
+
+**Trigger:** scheduled autonomous research job.
+**Method:** 3 parallel sweeps, official sources only for verification
+(secondary discovery only): (A) HDFC/ICICI + expiring-soon re-verification;
+(B) SBI Card/Kotak/IndusInd; (C) IDFC/AU/RBL/YES/Federal/Amex/HSBC/
+StanChart/DBS/BOBCARD/Canara/PNB/PSU/SFB + Visa/Mastercard/RuPay/Diners +
+merchant pages. Axis skipped (fully imported cycle 12). Deduped against
+the 512-offer catalogue.
+
+**Results:** ~200 candidates screened across sweeps · **75 verified and
+inserted** · catalogue 512 → **587 offers** (583 live on 2026-12-25;
+4 expired auto-hidden). 29 brand-registry merchants + SBM Bank added
+(issuer-page, wordmark-only). Seed regenerated (612 cards + 587 offers).
+Quality audit: 0 high-severity issues. 317 offers expire 2026-12-31;
+January refresh remains critical.
+
+### Inserted (75)
+HDFC additional-5% in-store slab brands, detail-page verified (Mar 2027):
+Bath & Body Works (net >₹6,999), Charles & Keith (>₹12,999), R&B
+(>₹4,999), all cap ₹2,000. SBI Card (7): HP EMI up to ₹15,000
+(Jan 2027), Sahu Agencies up to ₹5,000 (17 Jan 2027), Vivo EMI 10%/
+₹23,000, Panasonic EMI up to 12.5%/₹5,000 (IFB-page conflict flagged),
+Bhatia Mobile up to ₹7,000 slabs, FoneBox Retail up to ₹8,500 slabs
+(30 Dec), Mobile Centre up to ₹5,000 (garbled table flagged). Kotak
+listing-level (4, Dec 2026): Yatra EMI up to ₹7,000, ixigo EMI up to
+₹5,000, Bloom Hotels flat 25%, FlixBus flat ₹200/min ₹500. IndusInd (2):
+Reliance Digital up to 10%/₹12,000 slabs (25 Dec-3 Jan), Goibibo EMI
+up to 15% constructs GOINDUSEMI. Sweep C (7): Amex Oberoi Suites 50%
+Platinum Charge (Mar 2027), Visa Bangkok Hospital Phuket 10% VISABHP,
+Visa Lionsgate Play 20% (Aug 2027, code UI-only flagged), ZET
+(SBM/IOB/DCB) BookMyShow flat ₹100/min ₹1,000 (Mar 2027), RBL Lumière
+Tata CLiQ Luxury 25%/₹15,000 RBLLUMIERE + Insignia/Nova 10%/₹10,000
+RBLINSIGNOVA (Mar 2027), BoB Debit AJIO 10%/₹1,000 (3 Jan 2027).
+ICICI Bonanza Dec-31 listing-level (52): electronics/home EMI ×29
+(Xiaomi, Acer, Dell, Microsoft Surface, Sony, LG, Samsung, Godrej,
+Bose, Bosch, Haier, Liebherr, Philips, Blue Star, Daikin, Onida, TCL,
+Toshiba Midea, BenQ, Carrier Midea, Lumio, A.O. Smith, Electrolux,
+Nespresso, Sharp, Eureka Forbes, Pureit, BytePe, Instamart), travel
+grouped constructs ×9 (MakeMyTrip, Goibibo, EaseMyTrip, Air India,
+Yatra, ixigo, Paytm Flights, Akbar Travels, PickYourTrail), other ×14
+(Nasher Miles, CaratLane, Duroflex, Furniselan, Solara Home,
+Sleepyhead, Sleepycat, Nilkamal, Bonito Designs, FnP ICICI20,
+Lilavati Hospital, Redcliffe Labs, Flipkart EMI, Blinkit).
+
+### Existing catalogue correction / re-verification
+ICICI Apple EXTENDED + amounts changed: valid till 26 Jan 2027 (was
+26 Dec 2026), iPhone 18 Pro/Pro Max cashback raised to ₹11,000/₹12,000,
+MacBook Air M5 to ₹15,000, iPhone 16/15 + HomePod removed from table —
+catalogue updated per Bonanza tiles + T&C PDF. ICICI IGP tile now shows
+min ₹1,200/code IGPICICI20/no cap vs catalogue ₹1,199/ICICI20/₹700 —
+conflict flagged in terms, figures retained. Unchanged, lastVerified
+bumped: SBI PhoneWale (30 Dec), Kotak PVR Luxe/Insignia (31 Dec),
+BOBCARD Swiggy (27 Dec), BoB Debit Swiggy Instamart (27 Dec), Amex
+Sandoz (30 Dec). BOBCARD LG 30-vs-31 Dec conflict persists (detail
+30 Dec, listing 31 Dec, re-checked 25 Dec) — 30 Dec retained. No other
+Dec-31 → Jan extensions found.
+
+### Held / rejected
+HDFC ClearTax up to 75% tile vs 71% detail-page title (conflict);
+HDFC Victoria's Secret/Nike Kids slab-row only (no detail page);
+HDFC Dec-31 search-extract sample (~25 constructs, hub has 4,220
+offers, not exhaustive — held for detail-page verification); HDFC
+e-voucher Jan-2027 batch + Whispering Homes 2030 + Karma flat-price
+(still held). SBI Sony/Lenovo EMI (merchant only in URL slug), SBI IFB
+(page body is Panasonic terms), SBI Vijay Sales (ambiguous max, still).
+Kotak MakeMyTrip Select/TravelXP/Cahoot (still), Kotak Goibibo/MMT EMI
+tiles (no amount), TaxBuddy (no %). IndusInd targeted intl-spends,
+Audible/Spotify/Apollo trials (still). Amex Lalit (eligible cards not
+stated, still), Visa Zee5 (date conflict), IDFC SWYP/YES Apollo/Jana
+Zepto (no validity), HSBC targeted/Myntra PDF mismatch, DBS Spark
+thin tiles, BOBCARD Swiggy Instamart credit ₹175/BOBCARD75 mismatch
+(still), Flipkart Travel generic eligibility, Croma product-page
+offers (no validity), RuPay Tata CLiQ (still no dates/code/min),
+Mastercard priceless shells, Diners (no dated India consumer offer),
+ICICI AJIO/AJIO Luxe EMI + Surat Diamond + food-delivery tile
+(conflicts/targeted/merchant unstated, still). Duplicates prevented
+across sweeps (~110 re-seen catalogue offers).
+
+**Errors:** none — no 429s. HDFC merchant tiles, Mastercard priceless
+and some Visa pages are JS shells (held/caveated above).
+**Database changes:** none in Supabase (no legitimate service
+credentials; owner migration pending) — catalogue-only + seed
+regenerated.

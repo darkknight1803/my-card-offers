@@ -1,17 +1,17 @@
 # Improvement Backlog (Quality Inspector)
 
-Generated 2026-12-23 by `node scripts/quality-audit.mjs --write` from the bundled catalogue (446 offers). Ranked by severity × user/financial impact. Regenerate after each research cycle; do not hand-edit counts.
+Generated 2026-12-25 by `node scripts/quality-audit.mjs --write` from the bundled catalogue (587 offers). Ranked by severity × user/financial impact. Regenerate after each research cycle; do not hand-edit counts.
 
-Quality issues: **341** (high 0 · medium 3 · low 338). High-severity issues must be zero before calling the catalogue clean.
+Quality issues: **440** (high 0 · medium 4 · low 436). High-severity issues must be zero before calling the catalogue clean.
 
 ## Ranked backlog
 
 | # | Item | Severity | Count | Impact | Action |
 |---|---|---|---|---|---|
 | 1 | Zero-coverage banks/merchants | high | 24 | Users with those cards/merchants see nothing | Research: Diners Club, OneCard, Akasa Air, Amazon Pay, Burger King, DMart, Domino's, H&M… |
-| 2 | Expired records awaiting disposition | medium | 3 | Catalogue bloat; extension may be missed | Confirm withdrawn vs extended on official pages |
+| 2 | Expired records awaiting disposition | medium | 4 | Catalogue bloat; extension may be missed | Confirm withdrawn vs extended on official pages |
 | 3 | Thin categories | medium | 2 | Weak Best Card Finder answers in these categories | Discover offers for: Education, Fuel |
-| 4 | Fields not stated in official terms | low | 333 | Finder treats as unknown (honest, less precise) | Recheck sources; never guess values |
+| 4 | Fields not stated in official terms | low | 429 | Finder treats as unknown (honest, less precise) | Recheck sources; never guess values |
 
 ## Coverage gaps
 
@@ -23,7 +23,6 @@ Quality issues: **341** (high 0 · medium 3 · low 338). High-severity issues mu
 | Score | Band | Job | Target | Why |
 |---|---|---|---|---|
 | 54.8 | high | merchant | Myntra | priority-1 source, zero coverage, never checked |
-| 50.8 | high | merchant | BigBasket | priority-1 source, thin coverage (1), never checked |
 | 50.8 | high | merchant | PVR INOX | priority-1 source, thin coverage (2), never checked |
 | 50.8 | high | merchant | GyFTR | priority-1 source, thin coverage (2), never checked |
 | 46.3 | normal | reverify | HDFC Bank | priority-1 source, expires in 7d |
@@ -37,9 +36,11 @@ Quality issues: **341** (high 0 · medium 3 · low 338). High-severity issues mu
 | 46.3 | normal | reverify | RBL Bank | priority-1 source, expires in 7d |
 | 46.3 | normal | reverify | Canara Bank | priority-1 source, expires in 7d |
 | 46.3 | normal | reverify | Visa | priority-1 source, expires in 7d |
+| 46.3 | normal | reverify | AU Small Finance Bank | priority-1 source, expires in 7d |
 
 ## High/medium issues (detail)
 
 - [medium] `sbi-lulu-dec26` (expiry): expired (auto-hidden; kept for history) → Confirm withdrawn vs extended on official page
 - [medium] `kotak-myntra-dec26` (expiry): expired (auto-hidden; kept for history) → Confirm withdrawn vs extended on official page
+- [medium] `sbi-cleartrip-flights-dec26` (expiry): expired (auto-hidden; kept for history) → Confirm withdrawn vs extended on official page
 - [medium] `indusind-flipkart-dec26` (expiry): expired (auto-hidden; kept for history) → Confirm withdrawn vs extended on official page
