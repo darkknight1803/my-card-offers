@@ -410,6 +410,27 @@ export const BRAND_REGISTRY: BrandEntry[] = [
   b("solara-home", "Solara Home", "Solara Home", ["solara home"], "merchant", "Shopping", "https://www.icici.bank.in", "#111111", "#C9A227", "SH"),
   b("toshiba-midea", "Toshiba Midea", "Toshiba Midea", ["toshiba midea"], "merchant", "Shopping", "https://www.icici.bank.in", "#111111", "#C9A227", "TM"),
   b("redbus", "redBus", "redBus", ["redbus"], "merchant", "Shopping", "https://www.axis.bank.in", "#111111", "#C9A227", "R"),
+  b("victorias-secret", "Victoria's Secret", "Victoria's Secret", ["victoria's secret"], "merchant", "Fashion", "https://offers.smartbuy.hdfc.bank.in", "#111111", "#C9A227", "VS"),
+  b("nike-kids", "Nike Kids", "Nike Kids", ["nike kids"], "merchant", "Fashion", "https://offers.smartbuy.hdfc.bank.in", "#111111", "#C9A227", "NK"),
+  b("kunchals", "Kunchals", "Kunchals", ["kunchals"], "merchant", "Shopping", "https://www.hdfc.bank.in", "#111111", "#C9A227", "K"),
+  b("haute-sauce", "Haute Sauce", "Haute Sauce", ["haute sauce"], "merchant", "Fashion", "https://www.kotak.bank.in", "#111111", "#C9A227", "HS"),
+  b("curated-dining", "Curated Dining", "Curated Dining", ["curated dining"], "merchant", "Food", "https://www.sbicard.com", "#111111", "#C9A227", "CD"),
+  b("talabat", "Talabat", "Talabat", ["talabat"], "merchant", "Food", "https://www.sbicard.com", "#111111", "#C9A227", "T"),
+  b("jetpac", "Jetpac", "Jetpac", ["jetpac"], "merchant", "Travel", "https://www.hsbc.co.in", "#111111", "#C9A227", "J"),
+  b("truefitt-and-hill", "Truefitt & Hill", "Truefitt & Hill", ["truefitt & hill"], "merchant", "Health", "https://www.americanexpress.com", "#111111", "#C9A227", "TH"),
+  b("my-pooja-box", "My Pooja Box", "My Pooja Box", ["my pooja box"], "merchant", "Shopping", "https://www.utkarsh.bank.in", "#111111", "#C9A227", "MP"),
+  b("apollo-hospitals", "Apollo Hospitals", "Apollo Hospitals", ["apollo hospitals"], "merchant", "Health", "https://www.utkarsh.bank.in", "#111111", "#C9A227", "AH"),
+  b("airalo", "Airalo", "Airalo", ["airalo"], "merchant", "Travel", "https://www.utkarsh.bank.in", "#111111", "#C9A227", "A"),
+  b("zee5", "ZEE5", "ZEE5", ["zee5"], "merchant", "Entertainment", "https://bankofbaroda.bank.in", "#111111", "#C9A227", "Z"),
+  b("classpass", "ClassPass", "ClassPass", ["classpass"], "merchant", "Health", "https://www.visa.co.in", "#111111", "#C9A227", "CP"),
+  b("visa-meet-and-assist", "Visa Meet & Assist", "Visa Meet & Assist", ["visa meet & assist"], "merchant", "Travel", "https://www.visa.co.in", "#111111", "#C9A227", "VM"),
+  b("sephora", "Sephora", "Sephora", ["sephora"], "merchant", "Shopping", "https://www.esaf.bank.in", "#111111", "#C9A227", "S"),
+  b("hitachi", "Hitachi", "Hitachi", ["hitachi"], "merchant", "Electronics", "https://www.bobcard.co.in", "#111111", "#C9A227", "H"),
+  b("infinix", "Infinix", "Infinix", ["infinix"], "merchant", "Electronics", "https://www.bobcard.co.in", "#111111", "#C9A227", "I"),
+  b("livpure", "Livpure", "Livpure", ["livpure"], "merchant", "Electronics", "https://www.bobcard.co.in", "#111111", "#C9A227", "L"),
+  b("bosch-and-siemens", "Bosch and Siemens", "Bosch and Siemens", ["bosch and siemens"], "merchant", "Electronics", "https://www.bobcard.co.in", "#111111", "#C9A227", "BS"),
+  b("voltas-voltas-beko", "Voltas & Voltas Beko", "Voltas & Voltas Beko", ["voltas & voltas beko"], "merchant", "Electronics", "https://www.bobcard.co.in", "#111111", "#C9A227", "V"),
+  b("pos-online-merchants", "POS & online merchants", "POS & online merchants", ["pos & online merchants"], "merchant", "Shopping", "https://www.hsbc.co.in", "#111111", "#C9A227", "POS"),
 ];
 
 export const BRAND_CATEGORIES = [...new Set(BRAND_REGISTRY.map((x) => x.category))].sort();
@@ -449,6 +470,7 @@ export const NO_OWN_DOMAIN: ReadonlySet<string> = new Set([
   // Cycle 14 issuer-page merchants (wordmark-only).
   "bath-body-works", "charles-keith", "r-and-b", "sahu-agencies", "bhatia-mobile", "fonebox-retail", "mobile-centre", "flixbus", "bangkok-hospital-phuket", "akbar-travels", "benq", "blue-star", "bytepe", "caratlane", "carrier-midea", "duroflex", "furniselan", "liebherr", "lumio", "nasher-miles", "nespresso", "nilkamal", "pickyourtrail", "redcliffe-labs", "sharp", "sleepycat", "sleepyhead", "solara-home", "toshiba-midea",
   "alaya-stays", "asus", "ben-sherman", "bookmark", "cuminco", "faber", "haus-kinder", "hazel-kitchenware", "hero", "inspl", "inaya-accessories", "indiafilings", "inglot", "interior-company", "kitchenore", "lifecell", "manoj-mobiles", "meradoc", "microsoft", "mobiliti-world", "myg", "nikon", "nomad", "onida", "reliance-trends", "river-mobility", "tvs-iqube", "taxbuddy", "visa2fly",
+  "victorias-secret", "nike-kids", "kunchals", "haute-sauce", "curated-dining", "talabat", "jetpac", "truefitt-and-hill", "my-pooja-box", "apollo-hospitals", "airalo", "zee5", "classpass", "visa-meet-and-assist", "sephora", "hitachi", "infinix", "livpure", "bosch-and-siemens", "voltas-voltas-beko", "pos-online-merchants",
 ]);
 
 /**

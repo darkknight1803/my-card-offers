@@ -1,28 +1,28 @@
 # Improvement Backlog (Quality Inspector)
 
-Generated 2026-12-25 by `node scripts/quality-audit.mjs --write` from the bundled catalogue (587 offers). Ranked by severity × user/financial impact. Regenerate after each research cycle; do not hand-edit counts.
+Generated 2026-12-26 by `node scripts/quality-audit.mjs --write` from the bundled catalogue (688 offers). Ranked by severity × user/financial impact. Regenerate after each research cycle; do not hand-edit counts.
 
-Quality issues: **440** (high 0 · medium 4 · low 436). High-severity issues must be zero before calling the catalogue clean.
+Quality issues: **541** (high 0 · medium 4 · low 537). High-severity issues must be zero before calling the catalogue clean.
 
 ## Ranked backlog
 
 | # | Item | Severity | Count | Impact | Action |
 |---|---|---|---|---|---|
-| 1 | Zero-coverage banks/merchants | high | 24 | Users with those cards/merchants see nothing | Research: Diners Club, OneCard, Akasa Air, Amazon Pay, Burger King, DMart, Domino's, H&M… |
+| 1 | Zero-coverage banks/merchants | high | 20 | Users with those cards/merchants see nothing | Research: Diners Club, OneCard, Akasa Air, Amazon Pay, Burger King, DMart, H&M, IndiGo… |
 | 2 | Expired records awaiting disposition | medium | 4 | Catalogue bloat; extension may be missed | Confirm withdrawn vs extended on official pages |
 | 3 | Thin categories | medium | 2 | Weak Best Card Finder answers in these categories | Discover offers for: Education, Fuel |
-| 4 | Fields not stated in official terms | low | 429 | Finder treats as unknown (honest, less precise) | Recheck sources; never guess values |
+| 4 | Fields not stated in official terms | low | 528 | Finder treats as unknown (honest, less precise) | Recheck sources; never guess values |
 
 ## Coverage gaps
 
-- Zero-coverage sources (24): Diners Club, OneCard, Akasa Air, Amazon Pay, Burger King, DMart, Domino's, H&M, IndiGo, IRCTC, JioMart, Max Fashion, McDonald's, Myntra, Netflix, Pantaloons, Pizza Hut, Shoppers Stop, SmartBuy, Spotify, Westside, Woohoo, Zara, Zudio
+- Zero-coverage sources (20): Diners Club, OneCard, Akasa Air, Amazon Pay, Burger King, DMart, H&M, IndiGo, IRCTC, JioMart, McDonald's, Netflix, Pantaloons, Pizza Hut, SmartBuy, Spotify, Westside, Woohoo, Zara, Zudio
 - Thin categories (≤2 live): Education, Fuel
 
 ## Next research queue (priority-scored)
 
 | Score | Band | Job | Target | Why |
 |---|---|---|---|---|
-| 54.8 | high | merchant | Myntra | priority-1 source, zero coverage, never checked |
+| 50.8 | high | merchant | Myntra | priority-1 source, thin coverage (1), never checked |
 | 50.8 | high | merchant | PVR INOX | priority-1 source, thin coverage (2), never checked |
 | 50.8 | high | merchant | GyFTR | priority-1 source, thin coverage (2), never checked |
 | 46.3 | normal | reverify | HDFC Bank | priority-1 source, expires in 7d |

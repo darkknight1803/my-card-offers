@@ -973,3 +973,105 @@ and some Visa pages are JS shells (held/caveated above).
 **Database changes:** none in Supabase (no legitimate service
 credentials; owner migration pending) — catalogue-only + seed
 regenerated.
+
+## Cycle 15 — 2026-12-26 (scheduled 09:22 IST: Jan-Mar 2027 refresh rotation)
+
+**Trigger:** scheduled autonomous research job.
+**Method:** 3 parallel sweeps, official sources only for verification
+(secondary discovery only): (A) HDFC/ICICI + expiring-soon re-verification;
+(B) SBI Card/Kotak/IndusInd; (C) IDFC/AU/RBL/YES/Federal/Amex/HSBC/
+StanChart/DBS/BOBCARD/Canara/PNB/PSU/SFB + Visa/Mastercard/RuPay/Diners +
+merchant pages. Axis skipped (fully imported cycle 12). Deduped against
+the 587-offer catalogue.
+
+**Results:** ~1,320 candidates screened across sweeps (~280 + ~90 +
+~950) · 126 new candidates returned · **101 verified and inserted** ·
+catalogue 587 → **688 offers** (684 live on 2026-12-26; 4 expired
+auto-hidden). 21 brand-registry merchants added (issuer-page,
+wordmark-only). Seed regenerated (612 cards + 688 offers). Quality
+audit: 0 high-severity issues. Check + build PASS (401 SEO pages).
+376 offers expire 2026-12-31; January refresh remains critical.
+
+### Inserted (101)
+HDFC (4): Victoria's Secret + Nike Kids additional 5% in-store slabs
+(Mar 2027), Kunchals 20% (Jan 2027), ClearTax up to 75% (Mar 2027;
+validity from official tile, flagged). ICICI AJIO EMI 10%/₹1,000
+(Dec 2026, missed in cycle 14). Kotak Haute Sauce 20%/min ₹1,499
+(Dec 2026). SBI Card Visa (3): Curated Dining up to 15%, Talabat UAE
+20% SBIC20 (AED terms), Agoda intl hotels flat ₹5,000 VISASBIC5000.
+IndusInd (4): ClearTax up to 73% CTBINDUS (variant unstated, flagged),
+Tiger BookMyShow ₹500/6 months, Celesta BookMyShow BOGO ₹700 +
+Events 20%/₹350 (all Mar 2027). HSBC (3): debit 5% cashback salary
+(Jan 2027), Live+ Jetpac 20% top-ups (Aug 2027), Taj Amazon 20%/₹3,000
+(Dec 2026). Amex (3): Truefitt & Hill ₹1,000 split premium/consumer
+(Mar 2027; eligible cards now stated, resolving Lalit-style hold for
+this merchant), Bloom Hotels Corporate 30% BLOOMAMEX30 (book Dec 2026,
+stay Mar 2027). Mastercard via Utkarsh mirror (4): My Pooja Box 10%
+MASTERCARD10, Apollo ProHealth 15% (headline 25% conflict flagged),
+Airalo 15%/20% tiers. Visa (3): ZEE5 30%/₹210, ClassPass up to 25%,
+Meet & Assist 10% VISA10. RuPay domestic programme via ESAF/KVB/
+Bandhan listings (14, Jul 2027, tier/code unstated flagged): AJIO,
+Bata, Titan, Sephora, SonyLIV, Reliance Digital, Lenovo, PharmEasy,
+AbhiBus, Yatra hotels, Max Fashion, Snitch, Tata CLiQ Fashion 12%/
+min ₹3,000 and Tata CLiQ Luxury flat ₹1,250/min ₹10,000 (long-held
+RuPay Tata CLiQ dates/min now confirmed). Federal (2): District 10%/
+₹100 debit (listing conflict flagged, conservative T&C figures),
+FirstCry 5%/₹500 weekends. RBL consolidated T&C PDF batch (16,
+Dec 2026): EaseMyTrip/ixigo/Paytm/Yatra EMI travel, Amazon EMI,
+redBus, AbhiBus, Zepto ×2, Samsung CE, LG, Croma iPhone 17,
+Shoppers Stop web + stores (stores modelled cashbackPercent per
+cashback wording). AU year-end travel press-release batch (6,
+Dec 2026): MakeMyTrip, EaseMyTrip, ixigo, Yatra, AbhiBus, redBus.
+BOBCARD listing batch (16, Dec 2026): Godrej, Haier, Oppo, Nikon,
+Hitachi, Realme, Bosch and Siemens, Samsung, TCL, Eureka Forbes,
+Sony, Canon, Voltas, Livpure, Infinix EMI cashback + Paytm bills
+Visa. DBS Spark listing batch (13, Dec 2026): Zepto, GIVA, FnP, IGP,
+EaseMyTrip (min conflict flagged), Yatra, AdaniOne, Tata CLiQ Fashion,
+Joyalukkas, Snitch, Urban Ladder, Lifestyle, GAP. IDFC FIRST (8,
+dateless feature offers, SWYP precedent): SWYP Zomato/EaseMyTrip/
+Domino's/Tata CLiQ Fashion/Goibibo flights+hotels/Myntra FWD +
+debit Zomato ₹75 IDFCFEAST.
+
+### Existing catalogue corrections / re-verification
+RBL District CORRECTED per official RBL T&C PDF/listing: 15% up to
+₹500 (was ₹750), 1-31 Dec 2026 (was undated), source switched to RBL
+page. ICICI IGP tile again confirms min ₹1,200/code IGPICICI20/no cap
+vs catalogue ₹1,199/ICICI20/₹700 — conflict note updated, figures
+retained. Unchanged, lastVerified bumped: BOBCARD Swiggy (27 Dec),
+BoB Debit Swiggy Instamart (27 Dec), SBI PhoneWale (30 Dec), Amex
+Sandoz (30 Dec), Kotak PVR Luxe/Insignia (31 Dec). BOBCARD LG
+30-vs-31 Dec conflict persists (detail 30 Dec) — 30 Dec retained.
+No Dec-31 → Jan extensions found. Conflicts flagged, no change:
+Kotak District Solitaire cap (listing ₹10,000 vs T&C PDF ₹5,000,
+catalogue ₹5,000 kept), Kotak Nykaa cap wording, ICICI Croma iPhone
+tile 31 Dec vs catalogue/T&C 15 Jan 2027.
+
+### Held / rejected
+Targeted/special-price/format: ICICI Surat Diamond 20% (select
+communication), ICICI Anvayaa elder-care special price, HDFC Karma
+flat-price, RuPay Spotify 2-months-free and Mastercard PARKROYAL
+3rd-night (no ₹ discount value), RuPay Platinum Debit NPCI programme
+×3 (cumulative-spend thresholds, schema would misstate as min spend;
+Apollo annual-window conflict), SBI Visa foreign-currency flat offers
+(Eraman RM/Lotte SGD/King Power THB/GrabFood multi-currency — ₹ schema
+would misdisplay), IndusInd intl-spends forex cashback (targeted;
+50% of markup fee, not spend). Merchant-from-image: ICICI AJIO Luxe
+EMI (tile logo only). Eligible-cards-unstated: Amex Lalit + Explore
+India dining/retail tiles. Dateless card features held: AU Laksya/
+Ananta/Tejas/Zenith+, Federal INOX BOGO, IDBI/IOB/Equitas undated
+offers, StanChart DigiSmart, YES Elite+ District (terms incomplete).
+Conflicts/incomplete: Kotak MakeMyTrip Select/TravelXP/Cahoot/TaxBuddy,
+SBI Vijay Sales, HDFC Whispering Homes 2030/Nua, ICICI Poorvika/
+Godrej yearless, BOBCARD Swiggy Instamart ₹175/BOBCARD75, Visa
+AbhiBus date conflict, Mastercard priceless JS shells, RuPay detail
+JS shells (remaining ESAF RuPay merchants screened, not claimed —
+near-duplicate risk vs Axis/BOBCARD/Visa entries), Diners (no dated
+India consumer offer), YES/StanChart/PNB/PSU/SFB (no new dated
+Jan-Mar 2027 merchant offer verified). Duplicates prevented across
+sweeps (~295 re-seen catalogue offers).
+
+**Errors:** none — no 429s. Federal deals, RuPay detail and Mastercard
+priceless pages are JS shells (held/caveated above).
+**Database changes:** none in Supabase (no legitimate service
+credentials; owner migration pending) — catalogue-only + seed
+regenerated.
