@@ -431,6 +431,22 @@ export const BRAND_REGISTRY: BrandEntry[] = [
   b("bosch-and-siemens", "Bosch and Siemens", "Bosch and Siemens", ["bosch and siemens"], "merchant", "Electronics", "https://www.bobcard.co.in", "#111111", "#C9A227", "BS"),
   b("voltas-voltas-beko", "Voltas & Voltas Beko", "Voltas & Voltas Beko", ["voltas & voltas beko"], "merchant", "Electronics", "https://www.bobcard.co.in", "#111111", "#C9A227", "V"),
   b("pos-online-merchants", "POS & online merchants", "POS & online merchants", ["pos & online merchants"], "merchant", "Shopping", "https://www.hsbc.co.in", "#111111", "#C9A227", "POS"),
+  b("lovable", "Lovable", "Lovable", ["lovable"], "merchant", "Fashion", "https://www.esaf.bank.in", "#111111", "#C9A227", "L"),
+  b("swarovski", "Swarovski", "Swarovski", ["swarovski"], "merchant", "Fashion", "https://www.esaf.bank.in", "#111111", "#C9A227", "S"),
+  b("versace", "Versace", "Versace", ["versace"], "merchant", "Fashion", "https://www.esaf.bank.in", "#111111", "#C9A227", "V"),
+  b("michael-kors", "Michael Kors", "Michael Kors", ["michael kors"], "merchant", "Fashion", "https://www.esaf.bank.in", "#111111", "#C9A227", "MK"),
+  b("diesel", "Diesel", "Diesel", ["diesel"], "merchant", "Fashion", "https://www.esaf.bank.in", "#111111", "#C9A227", "D"),
+  b("emporio-armani", "Emporio Armani", "Emporio Armani", ["emporio armani"], "merchant", "Fashion", "https://www.esaf.bank.in", "#111111", "#C9A227", "EA"),
+  b("coach", "Coach", "Coach", ["coach"], "merchant", "Fashion", "https://www.esaf.bank.in", "#111111", "#C9A227", "C"),
+  b("bugatti", "Bugatti", "Bugatti", ["bugatti"], "merchant", "Fashion", "https://www.esaf.bank.in", "#111111", "#C9A227", "B"),
+  b("uspa", "USPA", "USPA", ["uspa"], "merchant", "Fashion", "https://www.esaf.bank.in", "#111111", "#C9A227", "US"),
+  b("kiro-beauty", "Kiro Beauty", "Kiro Beauty", ["kiro beauty"], "merchant", "Shopping", "https://www.esaf.bank.in", "#111111", "#C9A227", "KB"),
+  b("mokobara", "Mokobara", "Mokobara", ["mokobara"], "merchant", "Fashion", "https://www.esaf.bank.in", "#111111", "#C9A227", "M"),
+  b("cahoot", "Cahoot", "Cahoot", ["cahoot"], "merchant", "Fashion", "https://www.kotak.bank.in", "#111111", "#C9A227", "C"),
+  b("jimmy-sales", "Jimmy Sales", "Jimmy Sales", ["jimmy sales"], "merchant", "Electronics", "https://www.sbicard.com", "#111111", "#C9A227", "JS"),
+  b("pittappillil-agencies", "Pittappillil Agencies", "Pittappillil Agencies", ["pittappillil agencies"], "merchant", "Electronics", "https://www.sbicard.com", "#111111", "#C9A227", "PA"),
+  b("pee-safe", "Pee Safe", "Pee Safe", ["pee safe"], "merchant", "Health", "https://www.hdfc.bank.in", "#111111", "#C9A227", "PS"),
+  b("babyshop", "Babyshop", "Babyshop", ["babyshop"], "merchant", "Shopping", "https://www.hdfc.bank.in", "#111111", "#C9A227", "BS"),
 ];
 
 export const BRAND_CATEGORIES = [...new Set(BRAND_REGISTRY.map((x) => x.category))].sort();
@@ -471,6 +487,8 @@ export const NO_OWN_DOMAIN: ReadonlySet<string> = new Set([
   "bath-body-works", "charles-keith", "r-and-b", "sahu-agencies", "bhatia-mobile", "fonebox-retail", "mobile-centre", "flixbus", "bangkok-hospital-phuket", "akbar-travels", "benq", "blue-star", "bytepe", "caratlane", "carrier-midea", "duroflex", "furniselan", "liebherr", "lumio", "nasher-miles", "nespresso", "nilkamal", "pickyourtrail", "redcliffe-labs", "sharp", "sleepycat", "sleepyhead", "solara-home", "toshiba-midea",
   "alaya-stays", "asus", "ben-sherman", "bookmark", "cuminco", "faber", "haus-kinder", "hazel-kitchenware", "hero", "inspl", "inaya-accessories", "indiafilings", "inglot", "interior-company", "kitchenore", "lifecell", "manoj-mobiles", "meradoc", "microsoft", "mobiliti-world", "myg", "nikon", "nomad", "onida", "reliance-trends", "river-mobility", "tvs-iqube", "taxbuddy", "visa2fly",
   "victorias-secret", "nike-kids", "kunchals", "haute-sauce", "curated-dining", "talabat", "jetpac", "truefitt-and-hill", "my-pooja-box", "apollo-hospitals", "airalo", "zee5", "classpass", "visa-meet-and-assist", "sephora", "hitachi", "infinix", "livpure", "bosch-and-siemens", "voltas-voltas-beko", "pos-online-merchants",
+  // Cycle 16 issuer-page merchants (wordmark-only).
+  "babyshop", "pee-safe", "pittappillil-agencies", "jimmy-sales", "cahoot", "mokobara", "kiro-beauty", "uspa", "bugatti", "coach", "emporio-armani", "diesel", "michael-kors", "versace", "swarovski", "lovable",
 ]);
 
 /**

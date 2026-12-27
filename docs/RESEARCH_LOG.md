@@ -1075,3 +1075,96 @@ priceless pages are JS shells (held/caveated above).
 **Database changes:** none in Supabase (no legitimate service
 credentials; owner migration pending) — catalogue-only + seed
 regenerated.
+
+## Cycle 16 — 2026-12-27 (scheduled 09:22 IST: Jan-Mar 2027 refresh rotation)
+
+**Trigger:** scheduled autonomous research job.
+**Method:** 3 parallel sweeps, official sources only for verification
+(secondary discovery only): (A) HDFC/ICICI/Axis + expiring-soon
+re-verification; (B) SBI Card/Kotak/IndusInd/IDFC FIRST; (C) RBL/
+BOBCARD/Federal/AU/YES/Amex/HSBC/StanChart/DBS/Canara/PNB/PSU/SFB +
+Visa/Mastercard/RuPay/Diners + merchant pages (Croma/BookMyShow/
+JioMart). Deduped against the 688-offer catalogue.
+
+**Results:** ~810 candidates screened across sweeps (~250 + ~110 +
+~450) · 52 new candidates returned · **48 verified and inserted** ·
+catalogue 688 → **736 offers** (731 live on 2026-12-27; 5 expired
+auto-hidden). 16 brand-registry merchants added (issuer-page,
+wordmark-only). Seed regenerated (612 cards + 736 offers). Quality
+audit: 0 high-severity issues. Check + build PASS (419 SEO pages,
+sitemap 420 URLs). 389 offers expire 2026-12-31; January refresh
+remains critical. No Dec-31 → Jan extensions found in any sweep.
+
+### Inserted (48)
+HDFC (8): MuscleBlaze additional 10% (Mar 2027), Snitch 20%/₹2,499,
+Nua flat 20% (resolves long hold — validity now on detail page),
+Amazon EasyEMI up to ₹3,500/min ₹15,000 (higher-slab extraction
+garbled, flagged in terms), Durian + Bonito Designs 5% EasyEMI,
+Babyshop ₹500/₹1,999, Pee Safe flat 20%/min ₹499 (all Dec 2026).
+Axis Blue Star EMI 10%/₹4,000 (Dec 2026; resolves cycle-12 hold).
+SBI Card (5): Pittappillil Agencies up to ₹22,000 slabs (Jan 2027),
+Godrej EMI 20%/₹8,000, Bosch EMI 20%/₹14,250, LG EMI 26%/₹30,000,
+Jimmy Sales up to 7.5% slabs (slab layout garbled, flagged).
+Kotak Cahoot 20%/min ₹1,499 (Dec 2026, Haute Sauce listing
+precedent). IndusInd Pioneer Heritage BookMyShow Events 20%/₹350
+(Mar 2027; erstwhile-variant wording flagged). IDFC FIRST Croma
+Year-End EMI 7.5%/₹5,000 (3 Jan 2027, official Croma T&C).
+Croma Year-End AU + YES (EMI 7.5%/₹3,000 + full-swipe leg, 3 Jan
+2027). J&K Bank BookMyShow BOGO Eminent ₹500/min ₹750 + Mastercard
+₹250 (Feb 2027). IDBI JioMart 15%/₹150/min ₹599 (Mar 2027; IDBI PDF
+stale-date conflict flagged). Visa Snitch 20%/min ₹2,499 (Sep 2027;
+code UI-only flagged). RuPay domestic programme via ESAF listing
+(25, Jul 2027, tier/code/channel unstated flagged): ClayCo, Mokobara,
+Zouk, Clovia, The Pant Project, Kiro Beauty, USPA, HomeCentre,
+Bugatti, AJIO Luxe, Coach, Emporio Armani, Diesel, Michael Kors,
+Versace, Swarovski, Colorbar, Hush Puppies, SaffronStays, Yatra
+domestic + international flights, Lovable, toothsi, Behrouz Biryani,
+Lionsgate Play.
+
+### Existing catalogue corrections / re-verification
+No extensions or term changes. 83 expiring 27-31 Dec offers
+re-verified unchanged, lastVerified bumped to 2026-12-27 (incl.
+BOBCARD Swiggy + BoB Debit Swiggy Instamart expiring 27 Dec, Amex
+Sandoz + SBI PhoneWale/FoneBox 30 Dec, ICICI Bonanza + Axis + Kotak
+Dec-31 sets). Conflicts persist, flagged, no change: BOBCARD LG
+30-vs-31 Dec (30 retained), ICICI IGP tile vs catalogue, ICICI Croma
+iPhone tile 31 Dec vs T&C 15 Jan, Kotak District Solitaire cap
+₹10,000 listing vs ₹5,000 T&C (₹5,000 kept), SBI Panasonic/IFB page,
+IndusInd AJIO credit-vs-debit steps. RuPay District ESAF-listing
+variant (7 Nov 2026-28 Mar 2027) noted in catalogue terms; Canara
+T&C weekend/code/tier figures retained.
+
+### Held / rejected
+Integration holds (4 of 52 returned): SBI Centre Square Mall Kochi
+5%/₹1,500 (cumulative-spend minimum — schema would misstate as
+single-transaction min, cycle-15 RuPay precedent); RuPay redBus /
+Giva / EatSure ESAF tiles (near-duplicates of existing Axis RuPay
+programme entries). Sweep holds: HDFC e-voucher Jan-2027 batch
+(detail pages strip tiles, still), HDFC Visa Business targeted,
+HDFC listing-only Dec-31 tiles (Air India additional, Bakingo,
+FabHotels, Zouk, Sephora, Wonderchef, Tata CLiQ Luxury, MMT/Zepto
+EasyEMI), ICICI AJIO Luxe EMI (merchant image-only) + Surat Diamond
+(targeted), Axis overseas/Visa Forex targeted, SBI Apple (page
+31 Dec vs T&C PDF 26 Dec conflict), SBI Sony/Lenovo (merchant
+URL-slug only), SBI Vijay Sales (ambiguous max), SBI PVR rewards
+multiplier + Visa foreign-currency (schema), Kotak MakeMyTrip
+Select/TravelXP/TaxBuddy, IndusInd Audible/Spotify/Apollo trials +
+Pioneer movie BOGO variant split, IDFC Dec monthly batch + Vijay
+Sales exhibition (no official T&C found — January refresh is the
+follow-up), BOBCARD Swiggy Instamart ₹175/BOBCARD75 mismatch +
+Vivo date conflict + merchant-unstated tiles, Amex Explore India/
+Lalit (image-only/eligible unstated), Federal targeted campaigns,
+HSBC RuPay JCB / Visa Power Travel + Mastercard Awfis/ECO/Healing
+Hands (secondary only), Mastercard EatSure-brand codes
+(inconsistent naming), DBS Spark further Dec-31 tiles (merchant
+image/alt only), Vijay Sales AU/DBS/YES/StanChart Jan constructs
+(no dated official page), dateless card features (StanChart
+DigiSmart, PNB, RBL, IDBI Reliance Digital), RuPay KFC/Spotify/
+JCB foreign, Diners (no dated India consumer offer). Duplicates
+prevented across sweeps (~390 re-seen catalogue offers).
+
+**Errors:** none — no 429s. HDFC hub, Mastercard priceless, Visa
+Quicko and some network pages are JS shells (held/caveated above).
+**Database changes:** none in Supabase (no legitimate service
+credentials; owner migration pending) — catalogue-only + seed
+regenerated.
