@@ -1,17 +1,17 @@
 # Improvement Backlog (Quality Inspector)
 
-Generated 2026-12-27 by `node scripts/quality-audit.mjs --write` from the bundled catalogue (736 offers). Ranked by severity × user/financial impact. Regenerate after each research cycle; do not hand-edit counts.
+Generated 2026-12-28 by `node scripts/quality-audit.mjs --write` from the bundled catalogue (752 offers). Ranked by severity × user/financial impact. Regenerate after each research cycle; do not hand-edit counts.
 
-Quality issues: **587** (high 0 · medium 5 · low 582). High-severity issues must be zero before calling the catalogue clean.
+Quality issues: **605** (high 0 · medium 7 · low 598). High-severity issues must be zero before calling the catalogue clean.
 
 ## Ranked backlog
 
 | # | Item | Severity | Count | Impact | Action |
 |---|---|---|---|---|---|
 | 1 | Zero-coverage banks/merchants | high | 19 | Users with those cards/merchants see nothing | Research: Diners Club, OneCard, Akasa Air, Amazon Pay, Burger King, DMart, H&M, IndiGo… |
-| 2 | Expired records awaiting disposition | medium | 5 | Catalogue bloat; extension may be missed | Confirm withdrawn vs extended on official pages |
+| 2 | Expired records awaiting disposition | medium | 7 | Catalogue bloat; extension may be missed | Confirm withdrawn vs extended on official pages |
 | 3 | Thin categories | medium | 2 | Weak Best Card Finder answers in these categories | Discover offers for: Education, Fuel |
-| 4 | Fields not stated in official terms | low | 572 | Finder treats as unknown (honest, less precise) | Recheck sources; never guess values |
+| 4 | Fields not stated in official terms | low | 587 | Finder treats as unknown (honest, less precise) | Recheck sources; never guess values |
 
 ## Coverage gaps
 
@@ -42,6 +42,8 @@ Quality issues: **587** (high 0 · medium 5 · low 582). High-severity issues mu
 
 - [medium] `sbi-lulu-dec26` (expiry): expired (auto-hidden; kept for history) → Confirm withdrawn vs extended on official page
 - [medium] `kotak-myntra-dec26` (expiry): expired (auto-hidden; kept for history) → Confirm withdrawn vs extended on official page
+- [medium] `bobcard-swiggy-dec26` (expiry): expired (auto-hidden; kept for history) → Confirm withdrawn vs extended on official page
 - [medium] `sbi-cleartrip-flights-dec26` (expiry): expired (auto-hidden; kept for history) → Confirm withdrawn vs extended on official page
 - [medium] `indusind-flipkart-dec26` (expiry): expired (auto-hidden; kept for history) → Confirm withdrawn vs extended on official page
+- [medium] `bob-debit-swiggy-instamart-dec26` (expiry): expired (auto-hidden; kept for history) → Confirm withdrawn vs extended on official page
 - [medium] `axis-apple-reseller-dec26` (expiry): expired (auto-hidden; kept for history) → Confirm withdrawn vs extended on official page

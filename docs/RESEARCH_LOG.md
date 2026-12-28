@@ -1168,3 +1168,86 @@ Quicko and some network pages are JS shells (held/caveated above).
 **Database changes:** none in Supabase (no legitimate service
 credentials; owner migration pending) — catalogue-only + seed
 regenerated.
+
+## Cycle 17 — 2026-12-28 (scheduled 09:22 IST: Jan-Mar 2027 refresh rotation)
+
+**Trigger:** scheduled autonomous research job.
+**Method:** 3 parallel sweeps, official sources only for verification
+(secondary discovery only): (A) HDFC/ICICI/Axis; (B) SBI Card/Kotak/
+IndusInd/IDFC FIRST; (C) RBL/BOBCARD/Federal/AU/YES/Amex/HSBC/StanChart/
+DBS/Canara/PNB/PSU/SFB + Visa/Mastercard/RuPay/Diners + merchant pages.
+Deduped against the 736-offer catalogue.
+
+**Results:** ~868 candidates screened across sweeps (~370 + ~125 +
+~373) · 43 new candidates returned · **16 verified and inserted** ·
+catalogue 736 → **752 offers** (745 live on 2026-12-28; 7 expired
+auto-hidden). 6 brand-registry merchants added (issuer-page,
+wordmark-only). Seed regenerated (612 cards + 752 offers). Quality
+audit: 0 high-severity issues. Check PASS; build result in run report.
+395 offers expire 2026-12-31; January refresh remains critical.
+
+### Inserted (16)
+HDFC detail-page Dec-31 (6, resolves listing-only hold): Bakingo 15%
+above ₹499, FabHotels flat 25%, Wonderchef 5% cashback up to ₹1,500,
+Zouk flat ₹400 sling bags, Tata CLiQ Luxury flat ₹1,250/min ₹10,000,
+Air India additional ₹300 domestic (all credit/debit except co-branded).
+IndusInd BookMyShow (2): Super Premium/Premium credit BOGO up to ₹700
++ ₹50 F&B (Mar 2027; resolves Pioneer variant-split hold), Grande/
+Pioneer Debit BOGO up to ₹750 movies/₹1,000 non-movies (Aug 2027).
+HSBC RuPay JCB overseas POS 5% cashback up to ₹15,000/month + 0%
+forex/DCC (Jan 2027; resolves hold). DBS Vijay Sales full-swipe 10%
+up to ₹1,500 Fri-Sun (Dec 2026). Mastercard via IOB/KVB official
+listings (4): Healing Hands 25%/₹1,000 (Jan 2027), Awfis 20% (Mar
+2027), ECO Mobility luxury 15%/₹1,500 + economy 10%/₹500 (Apr 2027).
+Mastercard EatSure ₹120/min ₹249 MCES120 (Dec 2026, Canara T&C).
+RuPay Apollo Pharmacy prescription medicines flat 10% (Jul 2027,
+ESAF listing; distinct from Apollo-products 15% leg).
+
+### Existing catalogue corrections / extensions / re-verification
+EXTENDED: ICICI AJIO EMI 10%/₹1,000 to 31 Mar 2027 per AJIO official
+ICICI T&C (Bonanza tile still Dec-31 — conflict flagged, exclusions
+added); Visa Tata CLiQ Luxury 12%/₹2,500 to 31 Mar 2027 per merchant
+T&C. CORRECTED: RBL Duty Free → Ospree Duty Free with airport slabs/
+minimums per RBL consolidated T&C PDF; DBS Vijay Sales EMI start
+4 Dec 2026 filled. Conflicts flagged in terms, figures retained:
+Kotak Tata CLiQ Luxury (merchant page now 10 Jan 2027/min ₹4,999 vs
+catalogue Mar 2027/₹7,500), Mastercard ClearTax (IOB table Dec-31 vs
+catalogue Mar-27), DBS EazyDiner (15% vs 20% tiles), ICICI IGP and
+BOBCARD LG conflicts persist. Federal BigBasket (28 Dec) + MyG
+(29 Dec) re-verified unchanged, lastVerified bumped. HSBC debit 5%
+salary cashback retained as explicitly-labelled segment offer.
+No other Dec-31 → Jan extensions found in any sweep.
+
+### Held / rejected
+HDFC e-voucher Jan-2027 batch (18 merchants: Adventra 17.5%, Live
+Mint 47.5%, Bath & Body Works/Daily Objects 15%, Matrix/FabHotels/
+Wonderchef/Zouk 12.5%, MAC/Behrouz/Lunch Box 10%, Cafe Delhi Heights
+9%, TGI Friday's/Wildcraft/Titan/Costa Coffee 7.5%, Bakingo 20%,
+Air India 5.5%) + Sephora Dec-31 tile — listing/search-extract only,
+merchant hubs are JS shells with tiles stripped (re-confirmed by
+direct fetch 28 Dec); held for detail-page verification, consistent
+with cycles 14-16. Schema holds: RuPay Spotify 2-months-free and KFC
+free popcorn (no ₹ discount value), IndusInd Audible/Spotify/Apollo
+trials/flat-price, Federal 10X / AU 3X reward points, SBI Visa
+foreign-currency + PVR rewards. Dateless: IDFC Domino's debit, IDBI
+AdaniOne/Smart Bazaar, IOB BigBasket/Zepto/Swiggy, StanChart
+DigiSmart. Conflicts/incomplete: SBI Apple (page Dec-31 vs T&C
+26 Dec), SBI Vijay Sales max ambiguity, Kotak MakeMyTrip Select/
+TravelXP/TaxBuddy, IDFC Vijay Sales exhibition + January batch (no
+official T&C yet), BOBCARD Swiggy Instamart/Vivo/Tata Neu, RBL Akbar
+Travels debit-vs-credit, DBS Spark further Dec-31 tiles
+(listing-vs-PDF conflicts), Mastercard IOB Jan-Mar rows inferable
+only from image order (Hammer/Luzo/Satvik/Woggles/Sia/Readmio/
+Garmin/Drivado/Echolac/Interflora), AU/YES/StanChart Vijay Sales Jan
+constructs, Amex Lalit/Explore India (eligible unstated), HSBC Visa
+Power Travel (no validity), RuPay near-duplicates (Lifestyle/redBus/
+Giva/EatSure/Senco/JBL), Diners (no dated India consumer offer).
+Targeted rejected: HDFC SmartBuy, Axis overseas/Forex, ICICI Surat
+Diamond, IndusInd intl-spends, Visa IOCL. Duplicates prevented
+across sweeps (~480 re-seen catalogue offers).
+
+**Errors:** none — no 429s. HDFC merchant hubs, Mastercard priceless
+and some network pages are JS shells (held/caveated above).
+**Database changes:** none in Supabase (no legitimate service
+credentials; owner migration pending) — catalogue-only + seed
+regenerated.

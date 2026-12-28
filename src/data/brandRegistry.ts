@@ -447,6 +447,12 @@ export const BRAND_REGISTRY: BrandEntry[] = [
   b("pittappillil-agencies", "Pittappillil Agencies", "Pittappillil Agencies", ["pittappillil agencies"], "merchant", "Electronics", "https://www.sbicard.com", "#111111", "#C9A227", "PA"),
   b("pee-safe", "Pee Safe", "Pee Safe", ["pee safe"], "merchant", "Health", "https://www.hdfc.bank.in", "#111111", "#C9A227", "PS"),
   b("babyshop", "Babyshop", "Babyshop", ["babyshop"], "merchant", "Shopping", "https://www.hdfc.bank.in", "#111111", "#C9A227", "BS"),
+  b("bakingo", "Bakingo", "Bakingo", ["bakingo"], "merchant", "Food", "https://www.hdfc.bank.in", "#111111", "#C9A227", "B"),
+  b("wonderchef", "Wonderchef", "Wonderchef", ["wonderchef"], "merchant", "Home", "https://www.hdfc.bank.in", "#111111", "#C9A227", "W"),
+  b("healing-hands-clinic", "Healing Hands Clinic", "Healing Hands Clinic", ["healing hands clinic"], "merchant", "Health", "https://www.iob.bank.in", "#111111", "#C9A227", "HH"),
+  b("awfis", "Awfis", "Awfis", ["awfis"], "merchant", "Shopping", "https://www.iob.bank.in", "#111111", "#C9A227", "A"),
+  b("ospree-duty-free", "Ospree Duty Free", "Ospree Duty Free", ["ospree duty free", "duty free shopping"], "merchant", "Travel", "https://www.rbl.bank.in", "#111111", "#C9A227", "OD"),
+  b("international-pos-merchants", "International POS merchants", "International POS merchants", ["international pos merchants"], "merchant", "Travel", "https://www.hsbc.bank.in", "#111111", "#C9A227", "POS"),
 ];
 
 export const BRAND_CATEGORIES = [...new Set(BRAND_REGISTRY.map((x) => x.category))].sort();
@@ -489,6 +495,8 @@ export const NO_OWN_DOMAIN: ReadonlySet<string> = new Set([
   "victorias-secret", "nike-kids", "kunchals", "haute-sauce", "curated-dining", "talabat", "jetpac", "truefitt-and-hill", "my-pooja-box", "apollo-hospitals", "airalo", "zee5", "classpass", "visa-meet-and-assist", "sephora", "hitachi", "infinix", "livpure", "bosch-and-siemens", "voltas-voltas-beko", "pos-online-merchants",
   // Cycle 16 issuer-page merchants (wordmark-only).
   "babyshop", "pee-safe", "pittappillil-agencies", "jimmy-sales", "cahoot", "mokobara", "kiro-beauty", "uspa", "bugatti", "coach", "emporio-armani", "diesel", "michael-kors", "versace", "swarovski", "lovable",
+  // Cycle 17 issuer-page merchants (wordmark-only).
+  "bakingo", "wonderchef", "healing-hands-clinic", "awfis", "ospree-duty-free", "international-pos-merchants",
 ]);
 
 /**

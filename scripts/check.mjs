@@ -321,8 +321,8 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     && grouped[0].items[0].expiry === "2026-12-20" && grouped[1].month === "2027-01");
   const share = logic.shareOfferText({ merchant: "Zepto", title: "Flat ₹100 off", code: "ZEPINDCC", validTill: "2026-12-31", sourceUrl: "https://example.bank.in/offer" });
   check("share text has code/expiry/source", share.includes("ZEPINDCC") && share.includes("2026-12-31") && share.includes("https://example.bank.in/offer"));
-  check("catalogue expanded to 736 offers (688 + 48 cycle-16 2026-12-27)",
-    cat.CATALOGUE.length === 736
+  check("catalogue expanded to 752 offers (736 + 16 cycle-17 2026-12-28)",
+    cat.CATALOGUE.length === 752
     && new Set(cat.CATALOGUE.map((o) => o.id)).size === cat.CATALOGUE.length
     && cat.CATALOGUE.every((o) => o.verified && o.sourceUrl.startsWith("https://") && o.lastVerified));
   const canara = cat.CATALOGUE.find((o) => o.id === "canara-zomato-2026");
@@ -455,7 +455,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
     stats.liveOffers === liveOn18.length
     && stats.issuers === landing.canonicalIssuers(liveOn18.map((o) => o.issuer)).length
     && stats.issuers < new Set(liveOn18.map((o) => o.issuer)).size
-    && stats.lastVerified === "2026-12-27" && stats.categories.length >= 3);
+    && stats.lastVerified === "2026-12-28" && stats.categories.length >= 3);
   check("landing stats shrink as offers expire",
     landing.landingStats(cat.CATALOGUE, "2027-06-01").liveOffers < stats.liveOffers);
 
@@ -1663,7 +1663,7 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
   check("split: catalogue data array lives in catalogueData.ts only",
     !/export const CATALOGUE\s*:/.test(catSrc)
     && /export const CATALOGUE\s*:/.test(catDataSrc)
-    && cat.CATALOGUE.length === 736);
+    && cat.CATALOGUE.length === 752);
   check("split: App dynamically imports catalogue data, never statically",
     appSrc.includes('import("./data/catalogueData")')
     && !/from\s+"\.\/data\/catalogueData"/.test(appSrc)
@@ -1858,8 +1858,8 @@ check("bank-wide SBI offer applies to non-excluded SBI Card credit",
   check("bw-fix: sidebar All Offers badge shows LIVE count, not catalogue total",
     app.includes("const liveOfferCount = ctx.catalogueLoading ? null : liveCatalogueOffers(ctx.allCatalogue).length")
     && app.includes("badge: liveOfferCount")
-    && cat.CATALOGUE.filter((o) => cat.isCatalogueLive(o, "2026-12-25")).length === 732
-    && cat.CATALOGUE.length === 736);
+    && cat.CATALOGUE.filter((o) => cat.isCatalogueLive(o, "2026-12-25")).length === 748
+    && cat.CATALOGUE.length === 752);
   check("bw-fix: mobile Quick-add FAB fixed + safe-area, not clipped",
     css.includes(".app-shell > .fixed { position: fixed; }")
     && app.includes("right-[max(1rem,env(safe-area-inset-right))]")
