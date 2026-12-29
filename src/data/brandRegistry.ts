@@ -452,6 +452,12 @@ export const BRAND_REGISTRY: BrandEntry[] = [
   b("healing-hands-clinic", "Healing Hands Clinic", "Healing Hands Clinic", ["healing hands clinic"], "merchant", "Health", "https://www.iob.bank.in", "#111111", "#C9A227", "HH"),
   b("awfis", "Awfis", "Awfis", ["awfis"], "merchant", "Shopping", "https://www.iob.bank.in", "#111111", "#C9A227", "A"),
   b("ospree-duty-free", "Ospree Duty Free", "Ospree Duty Free", ["ospree duty free", "duty free shopping"], "merchant", "Travel", "https://www.rbl.bank.in", "#111111", "#C9A227", "OD"),
+  b("biba", "Biba", "Biba", ["biba"], "merchant", "Fashion", "https://www.hdfc.bank.in", "#111111", "#C9A227", "BI"),
+  b("mothercare", "Mothercare", "Mothercare", ["mothercare"], "merchant", "Fashion", "https://www.hdfc.bank.in", "#111111", "#C9A227", "MC"),
+  b("isharya", "Isharya", "Isharya", ["isharya"], "merchant", "Fashion", "https://www.hdfc.bank.in", "#111111", "#C9A227", "IS"),
+  b("just-watches", "Just Watches", "Just Watches", ["just watches"], "merchant", "Shopping", "https://www.hdfc.bank.in", "#111111", "#C9A227", "JW"),
+  b("city-union-bank", "City Union Bank", "City Union Bank", ["city union bank", "city union"], "bank", "Bank", "https://in.bookmyshow.com", "#111111", "#C9A227", "CU"),
+  b("telangana-state-cooperative-apex-bank", "Telangana State Cooperative Apex Bank", "Telangana Apex Bank", ["telangana state cooperative apex bank", "telangana apex"], "bank", "Bank", "https://in.bookmyshow.com", "#111111", "#C9A227", "TA"),
   b("international-pos-merchants", "International POS merchants", "International POS merchants", ["international pos merchants"], "merchant", "Travel", "https://www.hsbc.bank.in", "#111111", "#C9A227", "POS"),
 ];
 
@@ -497,6 +503,8 @@ export const NO_OWN_DOMAIN: ReadonlySet<string> = new Set([
   "babyshop", "pee-safe", "pittappillil-agencies", "jimmy-sales", "cahoot", "mokobara", "kiro-beauty", "uspa", "bugatti", "coach", "emporio-armani", "diesel", "michael-kors", "versace", "swarovski", "lovable",
   // Cycle 17 issuer-page merchants (wordmark-only).
   "bakingo", "wonderchef", "healing-hands-clinic", "awfis", "ospree-duty-free", "international-pos-merchants",
+  // Cycle 18 issuer-page merchants (wordmark-only).
+  "biba", "mothercare", "isharya", "just-watches", "city-union-bank", "telangana-state-cooperative-apex-bank",
 ]);
 
 /**

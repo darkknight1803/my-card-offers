@@ -1251,3 +1251,85 @@ and some network pages are JS shells (held/caveated above).
 **Database changes:** none in Supabase (no legitimate service
 credentials; owner migration pending) — catalogue-only + seed
 regenerated.
+
+## Cycle 18 — 2026-12-29 (scheduled 09:22 IST: Jan-Mar 2027 refresh rotation)
+
+**Trigger:** scheduled autonomous research job.
+**Method:** 3 parallel sweeps, official sources only for verification
+(secondary discovery only): (A) HDFC/ICICI/Axis; (B) SBI Card/Kotak/
+IndusInd/IDFC FIRST; (C) RBL/BOBCARD/Federal/AU/YES/Amex/HSBC/StanChart/
+DBS/Canara/PNB/PSU/SFB + Visa/Mastercard/RuPay/Diners + merchant pages.
+Deduped against the 752-offer catalogue.
+
+**Results:** ~815 candidates screened across sweeps (~350 + ~125 +
+~340) · 16 new candidates returned · **16 verified and inserted** ·
+catalogue 752 → **768 offers** (758 live on 2026-12-29; 10 expired
+auto-hidden). 6 brand-registry entries added (Biba, Mothercare, Isharya,
+Just Watches + City Union Bank and Telangana State Cooperative Apex
+Bank as issuers; issuer-page, wordmark-only). Seed regenerated
+(612 cards + 768 offers). Quality audit: 0 high-severity issues.
+Check + build PASS (432 SEO pages, sitemap 433 URLs). 407 offers expire
+2026-12-31; January refresh remains critical. No Dec-31 → Jan
+extensions found in any sweep.
+
+### Inserted (16)
+HDFC detail-page Dec-31 (13): Max flat ₹250/min ₹1,499, Biba additional
+10%/min ₹3,500, Colorbar ₹500/min ₹2,500, Reliance Digital EVERYDAY EMI
+7.5%/₹3,000, Mothercare additional 10%, Urban Ladder additional
+10%/above ₹5,000, Isharya flat 10% + ₹150 prepaid, The Pant Project
+₹1,000/above ₹5,000, JBL flat 15% bestsellers, Just Watches flat 20%
+non-discounted, Hoi flat 20%/₹120 Delhi Airport, Croma flat ₹4,000
+iPhone 17 Pro/Pro Max, Lifestyle flat ₹500/min ₹2,499 (distinct higher
+slab from ₹250/₹1,499). BookMyShow BOGO: City Union CSK & SRH Credit
+₹250/month (Aug 2027, first City Union offer, scope conflict flagged),
+Telangana Apex RuPay Platinum Debit ₹150 (Mar 2027, first Telangana
+Apex offer, frequency conflict flagged). Visa ClearTax up to 71%
+(1 Mar 2027 conservative; header-vs-T&C date conflict and code/tiers
+not stated, flagged).
+
+### Existing catalogue corrections / re-verification
+CORRECTED: ICICI AJIO EMI validTill field set to 31 Mar 2027 to match
+cycle-17 merchant-T&C extension already in terms (field still read
+31 Dec 2026, would have auto-hidden 1 Jan); Kotak Tata CLiQ Luxury
+12.5%/₹2,500/TCLKOTAK → min ₹4,999, till 10 Jan 2027 per merchant
+Luxury T&C recheck (was min ₹7,500/till 31 Mar 2027, overstated ~80
+days; three-way conflict flagged); IDFC AJIO debit → ended 27 Dec 2026
+per AJIO T&C (was 3 Jan 2027, now auto-hidden); Visa Zouk flat ₹500 →
+27 Aug 2026-31 Jan 2027 per Visa India page (was till 31 Mar 2027 from
+IOB listing, conflict flagged). No other extensions, withdrawals or
+term changes. Expiring-soon re-verified unchanged: SBI PhoneWale/
+FoneBox (30 Dec), Federal MyG (29 Dec), HDFC/ICICI/Axis/Kotak/IndusInd
+Dec-31 sets on official listings. Conflicts persist, flagged, no
+change: ICICI IGP tile, Axis LG cap tile, Axis Originate date,
+Mastercard ClearTax, DBS EazyDiner 15%-vs-20%, BOBCARD LG.
+
+### Held / rejected
+HDFC e-voucher Jan-2027 batch still held (18 merchants + Sephora;
+14 re-confirmed listing-only on official hubs till 31 Jan 2027, 4 not
+re-surfaced; 13 further same-programme listing-only merchants spotted:
+ELIVAAS, Oven Story, HT Premium, Live Hindustan, Nua Woman, Archies,
+Mainland China, EatSure, Starbucks, Klook, JioHotstar, Beer Cafe, KFC).
+SBI mall cashback ×4 (Prozone/Swagat/Centre Square/Phoenix Palassio,
+Jan 2027) held cumulative-spend schema; SBI Apple (page Dec-31 vs T&C
+26 Dec, ended), SBI Vijay Sales max ambiguity, SBI Sony/Lenovo
+slug-only. Kotak MakeMyTrip Select/TravelXP/TaxBuddy listing-only.
+IDFC Vijay Sales/January batch (no official dated T&C yet, re-check
+after 1 Jan). BOBCARD Tata Neu Foods (no %/cap/dates on detail page),
+Vivo/Swiggy Instamart conflicts. RBL Akbar Travels, DBS Spark tiles,
+Amex Lalit/Explore India (eligible cards not stated), HSBC Visa Power
+Travel, Mastercard IOB Jan-Mar image-order rows, AU/YES/StanChart
+Vijay Sales Jan constructs, Visa JBL commercial JS shell, Visa Tata
+CLiQ Luxury flat ₹1,250 (no India-official source), Axis U.S. Pizza/
+Liebherr/Apollo RuPay conflicts, ICICI AJIO Luxe EMI image-only.
+Schema holds: IndusInd Audible/Spotify/Apollo trials, RuPay Spotify/
+KFC, HDFC KFC free items, flat-price constructs. Targeted rejected:
+ICICI Surat Diamond, HDFC SmartBuy, Axis overseas/Visa Power Travel,
+IndusInd intl-spends. Diners: no dated India consumer offer.
+Duplicates prevented across sweeps (~410 re-seen catalogue offers).
+
+**Errors:** none — no 429s. HDFC hubs strip some tiles; Federal deals,
+Mastercard priceless and Visa JBL pages are JS shells (held/caveated
+above).
+**Database changes:** none in Supabase (no legitimate service
+credentials; owner migration pending) — catalogue-only + seed
+regenerated.
