@@ -1333,3 +1333,79 @@ above).
 **Database changes:** none in Supabase (no legitimate service
 credentials; owner migration pending) — catalogue-only + seed
 regenerated.
+
+## Cycle 19 — 2026-12-30 (scheduled 09:22 IST: Jan-Mar 2027 refresh rotation)
+
+**Trigger:** scheduled autonomous research job.
+**Method:** 3 parallel sweeps, official sources only for verification
+(secondary discovery only): (A) HDFC/ICICI/Axis; (B) SBI Card/Kotak/
+IndusInd/IDFC FIRST; (C) RBL/BOBCARD/Federal/AU/YES/Amex/HSBC/StanChart/
+DBS/Canara/PNB/PSU/SFB + Visa/Mastercard/RuPay/Diners + merchant pages.
+Deduped against the 768-offer catalogue.
+
+**Results:** ~765 candidates screened across sweeps (~320 + ~125 +
+~320) · 17 new candidates returned · **17 verified and inserted** ·
+catalogue 768 → **785 offers** (774 live on 2026-12-30; 11 expired
+auto-hidden). 2 brand-registry entries added (Realtooth, Airbnb;
+issuer-page, wordmark-only). Seed regenerated (612 cards + 785 offers).
+Quality audit: 0 high-severity issues. Check + build PASS (433 SEO
+pages, sitemap 434 URLs). 415 offers expire 2026-12-31; January
+refresh remains critical. No Dec-31 → Jan extensions found in any sweep.
+
+### Inserted (17)
+ICICI AJIO LUXE EMI 10%/₹2,000/min ₹10,000 (31 Mar 2027; resolves the
+image-only listing hold via Bonanza T&C PDF, select-cardholder
+boilerplate flagged). SBI Card Apple up to ₹15,000 (16 Jan 2027;
+resolves page-vs-T&C date conflict, exclusions as stated). HDFC
+detail-page Dec-31 (8): Realtooth 5% EasyEMI/min ₹10,000/₹5,000,
+HomeCentre 5% credit EMI, Pepperfry 10%/₹1,600 first order, Zepto 5%
+EasyEMI above ₹3,000/₹4,000, Airbnb 12%/₹2,000 EasyEMI, Agoda 10%/
+₹3,000 domestic EasyEMI, BytePe 5%/₹5,000 EasyEMI, Realme 10%/₹7,199
+EasyEMI. Visa network Mar-2027 (7, tier-split to avoid cap over-claim):
+Blinkit debit 10%/₹100/min ₹800 + Platinum Credit 10%/₹150/min
+₹1,000, Swiggy Instamart debit 10%/₹100/min ₹399 + Platinum Credit
+5%/₹100/min ₹699, Zepto debit flat ₹75 + Platinum Credit flat ₹100
+(above ₹750), SonyLIV 25%/₹200 VISA25 (distinct from existing 20%
+construct, both retained).
+
+### Existing catalogue corrections / re-verification
+CORRECTED: Visa ZEE5 eligible cards now include Visa Consumer
+Platinum Credit (was debit-only), validFrom 2 Apr 2026, once/month
+timing, per official Visa page. RuPay Apollo Pharmacy prescription
+10% enriched per Axis detail page: code 10098, RuPay Platinum & Select
+only, in-store. Conflicts flagged in terms, figures retained: Axis
+FabHotels (one listing tile 31 Mar 2027 vs hub/detail 31 Dec 2026),
+Visa Behrouz (IOB stale 30 Sep 2026 row vs Visa page 31 Jan 2027).
+Expiring-soon re-verified unchanged: SBI PhoneWale/FoneBox (30 Dec,
+expire today unextended), HDFC/ICICI/Axis/Kotak/IndusInd Dec-31 sets.
+No extensions, withdrawals or other term changes.
+
+### Held / rejected
+HDFC e-voucher Jan-2027 batch still held (hubs are JS shells, tiles
+stripped on direct fetch; listing-only till 31 Jan 2027, more
+same-programme merchants spotted: Pigeon, Pronto, Chumbak, Crossword,
+IGP, Levi's, KFC etc.; Beer Cafe 6.5%-vs-7.5% internal conflict).
+HDFC Nua Woman up-to-40% detail page dateless; HDFC Pepperfry 7.5% EMI
+tile-only. Axis U.S. Pizza code conflict (ADNETOUSP vs ADNETOUS) and
+Liebherr listing-only persist. Kotak MakeMyTrip Select/TravelXP/
+TaxBuddy/Goibibo listing-only. IDFC Vijay Sales/January batch still
+no official dated T&C (re-check after 1 Jan). SBI Vijay Sales max
+"Rs 1,5000" ambiguity; SBI mall cashback ×4 cumulative-spend hold.
+AU/YES/StanChart Vijay Sales Jan constructs secondary/tile-only.
+BOBCARD Tata Neu Foods (no %/cap/dates), Vivo expired 15 Nov 2026,
+Swiggy Instamart ₹175/BOBCARD75 unresolved. Mastercard IOB Jan-Mar
+rows: dates/eligibility now in text, economics still priceless-JS-shell
+only. Amex Lalit/Explore India eligible cards not stated. HSBC Visa
+Power Travel validity not official-verified. YES Novio secondary-only.
+Bandhan Avni BookMyShow internal date conflict. RuPay Platinum Debit
+NPCI programme cumulative thresholds (schema hold). PNB Christmas
+points rejected. Wakefit secondary-only. Targeted rejected: Axis
+overseas/Forex, HDFC SmartBuy, IndusInd intl-spends. Diners: no dated
+India consumer offer. Duplicates prevented across sweeps (~420 re-seen
+catalogue offers).
+
+**Errors:** none — no 429s. HDFC hubs, Mastercard priceless and some
+network pages are JS shells (held/caveated above).
+**Database changes:** none in Supabase (no legitimate service
+credentials; owner migration pending, project paused) — catalogue-only
++ seed regenerated.

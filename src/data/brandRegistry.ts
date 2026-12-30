@@ -458,6 +458,8 @@ export const BRAND_REGISTRY: BrandEntry[] = [
   b("just-watches", "Just Watches", "Just Watches", ["just watches"], "merchant", "Shopping", "https://www.hdfc.bank.in", "#111111", "#C9A227", "JW"),
   b("city-union-bank", "City Union Bank", "City Union Bank", ["city union bank", "city union"], "bank", "Bank", "https://in.bookmyshow.com", "#111111", "#C9A227", "CU"),
   b("telangana-state-cooperative-apex-bank", "Telangana State Cooperative Apex Bank", "Telangana Apex Bank", ["telangana state cooperative apex bank", "telangana apex"], "bank", "Bank", "https://in.bookmyshow.com", "#111111", "#C9A227", "TA"),
+  b("realtooth", "Realtooth", "Realtooth", ["realtooth"], "merchant", "Health", "https://www.hdfc.bank.in", "#111111", "#C9A227", "RT"),
+  b("airbnb", "Airbnb", "Airbnb", ["airbnb"], "merchant", "Travel", "https://www.hdfc.bank.in", "#111111", "#C9A227", "AB"),
   b("international-pos-merchants", "International POS merchants", "International POS merchants", ["international pos merchants"], "merchant", "Travel", "https://www.hsbc.bank.in", "#111111", "#C9A227", "POS"),
 ];
 
@@ -505,6 +507,8 @@ export const NO_OWN_DOMAIN: ReadonlySet<string> = new Set([
   "bakingo", "wonderchef", "healing-hands-clinic", "awfis", "ospree-duty-free", "international-pos-merchants",
   // Cycle 18 issuer-page merchants (wordmark-only).
   "biba", "mothercare", "isharya", "just-watches", "city-union-bank", "telangana-state-cooperative-apex-bank",
+  // Cycle 19 issuer-page merchants (wordmark-only).
+  "realtooth", "airbnb",
 ]);
 
 /**
