@@ -461,6 +461,17 @@ export const BRAND_REGISTRY: BrandEntry[] = [
   b("realtooth", "Realtooth", "Realtooth", ["realtooth"], "merchant", "Health", "https://www.hdfc.bank.in", "#111111", "#C9A227", "RT"),
   b("airbnb", "Airbnb", "Airbnb", ["airbnb"], "merchant", "Travel", "https://www.hdfc.bank.in", "#111111", "#C9A227", "AB"),
   b("international-pos-merchants", "International POS merchants", "International POS merchants", ["international pos merchants"], "merchant", "Travel", "https://www.hsbc.bank.in", "#111111", "#C9A227", "POS"),
+  b("electronic-paradise", "Electronic Paradise", "Electronic Paradise", ["electronic paradise"], "merchant", "Electronics", "https://www.sbicard.com", "#111111", "#C9A227", "EP"),
+  b("metro-cash-carry", "Metro Cash & Carry", "Metro Cash & Carry", ["metro cash & carry", "metro cash and carry"], "merchant", "Groceries", "https://www.visa.co.in", "#111111", "#C9A227", "MC"),
+  b("centro", "Centro", "Centro", ["centro"], "merchant", "Shopping", "https://www.visa.co.in", "#111111", "#C9A227", "CE"),
+  b("iocl", "IOCL", "IOCL", ["iocl", "indian oil"], "merchant", "Fuel", "https://www.visa.co.in", "#111111", "#C9A227", "IO"),
+  b("pngs", "PNGS", "PNGS", ["pngs"], "merchant", "Shopping", "https://www.icici.bank.in", "#111111", "#C9A227", "PN"),
+  b("poorvika-mobiles", "Poorvika Mobiles", "Poorvika Mobiles", ["poorvika mobiles", "poorvika"], "merchant", "Electronics", "https://www.sbicard.com", "#111111", "#C9A227", "PM"),
+  b("hero-motorbikes", "Hero Motorbikes", "Hero Motorbikes", ["hero motorbikes"], "merchant", "Shopping", "https://www.kotak.bank.in", "#111111", "#C9A227", "HM"),
+  b("river-cash", "River Cash", "River Cash", ["river cash"], "merchant", "Shopping", "https://www.kotak.bank.in", "#111111", "#C9A227", "RC"),
+  b("v-guard", "V-Guard", "V-Guard", ["v-guard", "vguard"], "merchant", "Electronics", "https://www.dbs.bank.in", "#111111", "#C9A227", "VG"),
+  b("akbar-holidays", "Akbar Holidays", "Akbar Holidays", ["akbar holidays"], "merchant", "Travel", "https://www.rbl.bank.in", "#111111", "#C9A227", "AH"),
+  b("rentenpe", "RentenPe", "RentenPe", ["rentenpe"], "merchant", "Bills", "https://www.rbl.bank.in", "#111111", "#C9A227", "RP"),
 ];
 
 export const BRAND_CATEGORIES = [...new Set(BRAND_REGISTRY.map((x) => x.category))].sort();
@@ -509,6 +520,11 @@ export const NO_OWN_DOMAIN: ReadonlySet<string> = new Set([
   "biba", "mothercare", "isharya", "just-watches", "city-union-bank", "telangana-state-cooperative-apex-bank",
   // Cycle 19 issuer-page merchants (wordmark-only).
   "realtooth", "airbnb",
+  // Cycle 20 issuer-page merchants (wordmark-only).
+  "electronic-paradise", "metro-cash-carry", "centro", "iocl",
+  // Cycle 21 issuer-page merchants (wordmark-only).
+  "pngs", "poorvika-mobiles", "hero-motorbikes", "river-cash", "v-guard",
+  "akbar-holidays", "rentenpe",
 ]);
 
 /**

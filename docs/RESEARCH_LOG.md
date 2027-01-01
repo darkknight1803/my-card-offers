@@ -1409,3 +1409,188 @@ network pages are JS shells (held/caveated above).
 **Database changes:** none in Supabase (no legitimate service
 credentials; owner migration pending, project paused) — catalogue-only
 + seed regenerated.
+
+## Cycle 20 — 2026-12-31 (scheduled 09:22 IST: Jan-Mar 2027 refresh rotation)
+
+**Trigger:** scheduled autonomous research job.
+**Method:** 3 parallel sweeps, official sources only for verification
+(secondary discovery only): (A) HDFC/ICICI/Axis; (B) SBI Card/Kotak/
+IndusInd/IDFC FIRST; (C) RBL/BOBCARD/Federal/AU/YES/Amex/HSBC/StanChart/
+DBS/Canara/PNB/PSU/SFB + Visa/Mastercard/RuPay/Diners + merchant pages.
+Deduped against the 785-offer catalogue.
+
+**Results:** ~450 candidates screened across sweeps (~200 + ~120 +
+~130) · 35 new candidates examined in detail · **12 verified and
+inserted** · catalogue 785 → **797 offers** (781 live on 2026-12-31;
+16 expired auto-hidden). 4 brand-registry merchants added (Electronic
+Paradise, Metro Cash & Carry, Centro, IOCL; issuer-page, wordmark-only).
+Seed regenerated (612 cards + 797 offers). Quality audit: 0
+high-severity issues (645 total: 0 high / 16 medium / 629 low).
+416 offers expire 2026-12-31, so live count falls to 365 on
+2027-01-01 by date logic; January refresh remains critical. Only two
+Dec-31-era extensions found (IDFC AJIO EMI, Axis Apple reseller).
+
+### Inserted (12)
+SBI Electronic Paradise up to ₹20,000/min ₹20,000 EMI+No-EMI split caps
+(17 Jan 2027). IndusInd Avios Visa Infinite x Qatar Airways up to 10%
+base fare, code IDSCB23 (31 Mar 2027). Canara Bank x MakeMyTrip Wed/Sat
+(31 Mar 2027, official Canara PDF): domestic flights 12%/₹1,800,
+international flights 10%/₹5,000, domestic hotels 15%/₹5,000, bus
+8%/₹500 (international-hotels sub-row held, garbled table). Amex
+Platinum x Cathay Pacific ₹20,000 Business Class, code PLATAMEX
+(30 Apr 2027). Bandhan Avni Debit BookMyShow BOGO up to ₹350 (31 Mar
+2027; cycle-19 date conflict resolved on official Bandhan PDF). Visa
+network: Metro Cash & Carry 5%/₹500 and Centro 10%/₹500 Tap to Pay
+(28 Feb 2027), IOCL Tap to Pay ₹50/min ₹500 + ₹100/min ₹2,500 slabs
+(28 Feb 2027, fuel-contactless-inactive cardholders only).
+
+### Existing catalogue corrections / extensions / re-verification
+EXTENDED: IDFC AJIO EMI 10%/₹1,000 to 31 Jan 2027 per official AJIO
+T&C (was 31 Dec 2026); Axis Apple reseller up to ₹15,000 to 27 Mar
+2027 per official Axis detail page (was 26 Dec 2026, already expired).
+CORRECTED: Axis Originate validTill 30 → 31 Dec 2026 per detail page;
+ICICI Goibibo validTill 31 Mar 2027 → 31 Dec 2026 and sourceUrl fixed
+from an unrelated AJIO AU page to ICICI Bonanza (terms always said
+1 Oct-31 Dec 2026; field overstated validity by ~90 days). ENRICHED:
+RuPay Apollo Pharmacy prescription 10% now carries code 10098, RuPay
+Platinum & Select eligibility, tier keywords and offline channel per
+Axis detail page; the Axis-surfaced copy was NOT inserted as a
+duplicate mirror. RESOLVED: Axis FabHotels conflict - detail page
+confirms 31 Dec 2026, the 31 Mar 2027 hub snippet belongs to the next
+tile; no extension. Re-verified unchanged: SBI Apple (16 Jan 2027),
+Kotak Tata CLiQ Luxury (10 Jan 2027), SBI early-Jan mobile-store set,
+Federal BookMyShow/Reliance Trends (1 Jan 2027), AU/YES Croma year-end
+(3 Jan 2027), IndusInd Amazon/Agoda EMI ending 31 Dec 2026. BOBCARD
+AJIO page no longer states validity dates - existing 3 Jan 2027 expiry
+retained, not re-verifiable from that page. No other extensions,
+withdrawals or term changes.
+
+### Held / rejected
+HDFC e-voucher Jan-2027 batch still held (hubs are JS shells, tiles
+stripped; listing-only till 31 Jan 2027, more merchants spotted: Urban
+Space, Freecultr, TimeZone, Superbottoms, Tego, Reliance Smart, Hoichoi,
+NatHabit, Parx, Swiggy, Snitch, Prestige, MakeMyTrip, Amazon etc.).
+HDFC Nua Woman up-to-40% still dateless on opened detail page (hub
+snippet 14 Aug 2027 not accepted). HDFC Karma Experience x3 and ICICI
+Anvayaa x2 held schema (free/fixed-price, thin/conflicting eligibility);
+ICICI Win-an-iPhone spend-and-win held. Axis U.S. Pizza BOGO Dec-31-only
+(code ADNETOUSP seen, conflict not reproduced, not inserted); Axis
+Liebherr cap conflict Dec-only; HDFC Pepperfry 7.5% EMI resolved
+Dec-31-only. SBI Vijay Sales "Rs 1,5000" ambiguity and mall cashback x4
+cumulative-spend holds stand; SBI PVR INOX 10X points held schema.
+Kotak MakeMyTrip Select/TravelXP/TaxBuddy/Goibibo listing-only. IDFC
+Vijay Sales/January batch still no official dated T&C. IndusInd
+Audible/Spotify/Apollo trials held. BOBCARD Tata Neu Foods (code BOB10
+now seen, %/cap/dates still unstated), Air India and Goibibo dateless
+pages held; Canara MMT international hotels garbled; Visa SaffronStays
+code not shown; Amex duty-free secondary-only. AU/YES/StanChart/DBS
+Vijay Sales Jan constructs still secondary/tile-only. Cycle-19 held
+unchanged: Mastercard IOB Jan-Mar priceless JS-shell, Amex Lalit/Explore
+India, HSBC Visa Power Travel, YES Novio, RuPay Spotify/KFC/NPCI
+thresholds, Visa JBL/Tata CLiQ Luxury flat, Visa Behrouz and Mastercard
+ClearTax conflicts, DBS EazyDiner/Spark, RBL Akbar Travels, Diners (no
+dated India consumer offer), Wakefit. Targeted rejected: HDFC SmartBuy,
+Axis overseas/Forex, ICICI Surat Diamond, IndusInd intl-spends, PNB
+Christmas points. Duplicates prevented across sweeps (~120 re-seen
+catalogue offers).
+
+**Errors:** none — no 429s. HDFC hubs, Mastercard priceless and some
+network pages are JS shells (held/caveated above).
+**Database changes:** none in Supabase (no legitimate service
+credentials; owner migration pending, project paused) — catalogue-only
++ seed regenerated.
+
+## Cycle 21 — 2027-01-01 (scheduled 09:22 IST: January refresh, day 1)
+
+**Trigger:** scheduled autonomous research job.
+**Method:** 3 parallel sweeps, official sources only for verification
+(secondary discovery only): (A) HDFC/ICICI/Axis; (B) SBI Card/Kotak/
+IndusInd/IDFC FIRST; (C) RBL/BOBCARD/Federal/AU/YES/Amex/HSBC/StanChart/
+DBS/Canara/PNB/PSU/SFB + Visa/Mastercard/RuPay/Diners + merchant pages.
+Deduped against the 797-offer catalogue. Note: cycle 20 was local-only
+(remote head at cycle start was cycle 19, ec93645), so this cycle's push
+carries cycles 20 + 21 together.
+
+**Results:** ~640 candidates screened across sweeps (~150 + ~110 +
+~380) · **40 verified and inserted** · **56 existing offers extended/
+corrected** · catalogue 797 → **837 offers** (456 live on 2027-01-01,
+up from 365 by date logic before this cycle; 381 expired/future
+auto-hidden). 7 brand-registry merchants added (PNGS, Poorvika Mobiles,
+Hero Motorbikes, River Cash, V-Guard, Akbar Holidays, RentenPe;
+issuer-page, wordmark-only). Seed regenerated (612 cards + 837 offers).
+Quality audit: 0 high-severity issues (1019 total: 0 high / 376 medium
+expired-record disposition / 643 low). Check + build PASS (303 SEO
+pages, sitemap 304 URLs, 456 live).
+
+### Inserted (40)
+ICICI Bonanza Jan-Mar (3): HP up to ₹18,000 EMI (31 Mar), JBL 10%/₹8,000
+EMI (31 Jan), PNGS up to ₹10,000/min ₹30,000 (31 Mar). SBI Poorvika
+Mobiles EMI slabs up to ₹20,000 (26 Jan). Kotak listing EMI set (7, all
+31 Mar): Hero Motorbikes ₹10,000, River Cash ₹10,000, Godrej ₹2,000,
+Realme ₹4,000, Xiaomi ₹12,000, BOSE ₹5,000, Eureka Forbes ₹5,000.
+DBS Spark listing set (23, all 31 Jan): Bosch 20% EMI, Croma iPhone 17
+Pro/Max flat ₹4,000 full-swipe + 5% EMI, Vivo 10% full-swipe + ₹9,000
+cashback EMI, Samsung 22.5% EMI, Tata CLiQ Luxury 15% EMI/12% full-swipe
+Mondays, Tata CLiQ Fashion 12% full-swipe Mondays, Sony 10% EMI,
+MakeMyTrip 15% full-swipe Thursdays, Goibibo 15% EMI Thu-Sat, AdaniOne
+20% EMI Thu-Sat, Lenovo 15% EMI, Gehna ₹2,000, GRT Jewellers 1.5% gold,
+V-Guard 10% EMI, JBL 15% EMI, Haier 25% EMI, IFB 20% EMI, Asus ₹2,500
+cashback EMI, HomeCentre 25% EMI, Canon 10% EMI. RBL T&C PDF (5):
+Philips audio cashback up to ₹2,000 EMI (31 Jan), Reliance Digital
+iPhone 17 up to ₹5,000 EMI (20 Jan), Akbar Travels debit 10% flights/
+25% hotels code ATRBL (31 Jan, debit-only flag), Akbar Holidays 10%/
+₹10,000 code ADRBL (20-31 Jan), RentenPe ₹750 first rent code RBL750
+(10-31 Jan). BookMyShow TVS Credit RBL free ticket up to ₹200 after
+₹10,000 billing-cycle spends (31 Jul 2027).
+
+### Existing catalogue extensions / corrections (56)
+EXTENDED to 31 Mar 2027: ICICI Google Pixel, Xiaomi EMI, Air India EMI,
+ixigo EMI, Lilavati Hospital; Kotak Yatra/EaseMyTrip/ixigo EMI; Federal
+BookMyShow (10%/₹200 Fri-Sun). EXTENDED to 31 Jan 2027: HDFC AJIO EMI
+(12%/₹1,000, exclusions + ₹299+GST fee now in terms), ICICI OnePlus,
+ICICI CaratLane; RBL January PDF renewals (EaseMyTrip, ixigo domestic/
+intl, Paytm flights domestic/intl, Amazon EMI, Duty Free, redBus,
+Blinkit x2, Zepto x3, Samsung CE, LG EMI enriched, Shoppers Stop web/
+stores from 10 Jan with cashback/60-day + PDF wording flag, abhibus
+from 20 Jan); DBS Spark January renewals x21 incl. Vijay Sales EMI +
+full-swipe (resolves DBS Vijay Sales Jan hold; full-swipe Fri-Sun
+timing not on Jan tile, flagged) and EaseMyTrip (min ₹3,500 vs ₹3,000
+tile conflict flagged). RBL Croma iPhone 17 to 26 Jan 2027.
+CHANGED economics: ICICI Godrej 20%/₹8,000 → 15%/₹4,000 to 31 Mar
+(PDF 10%-cashback variant flagged); ICICI Lumio 12% → 15% to 31 Mar;
+ICICI Yatra → domestic up to ₹3,000/min ₹7,500, international 8%/
+₹7,500/min ₹10,000 to 31 Mar; RBL Yatra → 15%/₹7,500 code YTRBLEMI,
+min not stated, to 31 Jan. NOT extended: Axis Dec-31 set (official
+listing shrank to 18 already-catalogued offers, no Jan extensions),
+IndusInd Amazon/Agoda EMI and Dec-31 hub set, HSBC Dec-31 set, BOBCARD
+Dec-31 EMI electronics, RBL Paytm Bills (absent from Jan PDF).
+
+### Held / rejected
+HDFC e-voucher Jan batch still held (hubs JS shells, tiles stripped;
+~21 merchants re-seen till 31 Jan, no readable min/cap/code). HDFC Nua
+Woman up-to-40% still dateless; HDFC Karma x3, ICICI Anvayaa x2 schema
+holds; Axis U.S. Pizza/Liebherr absent from Jan listing (expired,
+conflicts unresolved); Axis Tata Steel Aashiyana held (JS shell,
+"selective cards" undefined, cap wording conflict). SBI Vijay Sales
+"Rs 1,5000" ambiguity and mall-cashback cumulative holds stand. Kotak
+MakeMyTrip Select/No-Cost-EMI, Goibibo, TravelXP, TaxBuddy listing-only
+holds. IDFC Vijay Sales/January batch still secondary-only. IndusInd
+Audible/Spotify/Apollo trials schema hold. RBL District (min/cap/code
+conflict), RBL EazyDiner (cap conflict), RBL Flipkart/MakeMyTrip EMI
+(no %/cap in PDF), RBL Atlys (AED cap schema hold). DBS tile conflicts
+held: EazyDiner 15% vs 20%, LG cap, Sony full-swipe cap, Eureka Forbes,
+Oppo min, Dell, HP, Faber, GAP-online mislabel, SaffronStays
+eligibility. Mastercard IOB Jan-Mar still priceless JS-shell; Amex
+Lalit/Explore India eligible cards still unstated; HSBC Visa Power
+Travel validity unverified; YES Novio secondary-only; RuPay Spotify/KFC
+no official text; BOBCARD Tata Neu Foods %/cap/dates still absent,
+Air India/Goibibo dateless; AU/YES/StanChart Vijay Sales Jan
+secondary-only; Visa SaffronStays/JBL (commercial) held/rejected;
+Diners no dated India consumer offer. Duplicates prevented across
+sweeps (~258 re-seen catalogue offers).
+
+**Errors:** none — no 429s. HDFC hubs, Mastercard priceless, Tata Steel
+Aashiyana and some BOBCARD/Visa detail pages are JS shells (held above).
+**Database changes:** none in Supabase (no legitimate service
+credentials; owner migration pending, project paused) — catalogue-only
++ seed regenerated.
